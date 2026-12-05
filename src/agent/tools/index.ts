@@ -1,0 +1,414 @@
+/**
+ * The tool registry (spec §4.1), the session's one ToolContext, and the per-call pipeline the loop runs
+ * for every tool call in order (§2.7 step 8): coerce and validate, the sandbox quiescence gate,
+ * prepare (confinement, deny, policy), the permission prompt, then execute.
+ *
+ * One context per session (A13.11). `createSessionToolContext` sets `root` from `executor.root` and
+ * throws if the caller expected another folder: root = the real project with a sandbox executor would
+ * send auto edits to the real project. The executor is fixed; the fields that change during a session
+ * (the turn's signal, the mode, the output budget, the live-output sink) are read through getters, so
+ * the object is never rebuilt or swapped.
+ *
+ * Quiescence gate (§15.4, A13.11): in a sandbox session a file tool runs only while
+ * `executor.quiescent()` is true, checked before `prepare` (which reads the file for a diff) and again
+ * before `execute`. Otherwise the call returns SANDBOX_NOT_IDLE and touches nothing.
+ */
+import type { ShellSpec } from "../exec/shell.js";
+import {
+  argsAreObjects,
+  bump,
+  callSignature,
+  DECLINED_RESULT,
+  declinedWithNote,
+  INTERRUPTED_RESULT,
+  MALFORMED_LIMIT,
+  mergeFile,
+  NO_COUNTS,
+  noteRepeatedFailure,
+  notRun,
+  REPEAT_LIMIT,
+  repeatedWithNote,
+  SKIPPED_RESULT,
+  unknownToolResult,
+  type Counts,
+  type FileChange,
+} from "../guards.js";
+import type { GrantStore } from "../permissions/grants.js";
+import type { SandboxCommandAutoApproval } from "../sandbox/types.js";
+import type {
+  AgentEvent,
+  AnswerOrigin,
+  Executor,
+  HistoryEntry,
+  LoopAnswer,
+  LoopError,
+  LoopQuestion,
+  PermissionDecision,
+  PermissionMode,
+  PermissionRequest,
+  Redactor,
+  Tool,
+  ToolCall,
+  ToolContext,
+  ToolDef,
+  ToolKind,
+  ToolName,
+  ToolResult,
+} from "../types.js";
+import { coerceToolName } from "./coerce.js";
+import { createEditFileTool } from "./edit-file.js";
+import { createGrepTool } from "./grep.js";
+import { createListFilesTool } from "./list-files.js";
+import { createReadFileTool } from "./read-file.js";
+import { createRunCommandTool } from "./run-command.js";
+import { createWriteFileTool, type WriteToolDeps } from "./write-file.js";
+
+export const SANDBOX_NOT_IDLE = "The sandbox is not idle; nothing was read or written.";
+
+/* ───────────────────────── Registry ───────────────────────── */
+
+export interface ToolRegistryDeps extends WriteToolDeps {
+  readonly grants: Pick<GrantStore, "has">;
+  /** The shell run_command is described and classified for (a sandbox passes its own bash label). */
+  readonly shell: Pick<ShellSpec, "kind" | "label">;
+  /** Sandbox sessions only (createSandboxCommandAutoApproval). */
+  readonly autoApproval?: SandboxCommandAutoApproval;
+  /** grep's worker deadline (tests shorten it). */
+  readonly grepTimeoutMs?: number;
+}
+
+export interface ToolRegistry {
+  readonly tools: readonly Tool<unknown>[];
+  /** The schemas to send: all six, or the compact profile (W ≤ 8,192: no grep, first sentences). */
+  defs(compact: boolean): readonly ToolDef[];
+  /** The tool a model-sent name means (aliases, `functions.` prefix); grep is absent when compact. */
+  find(rawName: string, compact?: boolean): Tool<unknown> | undefined;
+}
+
+const FIRST_SENTENCE = /^[\s\S]*?[.!?](?=\s|$)/;
+
+/** §4.1 compact profile: the description cut to its first sentence. */
+export function compactDef(def: ToolDef): ToolDef {
+  const description = FIRST_SENTENCE.exec(def.function.description)?.[0] ?? def.function.description;
+  return { type: def.type, function: { name: def.function.name, description, parameters: def.function.parameters } };
+}
+
+export function createToolRegistry(deps: ToolRegistryDeps): ToolRegistry {
+  const files = { deny: deps.deny, ledger: deps.ledger, ...(deps.undo ? { undo: deps.undo } : {}) };
+  const tools: readonly Tool<unknown>[] = [
+    createReadFileTool(files),
+    createWriteFileTool(files),
+    createEditFileTool(files),
+    createListFilesTool(files),
+    createGrepTool({ ...files, ...(deps.grepTimeoutMs === undefined ? {} : { timeoutMs: deps.grepTimeoutMs }) }),
+    createRunCommandTool({ grants: deps.grants, shell: deps.shell, ...(deps.autoApproval ? { autoApproval: deps.autoApproval } : {}) }),
+  ];
+  const offered = (compact: boolean): readonly Tool<unknown>[] => (compact ? tools.filter((tool) => tool.name !== "grep") : tools);
+  return {
+    tools,
+    defs: (compact) => offered(compact).map((tool) => (compact ? compactDef(tool.def) : tool.def)),
+    find: (rawName, compact = false) => {
+      const name = coerceToolName(rawName);
+      return offered(compact).find((tool) => tool.name === name);
+    },
+  };
+}
+
+/* ───────────────────────── The session's ToolContext ───────────────────────── */
+
+/** What changes during a session, read live by the one context. */
+export interface LiveToolSettings {
+  readonly redactor: Redactor;
+  readonly signal: () => AbortSignal;
+  readonly mode: () => PermissionMode;
+  readonly outBudgetChars: () => number;
+  readonly onOutputLine: () => ((line: string) => void) | undefined;
+}
+
+interface BoundContext<E extends Executor> {
+  readonly root: string;
+  readonly executor: E;
+  readonly redactor: Redactor;
+  readonly signal: AbortSignal;
+  readonly mode: PermissionMode;
+  readonly outBudgetChars: number;
+  readonly onOutputLine?: (line: string) => void;
+}
+
+function bind<E extends Executor>(executor: E, live: LiveToolSettings): BoundContext<E> {
+  return Object.freeze({
+    root: executor.root,
+    executor,
+    redactor: live.redactor,
+    get signal() {
+      return live.signal();
+    },
+    get mode() {
+      return live.mode();
+    },
+    get outBudgetChars() {
+      return live.outBudgetChars();
+    },
+    get onOutputLine() {
+      return live.onOutputLine();
+    },
+  });
+}
+
+/**
+ * The one factory for tool contexts (types.ts ToolContextBase.root). `root` is always `executor.root`;
+ * an `expectedRoot` that differs throws.
+ */
+export function createSessionToolContext(executor: Executor, live: LiveToolSettings, expectedRoot?: string): ToolContext {
+  if (expectedRoot !== undefined && expectedRoot !== executor.root) {
+    throw new Error(`Tool context root mismatch: the executor works in ${executor.root}, not ${expectedRoot}.`);
+  }
+  return executor.kind === "sandbox" ? bind(executor, live) : bind(executor, live);
+}
+
+/* ───────────────────────── One call ───────────────────────── */
+
+export interface CallEnv {
+  readonly registry: ToolRegistry;
+  readonly context: ToolContext;
+  readonly compact: boolean;
+  readonly origin: AnswerOrigin;
+  readonly askPermission: (request: PermissionRequest) => Promise<PermissionDecision>;
+  /** "Sí, durante esta sesión": the loop switches the mode or records the command grant. */
+  readonly onAllowSession: (request: PermissionRequest) => void;
+}
+
+export type CallOutcome =
+  /** Unknown tool or invalid arguments: counts toward the malformed limit. */
+  | { readonly kind: "invalid"; readonly name: string; readonly content: string }
+  | {
+      readonly kind: "done";
+      readonly name: ToolName;
+      readonly toolKind: ToolKind;
+      readonly result: ToolResult;
+      /** execute() ran (not refused, declined or gated). */
+      readonly ran: boolean;
+      readonly declined: boolean;
+    }
+  /** Declined with no note: the turn stops (§5.2 option 3). */
+  | { readonly kind: "stop"; readonly name: ToolName }
+  /** The turn's signal aborted before the call ran. */
+  | { readonly kind: "interrupted"; readonly name: string };
+
+const refused = (name: ToolName, toolKind: ToolKind, content: string, declined = false): CallOutcome => ({
+  kind: "done",
+  name,
+  toolKind,
+  result: { content, ok: false, summary: declined ? { es: "rechazado", en: "declined" } : { es: "no se ejecutó", en: "not run" } },
+  ran: false,
+  declined,
+});
+
+/** In a sandbox session, a file tool may touch the copy only while no container can be running. */
+const notIdle = (context: ToolContext, kind: ToolKind): boolean => context.executor.kind === "sandbox" && kind !== "command" && !context.executor.quiescent();
+
+const failedMessage = (error: unknown): string => `The tool failed: ${(error instanceof Error ? error.message : String(error)).slice(0, 300)}`;
+
+async function decide(env: CallEnv, tool: Tool<unknown>, request: PermissionRequest): Promise<CallOutcome | undefined> {
+  const decision = await env.askPermission(request);
+  if (env.context.signal.aborted) return { kind: "interrupted", name: tool.name };
+  if (decision.kind === "allow-session") env.onAllowSession(request);
+  if (decision.kind !== "deny") return undefined;
+  const note = decision.note?.trim() ?? "";
+  return note === "" ? { kind: "stop", name: tool.name } : refused(tool.name, tool.kind, declinedWithNote(note), true);
+}
+
+/** prepare (confine, deny, policy, diff), the prompt, then execute; `tool` and its args are already valid. */
+async function prepareAndRun(tool: Tool<unknown>, args: unknown, env: CallEnv): Promise<CallOutcome> {
+  const { context } = env;
+  const prepared = await tool.prepare(args, context, env.origin);
+  if (prepared.refusal !== undefined) return refused(tool.name, tool.kind, prepared.refusal);
+  if (prepared.permission !== undefined) {
+    const stop = await decide(env, tool, prepared.permission);
+    if (stop !== undefined) return stop;
+  }
+  if (context.signal.aborted) return { kind: "interrupted", name: tool.name };
+  if (notIdle(context, tool.kind)) return refused(tool.name, tool.kind, SANDBOX_NOT_IDLE);
+  const result = await tool.execute(prepared.args, context);
+  return { kind: "done", name: tool.name, toolKind: tool.kind, result, ran: true, declined: false };
+}
+
+/**
+ * Runs one tool call through the whole pipeline. Never throws: a tool or prompt that throws becomes a
+ * failed result for the model, so the call still gets its tool message.
+ */
+export async function runToolCall(call: ToolCall, env: CallEnv): Promise<CallOutcome> {
+  const { context } = env;
+  if (context.signal.aborted) return { kind: "interrupted", name: call.name };
+  const tool = env.registry.find(call.name, env.compact);
+  if (tool === undefined) {
+    const available = env.registry.defs(env.compact).map((def) => def.function.name);
+    return { kind: "invalid", name: call.name, content: unknownToolResult(call.name, available) };
+  }
+  const parsed = tool.parse(call.args);
+  if (!parsed.ok) return { kind: "invalid", name: tool.name, content: parsed.error };
+  if (notIdle(context, tool.kind)) return refused(tool.name, tool.kind, SANDBOX_NOT_IDLE);
+  try {
+    return await prepareAndRun(tool, parsed.args, env);
+  } catch (error: unknown) {
+    if (context.signal.aborted) return { kind: "interrupted", name: tool.name };
+    return { kind: "done", name: tool.name, toolKind: tool.kind, result: { content: failedMessage(error), ok: false, summary: { es: "error", en: "error" } }, ran: false, declined: false };
+  }
+}
+
+/* ───────────────────────── An answer's calls, in order ───────────────────────── */
+
+/** The turn's per-call counters (§6.4), replaced after every call. */
+export interface CallTally {
+  /** Unknown tools or invalid arguments in a row. */
+  readonly malformed: number;
+  /** Identical calls (tool + sorted-key args) this turn. */
+  readonly repeats: Counts;
+  /** The same call failing with the same error. */
+  readonly failures: Counts;
+  readonly files: readonly FileChange[];
+  readonly commandsRun: number;
+  /** A tool's execute() ran this turn. */
+  readonly toolsRan: boolean;
+}
+
+export const EMPTY_TALLY: CallTally = { malformed: 0, repeats: NO_COUNTS, failures: NO_COUNTS, files: [], commandsRun: 0, toolsRan: false };
+
+/** What running an answer's calls needs from the loop. */
+export interface CallRunner {
+  readonly env: CallEnv;
+  /** How a «Parar» answer ends the turn: "stuck" for an unattended host (§15.10.3), else "user". */
+  readonly stopReason: "user" | "stuck";
+  emit(event: AgentEvent): void;
+  ask(question: LoopQuestion): Promise<LoopAnswer>;
+  /** Stores one entry in the history and the session file. */
+  append(entry: HistoryEntry): Promise<void>;
+  /** Where the running command's live lines go (the context's onOutputLine). */
+  setSink(sink: ((line: string) => void) | undefined): void;
+}
+
+/** The turn ends after this call; every later call gets `rest`. */
+export interface CallStop {
+  readonly stoppedBy: "user" | "stuck" | "error" | "sandbox-lost";
+  readonly error?: LoopError;
+  readonly rest: string;
+}
+
+export interface CallsDone {
+  readonly tally: CallTally;
+  readonly stop?: CallStop;
+}
+
+const toolName = (call: ToolCall): string => coerceToolName(call.name) ?? call.name;
+
+/** One more malformed answer; MALFORMED_LIMIT in a row stops the turn naming the provider and model. */
+export function strikeMalformed(tally: CallTally, origin: AnswerOrigin): CallsDone {
+  const next = { ...tally, malformed: tally.malformed + 1 };
+  if (next.malformed < MALFORMED_LIMIT) return { tally: next };
+  return { tally: next, stop: { stoppedBy: "error", error: { kind: "malformed", provider: origin.provider, model: origin.model }, rest: SKIPPED_RESULT } };
+}
+
+async function record(runner: CallRunner, call: ToolCall, result: ToolResult, declined = false): Promise<void> {
+  await runner.append({ role: "tool", callId: call.id, name: toolName(call), content: result.content });
+  runner.emit({ type: "tool-end", callId: call.id, name: toolName(call), result, declined });
+}
+
+type RepeatVerdict = { readonly kind: "run" } | { readonly kind: "note"; readonly note: string } | { readonly kind: "stop" };
+
+/** §6.4: the REPEAT_LIMIT-th identical call pauses. Unparsable calls are left to the malformed guard. */
+async function checkRepeat(runner: CallRunner, call: ToolCall, tally: CallTally): Promise<{ readonly tally: CallTally; readonly verdict: RepeatVerdict }> {
+  if (!argsAreObjects([call])) return { tally, verdict: { kind: "run" } };
+  const { counts, times } = bump(tally.repeats, callSignature(call));
+  const next = { ...tally, repeats: counts };
+  if (times < REPEAT_LIMIT) return { tally: next, verdict: { kind: "run" } };
+  const answer = await runner.ask({ kind: "repeating", tool: toolName(call), times });
+  if (answer.kind === "stop") return { tally: next, verdict: { kind: "stop" } };
+  return { tally: next, verdict: answer.kind === "tell" ? { kind: "note", note: answer.note } : { kind: "run" } };
+}
+
+function afterDone(tally: CallTally, outcome: Extract<CallOutcome, { kind: "done" }>): CallTally {
+  const diff = outcome.result.diff;
+  return {
+    ...tally,
+    malformed: 0,
+    files: diff === undefined ? tally.files : mergeFile(tally.files, { path: diff.path, added: diff.added, removed: diff.removed }),
+    commandsRun: tally.commandsRun + (outcome.toolKind === "command" && outcome.ran ? 1 : 0),
+    toolsRan: tally.toolsRan || outcome.ran,
+  };
+}
+
+/** A command in a sandbox whose lease is no longer active ends the turn (§15.7); nothing falls back to the host. */
+function sandboxLost(runner: CallRunner, outcome: Extract<CallOutcome, { kind: "done" }>): CallStop | undefined {
+  const executor = runner.env.context.executor;
+  if (outcome.toolKind !== "command" || executor.kind !== "sandbox") return undefined;
+  const lease = executor.lease;
+  if (lease.status() === "active") return undefined;
+  runner.emit({ type: "notice", notice: { kind: "sandbox-lost", reason: lease.lostReason() ?? "docker-error" } });
+  return { stoppedBy: "sandbox-lost", rest: SKIPPED_RESULT };
+}
+
+async function applyOutcome(runner: CallRunner, call: ToolCall, outcome: CallOutcome, tally: CallTally): Promise<CallsDone> {
+  const noted = (result: ToolResult): { readonly tally: CallTally; readonly result: ToolResult } => {
+    const { counts, result: withNote } = noteRepeatedFailure(tally.failures, call, result);
+    return { tally: { ...tally, failures: counts }, result: withNote };
+  };
+  switch (outcome.kind) {
+    case "invalid": {
+      const failed = noted(notRun(outcome.content));
+      await record(runner, call, failed.result);
+      return strikeMalformed(failed.tally, runner.env.origin);
+    }
+    case "interrupted":
+      await record(runner, call, notRun(INTERRUPTED_RESULT));
+      return { tally, stop: { stoppedBy: "user", rest: INTERRUPTED_RESULT } };
+    case "stop":
+      await record(runner, call, notRun(DECLINED_RESULT), true);
+      return { tally, stop: { stoppedBy: "user", rest: SKIPPED_RESULT } };
+    case "done": {
+      const done = noted(outcome.result);
+      await record(runner, call, done.result, outcome.declined);
+      const next = afterDone(done.tally, outcome);
+      if (runner.env.context.signal.aborted) return { tally: next, stop: { stoppedBy: "user", rest: INTERRUPTED_RESULT } };
+      const lost = sandboxLost(runner, outcome);
+      return lost === undefined ? { tally: next } : { tally: next, stop: lost };
+    }
+  }
+}
+
+async function runOne(runner: CallRunner, call: ToolCall, tally: CallTally): Promise<CallsDone> {
+  runner.emit({ type: "tool-start", call, name: toolName(call) });
+  const repeat = await checkRepeat(runner, call, tally);
+  if (repeat.verdict.kind === "stop") {
+    await record(runner, call, notRun(SKIPPED_RESULT));
+    return { tally: repeat.tally, stop: { stoppedBy: runner.stopReason, rest: SKIPPED_RESULT } };
+  }
+  if (repeat.verdict.kind === "note") {
+    await record(runner, call, notRun(repeatedWithNote(repeat.verdict.note)));
+    return { tally: repeat.tally };
+  }
+  runner.setSink((line) => runner.emit({ type: "tool-output", callId: call.id, line }));
+  try {
+    return await applyOutcome(runner, call, await runToolCall(call, runner.env), repeat.tally);
+  } finally {
+    runner.setSink(undefined);
+  }
+}
+
+/** Runs the calls one at a time, in order, until one ends the turn (§2.7 step 8). */
+export async function runCalls(calls: readonly ToolCall[], runner: CallRunner, tally: CallTally): Promise<CallsDone> {
+  let current = tally;
+  for (const call of calls) {
+    const done = await runOne(runner, call, current);
+    if (done.stop !== undefined) return done;
+    current = done.tally;
+  }
+  return { tally: current };
+}
+
+/** Calls that are never run (length cut, A15.6): every id still gets `content`. */
+export async function answerUnrun(calls: readonly ToolCall[], runner: CallRunner, content: string): Promise<void> {
+  for (const call of calls) {
+    runner.emit({ type: "tool-start", call, name: toolName(call) });
+    await record(runner, call, notRun(content));
+  }
+}

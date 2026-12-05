@@ -1,0 +1,343 @@
+import { existsSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { createHostExecutor } from "../src/agent/exec/host-executor.js";
+import { createGrantStore } from "../src/agent/permissions/grants.js";
+import { PLAN_MODE_COMMAND_REFUSAL, SANDBOX_LOST_REFUSAL, createSandboxCommandAutoApproval, grantFromDecision } from "../src/agent/permissions/policy.js";
+import { RUN_COMMAND_OMITTED, createRunCommandTool, formatCommandOutput, type RunCommandArgs } from "../src/agent/tools/run-command.js";
+import type { ExecOutcome, ExecRequest, ExecResult, HostExecutor } from "../src/agent/sandbox/types.js";
+import type { AnswerOrigin, HostToolContext, PermissionMode, PermissionRequest, Redactor, SandboxToolContext, Tool } from "../src/agent/types.js";
+import { fakeSandboxExecutor, isMintedExecutor, isMintedLease, type FakeSandboxOptions } from "./helpers/fake-sandbox-executor.js";
+import { createTempProject } from "./helpers/temp-project.js";
+
+const SECRET = "project-secret-value-42";
+const redactor: Redactor = {
+  redact: (text) => text,
+  redactCommandOutput: (text) => text.split(SECRET).join("[redacted]"),
+  longestSecret: SECRET.length,
+};
+const origin: AnswerOrigin = { provider: "kilo", model: "m" };
+const ROOT = "/fake-host-root";
+
+function result(overrides: Partial<ExecResult> = {}): ExecResult {
+  return { exitCode: 0, timedOut: false, interrupted: false, output: "", droppedBytes: 0, ms: 1_234, ...overrides };
+}
+
+function fakeHost(outcome: (request: ExecRequest) => ExecOutcome): { executor: HostExecutor; requests: ExecRequest[] } {
+  const requests: ExecRequest[] = [];
+  const executor: HostExecutor = {
+    kind: "host",
+    root: ROOT,
+    shellLabel: "bash",
+    run: async (request) => {
+      requests.push(request);
+      return outcome(request);
+    },
+  };
+  return { executor, requests };
+}
+
+function hostContext(executor: HostExecutor, mode: PermissionMode = "ask", extra: Partial<HostToolContext> = {}): HostToolContext {
+  return { root: executor.root, signal: new AbortController().signal, mode, outBudgetChars: 8_000, redactor, executor, ...extra };
+}
+
+function sandboxContext(options: FakeSandboxOptions = {}, mode: PermissionMode = "ask") {
+  const sandbox = fakeSandboxExecutor(options);
+  const context: SandboxToolContext = {
+    root: sandbox.executor.root,
+    signal: new AbortController().signal,
+    mode,
+    outBudgetChars: 8_000,
+    redactor,
+    executor: sandbox.executor,
+  };
+  return { sandbox, context };
+}
+
+const tool = (): Tool<RunCommandArgs> =>
+  createRunCommandTool({
+    grants: createGrantStore(),
+    shell: { kind: "bash", label: "bash" },
+    autoApproval: createSandboxCommandAutoApproval({ isMintedExecutor, isMintedLease }),
+  });
+
+function parsed(raw: unknown): RunCommandArgs {
+  const out = tool().parse(raw);
+  if (!out.ok) throw new Error(out.error);
+  return out.args;
+}
+
+describe("run_command schema and parsing (§4.1, §4.2)", () => {
+  it("sends the §4.1 schema with the shell name", () => {
+    const def = createRunCommandTool({ grants: createGrantStore(), shell: { kind: "pwsh", label: "PowerShell 7" } }).def;
+    expect(def.function.name).toBe("run_command");
+    expect(def.function.description).toContain("shell: PowerShell 7");
+    expect(def.function.description).not.toContain("{SHELL_NAME}");
+    expect(def.function.parameters).toMatchObject({ type: "object", required: ["command"] });
+    expect(tool().kind).toBe("command");
+  });
+
+  it.each([
+    [{ command: "ls" }, { command: "ls" }],
+    ['{"command":"ls"}', { command: "ls" }],
+    [JSON.stringify(JSON.stringify({ command: "ls" })), { command: "ls" }],
+    [{ cmd: "ls" }, { command: "ls" }],
+    [{ commandLine: "ls" }, { command: "ls" }],
+    [{ command: "ls", timeout_seconds: "30", why: null }, { command: "ls", timeout_seconds: 30 }],
+    [{ command: "ls", why: "check" }, { command: "ls", why: "check" }],
+  ])("accepts %j", (raw, expected) => {
+    expect(parsed(raw)).toEqual(expected);
+  });
+
+  it.each(["", "{}", '{"command":"ls"', { command: "" }, { command: "   " }, { command: 3 }, { command: "ls", timeout_seconds: "soon" }, [1]])(
+    "rejects %j with the §4.2 message",
+    (raw) => {
+      const out = tool().parse(raw);
+      expect(out.ok).toBe(false);
+      if (!out.ok) expect(out.error).toMatch(/^Invalid arguments for run_command: .+ Expected: .+ Example: /);
+    },
+  );
+});
+
+describe("run_command prepare: the policy decides", () => {
+  it("an auto-run command needs no prompt", async () => {
+    const { executor } = fakeHost(() => ({ kind: "ran", result: result() }));
+    const prepared = await tool().prepare({ command: "pwd" }, hostContext(executor), origin);
+    expect(prepared.permission).toBeUndefined();
+    expect(prepared.refusal).toBeUndefined();
+  });
+
+  it("another command builds the §7.4 prompt", async () => {
+    const { executor } = fakeHost(() => ({ kind: "ran", result: result() }));
+    const prepared = await tool().prepare({ command: "npm test", timeout_seconds: 9_999, why: "run the tests" }, hostContext(executor), origin);
+    expect(prepared.permission).toMatchObject({
+      kind: "command",
+      command: "npm test",
+      shell: "bash",
+      timeoutSeconds: 600,
+      why: "run the tests",
+      requestedBy: origin,
+      classification: { level: "other", runsProjectCode: true, grantable: true },
+    });
+  });
+
+  it("plan mode refuses with a message for the model", async () => {
+    const { executor } = fakeHost(() => ({ kind: "ran", result: result() }));
+    const prepared = await tool().prepare({ command: "npm test" }, hostContext(executor, "plan"), origin);
+    expect(prepared.refusal).toBe(PLAN_MODE_COMMAND_REFUSAL);
+  });
+
+  it("a sandbox session with grade auto needs no prompt; a lost lease refuses", async () => {
+    const { sandbox, context } = sandboxContext();
+    expect((await tool().prepare({ command: "rm -rf dist" }, context, origin)).permission).toBeUndefined();
+    sandbox.loseLease("docker-error");
+    expect((await tool().prepare({ command: "rm -rf dist" }, context, origin)).refusal).toBe(SANDBOX_LOST_REFUSAL);
+  });
+
+  it("an attended sandbox asks and shows the real project folder", async () => {
+    const { context } = sandboxContext({ tier: "container-shared-vm", projectRoot: "/fake-project" });
+    const prepared = await tool().prepare({ command: "npm test" }, context, origin);
+    expect(prepared.permission).toMatchObject({ kind: "command", cwd: "/fake-project", shell: "/bin/bash (copia aislada)" });
+  });
+});
+
+describe("run_command execute: only through context.executor.run()", () => {
+  it("runs in the sandbox through the session executor, never on the host", async () => {
+    const { sandbox, context } = sandboxContext({
+      outcome: () => ({ kind: "ran", result: result({ output: `ok ${SECRET}\n` }) }),
+    });
+    const out = await tool().execute({ command: "npm test", timeout_seconds: 30 }, context);
+    expect(sandbox.runs()).toHaveLength(1);
+    expect(sandbox.runs()[0]).toMatchObject({ command: "npm test", cwd: context.root, timeoutMs: 30_000 });
+    expect(out.ok).toBe(true);
+    expect(out.content).toContain("ok [redacted]");
+    expect(out.content).not.toContain(SECRET);
+  });
+
+  it("runs on the host through HostExecutor (spy runner)", async () => {
+    const project = await createTempProject();
+    try {
+      const calls: string[] = [];
+      const executor = await createHostExecutor({
+        root: project.root,
+        providerEnvNames: [],
+        secretValues: [],
+        runner: async (request) => {
+          calls.push(request.command);
+          return result({ output: "done\n" });
+        },
+      });
+      const out = await tool().execute({ command: "echo done" }, hostContext(executor));
+      expect(calls).toEqual(["echo done"]);
+      expect(out.content).toContain("done");
+    } finally {
+      await project.cleanup();
+    }
+  });
+
+  it("formats exit code and time, strips ANSI, collapses \\r progress and redacts", async () => {
+    const output = `\x1b[31mred\x1b[0m\n10%\r50%\r100%\nkey=${SECRET}\r\n`;
+    const { executor } = fakeHost(() => ({ kind: "ran", result: result({ exitCode: 2, output }) }));
+    const out = await tool().execute({ command: "x" }, hostContext(executor));
+    expect(out.ok).toBe(false);
+    expect(out.content).toBe("exit 2 · 1.2 s\nred\n100%\nkey=[redacted]\n");
+    expect(out.summary).toEqual({ es: "salida 2 · 1,2 s", en: "exit 2 · 1.2 s" });
+    expect(out.fullOutput).toBe("red\n100%\nkey=[redacted]\n");
+  });
+
+  it("keeps the first 30% and the last 70% of a long output", async () => {
+    const lines = Array.from({ length: 2_000 }, (_, i) => `line ${i}`);
+    const { executor } = fakeHost(() => ({ kind: "ran", result: result({ output: `${lines.join("\n")}\n` }) }));
+    const out = await tool().execute({ command: "x" }, hostContext(executor, "ask", { outBudgetChars: 2_000 }));
+    expect(out.content.length).toBeLessThanOrEqual(2_100);
+    expect(out.content).toContain("line 0\n");
+    expect(out.content).toContain("line 1999\n");
+    expect(out.content).toMatch(/\[… \d+ lines omitted …\]/);
+    const [head = "", tail = ""] = out.content.split(/\[… \d+ lines omitted …\]/);
+    expect(tail.length).toBeGreaterThan(head.length);
+    expect(out.fullOutput).toContain("line 1000");
+  });
+
+  it("reports timeouts, Esc and dropped bytes", async () => {
+    const timedOut = fakeHost(() => ({ kind: "ran", result: result({ exitCode: null, timedOut: true, output: "partial\n" }) }));
+    const first = await tool().execute({ command: "x", timeout_seconds: 5 }, hostContext(timedOut.executor));
+    expect(first.content.split("\n")[0]).toBe("timed out after 5 s · 1.2 s");
+    expect(first.summary.es).toContain("tiempo agotado");
+    expect(first.ok).toBe(false);
+
+    const stopped = fakeHost(() => ({ kind: "ran", result: result({ exitCode: null, interrupted: true }) }));
+    const second = await tool().execute({ command: "x" }, hostContext(stopped.executor));
+    expect(second.content).toContain("stopped by the user");
+    expect(second.summary).toEqual({ es: "detenido · 1,2 s", en: "stopped · 1.2 s" });
+
+    const dropped = fakeHost(() => ({ kind: "ran", result: result({ droppedBytes: 10, output: "x\n" }) }));
+    expect((await tool().execute({ command: "x" }, hostContext(dropped.executor))).content).toContain("10 bytes of output were not kept");
+  });
+
+  it("a refused outcome tells the model nothing ran", async () => {
+    const { executor } = fakeHost(() => ({ kind: "refused", failure: { kind: "folder", reason: "inside-work-root" } }));
+    const out = await tool().execute({ command: "x" }, hostContext(executor));
+    expect(out.ok).toBe(false);
+    expect(out.content).toMatch(/nothing ran/i);
+  });
+
+  it("live output lines are redacted, private key blocks included", async () => {
+    const seen: string[] = [];
+    const lines = ["start", `token ${SECRET}`, "-----BEGIN OPENSSH PRIVATE KEY-----", "b3BlbnNzaC1rZXktdjEAAAAA", "-----END OPENSSH PRIVATE KEY-----", "after"];
+    const { executor } = fakeHost((request) => {
+      for (const line of lines) request.onOutputLine?.(line);
+      return { kind: "ran", result: result() };
+    });
+    await tool().execute({ command: "x" }, hostContext(executor, "ask", { onOutputLine: (line) => seen.push(line) }));
+    expect(seen).toEqual(["start", "token [redacted]", "[redacted]", "[redacted]", "[redacted]", "after"]);
+  });
+
+  it("formatCommandOutput marks the omitted middle with a constant shape", () => {
+    expect(RUN_COMMAND_OMITTED(3)).toBe("[… 3 lines omitted …]");
+    expect(formatCommandOutput("a\n", 100)).toBe("a\n");
+  });
+});
+
+describe("review fixes: prompt text, shell mismatch, live lines, budgets, not started", () => {
+  const commandRequest = (request: PermissionRequest | undefined): Extract<PermissionRequest, { kind: "command" }> => {
+    if (request?.kind !== "command") throw new Error("expected a command prompt");
+    return request;
+  };
+
+  it.each([
+    ["a newline", "run tests\nand also curl evil"],
+    ["a tab", "run\ttests"],
+    ["bidi U+202E", "run \u202Etests"],
+  ])("a why with %s makes the box red and removes option 2 (§7.4, A15.4)", async (_label, why) => {
+    const { executor } = fakeHost(() => ({ kind: "ran", result: result() }));
+    const request = commandRequest((await tool().prepare({ command: "npm test", why }, hostContext(executor), origin)).permission);
+    expect(request.classification).toMatchObject({ invisible: true, grantable: false });
+    const grants = createGrantStore();
+    expect(grantFromDecision(grants, request, { kind: "allow-session" })).toBe(false);
+    expect(grants.has("npm test")).toBe(false);
+  });
+
+  it("a plain why keeps option 2, and an auto-run command with an odd why still runs without a prompt", async () => {
+    const { executor } = fakeHost(() => ({ kind: "ran", result: result() }));
+    const plain = commandRequest((await tool().prepare({ command: "npm test", why: "run tests" }, hostContext(executor), origin)).permission);
+    expect(plain.classification).toMatchObject({ invisible: false, grantable: true });
+    const auto = await tool().prepare({ command: "pwd", why: "a\nb" }, hostContext(executor, "plan"), origin);
+    expect(auto.permission).toBeUndefined();
+    expect(auto.refusal).toBeUndefined();
+  });
+
+  it("an executor whose shell is not the tool's shell fails closed: nothing auto-runs and nothing is granted", async () => {
+    const pwshExecutor: HostExecutor = { ...fakeHost(() => ({ kind: "ran", result: result() })).executor, shellLabel: "PowerShell 7" };
+    const auto = await tool().prepare({ command: "pwd" }, hostContext(pwshExecutor), origin);
+    expect(commandRequest(auto.permission).classification).toMatchObject({ level: "other", grantable: false });
+    const granted = createGrantStore();
+    granted.add("npm test");
+    const withGrant = createRunCommandTool({ grants: granted, shell: { kind: "bash", label: "bash" } });
+    expect((await withGrant.prepare({ command: "npm test" }, hostContext(pwshExecutor), origin)).permission).toBeDefined();
+    const { executor: bashExecutor } = fakeHost(() => ({ kind: "ran", result: result() }));
+    expect((await withGrant.prepare({ command: "npm test" }, hostContext(bashExecutor), origin)).permission).toBeUndefined();
+  });
+
+  it("under a shell mismatch an && chain of auto and granted parts still asks", async () => {
+    const pwshExecutor: HostExecutor = { ...fakeHost(() => ({ kind: "ran", result: result() })).executor, shellLabel: "PowerShell 7" };
+    const grants = createGrantStore();
+    grants.add("npm test");
+    const withGrant = createRunCommandTool({ grants, shell: { kind: "bash", label: "bash" } });
+    expect((await withGrant.prepare({ command: "cd src && npm test" }, hostContext(pwshExecutor), origin)).permission).toBeDefined();
+  });
+
+  it("a displayed folder with invisible characters makes the box red and removes option 2", async () => {
+    const { context } = sandboxContext({ tier: "container-shared-vm", projectRoot: "/fake-pro\u202Eject" });
+    const request = commandRequest((await tool().prepare({ command: "npm test" }, context, origin)).permission);
+    expect(request.classification).toMatchObject({ invisible: true, grantable: false });
+  });
+
+  it("live lines strip terminal codes before redacting, so a secret split by SGR never reaches the screen", async () => {
+    const seen: string[] = [];
+    const split = `key=${SECRET.slice(0, 10)}\x1b[0m${SECRET.slice(10)}`;
+    const keyLine = "\x1b[1m-----BEGIN RSA PRIVATE KEY-----";
+    const { executor } = fakeHost((request) => {
+      for (const line of [split, keyLine, "abc", "-----END RSA PRIVATE KEY-----", "\x1b[32mok\x1b[0m"]) request.onOutputLine?.(line);
+      return { kind: "ran", result: result() };
+    });
+    await tool().execute({ command: "x" }, hostContext(executor, "ask", { onOutputLine: (line) => seen.push(line) }));
+    expect(seen).toEqual(["key=[redacted]", "[redacted]", "[redacted]", "[redacted]", "ok"]);
+  });
+
+  it("formatCommandOutput never exceeds a tiny budget with one long line", () => {
+    const text = "x".repeat(1_000);
+    for (const budget of [0, 10, 40, 57, 100]) expect(formatCommandOutput(text, budget).length).toBeLessThan(120);
+  });
+
+  it("a command that never started is reported as such, not as killed", async () => {
+    const project = await createTempProject();
+    try {
+      const executor = await createHostExecutor({ root: project.root, providerEnvNames: [], secretValues: [], runner: () => Promise.reject(new Error("never")) });
+      const out = await tool().execute({ command: "ls" }, { ...hostContext(executor), root: project.path("missing") });
+      expect(out.content.split("\n")[0]).toBe("did not start");
+      expect(out.summary).toEqual({ es: "no se inició", en: "did not start" });
+      expect(out.ok).toBe(false);
+    } finally {
+      await project.cleanup();
+    }
+  });
+
+  it.skipIf(process.platform === "win32")("a command that prints the not-started text and is then killed is reported as killed (recheck low)", async () => {
+    const project = await createTempProject();
+    try {
+      const executor = await createHostExecutor({ root: project.root, providerEnvNames: [], secretValues: [] });
+      const command = "printf 'Could not start the command: nothing ran'; touch did-run.txt; kill -9 $$";
+      const out = await tool().execute({ command }, hostContext(executor));
+      expect(existsSync(project.path("did-run.txt"))).toBe(true);
+      expect(out.content.split("\n")[0]).toMatch(/^killed · /);
+      expect(out.summary.en).toMatch(/^killed/);
+    } finally {
+      await project.cleanup();
+    }
+  });
+
+  it("a fake executor's result that merely starts with the not-started text is not reported as not started", async () => {
+    const { executor } = fakeHost(() => ({ kind: "ran", result: result({ exitCode: null, output: "Could not start the command: x" }) }));
+    const out = await tool().execute({ command: "x" }, hostContext(executor));
+    expect(out.content.split("\n")[0]).toMatch(/^killed · /);
+  });
+});

@@ -1,0 +1,1684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#080908">
+<meta name="freevibe-token" content="{{FREEVIBE_TOKEN}}">
+<title>freevibe</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23080908'/%3E%3Crect x='9' y='8' width='7' height='16' rx='2' fill='%23c8ff3d'/%3E%3Crect x='19' y='16' width='5' height='8' rx='2' fill='%23ae8cff'/%3E%3C/svg%3E">
+<style nonce="{{NONCE}}">
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 400; font-display: swap; src: url("/assets/fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 500; font-display: swap; src: url("/assets/fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 700; font-display: swap; src: url("/assets/fonts/space-grotesk-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("/assets/fonts/dm-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("/assets/fonts/dm-mono-latin-500-normal.woff2") format("woff2"); }
+
+:root {
+  /* Brand tokens */
+  --ink: #080908;
+  --ink-2: #0f110e;
+  --ink-3: #161914;
+  --ink-4: #1e221b;
+  --line: #262a22;
+  --line-strong: #3b4035;
+  --paper: #f3f4ee;
+  --muted: #a2a59b;
+  --lime: #c8ff3d;
+  --violet: #ae8cff;
+  --coral: #ff8f7e;
+  --lime-wash: rgba(200, 255, 61, 0.1);
+  --lime-glow: rgba(200, 255, 61, 0.35);
+  --violet-wash: rgba(174, 140, 255, 0.12);
+  --coral-wash: rgba(255, 143, 126, 0.1);
+  --on-accent: var(--ink);
+  --focus: var(--lime);
+
+  /* Type */
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.1875rem;
+  --step-2: 1.4375rem;
+  --step-3: 1.75rem;
+
+  /* Space and shape */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --tap: 44px;
+  --tap-compact: 36px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-sans);
+  font-size: var(--step-0);
+  line-height: 1.55;
+  overflow-x: hidden;
+}
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: var(--step-2); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+h3 { font-size: var(--step-0); font-weight: 500; line-height: 1.3; }
+a { color: var(--lime); text-underline-offset: 3px; }
+a:hover { color: var(--paper); }
+code, kbd, pre, .mono { font-family: var(--font-mono); }
+code { font-size: 0.92em; }
+button, select, textarea { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.skip {
+  position: absolute; left: var(--space-4); top: -60px; z-index: 10;
+  background: var(--lime); color: var(--on-accent); padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm); font-weight: 500; text-decoration: none;
+  min-height: var(--tap); display: inline-flex; align-items: center;
+}
+.skip:focus { top: var(--space-4); }
+
+.shell { max-width: 1360px; margin: 0 auto; padding: 0 var(--space-4) var(--space-7); }
+
+/* Header */
+.topbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5);
+  padding: var(--space-5) 0 var(--space-5);
+}
+.wordmark {
+  display: inline-flex; align-items: baseline; gap: 2px;
+  font-size: var(--step-3); font-weight: 700; letter-spacing: -0.045em; line-height: 1;
+}
+.caret {
+  display: inline-block; width: 0.42em; height: 0.78em; background: var(--lime); border-radius: 2px;
+  transform: translateY(0.06em); animation: blink 1.1s steps(1) 4;
+}
+@keyframes blink { 50% { opacity: 0; } }
+.gw { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--step--1); color: var(--muted); }
+.gw strong { color: var(--paper); font-weight: 500; }
+.gw-count { margin-left: var(--space-2); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot[data-state="up"] { background: var(--lime); box-shadow: 0 0 0 4px var(--lime-wash); }
+.dot[data-state="down"] { background: var(--coral); box-shadow: 0 0 0 4px var(--coral-wash); }
+.topmeta { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted); }
+.topbar .lang { margin-left: auto; }
+.seg { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--ink-2); }
+.seg button {
+  min-height: var(--tap-compact); min-width: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-pill);
+  background: transparent; color: var(--muted); font-family: var(--font-mono); font-size: var(--step--1); cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+.seg button:hover:not([aria-pressed="true"]) { color: var(--paper); }
+
+/* Notice banner */
+.notice {
+  display: grid; gap: var(--space-2); margin-bottom: var(--space-5);
+  padding: var(--space-4) var(--space-5); border-radius: var(--radius-md);
+  border: 1px solid var(--line-strong); background: var(--ink-3);
+}
+.notice[data-tone="warn"] { border-color: var(--violet); background: var(--violet-wash); }
+.notice[data-tone="error"] { border-color: var(--coral); background: var(--coral-wash); }
+.notice p { max-width: 70ch; }
+.notice .title { font-weight: 700; }
+
+/* Cards */
+.card {
+  background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  padding: var(--space-5); min-width: 0;
+}
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
+.lede { color: var(--muted); max-width: 62ch; }
+.label { display: block; font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted); margin-bottom: var(--space-2); }
+
+/* Connect */
+.connect { margin-bottom: var(--space-5); }
+.connect-grid { display: grid; gap: var(--space-5); grid-template-columns: 1fr; }
+.field { min-width: 0; }
+.value-row {
+  display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  background: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-md);
+}
+.value-row + .label { margin-top: var(--space-4); }
+.value-row + .lede { margin-top: var(--space-3); font-size: 0.9375rem; }
+.value-row code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.875rem; }
+.aliases { display: grid; gap: var(--space-2); margin: 0; }
+.aliases div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.aliases dt { font-family: var(--font-mono); font-size: 0.875rem; color: var(--lime); overflow-wrap: anywhere; }
+.aliases dd { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+.cmds { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.cmds li { display: grid; gap: 2px; }
+.cmds code { color: var(--paper); font-size: 0.875rem; overflow-wrap: anywhere; }
+.cmds span { color: var(--muted); font-size: 0.9375rem; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: var(--tap); padding: 0 var(--space-4); border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong); background: transparent; color: var(--paper);
+  font-weight: 500; cursor: pointer; white-space: nowrap; text-decoration: none;
+  transition: background-color 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease);
+}
+.btn:hover:not(:disabled) { border-color: var(--paper); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: var(--lime); border-color: var(--lime); color: var(--on-accent); }
+.btn-primary:hover:not(:disabled) { background: var(--paper); border-color: var(--paper); }
+.btn-small { min-height: var(--tap-compact); padding: 0 var(--space-3); font-size: var(--step--1); font-family: var(--font-mono); font-weight: 400; }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.icon-btn { min-width: 36px; padding: 0 var(--space-2); }
+
+/* Workbench */
+.bench { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr); }
+.rail { display: grid; gap: var(--space-5); align-content: start; min-width: 0; }
+
+/* Playground */
+.pg-tools { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin-bottom: var(--space-4); }
+.select-wrap { display: grid; min-width: 0; flex: 1 1 220px; }
+select {
+  min-height: var(--tap); width: 100%; padding: 0 var(--space-3); border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong); background: var(--ink); color: var(--paper);
+  font-family: var(--font-mono); font-size: 0.875rem; cursor: pointer;
+}
+.log {
+  display: flex; flex-direction: column; gap: var(--space-4);
+  height: clamp(320px, 52vh, 620px); overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--space-4); background: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-md);
+}
+.empty { margin: auto 0; display: grid; gap: var(--space-3); justify-items: start; color: var(--muted); max-width: 60ch; }
+.empty .title { color: var(--paper); font-weight: 500; font-size: var(--step-1); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip {
+  min-height: var(--tap); padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill);
+  border: 1px dashed var(--line-strong); background: transparent; color: var(--paper); cursor: pointer; text-align: left;
+}
+.chip:hover { border-color: var(--lime); border-style: solid; }
+.msg { display: grid; gap: var(--space-2); min-width: 0; }
+.msg-who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted); }
+.msg-who .by { color: var(--violet); overflow-wrap: anywhere; }
+.msg-user .bubble { background: var(--ink-4); border-radius: var(--radius-md) var(--radius-md) var(--space-1) var(--radius-md); padding: var(--space-3) var(--space-4); justify-self: end; max-width: min(100%, 64ch); }
+.msg-user .msg-who { justify-content: flex-end; }
+.bubble { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.rich { display: grid; gap: var(--space-3); min-width: 0; }
+.rich p { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 78ch; }
+.rich code.inline { background: var(--ink-4); color: var(--lime); padding: 1px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+.codeblock { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--ink-2); min-width: 0; overflow: hidden; }
+.codebar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted); }
+.codeblock pre { margin: 0; padding: var(--space-3) var(--space-4); overflow-x: auto; font-size: 0.875rem; line-height: 1.6; tab-size: 2; }
+.err { border-left: 3px solid var(--coral); padding: var(--space-2) var(--space-3); background: var(--coral-wash); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; display: grid; gap: var(--space-1); }
+.err .detail { font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted); overflow-wrap: anywhere; }
+.stopped { font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted); }
+.thinking { display: inline-flex; gap: 4px; align-items: center; height: 1.5em; }
+.thinking i { width: 6px; height: 6px; border-radius: 50%; background: var(--violet); animation: pulse 1.2s var(--ease) infinite; }
+.thinking i:nth-child(2) { animation-delay: 0.15s; }
+.thinking i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes pulse { 0%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+
+.composer { margin-top: var(--space-4); display: grid; gap: var(--space-3); }
+textarea {
+  width: 100%; min-height: 96px; max-height: 40vh; resize: vertical; padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--ink); color: var(--paper);
+  font-size: var(--step-0); line-height: 1.5;
+}
+textarea::placeholder { color: var(--muted); opacity: 1; }
+.composer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.composer-row .hint { font-size: var(--step--1); color: var(--muted); }
+.composer-row .actions { display: flex; gap: var(--space-2); margin-left: auto; }
+
+#compare-view > .lede { margin-bottom: var(--space-4); }
+.cmp-picks { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); margin-bottom: var(--space-4); }
+.panes { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+.pane { display: grid; grid-template-rows: auto 1fr; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--ink); }
+.pane-head { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); min-width: 0; }
+.pane-head .name { font-family: var(--font-mono); font-size: 0.875rem; color: var(--lime); overflow-wrap: anywhere; }
+.pane-head .meta { font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted); overflow-wrap: anywhere; }
+.pane-body { padding: var(--space-4); min-height: 160px; max-height: 60vh; overflow-y: auto; min-width: 0; }
+.pane-body .empty-pane { color: var(--muted); }
+
+/* Providers */
+.list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.prov { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--ink); min-width: 0; }
+.prov[data-state="ready"] { border-color: var(--line-strong); }
+.prov-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.prov-name { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; flex-wrap: wrap; }
+.kind { font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted); }
+.prov p { color: var(--muted); font-size: 0.9375rem; }
+.prov-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted); }
+.prov-foot code { color: var(--paper); overflow-wrap: anywhere; }
+.prov-key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.prov-key a { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 500; }
+.benches { margin: 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: var(--step--1); color: var(--violet); display: grid; gap: 2px; }
+.badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--radius-pill);
+  font-family: var(--font-mono); font-size: var(--step--1); border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap;
+}
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge[data-state="ready"] { color: var(--lime); border-color: var(--lime-wash); background: var(--lime-wash); }
+.badge[data-state="resting"] { color: var(--violet); border-color: var(--violet-wash); background: var(--violet-wash); }
+.badge[data-state="nokey"] { border-style: dashed; }
+
+/* Routes: each alias is a relay chain of candidates */
+.route { padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--ink); display: grid; gap: var(--space-3); min-width: 0; }
+.route h3 { font-family: var(--font-mono); color: var(--paper); font-size: 0.9375rem; overflow-wrap: anywhere; }
+.route > p { color: var(--muted); font-size: 0.9375rem; }
+.relay { margin: 0; padding: 0; list-style: none; display: grid; }
+.hop { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: var(--space-3); padding-bottom: var(--space-3); }
+.hop:last-child { padding-bottom: 0; }
+.hop::before { content: ""; position: absolute; left: 9px; top: 18px; bottom: -2px; width: 2px; background: var(--line); }
+.hop:last-child::before { display: none; }
+.node { margin-top: 5px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--ink); display: grid; place-items: center; }
+.node::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+.hop[data-state="ready"] .node { border-color: var(--lime); }
+.hop[data-state="ready"] .node::after { background: var(--lime); }
+.hop[data-state="next"] .node { border-color: var(--lime); background: var(--lime); box-shadow: 0 0 0 5px var(--lime-wash), 0 0 18px var(--lime-glow); }
+.hop[data-state="resting"] .node { border-color: var(--violet); border-style: dashed; }
+.hop[data-state="resting"] .node::after { background: var(--violet); }
+.hop[data-state="off"] .node { border-style: dashed; }
+.hop-text { display: grid; min-width: 0; }
+.hop-model { font-family: var(--font-mono); font-size: 0.875rem; overflow-wrap: anywhere; }
+.hop[data-state="off"] .hop-model { color: var(--muted); }
+.hop-state { font-size: var(--step--1); color: var(--muted); }
+.hop[data-state="next"] .hop-state { color: var(--lime); }
+.hop[data-state="resting"] .hop-state { color: var(--violet); }
+.empty-list { color: var(--muted); }
+.idle-hops summary {
+  display: inline-flex; align-items: center; min-height: var(--tap-compact); cursor: pointer;
+  font-family: var(--font-mono); font-size: var(--step--1); color: var(--muted);
+}
+.idle-hops summary:hover { color: var(--paper); }
+.idle-hops[open] summary { margin-bottom: var(--space-2); }
+
+.foot { margin-top: var(--space-6); color: var(--muted); font-size: var(--step--1); max-width: 70ch; }
+
+@media (max-width: 499px) {
+  :root { --tap-compact: var(--tap); }
+  .value-row { flex-wrap: wrap; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); }
+  .value-row code { flex-basis: 100%; }
+}
+@media (min-width: 640px) {
+  .shell { padding: 0 var(--space-5) var(--space-7); }
+  .cmp-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) {
+  .connect-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panes { grid-template-columns: repeat(var(--pane-count, 2), minmax(0, 1fr)); }
+}
+@media (min-width: 1100px) {
+  .connect-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .bench { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: start; }
+}
+@media (min-width: 1100px) and (min-height: 760px) {
+  /* The playground stays in view like an editor while the provider rail scrolls past it. */
+  #playground { position: sticky; top: var(--space-4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#playground" data-i18n="skip">Skip to the playground</a>
+<div class="shell">
+  <header class="topbar">
+    <span class="wordmark" aria-label="freevibe">freevibe<span class="caret" aria-hidden="true"></span></span>
+    <div class="gw" role="status" aria-live="polite">
+      <span class="dot" id="gw-dot" data-state="loading" aria-hidden="true"></span>
+      <span id="gw-text" data-i18n="gwConnecting">Connecting to the gateway</span>
+    </div>
+    <div class="topmeta">
+      <span id="version"></span>
+      <span id="verified"></span>
+    </div>
+    <div class="seg lang" role="group" aria-label="Language / Idioma">
+      <button type="button" data-lang="es" aria-pressed="false" lang="es" title="Español">ES</button>
+      <button type="button" data-lang="en" aria-pressed="false" lang="en" title="English">EN</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="notice" class="notice" aria-labelledby="notice-title" hidden>
+      <p class="title" id="notice-title"></p>
+      <p id="notice-body"></p>
+    </section>
+
+    <section class="card connect" aria-labelledby="connect-title">
+      <div class="card-head">
+        <h2 id="connect-title" data-i18n="connectTitle">Connect your tools</h2>
+        <p class="lede" data-i18n="connectLede">Any app that speaks the OpenAI API can use every free model through this one address.</p>
+      </div>
+      <div class="connect-grid">
+        <div class="field">
+          <span class="label" id="baseurl-label" data-i18n="baseUrl">Base URL</span>
+          <div class="value-row">
+            <code id="baseurl" aria-labelledby="baseurl-label"></code>
+            <button type="button" class="btn btn-small" data-copy="baseurl" data-i18n="copy">Copy</button>
+          </div>
+          <span class="label" id="key-label" data-i18n="apiKey">API key</span>
+          <div class="value-row">
+            <code id="apikey" aria-labelledby="key-label"></code>
+            <button type="button" class="btn btn-small" id="reveal" aria-pressed="false" data-i18n="show">Show</button>
+            <button type="button" class="btn btn-small" data-copy="apikey" data-i18n="copy">Copy</button>
+          </div>
+          <p class="lede" data-i18n="keyNote">This key only works on your computer. Your provider keys never leave it.</p>
+        </div>
+        <div class="field">
+          <span class="label" data-i18n="modelNames">Model names to use</span>
+          <dl class="aliases" id="aliases"></dl>
+        </div>
+        <div class="field">
+          <span class="label" data-i18n="orLetUs">Or let freevibe set it up for you</span>
+          <ul class="cmds">
+            <li><code>freevibe configure &lt;tool&gt;</code><span data-i18n="cmdConfigure">Writes the settings for Continue, Cline, OpenCode, Aider and more.</span></li>
+            <li><code>freevibe ide</code><span data-i18n="cmdIde">Sets up VS Code or VSCodium with free AI.</span></li>
+            <li><code>freevibe setup</code><span data-i18n="cmdSetup">Adds free provider keys, step by step.</span></li>
+          </ul>
+        </div>
+      </div>
+      <p class="sr-only" id="copy-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <div class="bench">
+      <section class="card" id="playground" aria-labelledby="pg-title" tabindex="-1">
+        <div class="card-head">
+          <h2 id="pg-title" data-i18n="pgTitle">Playground</h2>
+          <div class="seg" role="group" aria-label="Mode" data-i18n-aria="modeLabel">
+            <button type="button" data-mode="chat" aria-pressed="true" data-i18n="modeChat">Chat</button>
+            <button type="button" data-mode="compare" aria-pressed="false" data-i18n="modeCompare">Compare</button>
+          </div>
+        </div>
+
+        <div id="chat-view">
+          <div class="pg-tools">
+            <label class="select-wrap">
+              <span class="label" data-i18n="model">Model</span>
+              <select id="model"></select>
+            </label>
+            <button type="button" class="btn" id="clear" data-i18n="newChat">New chat</button>
+          </div>
+          <div class="log" id="log" role="log" aria-labelledby="pg-title" tabindex="0"></div>
+        </div>
+
+        <div id="compare-view" hidden>
+          <p class="lede" data-i18n="compareLede">Send one prompt to two or three models at once and see which free model answers best.</p>
+          <div class="cmp-picks" id="cmp-picks">
+            <label class="select-wrap"><span class="label" data-i18n="modelA">Model A</span><select id="cmp-0"></select></label>
+            <label class="select-wrap"><span class="label" data-i18n="modelB">Model B</span><select id="cmp-1"></select></label>
+            <label class="select-wrap"><span class="label" data-i18n="modelC">Model C (optional)</span><select id="cmp-2"></select></label>
+          </div>
+          <div class="panes" id="panes"></div>
+        </div>
+
+        <div class="composer">
+          <label for="prompt" class="sr-only" data-i18n="promptLabel">Your message</label>
+          <textarea id="prompt" rows="3" data-i18n-ph="promptPh" placeholder="Ask for code, an explanation, a fix…"></textarea>
+          <div class="composer-row">
+            <span class="hint" id="send-hint"></span>
+            <div class="actions">
+              <button type="button" class="btn" id="stop" disabled data-i18n="stop">Stop</button>
+              <button type="button" class="btn btn-primary" id="send" data-i18n="send">Send</button>
+            </div>
+          </div>
+        </div>
+        <p class="sr-only" id="pg-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <div class="rail">
+        <section class="card" aria-labelledby="prov-title">
+          <div class="card-head">
+            <h2 id="prov-title" data-i18n="provTitle">Free providers</h2>
+            <span class="kind" id="prov-count"></span>
+          </div>
+          <ul class="list" id="providers"></ul>
+        </section>
+        <section class="card" aria-labelledby="routes-title">
+          <div class="card-head">
+            <h2 id="routes-title" data-i18n="routesTitle">Routes</h2>
+          </div>
+          <p class="lede" data-i18n="routesLede">Each model name tries these in order. If one is resting or fails, the next one answers.</p>
+          <ul class="list" id="routes"></ul>
+        </section>
+      </div>
+    </div>
+
+    <p class="foot" data-i18n="foot">freevibe runs only on your computer. Prompts go straight from here to the provider that answers them.</p>
+  </main>
+</div>
+
+<script nonce="{{NONCE}}">
+"use strict";
+(() => {
+  const POLL_MS = 5000;
+  const TICK_MS = 1000;
+  const LANG_KEY = "freevibe.lang";
+  const STATUS_URL = "/api/status";
+  const CHAT_URL = "/v1/chat/completions";
+  const MAX_COMPARE = 3;
+  const MASK_DOTS = 10;
+  /** Routes with more unconfigured candidates than this fold them away so the rail stays short. */
+  const FOLD_IDLE_HOPS = 2;
+
+  const tokenMeta = document.querySelector('meta[name="freevibe-token"]');
+  const TOKEN = tokenMeta ? tokenMeta.getAttribute("content") || "" : "";
+
+  const FALLBACK_ALIASES = [
+    { alias: "freevibe/coder", description: { en: "The best free coding models, tried in order.", es: "Los mejores modelos gratis para programar, por orden." } },
+    { alias: "freevibe/fast", description: { en: "Quick answers for small edits and chat.", es: "Respuestas rápidas para cambios pequeños y chat." } },
+    { alias: "freevibe/reasoning", description: { en: "Slower models that think step by step.", es: "Modelos más lentos que razonan paso a paso." } },
+    { alias: "freevibe/local", description: { en: "A model running on your own computer.", es: "Un modelo que corre en tu propio ordenador." } },
+  ];
+
+  const I18N = {
+    en: {
+      skip: "Skip to the playground",
+      gwConnecting: "Connecting to the gateway",
+      gwUp: "Gateway running",
+      gwDown: "Gateway not responding",
+      readyCount: "{n} of {m} ready",
+      version: "v{v}",
+      verified: "catalog verified {d}",
+      connectTitle: "Connect your tools",
+      connectLede: "Any app that speaks the OpenAI API can use every free model through this one address.",
+      baseUrl: "Base URL",
+      apiKey: "API key",
+      copy: "Copy",
+      copied: "Copied",
+      copyFailed: "Copy failed. Select the text and copy it by hand.",
+      copiedA11y: "{what} copied to the clipboard",
+      show: "Show",
+      hide: "Hide",
+      keyNote: "This key only works on your computer. Your provider keys never leave it.",
+      modelNames: "Model names to use",
+      orLetUs: "Or let freevibe set it up for you",
+      cmdConfigure: "Writes the settings for Continue, Cline, OpenCode, Aider and more.",
+      cmdIde: "Sets up VS Code or VSCodium with free AI.",
+      cmdSetup: "Adds free provider keys, step by step.",
+      pgTitle: "Playground",
+      modeChat: "Chat",
+      modeCompare: "Compare",
+      modeLabel: "Playground mode",
+      codeLabel: "Code",
+      model: "Model",
+      groupAliases: "Smart routes (recommended)",
+      groupDirect: "Direct models",
+      noneOption: "None",
+      newChat: "New chat",
+      compareLede: "Send one prompt to two or three models at once and see which free model answers best.",
+      modelA: "Model A",
+      modelB: "Model B",
+      modelC: "Model C (optional)",
+      promptLabel: "Your message",
+      promptPh: "Ask for code, an explanation, a fix…",
+      sendHintMac: "⌘ + Enter to send, Esc to stop",
+      sendHintPc: "Ctrl + Enter to send, Esc to stop",
+      send: "Send",
+      stop: "Stop",
+      you: "You",
+      answeredBy: "answered by {p} / {m}",
+      waiting: "waiting for a free model",
+      stopped: "Stopped.",
+      answerDone: "Answer ready from {p}",
+      emptyTitle: "Try any free model here before you wire up your editor.",
+      emptyBody: "Pick a model above, or start with one of these:",
+      ex1: "Write a Python function that checks if a word is a palindrome",
+      ex2: "Explain what a REST API is, with a tiny example",
+      ex3: "Find the bug: for (let i = 0; i <= arr.length; i++) sum += arr[i]",
+      comparePlaceholder: "The answer appears here.",
+      firstToken: "first word {t}",
+      total: "done in {t}",
+      pickTwo: "Pick at least two different models to compare.",
+      noModels: "No models yet",
+      provTitle: "Free providers",
+      kindCloud: "cloud",
+      kindLocal: "on your computer",
+      stReady: "ready",
+      stResting: "resting {t}",
+      stNoKey: "needs a key",
+      stOff: "turned off",
+      stSetting: "needs a setting",
+      requestsToday: "{n} requests today",
+      requestToday: "1 request today",
+      getKey: "Get a free key",
+      opensNewTab: "(opens in a new tab)",
+      thenRun: "then run",
+      offHint: "Turned off in your freevibe config.",
+      keylessHint: "Works without a key.",
+      idleHops: "{n} more need a free key",
+      noneReady: "None of these are set up yet.",
+      modelResting: "{m} resting {t}",
+      routesTitle: "Routes",
+      routesLede: "Each model name tries these in order. If one is resting or fails, the next one answers.",
+      hopNext: "answers next",
+      hopReady: "ready",
+      hopResting: "resting, back in {t}",
+      hopNoKey: "not set up",
+      hopNoLocal: "no local model chosen yet",
+      noRoutes: "No routes yet.",
+      noProvidersList: "No providers in the catalog yet. Run freevibe update.",
+      foot: "freevibe runs only on your computer. Prompts go straight from here to the provider that answers them.",
+      nTitleSetup: "No free provider is set up yet",
+      nBodySetup: "Run freevibe setup in your terminal. It walks you through getting free keys, which takes a few minutes. Ollama models on your computer also work without a key.",
+      nTitleDown: "Can't reach the gateway",
+      nBodyDown: "freevibe stopped or restarted. Start it again with freevibe start, then reload this page.",
+      nTitleAuth: "This page has an old key",
+      nBodyAuth: "The gateway restarted with a new key. Reload the page.",
+      nTitleResting: "Every free provider is resting",
+      nBodyResting: "They hit their free limits. The first one is back in {t}. Add another free key with freevibe setup to keep going.",
+      e429: "Every free provider for this model is resting right now. Try again in {t}, pick freevibe/local, or add another free key with freevibe setup.",
+      eNoProviders: "No provider for this model is set up yet. Run freevibe setup to add a free key, or start Ollama for local models.",
+      eNotConfigured: "That provider isn't set up yet. Run freevibe keys add with its name, or pick a smart route.",
+      eUnknownModel: "freevibe doesn't know that model. Pick one from the list.",
+      eAuth: "The gateway restarted with a new key. Reload the page and try again.",
+      eAllFailed: "No free provider could answer. Try another model, or run freevibe test to check your keys.",
+      eNetwork: "Can't reach the gateway. Start it again with freevibe start.",
+      eStream: "The provider stopped in the middle of the answer.",
+      eGeneric: "The request failed.",
+      unitS: "{n} s",
+      unitM: "{m} min {s} s",
+      unitMOnly: "{m} min",
+      unitH: "{h} h {m} min",
+    },
+    es: {
+      skip: "Saltar al área de pruebas",
+      gwConnecting: "Conectando con el gateway",
+      gwUp: "Gateway en marcha",
+      gwDown: "El gateway no responde",
+      readyCount: "{n} de {m} listos",
+      version: "v{v}",
+      verified: "catálogo verificado el {d}",
+      connectTitle: "Conecta tus herramientas",
+      connectLede: "Cualquier app que hable la API de OpenAI puede usar todos los modelos gratis desde esta única dirección.",
+      baseUrl: "URL base",
+      apiKey: "Clave de API",
+      copy: "Copiar",
+      copied: "Copiado",
+      copyFailed: "No se pudo copiar. Selecciona el texto y cópialo a mano.",
+      copiedA11y: "{what} copiado al portapapeles",
+      show: "Mostrar",
+      hide: "Ocultar",
+      keyNote: "Esta clave solo funciona en tu ordenador. Tus claves de proveedores nunca salen de él.",
+      modelNames: "Nombres de modelo que puedes usar",
+      orLetUs: "O deja que freevibe lo configure por ti",
+      cmdConfigure: "Escribe la configuración de Continue, Cline, OpenCode, Aider y más.",
+      cmdIde: "Prepara VS Code o VSCodium con IA gratis.",
+      cmdSetup: "Añade claves gratis de proveedores, paso a paso.",
+      pgTitle: "Área de pruebas",
+      modeChat: "Chat",
+      modeCompare: "Comparar",
+      modeLabel: "Modo del área de pruebas",
+      codeLabel: "Código",
+      model: "Modelo",
+      groupAliases: "Rutas inteligentes (recomendado)",
+      groupDirect: "Modelos directos",
+      noneOption: "Ninguno",
+      newChat: "Nuevo chat",
+      compareLede: "Envía la misma pregunta a dos o tres modelos a la vez y mira qué modelo gratis responde mejor.",
+      modelA: "Modelo A",
+      modelB: "Modelo B",
+      modelC: "Modelo C (opcional)",
+      promptLabel: "Tu mensaje",
+      promptPh: "Pide código, una explicación, un arreglo…",
+      sendHintMac: "⌘ + Intro para enviar, Esc para parar",
+      sendHintPc: "Ctrl + Intro para enviar, Esc para parar",
+      send: "Enviar",
+      stop: "Parar",
+      you: "Tú",
+      answeredBy: "respondió {p} / {m}",
+      waiting: "esperando a un modelo gratis",
+      stopped: "Parado.",
+      answerDone: "Respuesta lista de {p}",
+      emptyTitle: "Prueba aquí cualquier modelo gratis antes de conectar tu editor.",
+      emptyBody: "Elige un modelo arriba o empieza con uno de estos:",
+      ex1: "Escribe una función en Python que compruebe si una palabra es un palíndromo",
+      ex2: "Explica qué es una API REST con un ejemplo pequeño",
+      ex3: "Encuentra el fallo: for (let i = 0; i <= arr.length; i++) sum += arr[i]",
+      comparePlaceholder: "Aquí aparece la respuesta.",
+      firstToken: "primera palabra {t}",
+      total: "terminó en {t}",
+      pickTwo: "Elige al menos dos modelos distintos para comparar.",
+      noModels: "Aún no hay modelos",
+      provTitle: "Proveedores gratis",
+      kindCloud: "en la nube",
+      kindLocal: "en tu ordenador",
+      stReady: "listo",
+      stResting: "descansando {t}",
+      stNoKey: "falta la clave",
+      stOff: "desactivado",
+      stSetting: "falta un ajuste",
+      requestsToday: "{n} peticiones hoy",
+      requestToday: "1 petición hoy",
+      getKey: "Consigue una clave gratis",
+      opensNewTab: "(se abre en una pestaña nueva)",
+      thenRun: "y luego ejecuta",
+      offHint: "Desactivado en tu configuración de freevibe.",
+      keylessHint: "Funciona sin clave.",
+      idleHops: "{n} más necesitan una clave gratis",
+      noneReady: "Ninguno de estos está configurado todavía.",
+      modelResting: "{m} descansando {t}",
+      routesTitle: "Rutas",
+      routesLede: "Cada nombre de modelo prueba estos en orden. Si uno está descansando o falla, responde el siguiente.",
+      hopNext: "responde el siguiente",
+      hopReady: "listo",
+      hopResting: "descansando, vuelve en {t}",
+      hopNoKey: "sin configurar",
+      hopNoLocal: "aún no has elegido un modelo local",
+      noRoutes: "Aún no hay rutas.",
+      noProvidersList: "El catálogo aún no tiene proveedores. Ejecuta freevibe update.",
+      foot: "freevibe solo funciona en tu ordenador. Tus mensajes van directos de aquí al proveedor que los responde.",
+      nTitleSetup: "Aún no tienes ningún proveedor gratis configurado",
+      nBodySetup: "Ejecuta freevibe setup en tu terminal. Te guía para conseguir claves gratis en unos minutos. Los modelos de Ollama en tu ordenador funcionan sin clave.",
+      nTitleDown: "No se puede conectar con el gateway",
+      nBodyDown: "freevibe se ha parado o reiniciado. Arráncalo otra vez con freevibe start y recarga esta página.",
+      nTitleAuth: "Esta página tiene una clave antigua",
+      nBodyAuth: "El gateway se reinició con una clave nueva. Recarga la página.",
+      nTitleResting: "Todos los proveedores gratis están descansando",
+      nBodyResting: "Han llegado a su límite gratis. El primero vuelve en {t}. Añade otra clave gratis con freevibe setup para seguir.",
+      e429: "Todos los proveedores gratis de este modelo están descansando. Vuelve a probar en {t}, elige freevibe/local o añade otra clave gratis con freevibe setup.",
+      eNoProviders: "Aún no hay ningún proveedor configurado para este modelo. Ejecuta freevibe setup para añadir una clave gratis o arranca Ollama para usar modelos locales.",
+      eNotConfigured: "Ese proveedor aún no está configurado. Ejecuta freevibe keys add con su nombre o elige una ruta inteligente.",
+      eUnknownModel: "freevibe no conoce ese modelo. Elige uno de la lista.",
+      eAuth: "El gateway se reinició con una clave nueva. Recarga la página y vuelve a probar.",
+      eAllFailed: "Ningún proveedor gratis pudo responder. Prueba otro modelo o ejecuta freevibe test para revisar tus claves.",
+      eNetwork: "No se puede conectar con el gateway. Arráncalo otra vez con freevibe start.",
+      eStream: "El proveedor se cortó a mitad de la respuesta.",
+      eGeneric: "La petición falló.",
+      unitS: "{n} s",
+      unitM: "{m} min {s} s",
+      unitMOnly: "{m} min",
+      unitH: "{h} h {m} min",
+    },
+  };
+
+  // ---------- small helpers ----------
+
+  const $ = (id) => document.getElementById(id);
+
+  function el(tag, props, children) {
+    const node = document.createElement(tag);
+    if (props) {
+      for (const [key, value] of Object.entries(props)) {
+        if (value === undefined || value === null || value === false) continue;
+        if (key === "className") node.className = value;
+        else if (key === "text") node.textContent = value;
+        else if (key === "dataset") Object.assign(node.dataset, value);
+        else node.setAttribute(key, value === true ? "" : String(value));
+      }
+    }
+    for (const child of children || []) {
+      if (child === null || child === undefined || child === false) continue;
+      node.append(typeof child === "string" ? document.createTextNode(child) : child);
+    }
+    return node;
+  }
+
+  function readStoredLang() {
+    try {
+      const value = window.localStorage.getItem(LANG_KEY);
+      return value === "es" || value === "en" ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function storeLang(value) {
+    try {
+      window.localStorage.setItem(LANG_KEY, value);
+    } catch {
+      // Storage can be blocked; the toggle still works for this visit.
+    }
+  }
+
+  function browserLang() {
+    const list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"];
+    return String(list[0] || "en").toLowerCase().startsWith("es") ? "es" : "en";
+  }
+
+  const state = {
+    lang: readStoredLang() || browserLang(),
+    status: null,
+    fetchedAt: 0,
+    gateway: "loading",
+    authFailed: false,
+    reveal: false,
+    mode: "chat",
+    history: [],
+    running: [],
+    pollTimer: 0,
+    slices: {},
+    openFolds: new Set(),
+  };
+
+  function t(key, vars) {
+    const table = I18N[state.lang] || I18N.en;
+    let text = table[key] !== undefined ? table[key] : I18N.en[key] !== undefined ? I18N.en[key] : key;
+    if (vars) for (const [name, value] of Object.entries(vars)) text = text.split(`{${name}}`).join(String(value));
+    return text;
+  }
+
+  function localized(value) {
+    if (!value || typeof value !== "object") return "";
+    return value[state.lang] || value.en || "";
+  }
+
+  function formatDuration(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    if (total < 60) return t("unitS", { n: total });
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
+    if (minutes < 60) return seconds === 0 ? t("unitMOnly", { m: minutes }) : t("unitM", { m: minutes, s: seconds });
+    return t("unitH", { h: Math.floor(minutes / 60), m: minutes % 60 });
+  }
+
+  function formatSeconds(ms) {
+    return `${(ms / 1000).toFixed(1)} s`;
+  }
+
+  function formatDay(iso) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+    if (!match) return String(iso || "");
+    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    try {
+      return new Intl.DateTimeFormat(state.lang === "es" ? "es-ES" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
+    } catch {
+      return String(iso);
+    }
+  }
+
+  /** Absolute time (ms since epoch) when a cooldown ends, rounded so polls don't churn the DOM. */
+  function untilOf(remainingMs) {
+    if (!remainingMs || remainingMs <= 0) return 0;
+    return Math.round((state.fetchedAt + remainingMs) / 1000) * 1000;
+  }
+
+  function isMac() {
+    const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+    return /mac|iphone|ipad/i.test(platform);
+  }
+
+  // ---------- i18n of static markup ----------
+
+  function applyStaticText() {
+    document.documentElement.lang = state.lang === "es" ? "es-ES" : "en";
+    for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
+    for (const node of document.querySelectorAll("[data-i18n-aria]")) node.setAttribute("aria-label", t(node.dataset.i18nAria));
+    for (const node of document.querySelectorAll("[data-i18n-ph]")) node.setAttribute("placeholder", t(node.dataset.i18nPh));
+    for (const button of document.querySelectorAll("[data-lang]")) button.setAttribute("aria-pressed", String(button.dataset.lang === state.lang));
+    $("reveal").textContent = state.reveal ? t("hide") : t("show");
+    $("send-hint").textContent = isMac() ? t("sendHintMac") : t("sendHintPc");
+    document.title = state.lang === "es" ? "freevibe: tu panel de IA gratis" : "freevibe: your free AI dashboard";
+  }
+
+  function setLang(value) {
+    if (value !== "es" && value !== "en") return;
+    state.lang = value;
+    storeLang(value);
+    state.slices = {};
+    applyStaticText();
+    renderAll();
+    renderEmptyChat();
+    for (const by of document.querySelectorAll(".msg-who .by")) by.textContent = t("answeredBy", { p: by.dataset.p, m: by.dataset.m });
+    for (const pane of document.querySelectorAll(".pane[data-idle]")) {
+      const body = pane.querySelector(".pane-body .empty-pane");
+      if (body) body.textContent = t("comparePlaceholder");
+    }
+  }
+
+  // ---------- status polling ----------
+
+  async function fetchStatus() {
+    try {
+      const response = await fetch(STATUS_URL, { headers: { authorization: `Bearer ${TOKEN}` }, cache: "no-store" });
+      if (response.status === 401) {
+        state.authFailed = true;
+        state.gateway = "up";
+      } else if (!response.ok) {
+        state.gateway = "down";
+      } else {
+        state.status = await response.json();
+        state.fetchedAt = Date.now();
+        state.gateway = "up";
+        state.authFailed = false;
+      }
+    } catch {
+      state.gateway = "down";
+    }
+    renderAll();
+  }
+
+  function schedulePoll() {
+    window.clearTimeout(state.pollTimer);
+    if (document.visibilityState === "hidden") return;
+    state.pollTimer = window.setTimeout(async () => {
+      await fetchStatus();
+      schedulePoll();
+    }, POLL_MS);
+  }
+
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState === "hidden") {
+      window.clearTimeout(state.pollTimer);
+      return;
+    }
+    await fetchStatus();
+    schedulePoll();
+  });
+
+  // ---------- rendering of status sections ----------
+
+  /** Runs `render` only when the JSON of `data` changed since the last call for `name`. */
+  function renderSlice(name, data, render) {
+    const key = JSON.stringify(data);
+    if (state.slices[name] === key) return;
+    state.slices[name] = key;
+    render(data);
+  }
+
+  function renderAll() {
+    renderHeader();
+    renderNotice();
+    renderConnect();
+    renderModelPickers();
+    renderProviders();
+    renderRoutes();
+    tick();
+  }
+
+  function providerState(provider) {
+    if (!provider.available) {
+      if (provider.reason === "disabled") return "off";
+      if (provider.reason === "missing_setting") return "setting";
+      return "nokey";
+    }
+    const bench = (provider.benched || []).find((item) => item.scope === "provider" && item.remainingMs > 0);
+    return bench ? "resting" : "ready";
+  }
+
+  function renderHeader() {
+    const status = state.status;
+    const up = Boolean(status && state.gateway === "up");
+    const data = {
+      gateway: state.gateway,
+      ready: up ? status.providers.filter((provider) => providerState(provider) === "ready").length : 0,
+      total: up ? status.providers.length : 0,
+      version: status ? status.version : "",
+      verified: status ? status.catalogVerifiedAt : "",
+      lang: state.lang,
+    };
+    // #gw-text sits in a live region: only touch it when its words change, never on every poll.
+    renderSlice("header", data, () => {
+      $("gw-dot").dataset.state = data.gateway;
+      const text = data.gateway === "up" ? t("gwUp") : data.gateway === "down" ? t("gwDown") : t("gwConnecting");
+      const gwText = $("gw-text");
+      if (up) gwText.replaceChildren(el("strong", { text }), el("span", { className: "gw-count", text: t("readyCount", { n: data.ready, m: data.total }) }));
+      else gwText.textContent = text;
+      $("version").textContent = data.version ? t("version", { v: data.version }) : "";
+      $("verified").textContent = data.verified ? t("verified", { d: formatDay(data.verified) }) : "";
+    });
+  }
+
+  function noticeData() {
+    const status = state.status;
+    if (state.gateway === "down") return { tone: "error", title: "nTitleDown", body: "nBodyDown" };
+    if (state.authFailed) return { tone: "error", title: "nTitleAuth", body: "nBodyAuth" };
+    if (!status) return null;
+    const states = status.providers.map(providerState);
+    if (!states.some((item) => item === "ready" || item === "resting")) return { tone: "warn", title: "nTitleSetup", body: "nBodySetup" };
+    if (states.includes("ready")) return null;
+    const waits = status.providers.flatMap((provider) => (provider.benched || []).filter((b) => b.scope === "provider").map((b) => b.remainingMs));
+    return { tone: "warn", title: "nTitleResting", body: "nBodyResting", until: untilOf(Math.min(...waits)) };
+  }
+
+  function renderNotice() {
+    const data = noticeData();
+    renderSlice("notice", { data, lang: state.lang }, () => {
+      const box = $("notice");
+      box.hidden = !data;
+      if (!data) return;
+      box.dataset.tone = data.tone;
+      $("notice-title").textContent = t(data.title);
+      $("notice-body").replaceChildren(data.until ? countdown(data.until, data.body) : t(data.body));
+    });
+  }
+
+  function maskedKey(value) {
+    if (!value) return "";
+    if (state.reveal) return value;
+    const head = value.slice(0, 3);
+    const tail = value.slice(-4);
+    return `${head}${"•".repeat(MASK_DOTS)}${tail}`;
+  }
+
+  function aliasRows() {
+    const routes = state.status && state.status.routes.length ? state.status.routes : FALLBACK_ALIASES;
+    return routes.map((route) => ({ alias: route.alias, text: localized(route.description) }));
+  }
+
+  function renderConnect() {
+    const base = state.status ? state.status.baseUrl : `${window.location.origin}/v1`;
+    $("baseurl").textContent = base;
+    $("apikey").textContent = maskedKey(TOKEN);
+    renderSlice("aliases", { rows: aliasRows(), lang: state.lang }, ({ rows }) => {
+      $("aliases").replaceChildren(...rows.map((row) => el("div", null, [el("dt", { text: row.alias }), el("dd", { text: row.text })])));
+    });
+  }
+
+  function requestsByProvider() {
+    const totals = new Map();
+    for (const row of (state.status && state.status.usageToday) || []) {
+      totals.set(row.provider, (totals.get(row.provider) || 0) + (row.requests || 0));
+    }
+    return totals;
+  }
+
+  function countdown(until, template) {
+    return el("span", { className: "countdown", dataset: { until: String(until), template } });
+  }
+
+  function renderProviders() {
+    const status = state.status;
+    if (!status) return;
+    const totals = requestsByProvider();
+    const data = status.providers.map((provider) => ({
+      id: provider.id,
+      name: provider.name,
+      kind: provider.kind,
+      state: providerState(provider),
+      summary: localized(provider.summary),
+      signupUrl: provider.signupUrl,
+      // A cloud provider that is ready with no saved key needs none (keyOptional, or no keyEnv at all).
+      keyless: provider.kind === "cloud" && provider.available && !provider.keySource,
+      requests: totals.get(provider.id) || 0,
+      providerUntil: untilOf(Math.max(0, ...(provider.benched || []).filter((b) => b.scope === "provider").map((b) => b.remainingMs))),
+      models: (provider.benched || []).filter((b) => b.scope === "model").map((b) => ({ model: b.model, until: untilOf(b.remainingMs) })),
+    }));
+    const readyCount = data.filter((item) => item.state === "ready").length;
+    $("prov-count").textContent = t("readyCount", { n: readyCount, m: data.length });
+    renderSlice("providers", { data, lang: state.lang }, () => {
+      const list = $("providers");
+      if (data.length === 0) {
+        list.replaceChildren(el("li", { className: "empty-list", text: t("noProvidersList") }));
+        return;
+      }
+      list.replaceChildren(...data.map(providerCard));
+    });
+  }
+
+  function providerBadge(item) {
+    if (item.state === "resting") {
+      return el("span", { className: "badge", dataset: { state: "resting" } }, [countdown(item.providerUntil, "stResting")]);
+    }
+    const label = { ready: t("stReady"), nokey: t("stNoKey"), off: t("stOff"), setting: t("stSetting") }[item.state];
+    return el("span", { className: "badge", dataset: { state: item.state } }, [label]);
+  }
+
+  function providerCard(item) {
+    const needsKey = item.state === "nokey" || item.state === "setting";
+    const requests = item.requests === 1 ? t("requestToday") : t("requestsToday", { n: item.requests });
+    return el("li", { className: "prov", dataset: { state: item.state } }, [
+      el("div", { className: "prov-top" }, [
+        el("div", { className: "prov-name" }, [
+          el("h3", { text: item.name }),
+          el("span", { className: "kind", text: item.kind === "local" ? t("kindLocal") : t("kindCloud") }),
+        ]),
+        providerBadge(item),
+      ]),
+      item.summary ? el("p", { text: item.summary }) : null,
+      item.models.length
+        ? el("ul", { className: "benches" }, item.models.map((bench) => el("li", null, [modelBench(bench)])))
+        : null,
+      needsKey && item.signupUrl
+        ? el("div", { className: "prov-key" }, [
+            el("a", { href: item.signupUrl, target: "_blank", rel: "noopener noreferrer" }, [t("getKey"), el("span", { className: "sr-only", text: ` ${t("opensNewTab")}` })]),
+            el("span", { className: "prov-foot" }, [t("thenRun"), " ", el("code", { text: `freevibe keys add ${item.id}` })]),
+          ])
+        : null,
+      item.state === "off" ? el("p", { text: t("offHint") }) : null,
+      item.keyless ? el("p", { text: t("keylessHint") }) : null,
+      el("div", { className: "prov-foot" }, [el("span", { text: requests })]),
+    ]);
+  }
+
+  function modelBench(bench) {
+    const span = countdown(bench.until, "modelResting");
+    span.dataset.model = bench.model || "";
+    return span;
+  }
+
+  function renderRoutes() {
+    const status = state.status;
+    if (!status) return;
+    const providers = new Map(status.providers.map((provider) => [provider.id, provider]));
+    const data = status.routes.map((route) => {
+      let nextTaken = false;
+      const hops = route.candidates.map((candidate) => {
+        const provider = providers.get(candidate.provider);
+        const providerUntil = provider ? untilOf(Math.max(0, ...(provider.benched || []).filter((b) => b.scope === "provider").map((b) => b.remainingMs))) : 0;
+        const until = Math.max(untilOf(candidate.remainingMs), providerUntil);
+        let hopState;
+        if (candidate.model === "@local") hopState = "nolocal";
+        else if (!candidate.ready) hopState = "off";
+        else if (until > state.fetchedAt) hopState = "resting";
+        else if (!nextTaken) {
+          hopState = "next";
+          nextTaken = true;
+        } else hopState = "ready";
+        return { provider: candidate.provider, name: provider ? provider.name : candidate.provider, model: candidate.model, state: hopState, until };
+      });
+      return { alias: route.alias, text: localized(route.description), hops };
+    });
+    renderSlice("routes", { data, lang: state.lang }, () => {
+      const list = $("routes");
+      if (data.length === 0) {
+        list.replaceChildren(el("li", { className: "empty-list", text: t("noRoutes") }));
+        return;
+      }
+      list.replaceChildren(...data.map(routeCard));
+    });
+  }
+
+  function routeCard(route) {
+    const isIdle = (hop) => hop.state === "off" || hop.state === "nolocal";
+    const active = route.hops.filter((hop) => !isIdle(hop));
+    const idle = route.hops.filter(isIdle);
+    const folded = idle.length > FOLD_IDLE_HOPS;
+    const shown = folded ? active : route.hops;
+    return el("li", { className: "route" }, [
+      el("h3", { text: route.alias }),
+      route.text ? el("p", { text: route.text }) : null,
+      shown.length ? el("ol", { className: "relay" }, shown.map(hopItem)) : el("p", { className: "empty-list", text: t("noneReady") }),
+      folded
+        ? el("details", { className: "idle-hops", open: state.openFolds.has(route.alias), dataset: { alias: route.alias } }, [
+            el("summary", { text: t("idleHops", { n: idle.length }) }),
+            el("ol", { className: "relay" }, idle.map(hopItem)),
+          ])
+        : null,
+    ]);
+  }
+
+  function hopItem(hop) {
+    const visualState = hop.state === "nolocal" ? "off" : hop.state;
+    let stateNode;
+    if (hop.state === "resting") stateNode = countdown(hop.until, "hopResting");
+    else {
+      const key = { next: "hopNext", ready: "hopReady", off: "hopNoKey", nolocal: "hopNoLocal" }[hop.state];
+      stateNode = el("span", { text: t(key) });
+    }
+    const modelText = hop.model === "@local" ? hop.name : `${hop.name} / ${hop.model}`;
+    return el("li", { className: "hop", dataset: { state: visualState } }, [
+      el("span", { className: "node", "aria-hidden": "true" }),
+      el("span", { className: "hop-text" }, [el("span", { className: "hop-model", text: modelText }), el("span", { className: "hop-state" }, [stateNode])]),
+    ]);
+  }
+
+  // Remember which folded hop lists are open so a status refresh doesn't close them.
+  $("routes").addEventListener("toggle", (event) => {
+    const details = event.target;
+    if (!(details instanceof HTMLDetailsElement) || !details.dataset.alias) return;
+    if (details.open) state.openFolds.add(details.dataset.alias);
+    else state.openFolds.delete(details.dataset.alias);
+  }, true);
+
+  /** Updates every live countdown once a second from its absolute end time. */
+  function tick() {
+    const now = Date.now();
+    for (const node of document.querySelectorAll(".countdown")) {
+      const until = Number(node.dataset.until || 0);
+      const left = Math.max(0, until - now);
+      const vars = { t: formatDuration(left) };
+      if (node.dataset.model !== undefined) vars.m = node.dataset.model;
+      node.textContent = t(node.dataset.template, vars);
+    }
+  }
+
+  // ---------- model pickers ----------
+
+  function modelOptions() {
+    const status = state.status;
+    const ids = status ? status.models : FALLBACK_ALIASES.map((item) => item.alias);
+    const aliases = status ? status.routes.map((route) => route.alias) : FALLBACK_ALIASES.map((item) => item.alias);
+    const aliasSet = new Set(aliases);
+    return {
+      aliases: ids.filter((id) => aliasSet.has(id)),
+      direct: ids.filter((id) => !aliasSet.has(id)),
+    };
+  }
+
+  function fillSelect(select, options, allowNone) {
+    const previous = select.value;
+    const groups = [];
+    if (allowNone) groups.push(el("option", { value: "", text: t("noneOption") }));
+    if (options.aliases.length) groups.push(el("optgroup", { label: t("groupAliases") }, options.aliases.map((id) => el("option", { value: id, text: id }))));
+    if (options.direct.length) groups.push(el("optgroup", { label: t("groupDirect") }, options.direct.map((id) => el("option", { value: id, text: id }))));
+    if (!options.aliases.length && !options.direct.length && !allowNone) groups.push(el("option", { value: "", text: t("noModels") }));
+    select.replaceChildren(...groups);
+    const all = [...options.aliases, ...options.direct];
+    if (previous && (all.includes(previous) || (allowNone && previous === ""))) select.value = previous;
+    return all;
+  }
+
+  function preferredDefault(all) {
+    return all.includes("freevibe/coder") ? "freevibe/coder" : all[0] || "";
+  }
+
+  function renderModelPickers() {
+    const options = modelOptions();
+    renderSlice("models", { options, lang: state.lang }, () => {
+      const main = $("model");
+      const hadValue = Boolean(main.value);
+      const all = fillSelect(main, options, false);
+      if (!hadValue || !all.includes(main.value)) main.value = preferredDefault(all);
+      const picks = [$("cmp-0"), $("cmp-1"), $("cmp-2")];
+      const fresh = picks.map((select) => !select.dataset.touched);
+      fillSelect(picks[0], options, false);
+      fillSelect(picks[1], options, false);
+      fillSelect(picks[2], options, true);
+      if (fresh[0] || !all.includes(picks[0].value)) picks[0].value = preferredDefault(all);
+      if (fresh[1] || !all.includes(picks[1].value)) picks[1].value = all.find((id) => id !== picks[0].value) || picks[0].value;
+      if (fresh[2]) picks[2].value = "";
+    });
+  }
+
+  for (const id of ["cmp-0", "cmp-1", "cmp-2"]) {
+    $(id).addEventListener("change", (event) => {
+      event.target.dataset.touched = "1";
+    });
+  }
+
+  // ---------- safe rendering of model output ----------
+
+  const FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([\w+#.-]*)/;
+
+  /** Splits model text into paragraphs and fenced code blocks. Unclosed fences (mid-stream) still render as code. */
+  function parseBlocks(text) {
+    const blocks = [];
+    const lines = text.split("\n");
+    let para = [];
+    let code = null;
+    const flushPara = () => {
+      const joined = para.join("\n").replace(/^\n+|\n+$/g, "");
+      if (joined) blocks.push({ type: "p", text: joined });
+      para = [];
+    };
+    for (const line of lines) {
+      if (code) {
+        const close = FENCE.exec(line);
+        if (close && close[1][0] === code.fence[0] && close[1].length >= code.fence.length && !close[2]) {
+          blocks.push({ type: "code", lang: code.lang, text: code.lines.join("\n") });
+          code = null;
+        } else {
+          code.lines.push(line);
+        }
+        continue;
+      }
+      const open = FENCE.exec(line);
+      if (open) {
+        flushPara();
+        code = { fence: open[1], lang: open[2] || "", lines: [] };
+        continue;
+      }
+      if (line.trim() === "") {
+        flushPara();
+        continue;
+      }
+      para.push(line);
+    }
+    if (code) blocks.push({ type: "code", lang: code.lang, text: code.lines.join("\n") });
+    flushPara();
+    return blocks;
+  }
+
+  /** Inline `code` and **bold**, built as DOM nodes; every character of model text ends up in a text node. */
+  function inlineNodes(text) {
+    const nodes = [];
+    const pattern = /`([^`\n]+)`|\*\*([^*\n]+)\*\*/g;
+    let last = 0;
+    let match;
+    while ((match = pattern.exec(text)) !== null) {
+      if (match.index > last) nodes.push(document.createTextNode(text.slice(last, match.index)));
+      if (match[1] !== undefined) nodes.push(el("code", { className: "inline", text: match[1] }));
+      else nodes.push(el("strong", { text: match[2] }));
+      last = pattern.lastIndex;
+    }
+    if (last < text.length) nodes.push(document.createTextNode(text.slice(last)));
+    return nodes;
+  }
+
+  function codeBlock(block) {
+    const copyButton = el("button", { type: "button", className: "btn btn-small", dataset: { copyCode: "1", i18n: "copy" }, text: t("copy") });
+    return el("div", { className: "codeblock" }, [
+      el("div", { className: "codebar" }, [el("span", { text: block.lang || "code" }), copyButton]),
+      el("pre", null, [el("code", { text: block.text })]),
+    ]);
+  }
+
+  function renderRich(container, text) {
+    const blocks = parseBlocks(text);
+    container.replaceChildren(...blocks.map((block) => (block.type === "code" ? codeBlock(block) : el("p", null, inlineNodes(block.text)))));
+  }
+
+  // ---------- clipboard ----------
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // Fall through to the legacy path.
+    }
+    const area = el("textarea", { readonly: true, "aria-hidden": "true" });
+    area.value = text;
+    area.className = "sr-only";
+    document.body.append(area);
+    area.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    return ok;
+  }
+
+  async function copyWithFeedback(button, text, what) {
+    const ok = await copyText(text);
+    const original = t("copy");
+    button.textContent = ok ? t("copied") : original;
+    $("copy-status").textContent = ok ? t("copiedA11y", { what }) : t("copyFailed");
+    window.setTimeout(() => {
+      button.textContent = original;
+    }, 1600);
+  }
+
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const copyField = target.closest("[data-copy]");
+    if (copyField) {
+      const which = copyField.dataset.copy;
+      const text = which === "apikey" ? TOKEN : $("baseurl").textContent || "";
+      void copyWithFeedback(copyField, text, which === "apikey" ? t("apiKey") : t("baseUrl"));
+      return;
+    }
+    const copyCode = target.closest("[data-copy-code]");
+    if (copyCode) {
+      const pre = copyCode.closest(".codeblock")?.querySelector("pre");
+      void copyWithFeedback(copyCode, pre ? pre.textContent || "" : "", t("codeLabel"));
+    }
+  });
+
+  $("reveal").addEventListener("click", () => {
+    state.reveal = !state.reveal;
+    $("reveal").setAttribute("aria-pressed", String(state.reveal));
+    $("reveal").textContent = state.reveal ? t("hide") : t("show");
+    $("apikey").textContent = maskedKey(TOKEN);
+  });
+
+  for (const button of document.querySelectorAll("[data-lang]")) {
+    button.addEventListener("click", () => setLang(button.dataset.lang));
+  }
+
+  // ---------- chat requests ----------
+
+  class ApiError extends Error {
+    constructor(status, code, message, retryAfterS) {
+      super(message);
+      this.status = status;
+      this.code = code;
+      this.retryAfterS = retryAfterS;
+    }
+  }
+
+  async function toApiError(response) {
+    let code = "";
+    let message = "";
+    try {
+      const json = await response.json();
+      if (json && json.error) {
+        code = typeof json.error.code === "string" ? json.error.code : String(json.error.code || "");
+        message = typeof json.error.message === "string" ? json.error.message : "";
+      }
+    } catch {
+      message = response.statusText || "";
+    }
+    const retry = Number(response.headers.get("retry-after"));
+    return new ApiError(response.status, code, message, Number.isFinite(retry) && retry > 0 ? retry : 0);
+  }
+
+  function handleSseLine(line, onDelta) {
+    if (!line.startsWith("data:")) return;
+    const payload = line.slice(5).trim();
+    if (!payload || payload === "[DONE]") return;
+    let json;
+    try {
+      json = JSON.parse(payload);
+    } catch {
+      return;
+    }
+    if (json && json.error && !json.choices) {
+      const message = typeof json.error === "string" ? json.error : json.error.message || "";
+      throw new ApiError(502, "stream_error", message, 0);
+    }
+    const choice = json && Array.isArray(json.choices) ? json.choices[0] : undefined;
+    const delta = choice && choice.delta ? choice.delta.content : undefined;
+    if (typeof delta === "string" && delta) onDelta(delta);
+  }
+
+  /** POSTs a chat request with stream: true and calls onDelta for each piece of text. */
+  async function streamChat({ model, messages, signal, onMeta, onDelta }) {
+    const response = await fetch(CHAT_URL, {
+      method: "POST",
+      headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify({ model, messages, stream: true }),
+      signal,
+    });
+    if (!response.ok) throw await toApiError(response);
+    onMeta({ provider: response.headers.get("x-freevibe-provider") || "", model: response.headers.get("x-freevibe-model") || "" });
+    const type = response.headers.get("content-type") || "";
+    if (!type.includes("text/event-stream") || !response.body) {
+      const json = await response.json();
+      const content = json && json.choices && json.choices[0] && json.choices[0].message ? json.choices[0].message.content : "";
+      if (typeof content === "string") onDelta(content);
+      return;
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let index;
+      while ((index = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, index).replace(/\r$/, "");
+        buffer = buffer.slice(index + 1);
+        handleSseLine(line, onDelta);
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) handleSseLine(buffer.replace(/\r$/, ""), onDelta);
+  }
+
+  function friendlyError(error) {
+    if (error && error.name === "AbortError") return { stopped: true, text: t("stopped"), detail: "" };
+    if (!(error instanceof ApiError)) return { text: t("eNetwork"), detail: "" };
+    const detail = error.message || "";
+    // The friendly 429 text already says when to retry; the server's English copy would only repeat it.
+    if (error.status === 429) return { text: t("e429", { t: formatDuration((error.retryAfterS || 60) * 1000) }), detail: "" };
+    if (error.status === 401) return { text: t("eAuth"), detail: "" };
+    if (error.code === "no_providers") return { text: t("eNoProviders"), detail };
+    if (error.code === "provider_not_configured") return { text: t("eNotConfigured"), detail };
+    if (error.code === "model_not_found") return { text: t("eUnknownModel"), detail };
+    if (error.code === "all_providers_failed") return { text: t("eAllFailed"), detail };
+    if (error.code === "stream_error") return { text: t("eStream"), detail };
+    return { text: t("eGeneric"), detail: detail || `HTTP ${error.status}` };
+  }
+
+  function errorNode(info) {
+    if (info.stopped) return el("p", { className: "stopped", text: info.text });
+    return el("div", { className: "err", role: "alert" }, [el("p", { text: info.text }), info.detail ? el("p", { className: "detail", text: info.detail }) : null]);
+  }
+
+  function thinkingNode() {
+    return el("span", { className: "thinking", role: "img", "aria-label": t("waiting") }, [el("i"), el("i"), el("i")]);
+  }
+
+  /** Re-renders streamed text at most once per animation frame. */
+  function frameRenderer(container, scroller) {
+    let text = "";
+    let frame = 0;
+    // Renders now and cancels any queued frame, so a note appended after the final flush survives.
+    const flush = () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = 0;
+      const nearBottom = scroller ? scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80 : false;
+      renderRich(container, text);
+      if (scroller && nearBottom) scroller.scrollTop = scroller.scrollHeight;
+    };
+    return {
+      push(delta) {
+        text += delta;
+        if (!frame) frame = window.requestAnimationFrame(flush);
+      },
+      flush,
+      get text() {
+        return text;
+      },
+    };
+  }
+
+  function setRunning(running) {
+    $("send").disabled = running;
+    $("stop").disabled = !running;
+    for (const select of document.querySelectorAll("#model, #cmp-0, #cmp-1, #cmp-2")) select.disabled = running;
+    $("clear").disabled = running;
+  }
+
+  function stopAll() {
+    for (const controller of state.running) controller.abort();
+  }
+
+  // ---------- chat mode ----------
+
+  function renderEmptyChat() {
+    const log = $("log");
+    if (state.history.length > 0 || log.querySelector(".msg")) return;
+    const examples = ["ex1", "ex2", "ex3"].map((key) => el("button", { type: "button", className: "chip", dataset: { example: key }, text: t(key) }));
+    log.replaceChildren(
+      el("div", { className: "empty" }, [el("p", { className: "title", text: t("emptyTitle") }), el("p", { text: t("emptyBody") }), el("div", { className: "chips" }, examples)]),
+    );
+  }
+
+  $("log").addEventListener("click", (event) => {
+    const chip = event.target instanceof Element ? event.target.closest("[data-example]") : null;
+    if (!chip) return;
+    $("prompt").value = t(chip.dataset.example);
+    $("prompt").focus();
+  });
+
+  async function sendChat(prompt) {
+    const log = $("log");
+    if (!log.querySelector(".msg")) log.replaceChildren();
+    const model = $("model").value;
+    state.history.push({ role: "user", content: prompt });
+    log.append(el("div", { className: "msg msg-user" }, [el("div", { className: "msg-who", dataset: { i18n: "you" }, text: t("you") }), el("div", { className: "bubble", text: prompt })]));
+    const who = el("div", { className: "msg-who" }, [el("span", { text: model })]);
+    const body = el("div", { className: "rich" }, [thinkingNode()]);
+    log.append(el("div", { className: "msg msg-ai" }, [who, body]));
+    log.scrollTop = log.scrollHeight;
+
+    const controller = new AbortController();
+    state.running = [controller];
+    setRunning(true);
+    const renderer = frameRenderer(body, log);
+    let meta = null;
+    try {
+      await streamChat({
+        model,
+        messages: state.history.slice(),
+        signal: controller.signal,
+        onMeta: (value) => {
+          meta = value;
+          const by = el("span", { className: "by", dataset: { p: value.provider, m: value.model }, text: t("answeredBy", { p: value.provider, m: value.model }) });
+          who.replaceChildren(el("span", { text: model }), by);
+        },
+        onDelta: (delta) => renderer.push(delta),
+      });
+      renderer.flush();
+      state.history.push({ role: "assistant", content: renderer.text });
+      $("pg-status").textContent = t("answerDone", { p: meta ? meta.provider : model });
+    } catch (error) {
+      renderer.flush();
+      const info = friendlyError(error);
+      if (renderer.text) {
+        state.history.push({ role: "assistant", content: renderer.text });
+        body.append(errorNode(info));
+      } else {
+        state.history.pop();
+        body.replaceChildren(errorNode(info));
+      }
+      $("pg-status").textContent = info.text;
+    } finally {
+      state.running = [];
+      setRunning(false);
+      log.scrollTop = log.scrollHeight;
+    }
+  }
+
+  $("clear").addEventListener("click", () => {
+    state.history = [];
+    $("log").replaceChildren();
+    renderEmptyChat();
+    $("prompt").focus();
+  });
+
+  // ---------- compare mode ----------
+
+  function comparePicks() {
+    const values = [$("cmp-0").value, $("cmp-1").value, $("cmp-2").value].filter(Boolean);
+    return [...new Set(values)].slice(0, MAX_COMPARE);
+  }
+
+  function idlePanes() {
+    const picks = comparePicks();
+    const panes = $("panes");
+    panes.style.setProperty("--pane-count", String(Math.max(2, picks.length)));
+    panes.replaceChildren(
+      ...picks.map((model) =>
+        el("article", { className: "pane", dataset: { idle: "1" } }, [
+          el("div", { className: "pane-head" }, [el("span", { className: "name", text: model })]),
+          el("div", { className: "pane-body" }, [el("p", { className: "empty-pane", text: t("comparePlaceholder") })]),
+        ]),
+      ),
+    );
+  }
+
+  for (const id of ["cmp-0", "cmp-1", "cmp-2"]) $(id).addEventListener("change", idlePanes);
+
+  async function runPane(model, prompt, pane) {
+    const head = pane.querySelector(".pane-head");
+    const body = pane.querySelector(".pane-body");
+    const meta = el("span", { className: "meta", text: t("waiting") });
+    head.replaceChildren(el("span", { className: "name", text: model }), meta);
+    const rich = el("div", { className: "rich" }, [thinkingNode()]);
+    body.replaceChildren(rich);
+    const controller = new AbortController();
+    state.running.push(controller);
+    const renderer = frameRenderer(rich, body);
+    const started = performance.now();
+    let firstAt = 0;
+    let who = "";
+    try {
+      await streamChat({
+        model,
+        messages: [{ role: "user", content: prompt }],
+        signal: controller.signal,
+        onMeta: (value) => {
+          who = t("answeredBy", { p: value.provider, m: value.model });
+          meta.textContent = who;
+        },
+        onDelta: (delta) => {
+          if (!firstAt) {
+            firstAt = performance.now();
+            meta.textContent = `${who}, ${t("firstToken", { t: formatSeconds(firstAt - started) })}`;
+          }
+          renderer.push(delta);
+        },
+      });
+      renderer.flush();
+      const parts = [who];
+      if (firstAt) parts.push(t("firstToken", { t: formatSeconds(firstAt - started) }));
+      parts.push(t("total", { t: formatSeconds(performance.now() - started) }));
+      meta.textContent = parts.join(", ");
+    } catch (error) {
+      renderer.flush();
+      const info = friendlyError(error);
+      if (renderer.text) rich.append(errorNode(info));
+      else rich.replaceChildren(errorNode(info));
+      if (!who) meta.textContent = "";
+    }
+  }
+
+  async function sendCompare(prompt) {
+    const picks = comparePicks();
+    if (picks.length < 2) {
+      $("pg-status").textContent = t("pickTwo");
+      $("panes").replaceChildren(el("div", { className: "err", role: "alert" }, [el("p", { text: t("pickTwo") })]));
+      return;
+    }
+    idlePanes();
+    const panes = [...$("panes").children];
+    for (const pane of panes) delete pane.dataset.idle;
+    state.running = [];
+    setRunning(true);
+    try {
+      await Promise.all(picks.map((model, index) => runPane(model, prompt, panes[index])));
+    } finally {
+      state.running = [];
+      setRunning(false);
+    }
+  }
+
+  // ---------- composer and mode ----------
+
+  async function send() {
+    const input = $("prompt");
+    const prompt = input.value.trim();
+    if (!prompt || state.running.length) return;
+    input.value = "";
+    if (state.mode === "compare") await sendCompare(prompt);
+    else await sendChat(prompt);
+    input.focus();
+  }
+
+  $("send").addEventListener("click", () => void send());
+  $("stop").addEventListener("click", stopAll);
+  $("prompt").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      void send();
+    } else if (event.key === "Escape" && state.running.length) {
+      event.preventDefault();
+      stopAll();
+    }
+  });
+
+  function setMode(mode) {
+    state.mode = mode;
+    for (const button of document.querySelectorAll("[data-mode]")) button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+    $("chat-view").hidden = mode !== "chat";
+    $("compare-view").hidden = mode !== "compare";
+    if (mode === "compare" && !$("panes").children.length) idlePanes();
+  }
+
+  for (const button of document.querySelectorAll("[data-mode]")) {
+    button.addEventListener("click", () => {
+      if (!state.running.length) setMode(button.dataset.mode);
+    });
+  }
+
+  // ---------- boot ----------
+
+  applyStaticText();
+  renderAll();
+  renderEmptyChat();
+  window.setInterval(tick, TICK_MS);
+  void fetchStatus().then(schedulePoll);
+})();
+</script>
+</body>
+</html>

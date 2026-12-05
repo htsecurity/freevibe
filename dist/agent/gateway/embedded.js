@@ -1,0 +1,188 @@
+import { totalmem } from "node:os";
+import { modelKey, providerKey } from "../../gateway/cooldown.js";
+import { startGateway } from "../../gateway/server.js";
+import { providerEnvNames } from "../../gateway/targets.js";
+import { setUsageSource } from "../../gateway/usage.js";
+import { newToken } from "../../lib/config.js";
+import { freevibePaths } from "../../lib/paths.js";
+import { loadRuntime } from "../../lib/runtime.js";
+import { stripTerminal } from "../../lib/sanitize.js";
+import { VERSION } from "../../version.js";
+import { LoopbackTransport } from "../client/loopback.js";
+import { SingleFlight } from "../client/transport.js";
+import { globalSecretsFrom } from "../fs/secret-set.js";
+import { deriveAgentRoutes, isLocalOllamaModel } from "./agent-routes.js";
+import { createUpstreamInterceptor } from "./interceptor.js";
+import { ollamaLoopbackOrigin, ollamaRunningWindow, showOllamaModel } from "./ollama-live.js";
+import { resolveNumCtx } from "./ollama-native.js";
+const LONG_BENCH = 10 * 60_000;
+function credentialsChanged(key, before, after) {
+    const providerId = key.slice(2).split("/", 1)[0];
+    const provider = after.catalog.providers.find(({ id }) => id === providerId);
+    return !provider || providerEnvNames(provider).some((name) => before.keys[name]?.value !== after.keys[name]?.value);
+}
+function keyFor(runtime, target) {
+    return runtime.catalog.providers.find(({ id }) => id === target.provider)?.rateLimitScope === "provider"
+        ? providerKey(target.provider)
+        : modelKey(target.provider, target.model);
+}
+export async function startEmbeddedGateway(options = {}) {
+    const token = newToken();
+    const clock = options.clock ?? Date.now;
+    const messages = [];
+    const log = (line) => {
+        messages.push(stripTerminal(line).slice(0, 500));
+        if (messages.length > 50)
+            messages.shift();
+    };
+    const upstreamFetch = options.fetchImpl ?? ((url, init) => fetch(url, { ...init, redirect: "error" }));
+    const interceptor = createUpstreamInterceptor({ fetchImpl: upstreamFetch, clock, log });
+    const lock = new SingleFlight();
+    const lifecycleSignal = new AbortController().signal;
+    let settings = options.local ?? {};
+    let closed = false;
+    let window;
+    const start = async (runtime, localSettings, carried) => {
+        const provider = runtime.catalog.providers.find(({ kind, id }) => kind === "local" && !runtime.config.disabledProviders.includes(id));
+        const localBase = provider && ollamaLoopbackOrigin(provider.baseUrl) ? provider.baseUrl : undefined;
+        const localModel = runtime.config.localModel;
+        const show = localBase && localModel ? await showOllamaModel(localBase, localModel, upstreamFetch) : undefined;
+        const local = { ...(localSettings.numCtx ? { numCtx: localSettings.numCtx } : {}), ...(localSettings.thinking !== undefined ? { thinking: localSettings.thinking } : {}), ...(show ? { show } : {}) };
+        const routes = options.deriveRoutes === false || runtime.aliasesOnly ? {} : deriveAgentRoutes(runtime, show);
+        const context = {
+            ...runtime,
+            config: { ...runtime.config, host: "127.0.0.1", port: 0, token, allowedOrigins: [], routes: { ...runtime.config.routes, ...routes } },
+        };
+        const localProviders = new Set(runtime.catalog.providers.filter(({ kind }) => kind === "local").map(({ id }) => id));
+        const usagePath = options.usagePath === false ? undefined : options.usagePath ?? freevibePaths().usage;
+        setUsageSource("app");
+        const gateway = await startGateway({
+            ...context,
+            version: VERSION,
+            clock,
+            fetchImpl: interceptor.fetch,
+            dashboardHtml: "",
+            log,
+            ...(usagePath === undefined ? {} : { usagePath }),
+        });
+        interceptor.setContext(context);
+        interceptor.setLocalSettings(local);
+        interceptor.attach(gateway);
+        const now = clock();
+        if (carried) {
+            for (const entry of carried.entries) {
+                if (!credentialsChanged(entry.key, carried.previous, runtime))
+                    gateway.cooldowns.bench(entry.key, entry.until - now, entry.reason);
+            }
+        }
+        else {
+            for (const event of gateway.usage.events(now - 48 * 60 * 60_000)) {
+                if (event.k !== "bench" || event.until - event.t < LONG_BENCH)
+                    continue;
+                gateway.cooldowns.bench(event.m === undefined ? providerKey(event.p) : modelKey(event.p, event.m), event.until - now, event.reason);
+            }
+        }
+        return {
+            runtime, context, gateway, settings: local,
+            transport: new LoopbackTransport({ baseUrl: gateway.baseUrl, token, isLocalProvider: (id) => localProviders.has(id) }),
+            ...(localBase ? { localBase } : {}),
+            ...(localModel ? { localModel } : {}),
+            ...(show ? { initialWindow: resolveNumCtx(local, totalmem()) } : {}),
+        };
+    };
+    const load = options.load ?? loadRuntime;
+    let state = await start(await load(), settings);
+    return {
+        upstream: interceptor,
+        transport: {
+            async *send(request, signal) {
+                const release = await lock.acquire(signal);
+                if (!release) {
+                    yield { type: "error", error: { kind: "aborted" } };
+                    return;
+                }
+                try {
+                    if (closed) {
+                        yield { type: "error", error: { kind: "network", message: "The embedded gateway is closed." } };
+                        return;
+                    }
+                    const directLocal = state.context.aliasesOnly ? undefined
+                        : state.context.catalog.providers.find(({ id, kind }) => kind === "local" && request.model.startsWith(`${id}/`));
+                    if (directLocal) {
+                        const model = request.model.slice(directLocal.id.length + 1);
+                        const local = isLocalOllamaModel(model)
+                            ? await showOllamaModel(directLocal.baseUrl, model, upstreamFetch)
+                            : undefined;
+                        if (!local?.capabilities.includes("tools")) {
+                            yield { type: "error", error: { kind: "network", message: "Choose a local Ollama model with tool support." } };
+                            return;
+                        }
+                        interceptor.setLocalSettings({ ...state.settings, show: local });
+                    }
+                    else {
+                        interceptor.setLocalSettings(state.settings);
+                    }
+                    interceptor.beginRequest();
+                    yield* state.transport.send(request, signal);
+                }
+                finally {
+                    release();
+                }
+            },
+        },
+        runtime: () => state.runtime,
+        cooldowns: () => state.gateway.cooldowns,
+        usage: () => state.gateway.usage,
+        port: () => state.gateway.port,
+        secrets: () => globalSecretsFrom({ keys: state.runtime.keys, configToken: state.runtime.config.token, ephemeralToken: token }),
+        log: () => [...messages],
+        localInfo: () => state.settings.show,
+        localWindow: () => window ?? state.initialWindow,
+        async refreshLocalWindow() {
+            const current = state;
+            if (!current.localBase || !current.localModel)
+                return;
+            const observed = await ollamaRunningWindow(current.localBase, current.localModel, upstreamFetch);
+            if (state === current && observed !== undefined)
+                window = observed;
+        },
+        async restart(local = settings) {
+            const release = await lock.acquire(lifecycleSignal);
+            try {
+                if (closed)
+                    throw new Error("The embedded gateway is closed.");
+                const runtime = await load();
+                const old = state;
+                const entries = old.gateway.cooldowns.active();
+                const next = await start(runtime, local, { entries, previous: old.runtime });
+                state = next;
+                settings = local;
+                window = undefined;
+                await old.gateway.close();
+            }
+            finally {
+                release?.();
+            }
+        },
+        async close() {
+            const release = await lock.acquire(lifecycleSignal);
+            try {
+                if (closed)
+                    return;
+                closed = true;
+                await state.gateway.close();
+            }
+            finally {
+                release?.();
+            }
+        },
+        bench(target, ms, reason) {
+            const key = keyFor(state.runtime, target);
+            state.gateway.cooldowns.bench(key, ms, reason);
+            if (ms < LONG_BENCH)
+                return;
+            const model = key.startsWith("m:") ? target.model : undefined;
+            state.gateway.usage.recordBench(target.provider, model, { until: clock() + ms, reason, exhausted: reason === "rate_limited" });
+        },
+    };
+}

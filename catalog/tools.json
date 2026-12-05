@@ -1,0 +1,1122 @@
+[
+  {
+    "id": "opencode",
+    "name": "OpenCode",
+    "category": "agent-cli",
+    "url": "https://opencode.ai/docs/",
+    "free": {
+      "en": "Free, open-source terminal agent (also a desktop app). Works with any OpenAI-compatible endpoint. OpenCode Console adds rotating, limited-time free models that only work inside OpenCode.",
+      "es": "Agente de terminal gratuito y de código abierto (también como app de escritorio). Funciona con cualquier endpoint compatible con OpenAI. OpenCode Console añade modelos gratis por tiempo limitado, que van cambiando y solo funcionan dentro de OpenCode."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "npm install -g @opencode/cli",
+    "configurator": "opencode",
+    "notes": {
+      "en": "Version 2 changed the config format (providers/package/settings instead of provider/npm/options). Set real context limits on custom models: otherwise OpenCode assumes 200K tokens and compacts too late.",
+      "es": "La versión 2 cambió el formato de configuración (providers/package/settings en vez de provider/npm/options). Pon límites de contexto reales a los modelos propios: si no, OpenCode supone 200K tokens y resume la conversación demasiado tarde."
+    },
+    "sources": [
+      "https://opencode.ai/docs/",
+      "https://opencode.ai/docs/providers/",
+      "https://opencode.ai/docs/models/",
+      "https://opencode.ai/docs/migrate-v1/",
+      "https://github.com/anomalyco/opencode"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "copilot-cli",
+    "name": "GitHub Copilot CLI",
+    "category": "agent-cli",
+    "url": "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-llm-models",
+    "free": {
+      "en": "Terminal agent included in every Copilot plan, Copilot Free too. With your own provider (BYOK) it needs no GitHub account at all, so it can run entirely on a free gateway.",
+      "es": "Agente de terminal incluido en todos los planes de Copilot, también en Copilot Free. Con tu propio proveedor (BYOK) no necesita cuenta de GitHub, así que puede funcionar entero con una pasarela gratuita."
+    },
+    "byok": true,
+    "openSource": false,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "npm install -g @github/copilot",
+    "configurator": "copilot-cli",
+    "notes": {
+      "en": "Keys in providers.json are stored as plain text and $VARIABLES are not expanded. Run it with COPILOT_OFFLINE=true to skip GitHub sign-in and telemetry. Models must support tool calling and streaming.",
+      "es": "Las claves de providers.json se guardan en texto plano y las $VARIABLES no se sustituyen. Arráncalo con COPILOT_OFFLINE=true para saltarte el inicio de sesión de GitHub y la telemetría. Los modelos tienen que admitir herramientas y streaming."
+    },
+    "sources": [
+      "https://docs.github.com/en/copilot/concepts/models/bring-your-own-key",
+      "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-llm-models",
+      "https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli",
+      "https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "pi",
+    "name": "Pi coding agent",
+    "category": "agent-cli",
+    "url": "https://pi.dev",
+    "free": {
+      "en": "Free, open-source terminal coding agent with first-class support for custom OpenAI-compatible endpoints (models.json). No quota of its own.",
+      "es": "Agente de programación para la terminal, gratuito y de código abierto, pensado para usar endpoints propios compatibles con OpenAI (models.json). No tiene cuota propia."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "npm install -g --ignore-scripts @earendil-works/pi-coding-agent",
+    "configurator": "pi",
+    "notes": {
+      "en": "Needs Node 22.19+. Unset limits default to 128,000 context and 16,384 output tokens, so set real values for small free models. Always set an apiKey, even a dummy one, or the model stays hidden. The old @mariozechner package is stale.",
+      "es": "Necesita Node 22.19 o superior. Sin límites, supone 128.000 tokens de contexto y 16.384 de salida: pon valores reales para modelos gratis pequeños. Pon siempre un apiKey, aunque sea de relleno, o el modelo no aparece. El paquete antiguo @mariozechner está abandonado."
+    },
+    "sources": [
+      "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/models.md",
+      "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/models-configuration.md",
+      "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/quickstart.md",
+      "https://pi.dev"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "qwen-code",
+    "name": "Qwen Code",
+    "category": "agent-cli",
+    "url": "https://github.com/QwenLM/qwen-code",
+    "free": {
+      "en": "The CLI is free, open source and works with any OpenAI-compatible endpoint. Its own free Qwen OAuth tier closed in April 2026: signing in with a Qwen account now needs a paid subscription.",
+      "es": "La CLI es gratuita, de código abierto y funciona con cualquier endpoint compatible con OpenAI. Su plan gratis con Qwen OAuth cerró en abril de 2026: entrar con una cuenta de Qwen ahora exige una suscripción de pago."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "npm install -g @qwen-code/qwen-code@latest",
+    "configurator": "qwen-code",
+    "notes": {
+      "en": "Needs Node 22+. It relies on tool calling, so use tool-capable models with 64K+ context. Keys in the env block of settings.json are stored as plain text.",
+      "es": "Necesita Node 22 o superior. Depende de las llamadas a herramientas, así que usa modelos que las admitan y con 64K de contexto o más. Las claves del bloque env de settings.json se guardan en texto plano."
+    },
+    "sources": [
+      "https://raw.githubusercontent.com/QwenLM/qwen-code/main/README.md",
+      "https://raw.githubusercontent.com/QwenLM/qwen-code/main/docs/users/configuration/auth.md",
+      "https://github.com/QwenLM/qwen-code/issues/3203"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "crush",
+    "name": "Crush",
+    "category": "agent-cli",
+    "url": "https://crush.charm.land",
+    "free": {
+      "en": "Free, open-source terminal agent from Charm with no hosted quota of its own: bring any OpenAI-compatible endpoint. Charm's own Hyper provider is paid.",
+      "es": "Agente de terminal de Charm, gratuito y de código abierto, sin cuota propia en la nube: usa cualquier endpoint compatible con OpenAI. Hyper, el proveedor de Charm, es de pago."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "npm install -g @charmland/crush",
+    "configurator": "crush",
+    "notes": {
+      "en": "The config is now a shell script (crushrc) that runs with your permissions, project configs included: never use one you don't trust. JSON config is deprecated. Use provider type 'completions' for OpenAI-compatible APIs.",
+      "es": "La configuración ahora es un script de shell (crushrc) que se ejecuta con tus permisos, también los de cada proyecto: no uses nunca uno del que no te fíes. El JSON está obsoleto. Para APIs compatibles con OpenAI usa el tipo «completions»."
+    },
+    "sources": [
+      "https://raw.githubusercontent.com/charmbracelet/crush/main/README.md",
+      "https://crush.charm.land/configuration/index",
+      "https://crush.charm.land/providers/custom"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "aider",
+    "name": "Aider",
+    "category": "agent-cli",
+    "url": "https://aider.chat",
+    "free": {
+      "en": "Free, open-source terminal pair programmer that commits to git for you. No quota of its own: works with any OpenAI-compatible endpoint or local models.",
+      "es": "Programador en pareja para la terminal, gratuito y de código abierto, que hace los commits de git por ti. No tiene cuota propia: funciona con cualquier endpoint compatible con OpenAI o con modelos locales."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "python -m pip install aider-install && aider-install",
+    "configurator": "aider",
+    "notes": {
+      "en": "It edits through text diffs, not tool calls, so it copes best with weak free models. Model names need the openai/ prefix. Development has slowed: the last GitHub release was in August 2025 and the last PyPI patch in February 2026.",
+      "es": "Edita con diferencias de texto, sin llamadas a herramientas, así que es el que mejor se lleva con modelos gratis flojos. Los nombres de modelo llevan el prefijo openai/. Va despacio: su última versión en GitHub es de agosto de 2025 y el último parche en PyPI, de febrero de 2026."
+    },
+    "sources": [
+      "https://aider.chat/docs/llms/openai-compat.html",
+      "https://aider.chat/docs/config/aider_conf.html",
+      "https://aider.chat/docs/install.html",
+      "https://github.com/Aider-AI/aider",
+      "https://pypi.org/project/aider-chat/"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "goose",
+    "name": "goose",
+    "category": "agent-cli",
+    "url": "https://goose-docs.ai",
+    "free": {
+      "en": "Free, open-source agent (CLI and desktop app) with no hosted quota. Works with any OpenAI-compatible endpoint.",
+      "es": "Agente gratuito y de código abierto (CLI y app de escritorio) sin cuota en la nube. Funciona con cualquier endpoint compatible con OpenAI."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "brew install block-goose-cli",
+    "configurator": "goose",
+    "notes": {
+      "en": "In a custom provider, base_url is the full chat-completions URL (.../v1/chat/completions). API keys written in config.yaml are ignored: use environment variables or the keychain. On Windows, install with the download_cli.ps1 script.",
+      "es": "En un proveedor propio, base_url es la URL completa de chat-completions (.../v1/chat/completions). Las claves escritas en config.yaml se ignoran: usa variables de entorno o el llavero del sistema. En Windows, instálalo con el script download_cli.ps1."
+    },
+    "sources": [
+      "https://goose-docs.ai/docs/getting-started/providers",
+      "https://goose-docs.ai/docs/getting-started/installation",
+      "https://github.com/aaif-goose/goose"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "hermes",
+    "name": "Hermes Agent",
+    "category": "agent-cli",
+    "url": "https://hermes-agent.nousresearch.com/docs/",
+    "free": {
+      "en": "Free, open-source (MIT) general-purpose agent with a terminal UI and subagents. Works with any OpenAI-compatible endpoint; the Nous Portal subscription is optional.",
+      "es": "Agente de uso general, gratuito y de código abierto (MIT), con interfaz de terminal y subagentes. Funciona con cualquier endpoint compatible con OpenAI; la suscripción a Nous Portal es opcional."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+    "configurator": "hermes",
+    "notes": {
+      "en": "More of a general agent (messaging, scheduling) than a pure coding agent. Set context_length explicitly, or it trusts whatever /v1/models reports. It has no output-token cap for custom endpoints.",
+      "es": "Es más un agente general (mensajería, tareas programadas) que uno solo para programar. Indica context_length a mano o se fiará de lo que diga /v1/models. No permite limitar los tokens de salida con endpoints propios."
+    },
+    "sources": [
+      "https://github.com/NousResearch/hermes-agent",
+      "https://hermes-agent.nousresearch.com/docs/integrations/providers"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "mistral-vibe",
+    "name": "Mistral Vibe CLI",
+    "category": "agent-cli",
+    "url": "https://docs.mistral.ai/vibe/code/cli/",
+    "free": {
+      "en": "Free, open-source CLI that works offline or with any compatible endpoint. Mistral's Free plan also includes limited Vibe coding sessions (no numbers published).",
+      "es": "CLI gratuita y de código abierto que funciona sin conexión o con cualquier endpoint compatible. El plan Free de Mistral incluye además sesiones de programación limitadas con Vibe (sin cifras publicadas)."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "uv tool install --python 3.14 mistral-vibe",
+    "configurator": "mistral-vibe",
+    "notes": {
+      "en": "Needs Python 3.12+. Telemetry is on by default (enable_telemetry = false turns it off). Streamed replies must report token usage, so the endpoint has to send the final usage chunk.",
+      "es": "Necesita Python 3.12 o superior. La telemetría viene activada (enable_telemetry = false la apaga). Las respuestas en streaming deben indicar el consumo de tokens, así que el endpoint tiene que enviar el bloque final de uso."
+    },
+    "sources": [
+      "https://docs.mistral.ai/vibe/code/cli/",
+      "https://docs.mistral.ai/vibe/code/cli/offline-models",
+      "https://docs.mistral.ai/vibe/code/cli/configuration-reference",
+      "https://mistral.ai/pricing",
+      "https://github.com/mistralai/mistral-vibe"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "codex",
+    "name": "OpenAI Codex CLI",
+    "category": "agent-cli",
+    "url": "https://developers.openai.com/codex/cli",
+    "free": {
+      "en": "Free and open source with your own model provider. With a ChatGPT account, Free and Go only include Codex in the desktop app (subject to rollout); the CLI starts at Plus.",
+      "es": "Gratis y de código abierto con tu propio proveedor de modelos. Con una cuenta de ChatGPT, los planes Free y Go solo incluyen Codex en la app de escritorio (según despliegue); la CLI empieza en Plus."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "npm install -g @openai/codex",
+    "configurator": "codex",
+    "notes": {
+      "en": "Custom providers must use the Responses API (/v1/responses); chat-completions-only endpoints don't work. The freevibe gateway serves it: freevibe configure codex writes a separate profile without touching ~/.codex/config.toml. Start it with codex --profile freevibe.",
+      "es": "Los proveedores propios tienen que usar la API Responses (/v1/responses); los endpoints solo de chat-completions no sirven. La pasarela de freevibe la ofrece: freevibe configure codex crea un perfil aparte sin tocar tu ~/.codex/config.toml. Arráncalo con codex --profile freevibe."
+    },
+    "sources": [
+      "https://developers.openai.com/codex/config-reference",
+      "https://developers.openai.com/codex/config-advanced.md",
+      "https://developers.openai.com/codex/pricing.md",
+      "https://developers.openai.com/codex/cli.md",
+      "https://github.com/openai/codex"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "claude-code",
+    "name": "Claude Code",
+    "category": "agent-cli",
+    "url": "https://code.claude.com/docs/en/llm-gateway",
+    "free": {
+      "en": "No free plan: it needs a paid Claude plan or API credits. The only $0 path is local models through Ollama's Anthropic-compatible API (ollama launch claude).",
+      "es": "No tiene plan gratis: necesita un plan de pago de Claude o créditos de API. La única forma de usarlo sin pagar es con modelos locales a través de la API compatible con Anthropic de Ollama (ollama launch claude)."
+    },
+    "byok": false,
+    "openSource": false,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "It cannot use OpenAI-compatible gateways such as freevibe: it only speaks Anthropic's Messages API, and Anthropic doesn't support routing it to non-Claude models. Setting only ANTHROPIC_BASE_URL keeps a saved claude.ai login, and its billing, active.",
+      "es": "No puede usar pasarelas compatibles con OpenAI como freevibe: solo habla la API Messages de Anthropic, y Anthropic no admite usarlo con modelos que no sean Claude. Si solo cambias ANTHROPIC_BASE_URL, sigue activa la sesión guardada de claude.ai, y con ella su facturación."
+    },
+    "sources": [
+      "https://code.claude.com/docs/en/llm-gateway.md",
+      "https://code.claude.com/docs/en/llm-gateway-protocol.md",
+      "https://docs.ollama.com/integrations/claude-code.md"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "agy",
+    "name": "Google Antigravity CLI",
+    "category": "agent-cli",
+    "url": "https://antigravity.google/product/antigravity-cli",
+    "free": {
+      "en": "Free with a personal Google account: a weekly agent quota (no numbers published) with Gemini 4 Hydrogen. It took over Gemini CLI's free tier in June 2026.",
+      "es": "Gratis con una cuenta personal de Google: una cuota semanal para el agente (sin cifras publicadas) con Gemini 4 Hydrogen. Sustituyó al plan gratis de Gemini CLI en junio de 2026."
+    },
+    "byok": false,
+    "openSource": false,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+    "notes": {
+      "en": "No custom endpoints in the CLI, so freevibe cannot power it (only the Python SDK can use a local OpenAI-compatible server). Google Workspace accounts get no consumer plan. Limits depend on capacity and may change.",
+      "es": "La CLI no admite endpoints propios, así que freevibe no puede alimentarla (solo el SDK de Python puede usar un servidor local compatible con OpenAI). Las cuentas de Google Workspace no tienen plan personal. Los límites dependen de la capacidad y pueden cambiar."
+    },
+    "sources": [
+      "https://antigravity.google/pricing",
+      "https://antigravity.google/docs/plans",
+      "https://antigravity.google/docs/getting-started.md",
+      "https://antigravity.google/docs/sdk/local-models"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "vscode-copilot",
+    "name": "VS Code + GitHub Copilot Free",
+    "category": "ide",
+    "url": "https://code.visualstudio.com/",
+    "free": {
+      "en": "VS Code is free. Copilot Free adds 2,000 code completions a month plus an unpublished allowance of AI credits for chat and agents, with no card. Its 'Custom Endpoint' (BYOK) lets chat and agents use your own or local models.",
+      "es": "VS Code es gratis. Copilot Free añade 2.000 autocompletados de código al mes y una cantidad no publicada de créditos de IA para chat y agentes, sin tarjeta. Su «Custom Endpoint» (BYOK) permite usar tus propios modelos o modelos locales en el chat y los agentes."
+    },
+    "byok": true,
+    "openSource": false,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "configurator": "vscode-copilot",
+    "notes": {
+      "en": "Inline completions and semantic search still need a GitHub account. BYOK without sign-in uses the Local harness, removed by February 2027; the Copilot harness needs the experimental chat.agentHost.byokModels.enabled. Models need toolCalling: true for agents.",
+      "es": "El autocompletado en línea y la búsqueda semántica piden cuenta de GitHub. BYOK sin iniciar sesión usa el arnés Local, que desaparece antes de febrero de 2027; el de Copilot requiere activar chat.agentHost.byokModels.enabled (experimental). Los agentes exigen toolCalling: true."
+    },
+    "sources": [
+      "https://code.visualstudio.com/docs/agent-customization/model-providers.md",
+      "https://code.visualstudio.com/docs/agents/run/agent-harnesses.md",
+      "https://code.visualstudio.com/docs/agent-customization/language-models.md",
+      "https://docs.github.com/en/copilot/get-started/plans",
+      "https://docs.github.com/en/copilot/concepts/billing/usage-based-billing-for-individuals"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "vscodium",
+    "name": "VSCodium",
+    "category": "ide",
+    "url": "https://vscodium.com/",
+    "free": {
+      "en": "Free, MIT-licensed build of VS Code with telemetry turned off. It has no AI of its own: add agents such as Cline or Kilo Code from the Open VSX registry.",
+      "es": "Versión gratuita de VS Code con licencia MIT y sin telemetría. No trae IA propia: añade agentes como Cline o Kilo Code desde el registro Open VSX."
+    },
+    "byok": false,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "No GitHub Copilot (it isn't on Open VSX), and VS Code's Copilot and BYOK steps may not carry over. Continue, a well-known Open VSX option, is no longer maintained.",
+      "es": "No tiene GitHub Copilot (no está en Open VSX) y los pasos de Copilot y BYOK de VS Code pueden no servir aquí. Continue, una opción conocida de Open VSX, ya no se mantiene."
+    },
+    "sources": [
+      "https://vscodium.com/",
+      "https://github.com/VSCodium/vscodium/blob/master/docs/extensions.md",
+      "https://github.com/VSCodium/vscodium/releases"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "zed",
+    "name": "Zed",
+    "category": "ide",
+    "url": "https://zed.dev/",
+    "free": {
+      "en": "The editor is free and open source, with unlimited use through your own API keys, OpenAI-compatible endpoints or external agents. Zed-hosted models and Zed edit predictions need a paid plan.",
+      "es": "El editor es gratuito y de código abierto, con uso ilimitado mediante tus propias claves, endpoints compatibles con OpenAI o agentes externos. Los modelos alojados por Zed y sus predicciones de edición son de pago."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "configurator": "zed",
+    "notes": {
+      "en": "On the free plan no AI works until you add a key or endpoint. Zed sends max_completion_tokens unless max_tokens_parameter is true. Keep keys in the keychain or an environment variable, never in settings.json.",
+      "es": "En el plan gratis ninguna función de IA funciona hasta que añades una clave o un endpoint. Zed envía max_completion_tokens salvo que max_tokens_parameter sea true. Guarda las claves en el llavero o en una variable de entorno, nunca en settings.json."
+    },
+    "sources": [
+      "https://zed.dev/pricing",
+      "https://zed.dev/docs/ai/plans-and-usage",
+      "https://zed.dev/docs/ai/use-api-access.md"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "antigravity",
+    "name": "Google Antigravity",
+    "category": "ide",
+    "url": "https://antigravity.google/",
+    "free": {
+      "en": "Free for personal Google accounts: the Antigravity app, CLI and IDE extensions with a weekly agent quota (no numbers published) and unlimited Tab completions.",
+      "es": "Gratis para cuentas personales de Google: la app Antigravity, su CLI y sus extensiones para IDE, con una cuota semanal para el agente (sin cifras publicadas) y autocompletado con Tab ilimitado."
+    },
+    "byok": false,
+    "openSource": false,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows",
+      "web"
+    ],
+    "notes": {
+      "en": "No bring-your-own-key or custom endpoint in the app, CLI or extensions, so freevibe cannot power it. The quota depends on available capacity and isn't published.",
+      "es": "Ni la app, ni la CLI, ni las extensiones admiten claves propias o endpoints propios, así que freevibe no puede alimentarlas. La cuota depende de la capacidad disponible y no se publica."
+    },
+    "sources": [
+      "https://antigravity.google/pricing",
+      "https://antigravity.google/docs/plans",
+      "https://antigravity.google/docs/sdk/local-models"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "kiro",
+    "name": "Kiro",
+    "category": "ide",
+    "url": "https://kiro.dev/",
+    "free": {
+      "en": "Free plan: 50 credits a month (no rollover) with open-weight models and Claude Sonnet 4.5, no AWS account needed. Covers the Kiro IDE and the Kiro CLI.",
+      "es": "Plan gratis: 50 créditos al mes (no se acumulan) con modelos abiertos y Claude Sonnet 4.5, sin cuenta de AWS. Incluye el IDE Kiro y la CLI de Kiro."
+    },
+    "byok": false,
+    "openSource": false,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "No custom endpoint, so freevibe cannot power its agent; inside the IDE you can add Cline or Kilo Code from Open VSX instead. Its terms forbid routing a Kiro plan through third-party harnesses. Upgrading needs a card.",
+      "es": "No admite endpoints propios, así que freevibe no puede alimentar su agente; dentro del IDE puedes instalar Cline o Kilo Code desde Open VSX. Sus condiciones prohíben usar un plan de Kiro a través de herramientas de terceros. Para subir de plan pide tarjeta."
+    },
+    "sources": [
+      "https://kiro.dev/pricing/",
+      "https://kiro.dev/faq/",
+      "https://kiro.dev/cli/",
+      "https://kiro.dev/docs/models.md"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "windsurf",
+    "name": "Devin Desktop (formerly Windsurf)",
+    "category": "ide",
+    "url": "https://devin.ai/pricing",
+    "free": {
+      "en": "Free plan: a light daily and weekly agent quota (numbers not published), limited models, and unlimited Tab completions and inline edits.",
+      "es": "Plan gratis: una cuota diaria y semanal pequeña para el agente (sin cifras publicadas), pocos modelos, y autocompletado con Tab y ediciones en línea ilimitados."
+    },
+    "byok": false,
+    "openSource": false,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "No custom endpoint on self-serve plans, so freevibe cannot power its agent; it is a VS Code fork, so you can add Cline or Kilo Code instead. Free plans can't buy extra usage: when the quota runs out, you wait for the reset.",
+      "es": "Los planes normales no admiten endpoints propios, así que freevibe no puede alimentar su agente; es una variante de VS Code, así que puedes añadir Cline o Kilo Code. El plan gratis no puede comprar más uso: al agotar la cuota, toca esperar al reinicio."
+    },
+    "sources": [
+      "https://devin.ai/pricing",
+      "https://docs.devin.ai/desktop/accounts/quota.md",
+      "https://docs.devin.ai/desktop/devin-desktop-faq.md"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "cursor",
+    "name": "Grok Build (formerly Cursor)",
+    "category": "ide",
+    "url": "https://cursor.com/",
+    "free": {
+      "en": "Free plan with limited agent and chat requests (numbers not published) and no third-party models. Cursor is now sold as Grok Build inside The X Subscription.",
+      "es": "Plan gratis con peticiones limitadas al agente y al chat (sin cifras publicadas) y sin modelos de terceros. Cursor ahora se vende como Grok Build dentro de The X Subscription."
+    },
+    "byok": false,
+    "openSource": false,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "Own API keys are only documented for Premium plans and up, and every request goes through Grok Build's servers, so a local gateway can't work. Guides about Cursor's free Hobby plan or overriding the base URL are out of date.",
+      "es": "Las claves propias solo están documentadas desde los planes Premium, y todas las peticiones pasan por los servidores de Grok Build, así que una pasarela local no puede funcionar. Las guías sobre el plan Hobby gratis de Cursor o sobre cambiar la URL base están desfasadas."
+    },
+    "sources": [
+      "https://cursor.com/pricing",
+      "https://grok.com/pricing",
+      "https://docs.grok.com/build/agents-window/help/models-and-usage/api-keys.md",
+      "https://docs.grok.com/build/agents-window/models-and-pricing.md"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "trae",
+    "name": "Trae",
+    "category": "ide",
+    "url": "https://www.trae.ai/",
+    "free": {
+      "en": "Free plan: Auto mode only, with limited agent usage (no number published) and 5,000 autocompletions a month. Custom models in OpenAI Chat Completions format can be added with your own key.",
+      "es": "Plan gratis: solo modo Auto, con uso limitado del agente (sin cifra publicada) y 5.000 autocompletados al mes. Se pueden añadir modelos propios en formato OpenAI Chat Completions con tu clave."
+    },
+    "byok": true,
+    "openSource": false,
+    "platforms": [
+      "macos",
+      "windows"
+    ],
+    "notes": {
+      "en": "The docs don't say whether custom models work on the Free plan, or whether Trae checks the address from your computer (needed for a localhost gateway): test it first. The Responses API is not supported.",
+      "es": "La documentación no aclara si los modelos propios funcionan en el plan gratis ni si Trae comprueba la dirección desde tu ordenador (necesario para una pasarela en localhost): pruébalo antes. No admite la API Responses."
+    },
+    "sources": [
+      "https://www.trae.ai/pricing",
+      "https://docs.trae.ai/ide/models"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "qoder",
+    "name": "Qoder",
+    "category": "ide",
+    "url": "https://qoder.com/",
+    "free": {
+      "en": "Free plan with a 2-week Pro trial (300 credits), limited completions and basic models, plus bring-your-own-key: custom OpenAI-compatible providers don't use Qoder credits.",
+      "es": "Plan gratis con 2 semanas de prueba de Pro (300 créditos), autocompletado limitado y modelos básicos, y además claves propias: los proveedores compatibles con OpenAI que añadas no gastan créditos de Qoder."
+    },
+    "byok": true,
+    "openSource": false,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "It isn't documented whether requests to a localhost address leave from your computer, so test a local gateway first. Repo Wiki always spends Qoder credits. Image and video generation don't work with your own models.",
+      "es": "No está documentado si las peticiones a una dirección localhost salen de tu ordenador, así que prueba antes una pasarela local. Repo Wiki siempre gasta créditos de Qoder. La generación de imágenes y vídeo no funciona con modelos propios."
+    },
+    "sources": [
+      "https://docs.qoder.com/account/pricing.md",
+      "https://docs.qoder.com/qoder/custom-models.md"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "theia",
+    "name": "Eclipse Theia IDE",
+    "category": "ide",
+    "url": "https://theia-ide.org/",
+    "free": {
+      "en": "Fully open-source desktop IDE from the Eclipse Foundation with built-in AI agents. No account or subscription: bring any OpenAI-compatible endpoint, with streaming and tool calls.",
+      "es": "IDE de escritorio totalmente de código abierto de la Eclipse Foundation, con agentes de IA incluidos. Sin cuenta ni suscripción: usa cualquier endpoint compatible con OpenAI, con streaming y llamadas a herramientas."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "Assign a model to each agent in the AI Configuration view. If the endpoint rejects the 'developer' role, set developerMessageSettings to 'system'. API keys are stored in clear text in the settings.",
+      "es": "Asigna un modelo a cada agente en la vista AI Configuration. Si el endpoint rechaza el rol «developer», pon developerMessageSettings en «system». Las claves se guardan en texto plano en los ajustes."
+    },
+    "sources": [
+      "https://theia-ide.org/docs/user_ai/",
+      "https://github.com/eclipse-theia/theia/releases"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "visual-studio",
+    "name": "Visual Studio Community",
+    "category": "ide",
+    "url": "https://visualstudio.microsoft.com/vs/community/",
+    "free": {
+      "en": "Free Windows IDE for .NET and C++. Works with GitHub Copilot Free, and its Bring Your Own Model preview can use a custom OpenAI endpoint, even without signing in to GitHub.",
+      "es": "IDE gratuito para Windows orientado a .NET y C++. Funciona con GitHub Copilot Free, y su función en pruebas Bring Your Own Model puede usar un endpoint propio de OpenAI, incluso sin iniciar sesión en GitHub."
+    },
+    "byok": true,
+    "openSource": false,
+    "platforms": [
+      "windows"
+    ],
+    "notes": {
+      "en": "Early preview with no field-by-field docs, so test the custom endpoint before relying on it. It needs a recent 2026 update. Some agent features may be missing for some models.",
+      "es": "Función en pruebas sin documentación detallada de los campos, así que prueba el endpoint propio antes de fiarte. Necesita una actualización reciente de 2026. Puede que algunos modelos no tengan todas las funciones del agente."
+    },
+    "sources": [
+      "https://devblogs.microsoft.com/visualstudio/visual-studio-september-update-power-your-workflow-with-your-model"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "low"
+  },
+  {
+    "id": "kilo",
+    "name": "Kilo Code",
+    "category": "extension",
+    "url": "https://kilo.ai/docs",
+    "free": {
+      "en": "Free, open-source agent for VS Code, JetBrains and the terminal. Works with any OpenAI-compatible endpoint or local models, and its 'Auto Free' model (kilo-auto/free) routes to free models through the Kilo Gateway.",
+      "es": "Agente gratuito y de código abierto para VS Code, JetBrains y la terminal. Funciona con cualquier endpoint compatible con OpenAI o con modelos locales, y su modelo «Auto Free» (kilo-auto/free) usa modelos gratis a través de Kilo Gateway."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "npm install -g @kilocode/cli",
+    "configurator": "kilo",
+    "notes": {
+      "en": "Always set context and output limits on custom models: without them compaction is off. Autocomplete and background tasks spend credits unless you switch them to free or your own models. Kilo was acquired by Anaconda.",
+      "es": "Pon siempre límites de contexto y de salida a los modelos propios: sin ellos no resume la conversación. El autocompletado y las tareas en segundo plano gastan créditos salvo que los pases a modelos gratis o propios. Kilo fue comprada por Anaconda."
+    },
+    "sources": [
+      "https://kilo.ai/docs/providers/openai-compatible",
+      "https://kilo.ai/docs/code-with-ai/agents/custom-models",
+      "https://kilo.ai/docs/code-with-ai/platforms/cli",
+      "https://kilo.ai/docs/getting-started/using-kilo-for-free",
+      "https://github.com/Kilo-Org/kilocode"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "cline",
+    "name": "Cline",
+    "category": "extension",
+    "url": "https://cline.bot",
+    "free": {
+      "en": "Free, open-source agent for VS Code, JetBrains and the terminal, with your own key or local models. A free Cline account also gets rotating, limited-time free models (quota not published).",
+      "es": "Agente gratuito y de código abierto para VS Code, JetBrains y la terminal, con tu propia clave o con modelos locales. Una cuenta gratis de Cline da además acceso a modelos gratis temporales que van cambiando (cuota no publicada)."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "npm install -g cline",
+    "configurator": "cline",
+    "notes": {
+      "en": "Its system prompt is large, so models with 32K context or less struggle; set the Context Window in Model Configuration. For local models turn on 'Use Compact Prompt'. Free promo usage may be used to improve models, so never send secrets.",
+      "es": "Su prompt de sistema es grande, así que los modelos con 32K de contexto o menos van mal; ajusta Context Window en Model Configuration. Con modelos locales activa «Use Compact Prompt». Lo que envíes a los modelos gratis puede usarse para mejorarlos: no mandes secretos."
+    },
+    "sources": [
+      "https://docs.cline.bot/provider-config/openai-compatible.md",
+      "https://docs.cline.bot/getting-started/free-models.md",
+      "https://docs.cline.bot/cli/cli-reference.md",
+      "https://docs.cline.bot/running-models-locally/overview"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "continue",
+    "name": "Continue",
+    "category": "extension",
+    "url": "https://github.com/continuedev/continue",
+    "free": {
+      "en": "Open-source extension for VS Code and JetBrains, plus the cn CLI. Free with any OpenAI-compatible endpoint or local models.",
+      "es": "Extensión de código abierto para VS Code y JetBrains, con la CLI cn. Gratis con cualquier endpoint compatible con OpenAI o con modelos locales."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "npm install -g @continuedev/cli",
+    "configurator": "continue",
+    "notes": {
+      "en": "Unmaintained since its final 2.x release in June 2026 (the repository is read-only): expect no fixes. Declare capabilities: [tool_use] on custom models or Agent mode won't offer tools. config.json is deprecated in favour of config.yaml.",
+      "es": "Sin mantenimiento desde su última versión 2.x de junio de 2026 (el repositorio es de solo lectura): no esperes arreglos. Declara capabilities: [tool_use] en los modelos propios o el modo Agent no ofrecerá herramientas. config.json está obsoleto; usa config.yaml."
+    },
+    "sources": [
+      "https://github.com/continuedev/continue",
+      "https://github.com/continuedev/continue/releases",
+      "https://docs.continue.dev/reference",
+      "https://docs.continue.dev/cli/quickstart"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "llama-vscode",
+    "name": "llama.vscode",
+    "category": "extension",
+    "url": "https://github.com/ggml-org/llama.vscode",
+    "free": {
+      "en": "Free, MIT-licensed VS Code extension from the llama.cpp team: local fill-in-the-middle autocomplete, chat and an agent. The maintained choice for local autocomplete now that Continue is unmaintained.",
+      "es": "Extensión gratuita para VS Code, con licencia MIT, del equipo de llama.cpp: autocompletado local (fill-in-the-middle), chat y un agente. Es la opción mantenida para autocompletar en local ahora que Continue está abandonado."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "Autocomplete needs a FIM-capable model, not an ordinary chat model. Presets download model weights the first time. Turn off other completion providers (Copilot, Continue) to avoid conflicts. On Linux you install llama.cpp yourself.",
+      "es": "El autocompletado necesita un modelo con soporte FIM, no un modelo de chat normal. Los presets descargan el modelo la primera vez. Desactiva otros autocompletados (Copilot, Continue) para evitar conflictos. En Linux tienes que instalar llama.cpp tú."
+    },
+    "sources": [
+      "https://github.com/ggml-org/llama.vscode",
+      "https://raw.githubusercontent.com/ggml-org/llama.vscode/master/README.md",
+      "https://raw.githubusercontent.com/ggml-org/llama.vscode/master/package.json"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "jetbrains-ai",
+    "name": "JetBrains AI Assistant",
+    "category": "extension",
+    "url": "https://www.jetbrains.com/ai/",
+    "free": {
+      "en": "AI Assistant in JetBrains IDEs accepts any OpenAI-compatible endpoint (bring your own key) without spending JetBrains credits. The AI Free tier adds 3 credits every 30 days in eligible IDEs.",
+      "es": "AI Assistant, en los IDE de JetBrains, admite cualquier endpoint compatible con OpenAI (con tu clave) sin gastar créditos de JetBrains. El nivel AI Free añade 3 créditos cada 30 días en los IDE compatibles."
+    },
+    "byok": true,
+    "openSource": false,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "AI Free isn't available in Community editions, Android Studio or IDE trials. Turn on 'Tool calling' for the provider and assign the model in Models Assignment, or it only shows in AI Chat. Agents can't use the Ollama or LM Studio providers.",
+      "es": "AI Free no está disponible en las ediciones Community, Android Studio ni en las pruebas de los IDE. Activa «Tool calling» en el proveedor y asigna el modelo en Models Assignment, o solo aparecerá en AI Chat. Los agentes no pueden usar los proveedores Ollama ni LM Studio."
+    },
+    "sources": [
+      "https://www.jetbrains.com/help/ai-assistant/licensing-and-subscriptions.html",
+      "https://www.jetbrains.com/help/ai-assistant/use-custom-models.html"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "bolt-new",
+    "name": "bolt.new",
+    "category": "app-builder",
+    "url": "https://bolt.new/",
+    "free": {
+      "en": "Free forever, no card: 1M tokens a month with a 300K daily limit (about 3 prompts a day), plus website hosting with Bolt branding.",
+      "es": "Gratis para siempre y sin tarjeta: 1M de tokens al mes con un límite diario de 300K (unas 3 peticiones al día), y alojamiento web con la marca de Bolt."
+    },
+    "byok": false,
+    "openSource": false,
+    "platforms": [
+      "web"
+    ],
+    "notes": {
+      "en": "Tokens are spent reading your whole project, so bigger apps burn the allowance fast. The newest models and MCP connectors are paid-only. To use your own models, try bolt.diy.",
+      "es": "Los tokens se gastan leyendo todo tu proyecto, así que las apps grandes agotan el cupo rápido. Los modelos más nuevos y los conectores MCP son de pago. Para usar tus propios modelos, prueba bolt.diy."
+    },
+    "sources": [
+      "https://bolt.new/pricing"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "lovable",
+    "name": "Lovable",
+    "category": "app-builder",
+    "url": "https://lovable.dev/pricing",
+    "free": {
+      "en": "Free plan: 5 build credits a day (up to 30 a month) plus 20 Cloud credits a month.",
+      "es": "Plan gratis: 5 créditos de construcción al día (hasta 30 al mes) y 20 créditos de Cloud al mes."
+    },
+    "byok": false,
+    "openSource": false,
+    "platforms": [
+      "web"
+    ],
+    "notes": {
+      "en": "About 30 small edits a month: in Lovable's own examples a change costs 0.5 to 1.7 credits, and Plan Mode 1 credit per message. Daily credits expire at the end of each day. You can't use your own models for building.",
+      "es": "Da para unos 30 cambios pequeños al mes: en los ejemplos de Lovable un cambio cuesta entre 0,5 y 1,7 créditos, y el modo Plan, 1 crédito por mensaje. Los créditos diarios caducan al acabar el día. No permite usar tus propios modelos para construir."
+    },
+    "sources": [
+      "https://lovable.dev/pricing"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "v0",
+    "name": "v0 by Vercel",
+    "category": "app-builder",
+    "url": "https://v0.app/",
+    "free": {
+      "en": "Free plan: 7 messages a day, deploys to Vercel and GitHub sync. New users also get $5 of one-time credits.",
+      "es": "Plan gratis: 7 mensajes al día, publicación en Vercel y sincronización con GitHub. Los usuarios nuevos reciben además 5 $ de crédito una sola vez."
+    },
+    "byok": false,
+    "openSource": false,
+    "platforms": [
+      "web",
+      "ios"
+    ],
+    "notes": {
+      "en": "Credits are metered by tokens, so big projects use many input tokens per message. You can't use your own models.",
+      "es": "Los créditos se miden en tokens, así que en proyectos grandes cada mensaje consume muchos tokens de entrada. No permite usar tus propios modelos."
+    },
+    "sources": [
+      "https://v0.app/pricing"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "google-ai-studio",
+    "name": "Google AI Studio (Build mode)",
+    "category": "app-builder",
+    "url": "https://aistudio.google.com/",
+    "free": {
+      "en": "Build full-stack web apps and native Android apps from a prompt. Your Gemini API key is set up for you; your apps' calls use that key's limits, which are free if the key is on the free tier.",
+      "es": "Crea apps web completas y apps nativas de Android a partir de una descripción. Tu clave de la API de Gemini se configura sola; las llamadas de tus apps usan los límites de esa clave, que son gratis si está en el nivel gratuito."
+    },
+    "byok": false,
+    "openSource": false,
+    "platforms": [
+      "web"
+    ],
+    "notes": {
+      "en": "Apps you share spend your own API quota. The free quota for Build mode itself isn't published. Paid models or deploying to Cloud Run can cost money.",
+      "es": "Las apps que compartes gastan tu propia cuota de la API. La cuota gratis del modo Build no se publica. Los modelos de pago o publicar en Cloud Run pueden costar dinero."
+    },
+    "sources": [
+      "https://ai.google.dev/gemini-api/docs/aistudio-build-mode"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "same-new",
+    "name": "Same.new",
+    "category": "app-builder",
+    "url": "https://docs.same.new",
+    "free": {
+      "en": "Free plan with 500,000 tokens a month (no rollover). Only 6% of input tokens count, plus all output tokens.",
+      "es": "Plan gratis con 500.000 tokens al mes (no se acumulan). Solo cuenta el 6 % de los tokens de entrada, más todos los de salida."
+    },
+    "byok": false,
+    "openSource": false,
+    "platforms": [
+      "web"
+    ],
+    "notes": {
+      "en": "Output-heavy generation drains the allowance fastest. The live pricing page couldn't be checked (it sits behind bot protection), so confirm it in a browser before relying on it.",
+      "es": "Generar mucho texto o código agota el cupo antes que nada. No se pudo revisar la página de precios en vivo (tiene protección antibots), así que compruébala en el navegador antes de contar con ello."
+    },
+    "sources": [
+      "https://docs.same.new/usage/pricing.md",
+      "https://docs.same.new/usage/tokens.md"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "dyad",
+    "name": "Dyad",
+    "category": "app-builder",
+    "url": "https://www.dyad.sh/",
+    "free": {
+      "en": "Free, open-source desktop app builder in the style of Lovable or Bolt that runs on your computer. Bring any OpenAI-compatible endpoint or local models; the only limits are your provider's.",
+      "es": "Creador de apps de escritorio, gratuito y de código abierto, al estilo de Lovable o Bolt, que funciona en tu ordenador. Usa cualquier endpoint compatible con OpenAI o modelos locales; los únicos límites son los de tu proveedor."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "Needs Node.js installed. Fill in Max Output Tokens and Context Window for custom models: the defaults may be too small. Weak free models tend to produce broken apps. Code under src/pro/ has a different license.",
+      "es": "Necesita Node.js instalado. Rellena Max Output Tokens y Context Window en los modelos propios: los valores por defecto pueden quedarse cortos. Los modelos gratis flojos suelen generar apps rotas. El código de src/pro/ tiene otra licencia."
+    },
+    "sources": [
+      "https://www.dyad.sh/",
+      "https://www.dyad.sh/docs/guides/ai-models/custom-models",
+      "https://github.com/dyad-sh/dyad",
+      "https://github.com/dyad-sh/dyad/blob/main/LICENSE"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "bolt-diy",
+    "name": "bolt.diy",
+    "category": "app-builder",
+    "url": "https://github.com/stackblitz-labs/bolt.diy",
+    "free": {
+      "en": "MIT-licensed, self-hosted version of bolt.new. It runs on your computer and works with 22+ providers, including local models and any OpenAI-compatible endpoint.",
+      "es": "Versión de bolt.new con licencia MIT que instalas tú. Funciona en tu ordenador y con más de 22 proveedores, incluidos modelos locales y cualquier endpoint compatible con OpenAI."
+    },
+    "byok": true,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "git clone https://github.com/stackblitz-labs/bolt.diy.git && cd bolt.diy && pnpm install && pnpm run dev",
+    "notes": {
+      "en": "Needs Node.js 22.12+ and pnpm. Use 127.0.0.1 instead of localhost in the base URL (IPv6 issues) and include /v1. Models found through /models are capped at 8,000 output tokens unless you list them in OPENAI_LIKE_API_MODELS.",
+      "es": "Necesita Node.js 22.12 o superior y pnpm. En la URL base usa 127.0.0.1 en vez de localhost (problemas con IPv6) e incluye /v1. Los modelos detectados con /models se limitan a 8.000 tokens de salida salvo que los declares en OPENAI_LIKE_API_MODELS."
+    },
+    "sources": [
+      "https://github.com/stackblitz-labs/bolt.diy",
+      "https://github.com/stackblitz-labs/bolt.diy/blob/main/.env.example",
+      "https://github.com/stackblitz-labs/bolt.diy/blob/main/app/lib/modules/llm/providers/openai-like.ts"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "ollama",
+    "name": "Ollama",
+    "category": "local-runtime",
+    "url": "https://ollama.com/download",
+    "free": {
+      "en": "Free, MIT-licensed runtime for open-weight models on your own computer, with no usage limits. Serves an OpenAI-compatible API at http://localhost:11434/v1.",
+      "es": "Programa gratuito, con licencia MIT, para ejecutar modelos abiertos en tu propio ordenador, sin límites de uso. Ofrece una API compatible con OpenAI en http://localhost:11434/v1."
+    },
+    "byok": false,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "The default context is small (4K below 24 GB of VRAM) and longer prompts are cut silently, which breaks tool calls: raise it with OLLAMA_CONTEXT_LENGTH or a Modelfile. Ollama Cloud models (tags ending in cloud) are paid.",
+      "es": "El contexto por defecto es pequeño (4K con menos de 24 GB de VRAM) y los prompts largos se recortan sin avisar, lo que rompe las llamadas a herramientas: súbelo con OLLAMA_CONTEXT_LENGTH o un Modelfile. Los modelos de Ollama Cloud (etiquetas que acaban en cloud) son de pago."
+    },
+    "sources": [
+      "https://docs.ollama.com/context-length",
+      "https://docs.ollama.com/faq.md",
+      "https://docs.ollama.com/api/openai-compatibility.md",
+      "https://ollama.com/pricing"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "lm-studio",
+    "name": "LM Studio",
+    "category": "local-runtime",
+    "url": "https://lmstudio.ai",
+    "free": {
+      "en": "Free desktop app for home and work that runs GGUF models (and MLX models on Apple Silicon). Serves OpenAI-compatible endpoints, Responses included, at http://localhost:1234/v1.",
+      "es": "App de escritorio gratuita, también para uso en la empresa, que ejecuta modelos GGUF (y MLX en Apple Silicon). Ofrece endpoints compatibles con OpenAI, incluida la API Responses, en http://localhost:1234/v1."
+    },
+    "byok": false,
+    "openSource": false,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "Closed source; its terms forbid offering it as a service. The context length is fixed when a model loads (lms load --context-length). For agents pick models with the hammer (native tool use) badge. Bionic is a separate app whose cloud models are paid.",
+      "es": "Código cerrado; sus condiciones prohíben ofrecerlo como servicio. El tamaño de contexto se fija al cargar el modelo (lms load --context-length). Para agentes elige modelos con el icono del martillo (herramientas nativas). Bionic es otra app y sus modelos en la nube son de pago."
+    },
+    "sources": [
+      "https://lmstudio.ai/docs/developer/openai-compat",
+      "https://lmstudio.ai/docs/developer/openai-compat/tools",
+      "https://lmstudio.ai/docs/cli/local-models/load",
+      "https://lmstudio.ai/blog/free-for-work",
+      "https://lmstudio.ai/app-terms"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "llama-cpp",
+    "name": "llama.cpp",
+    "category": "local-runtime",
+    "url": "https://github.com/ggml-org/llama.cpp",
+    "free": {
+      "en": "MIT-licensed inference engine. 'llama serve' starts an OpenAI-compatible server (chat, Responses and Anthropic-style endpoints) with a built-in web chat.",
+      "es": "Motor de inferencia con licencia MIT. «llama serve» arranca un servidor compatible con OpenAI (chat, Responses y endpoints al estilo de Anthropic) con un chat web incluido."
+    },
+    "byok": false,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "install": "brew install llama.cpp",
+    "notes": {
+      "en": "The default port is now 9931, not 8080. Set -c (context size): the default loads the full context and can run out of memory. Never expose --tools or --agent on an untrusted network: they give file and shell access. Windows: winget install llama.cpp.",
+      "es": "El puerto por defecto ahora es 9931, no 8080. Indica -c (tamaño de contexto): por defecto carga el contexto completo y puede agotar la memoria. No expongas --tools ni --agent en una red no fiable: dan acceso a archivos y terminal. En Windows: winget install llama.cpp."
+    },
+    "sources": [
+      "https://github.com/ggml-org/llama.cpp/blob/master/README.md",
+      "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+      "https://github.com/ggml-org/llama.cpp/blob/master/docs/install.md",
+      "https://github.com/ggml-org/llama.cpp/blob/master/docs/function-calling.md"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "jan",
+    "name": "Jan",
+    "category": "local-runtime",
+    "url": "https://jan.ai",
+    "free": {
+      "en": "Free, open-source (Apache-2.0) desktop app that runs local models and has a built-in OpenAI-compatible server at http://127.0.0.1:1337/v1.",
+      "es": "App de escritorio gratuita y de código abierto (Apache-2.0) que ejecuta modelos locales e incluye un servidor compatible con OpenAI en http://127.0.0.1:1337/v1."
+    },
+    "byok": false,
+    "openSource": true,
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "notes": {
+      "en": "The server won't start until a local model is downloaded. Intel Macs can no longer load local models. Port 1337 clashes with Atomic Chat. If you open it to the network (0.0.0.0), set an API key.",
+      "es": "El servidor no arranca hasta que descargas un modelo local. Los Mac con Intel ya no pueden cargar modelos locales. El puerto 1337 choca con Atomic Chat. Si lo abres a la red (0.0.0.0), pon una clave de API."
+    },
+    "sources": [
+      "https://www.jan.ai/docs/desktop/api-server",
+      "https://github.com/janhq/jan",
+      "https://raw.githubusercontent.com/janhq/jan/main/LICENSE"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  }
+]

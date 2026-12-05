@@ -1,0 +1,35 @@
+# Excerpt of ~/.freevibe/colima/_lima/colima-freevibe/lima.yaml as Lima wrote it (S17 r2, redacted).
+mounts:
+    - location: /w/.freevibe-work/
+      writable: true
+mountType: virtiofs
+ssh:
+    forwardAgent: false
+portForwards:
+    - guestPortRange:
+        - 0
+        - 0
+      guestSocket: /var/run/docker.sock
+      hostPortRange:
+        - 0
+        - 0
+      hostSocket: /w/.freevibe/colima/freevibe/docker.sock
+      proto: tcp
+    - guestPortRange:
+        - 0
+        - 0
+      guestSocket: /var/run/containerd/containerd.sock
+      hostPortRange:
+        - 0
+        - 0
+      hostSocket: /w/.freevibe/colima/freevibe/containerd.sock
+      proto: tcp
+    - guestIP: 0.0.0.0
+      guestPortRange:
+        - 0
+        - 0
+      hostPortRange:
+        - 0
+        - 0
+      proto: any
+      ignore: true

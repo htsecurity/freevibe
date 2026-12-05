@@ -1,0 +1,100 @@
+import type { SafeText } from "../lib/safe-text.js";
+
+/**
+ * The terminal, as the app sees it (spec §7.1). Two implementations exist: rich mode (raw
+ * input, one redrawn live region under the native scrollback) and line mode (readline, plain
+ * sequential printing). Everything drawn is SafeText.
+ */
+export interface Screen {
+  readonly kind: "rich" | "line";
+  /** Current width in cells (80 when unknown). */
+  columns(): number;
+  /** Raw mode and bracketed paste on (rich). Idempotent. */
+  start(): void;
+  /** Always restores the terminal: bracketed paste off, raw mode off, cursor shown. Idempotent. */
+  stop(): void;
+  /** Prints lines once into the native scrollback, above the live region. */
+  commit(lines: readonly SafeText[]): void;
+  /** Replaces the live region (rich: redrawn at most 30 times per second; line: see §7.1). */
+  setLive(state: LiveState): void;
+  /** Opens the input editor and resolves when the user sends, interrupts or exits. */
+  readInput(options: InputOptions): Promise<InputResult>;
+  /** A numbered choice: permission prompts, the quota card, pickers, panels. */
+  choose<T>(prompt: ChoicePrompt<T>): Promise<T>;
+  /** One line of text (a note, a folder name). `undefined` when the user cancels with Esc. */
+  readLine(prompt: SafeText, options?: { readonly secret?: boolean }): Promise<string | undefined>;
+  /** Hands the terminal to a classic CLI flow (wizards): live region cleared, listeners off, paste off, raw off. */
+  suspend(): Promise<void>;
+  /** Takes the terminal back after `suspend()` and redraws the live region. */
+  resume(): void;
+  /**
+   * Called on Esc (a lone `\x1b`) or Ctrl+C while a turn runs, i.e. while no `readInput`,
+   * `choose` or `readLine` is open. Returns an unsubscribe function.
+   */
+  onInterrupt(handler: () => void): () => void;
+  /** Called when the terminal is resized (after the screen has redrawn). Returns an unsubscribe function. */
+  onResize(handler: (columns: number) => void): () => void;
+}
+
+export interface LiveState {
+  /** The streaming paragraph, not yet committed (rich: at most 6 rows shown). */
+  readonly stream: readonly SafeText[];
+  /** The spinner/status line text, e.g. "esperando a kilo › kilo-auto/free · 3 s". */
+  readonly status?: SafeText;
+  /** True while waiting: the screen draws an animated spinner frame before `status`. */
+  readonly spinning: boolean;
+  /** Up to 8 rows under the status line (tool output tail, completion list). */
+  readonly popup: readonly SafeText[];
+  /** The footer, normally 2 lines (§7.9). Already cut to the width by the view. */
+  readonly footer: readonly SafeText[];
+}
+
+export const EMPTY_LIVE: LiveState = { stream: [], spinning: false, popup: [], footer: [] };
+
+export interface Completion {
+  /** Text to replace, as [start, end) offsets into the current input. */
+  readonly start: number;
+  readonly end: number;
+  readonly candidates: readonly { readonly insert: string; readonly label: SafeText }[];
+}
+
+export interface InputOptions {
+  readonly placeholder: SafeText;
+  /** Oldest first; ↑/↓ on the first/last line walks it. */
+  readonly history: readonly string[];
+  /** Tab completion for `/command` and `@path`. */
+  readonly complete?: (text: string, cursor: number) => Completion | undefined;
+  /** Shift+Tab: the app cycles the permission mode and updates the footer. */
+  readonly onShiftTab?: () => void;
+}
+
+export type InputResult =
+  | { readonly kind: "submit"; readonly text: string }
+  /** Ctrl+C twice within 1.5 s, or Ctrl+D on an empty input. */
+  | { readonly kind: "exit" };
+
+export interface ChoiceOption<T> {
+  readonly label: SafeText;
+  readonly value: T;
+  /** A dim second line under the label. */
+  readonly detail?: SafeText;
+}
+
+export interface ChoicePrompt<T> {
+  readonly title: SafeText;
+  /** Lines shown above the options (diff, command, warnings). */
+  readonly body: readonly SafeText[];
+  /** Options are numbered 1..N; a digit chooses and confirms at once. */
+  readonly options: readonly ChoiceOption<T>[];
+  readonly initialIndex: number;
+  /** Returned on Esc. */
+  readonly cancelValue: T;
+  /** "danger" draws the box in the error colour (red prompts, invisible characters). */
+  readonly tone: "normal" | "danger";
+  /** Pending type-ahead is discarded and keys are ignored for this long (permission prompts: 250). */
+  readonly keyGuardMs?: number;
+  /** Extra single keys, e.g. { d: "show-diff", r: "refresh" }. */
+  readonly extraKeys?: Readonly<Record<string, T>>;
+  /** The help line at the bottom, e.g. "1-3 o ↑↓ Enter · Esc = No". */
+  readonly hint?: SafeText;
+}

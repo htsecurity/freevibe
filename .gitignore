@@ -1,0 +1,16 @@
+node_modules/
+coverage/
+.DS_Store
+*.log
+
+# Secrets: real keys live in ~/.freevibe/keys.env or a local .env, never in git
+.env
+.env.*
+!.env.example
+
+# Screenshots and browser automation output
+.playwright-mcp/
+screenshots/
+*.png
+!docs/**/*.png
+!assets/**/*.png

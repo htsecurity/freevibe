@@ -1,0 +1,203 @@
+import { dirname, join } from "node:path";
+import { EventLog, USAGE_RETENTION_DAYS, normalizeEvent, utcDay } from "../usage/event-log.js";
+import { liveEvent } from "../usage/live-parsers.js";
+import { EMPTY_TALLY, addToTally } from "../usage/meters.js";
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+/** Raw events kept in memory: enough for any local, UTC or Pacific day and rolling 24 h (§8.2). */
+export const RAW_EVENTS_MS = 48 * HOUR_MS;
+/** How often other processes' new lines are read (§8.2). */
+export const REFRESH_INTERVAL_MS = 10_000;
+let usageSource = "daemon";
+/** `embedded.ts` calls this with "app" before `startGateway`; the default is "daemon" (§8.2). */
+export function setUsageSource(source) {
+    usageSource = source;
+}
+/** Local calendar day, YYYY-MM-DD. */
+export function localDay(ms) {
+    const date = new Date(ms);
+    const pad = (value) => String(value).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+function dailyKey(day, provider, model) {
+    return `${day}\u0000${provider}\u0000${model}`;
+}
+/**
+ * Usage counters backed by the append-only event log in `join(dirname(path), "usage")` (§8.2, A2).
+ * `path` itself (the old `usage.json`) is never read or written. Without a path the store is
+ * memory-only: no file, no folder and no timer. Memory keeps raw events for 48 h and per
+ * (UTC day, provider, model) aggregates for 35 days.
+ */
+export class UsageStore {
+    #log;
+    #clock;
+    #raw = [];
+    #daily = new Map();
+    #timer;
+    /** Between `load()` and `flush()`: only then may a record (re)start the refresh timer. */
+    #open = false;
+    /** UTC day of the last prune of old day files. */
+    #prunedDay;
+    constructor(path, clock = Date.now) {
+        this.#log = path ? new EventLog(join(dirname(path), "usage")) : undefined;
+        this.#clock = clock;
+    }
+    /** Reads the last 35 days of the log and deletes older day files. */
+    async load() {
+        if (!this.#log)
+            return;
+        const now = this.#clock();
+        await this.#pruneFiles(now);
+        this.#ingest(await this.#log.readNew(utcDay(now - USAGE_RETENTION_DAYS * DAY_MS)));
+        this.#open = true;
+        this.#startTimer();
+    }
+    /** One upstream attempt (the router calls this for every attempt, failures included). */
+    record(provider, model, outcome, tokens) {
+        this.#add({
+            v: 1,
+            k: "req",
+            t: this.#clock(),
+            src: usageSource,
+            p: provider,
+            m: model,
+            o: outcome,
+            ...(tokens ? { pt: tokens.prompt, ct: tokens.completion } : {}),
+        });
+    }
+    /** Tokens and the served model from the interceptor's tap. */
+    recordTokens(provider, model, report) {
+        this.#add({
+            v: 1,
+            k: "tok",
+            t: this.#clock(),
+            p: provider,
+            m: model,
+            ...(report.served !== undefined ? { served: report.served } : {}),
+            ...(report.prompt !== undefined ? { pt: report.prompt } : {}),
+            ...(report.completion !== undefined ? { ct: report.completion } : {}),
+        });
+    }
+    /** A bench the app applied; `exhausted` + `resetsAt` when the provider said when its quota returns. */
+    recordBench(provider, model, report) {
+        this.#add({
+            v: 1,
+            k: "bench",
+            t: this.#clock(),
+            p: provider,
+            ...(model !== undefined ? { m: model } : {}),
+            until: report.until,
+            reason: report.reason,
+            exhausted: report.exhausted,
+            ...(report.resetsAt !== undefined ? { resetsAt: report.resetsAt } : {}),
+        });
+    }
+    /** A live reading from headers, an error body or the OpenRouter key endpoint. */
+    recordLive(provider, model, parser, reading) {
+        this.#add(liveEvent(provider, model, parser, reading, this.#clock()));
+    }
+    /** Memory and the log always hold the same, validated event: what the log refuses is not counted either. */
+    #add(raw) {
+        const event = normalizeEvent(raw);
+        if (!event || (this.#log && !this.#log.append(event)))
+            return;
+        this.#ingest([event]);
+        if (this.#open)
+            this.#startTimer();
+    }
+    /** Reads lines other processes appended since the last read. Also runs every 10 s after `load()`. */
+    async refresh() {
+        if (!this.#log)
+            return;
+        const now = this.#clock();
+        if (this.#prunedDay !== utcDay(now))
+            await this.#pruneFiles(now);
+        this.#ingest(await this.#log.readNew(utcDay(now - USAGE_RETENTION_DAYS * DAY_MS)));
+        this.#prune(now);
+    }
+    /** Deletes day files older than 35 days; a long-running daemon does it again once per UTC day. */
+    async #pruneFiles(now) {
+        await this.#log?.prune(now);
+        this.#prunedDay = utcDay(now);
+    }
+    #ingest(events) {
+        if (events.length === 0)
+            return;
+        const cutoff = this.#clock() - RAW_EVENTS_MS;
+        this.#raw = [...this.#raw, ...events.filter((event) => event.t >= cutoff)];
+        const daily = new Map(this.#daily);
+        for (const event of events) {
+            if (event.k !== "req" && event.k !== "tok")
+                continue;
+            const day = utcDay(event.t);
+            const key = dailyKey(day, event.p, event.m);
+            const base = daily.get(key) ?? { day, provider: event.p, model: event.m, ...EMPTY_TALLY };
+            daily.set(key, { ...base, ...addToTally(base, event) });
+        }
+        this.#daily = daily;
+    }
+    #prune(now) {
+        const cutoff = now - RAW_EVENTS_MS;
+        const firstDay = utcDay(now - USAGE_RETENTION_DAYS * DAY_MS);
+        this.#raw = this.#raw.filter((event) => event.t >= cutoff);
+        this.#daily = new Map([...this.#daily].filter(([, row]) => row.day >= firstDay));
+    }
+    /** Raw events (any process) with `t >= since`, oldest first as read. At most 48 h back. */
+    events(since) {
+        return this.#raw.filter((event) => event.t >= since);
+    }
+    /** Per (UTC day, provider, model) aggregates for monthly windows. */
+    daily() {
+        return [...this.#daily.values()];
+    }
+    /** Today's rows (local day), every process included, in the shape `/api/status` has always used. */
+    today() {
+        const day = localDay(this.#clock());
+        const rows = new Map();
+        for (const event of this.#raw) {
+            if ((event.k !== "req" && event.k !== "tok") || localDay(event.t) !== day)
+                continue;
+            const key = `${event.p}\u0000${event.m}`;
+            rows.set(key, addToTally(rows.get(key) ?? EMPTY_TALLY, event));
+        }
+        return [...rows].map(([key, tally]) => {
+            const [provider = "", model = ""] = key.split("\u0000");
+            return toRow(day, provider, model, tally);
+        }).filter((row) => row.requests > 0 || row.promptTokens > 0 || row.completionTokens > 0);
+    }
+    #startTimer() {
+        if (!this.#log || this.#timer)
+            return;
+        this.#timer = setInterval(() => void this.refresh(), REFRESH_INTERVAL_MS);
+        this.#timer.unref();
+    }
+    /** Make this process's most recent usage events visible to other log readers. */
+    async drainEventLog() {
+        await this.#log?.flush();
+    }
+    /**
+     * Drains the append queue and stops the refresh timer for good (the gateway's `close()` calls
+     * this). A late record still reaches memory and the log, but restarts no timer; only `load()` does.
+     */
+    async flush() {
+        this.#open = false;
+        if (this.#timer) {
+            clearInterval(this.#timer);
+            this.#timer = undefined;
+        }
+        await this.drainEventLog();
+    }
+}
+function toRow(day, provider, model, tally) {
+    return {
+        day,
+        provider,
+        model,
+        requests: tally.requests,
+        ok: tally.ok,
+        rateLimited: tally.rateLimited,
+        failed: tally.failed,
+        promptTokens: tally.promptTokens,
+        completionTokens: tally.completionTokens,
+    };
+}

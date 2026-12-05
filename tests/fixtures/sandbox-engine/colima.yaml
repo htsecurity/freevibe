@@ -1,0 +1,7 @@
+# Excerpt of ~/.freevibe/colima/freevibe/colima.yaml after Colima rewrote it (S17 r2, redacted).
+# Forward the host's SSH agent to the VM.
+forwardAgent: false
+# Port forwarder for the VM.
+portForwarder: none
+# Utilise rosetta for amd64 emulation (requires m1 mac and vmType `vz`)
+rosetta: false

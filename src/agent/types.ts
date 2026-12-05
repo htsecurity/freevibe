@@ -1,0 +1,385 @@
+import type { Localized } from "../catalog/schema.js";
+import type { FailureKind } from "../gateway/retry.js";
+import type { PrivacyClass } from "../usage/types.js";
+import type {
+  Executor,
+  GateDecision,
+  HostExecutor,
+  LostReason,
+  RequestGate,
+  SandboxEvent,
+  SandboxExecutor,
+} from "./sandbox/types.js";
+
+/* ───────────────────────── Wire format (OpenAI chat completions) ───────────────────────── */
+
+export interface ToolDef {
+  readonly type: "function";
+  readonly function: {
+    readonly name: string;
+    readonly description: string;
+    readonly parameters: Readonly<Record<string, unknown>>;
+  };
+}
+
+export interface WireToolCall {
+  readonly id: string;
+  readonly type: "function";
+  readonly function: { readonly name: string; readonly arguments: string };
+}
+
+/** A message as sent to the gateway (§6.5 "Serialized"). */
+export type WireMessage =
+  | { readonly role: "system"; readonly content: string }
+  | { readonly role: "user"; readonly content: string }
+  | {
+      readonly role: "assistant";
+      readonly content: string | null;
+      readonly tool_calls?: readonly WireToolCall[];
+      /** Provider id that produced this message; the interceptor strips it before sending upstream. */
+      readonly freevibe_origin?: string;
+      readonly reasoning_details?: unknown;
+      readonly extra_content?: unknown;
+    }
+  | { readonly role: "tool"; readonly tool_call_id: string; readonly content: string };
+
+export interface ChatRequest {
+  /** A route alias (freevibe/agent…) or provider/model. */
+  readonly model: string;
+  readonly messages: readonly WireMessage[];
+  /** Absent in chat-only mode. */
+  readonly tools?: readonly ToolDef[];
+  readonly stream: boolean;
+}
+
+/* ───────────────────────── Transport (§2.7 steps 4–6; slice S8) ───────────────────────── */
+
+/** A complete tool call as the model sent it; `args` is the raw arguments text. */
+export interface ToolCall {
+  readonly id: string;
+  readonly name: string;
+  readonly args: string;
+}
+
+export type FinishReason = "stop" | "tool_calls" | "length" | "content_filter" | "unknown";
+
+export interface TokenUsage {
+  readonly prompt: number;
+  readonly completion: number;
+}
+
+/** One sanitized entry of the gateway's `attempts[]` on a failed request. */
+export interface AttemptSummary {
+  readonly provider: string;
+  readonly model: string;
+  readonly kind: FailureKind | "cooldown" | "no_key";
+  readonly status?: number;
+}
+
+export type TransportError =
+  /** 429 all_providers_rate_limited. */
+  | { readonly kind: "rate_limited"; readonly retryAfterMs?: number; readonly attempts: readonly AttemptSummary[] }
+  /** 502 all_providers_failed. */
+  | { readonly kind: "all_failed"; readonly attempts: readonly AttemptSummary[] }
+  /** 503 no_providers. */
+  | { readonly kind: "no_providers" }
+  /** Any other non-2xx (e.g. a passed-through 400 context overflow). `message` is already one safe-ish line of at most 300 chars. */
+  | { readonly kind: "http"; readonly status: number; readonly message: string }
+  /** The stream ended or errored after the first byte without a finish. */
+  | { readonly kind: "stream_broken"; readonly partialText: string }
+  /** No SSE event for 90 s (cloud) / 300 s (local) after the headers. */
+  | { readonly kind: "stall" }
+  | { readonly kind: "aborted" }
+  /** Could not reach our own embedded gateway. */
+  | { readonly kind: "network"; readonly message: string };
+
+export type ChatEvent =
+  /** From the response headers: which provider/model the router picked, and the attempt number. */
+  | { readonly type: "served"; readonly provider: string; readonly model: string; readonly attempt?: number }
+  | { readonly type: "text"; readonly text: string }
+  /** Reasoning arrived (never stored or shown, only counted). */
+  | { readonly type: "reasoning"; readonly chars: number }
+  | {
+      readonly type: "finish";
+      readonly reason: FinishReason;
+      readonly text: string;
+      readonly toolCalls: readonly ToolCall[];
+      readonly usage?: TokenUsage;
+      /** Vendor fields to echo back to the same provider only (§6.5). */
+      readonly vendor?: VendorFields;
+    }
+  | { readonly type: "error"; readonly error: TransportError };
+
+export interface VendorFields {
+  readonly reasoning_details?: unknown;
+  readonly extra_content?: unknown;
+}
+
+export interface Transport {
+  /**
+   * Sends one request and yields its events; ends after exactly one `finish` or `error`.
+   * At most one request is in flight per transport (a mutex), which lets the interceptor tie
+   * upstream attempts to this request without any header.
+   */
+  send(request: ChatRequest, signal: AbortSignal): AsyncIterable<ChatEvent>;
+}
+
+/* ───────────────────────── Upstream tracking (§2.2; slice S7) ───────────────────────── */
+
+export type UpstreamEvent =
+  | { readonly type: "attempt"; readonly n: number; readonly provider: string; readonly model: string }
+  | { readonly type: "upstream"; readonly provider: string; readonly model: string; readonly status: number }
+  /** The model that really answered (x-kilo-resolved-model or the body's model), already passed through safeLabel. */
+  | { readonly type: "served-model"; readonly provider: string; readonly model: string; readonly served: string };
+
+/* ───────────────────────── History (§6.5; slice S11, persisted by S10) ───────────────────────── */
+
+export interface AnswerOrigin {
+  readonly provider: string;
+  readonly model: string;
+  readonly served?: string;
+}
+
+export type HistoryEntry =
+  | { readonly role: "user"; readonly text: string }
+  | {
+      readonly role: "assistant";
+      readonly text: string;
+      readonly toolCalls: readonly ToolCall[];
+      readonly origin: AnswerOrigin;
+      readonly vendor?: VendorFields;
+    }
+  | { readonly role: "tool"; readonly callId: string; readonly name: string; readonly content: string };
+
+/* ───────────────────────── Secrets (§4.6; slice S2) ───────────────────────── */
+
+export interface Redactor {
+  /** Global set: every tool output, session and history line. */
+  redact(text: string): string;
+  /** Global + the project's own .env* values: run_command and !cmd output only. */
+  redactCommandOutput(text: string): string;
+  /** Length of the longest known secret (the streaming hold-back is this minus one). */
+  readonly longestSecret: number;
+}
+
+/* ───────────────────────── Permissions (§5; slice S4) ───────────────────────── */
+
+export type PermissionMode = "ask" | "auto-edit" | "plan";
+
+export type CommandLevel = "auto" | "other" | "amber" | "red";
+
+export interface CommandClassification {
+  readonly level: CommandLevel;
+  /** Has an unquoted operator other than `&&` (pipes, redirects, `;`, substitutions…). */
+  readonly compound: boolean;
+  /** Plain-language reasons shown in the prompt (amber/red, protected paths). */
+  readonly reasons: readonly Localized[];
+  /** npm test, node file.js… (adds the "runs project code" line to option 2). */
+  readonly runsProjectCode: boolean;
+  /** Contains C0/C1, bidi or zero-width characters (red box, no session grant). */
+  readonly invisible: boolean;
+  /** Whether "Sí, y no volver a preguntar por «…» en esta sesión" may be offered. */
+  readonly grantable: boolean;
+}
+
+export interface DiffLine {
+  readonly kind: "context" | "add" | "remove";
+  /** Line number in the new file for context/add, in the old file for remove. */
+  readonly line: number;
+  readonly text: string;
+}
+
+export interface FileDiff {
+  readonly path: string;
+  readonly added: number;
+  readonly removed: number;
+  readonly isNewFile: boolean;
+  /** Unified hunks with 3 lines of context, computed from the exact bytes that will be written. */
+  readonly lines: readonly DiffLine[];
+}
+
+export type PermissionRequest =
+  | { readonly kind: "file"; readonly tool: "write_file" | "edit_file"; readonly diff: FileDiff; readonly requestedBy: AnswerOrigin }
+  | {
+      readonly kind: "command";
+      readonly command: string;
+      /** Display path of the working folder. */
+      readonly cwd: string;
+      readonly shell: string;
+      readonly timeoutSeconds: number;
+      readonly why?: string;
+      readonly classification: CommandClassification;
+      readonly requestedBy: AnswerOrigin;
+    };
+
+export type PermissionDecision =
+  | { readonly kind: "allow" }
+  /** File change: switch the mode to auto-edit. Command: grant this exact command for the session. */
+  | { readonly kind: "allow-session" }
+  /** Option 3 with a note; an empty note stops the turn. */
+  | { readonly kind: "deny"; readonly note?: string };
+
+/* ───────────────────────── Tools (§4; slices S3, S4, registry in S11) ───────────────────────── */
+
+export type ToolName = "read_file" | "write_file" | "edit_file" | "list_files" | "grep" | "run_command";
+export type ToolKind = "read" | "write" | "command";
+
+export interface ToolResult {
+  /** Exactly what goes back to the model (already redacted and truncated). */
+  readonly content: string;
+  readonly ok: boolean;
+  /**
+   * One short line for the tool card, e.g. "18 líneas", "salida 0 · 0,4 s". Built at runtime and may
+   * hold untrusted parts (paths, command text), so the view renders it with safeLabel, never ui():
+   * ui() and uiFormat() take only literal or module-level const text (tests/safe-text.test.ts).
+   */
+  readonly summary: Localized;
+  readonly diff?: FileDiff;
+  /** For /salida: the full (redacted) command output. */
+  readonly fullOutput?: string;
+  /** Redacted command and structured execution results for unattended progress. */
+  readonly command?: { readonly text: string; readonly exitCode: number | null; readonly ms: number; readonly diskGuard?: boolean };
+}
+
+interface ToolContextBase {
+  /**
+   * realpath of the folder tools work in (§4.4): the project, or the sandbox copy (§15.5). Always
+   * equals executor.root. Invariant owned by S11: every context is built by one factory that sets
+   * root from executor.root and throws on a mismatch (root = the real project with a sandbox
+   * executor would send auto edits to the real project); S11 must test that a mismatch throws.
+   */
+  readonly root: string;
+  readonly signal: AbortSignal;
+  readonly mode: PermissionMode;
+  /** Character budget for one tool result (§4.7). */
+  readonly outBudgetChars: number;
+  readonly redactor: Redactor;
+  /** Live command output lines (rich mode shows the last 8). */
+  readonly onOutputLine?: (line: string) => void;
+}
+
+/** A normal session: commands run on the user's computer (§5.4). */
+export interface HostToolContext extends ToolContextBase {
+  readonly executor: HostExecutor;
+}
+
+/** A sandbox session (§15): commands run only through this executor; it is fixed for the session. */
+export interface SandboxToolContext extends ToolContextBase {
+  readonly executor: SandboxExecutor;
+}
+
+/** Required executor, no default (A13, Inv 1). run_command reaches a shell only through context.executor. */
+export type ToolContext = HostToolContext | SandboxToolContext;
+
+/** Re-exported so tools import one module. */
+export type { Executor };
+
+/** A tool after coercion and zod validation, ready to ask permission and run. */
+export interface PreparedCall<A = unknown> {
+  readonly name: ToolName;
+  readonly args: A;
+  /** `undefined` ⇒ no prompt needed in the current mode (reads, auto-run commands, auto-edit writes). */
+  readonly permission?: PermissionRequest;
+  /** Set when the call must not run at all (denied path, plan mode, redacted marker…): goes to the model as the tool result. */
+  readonly refusal?: string;
+}
+
+export interface Tool<A = unknown> {
+  readonly name: ToolName;
+  readonly kind: ToolKind;
+  readonly def: ToolDef;
+  /** Coerced, validated args, or an error message for the model (§4.2). */
+  parse(raw: unknown): { readonly ok: true; readonly args: A } | { readonly ok: false; readonly error: string };
+  /** Works out whether a prompt is needed and builds it (diffs come from the exact bytes to write). */
+  prepare(args: A, context: ToolContext, requestedBy: AnswerOrigin): Promise<PreparedCall<A>>;
+  execute(args: A, context: ToolContext): Promise<ToolResult>;
+}
+
+/* ───────────────────────── Loop ↔ app (§6, §7; slices S11, S15) ───────────────────────── */
+
+export type Notice =
+  | { readonly kind: "no-tools-used"; readonly provider: string; readonly served?: string }
+  | { readonly kind: "suggest-model-switch" }
+  | { readonly kind: "pruned"; readonly messages: number }
+  | { readonly kind: "silent-truncation" }
+  | { readonly kind: "provider-switch"; readonly from: AnswerOrigin; readonly to: AnswerOrigin; readonly privacyWorse: boolean }
+  | { readonly kind: "near-quota"; readonly provider: string; readonly used: number; readonly limit: number; readonly window: string; readonly shared: boolean }
+  | { readonly kind: "chat-only" }
+  | { readonly kind: "length-cut"; readonly calls: number }
+  | { readonly kind: "retrying"; readonly reason: "empty" | "stream_broken" | "stall" | "context" }
+  /**
+   * §6.3 step 3: one message alone is larger than the context limit, so nothing was sent; the view
+   * suggests /compactar. Estimates are in tokens, when known.
+   */
+  | { readonly kind: "context-full"; readonly estimate?: number; readonly limit?: number }
+  /** §15.10: an unattended run waits (pace, shared Kilo hour, a bench seen in the event log, or quota). */
+  | { readonly kind: "waiting"; readonly until: number; readonly reason: "pace" | "shared-hour" | "bench" | "quota" }
+  /** §15.10: the 90 % landing note was added to the next request. */
+  | { readonly kind: "landing" }
+  /** §15.7: the sandbox lease turned lost; the turn stops, nothing runs on the host. */
+  | { readonly kind: "sandbox-lost"; readonly reason: LostReason };
+
+export interface TurnSummary {
+  readonly requests: number;
+  readonly byProvider: Readonly<Record<string, number>>;
+  readonly filesChanged: readonly { readonly path: string; readonly added: number; readonly removed: number }[];
+  readonly commandsRun: number;
+  readonly ms: number;
+  readonly stoppedBy?: "done" | "step-cap" | "user" | "error" | "quota" | "requests" | "deadline" | "stuck" | "sandbox-lost";
+}
+
+export type AgentEvent =
+  | { readonly type: "step-start"; readonly step: number }
+  | UpstreamEvent
+  | { readonly type: "answer"; readonly origin: AnswerOrigin; readonly privacy: PrivacyClass }
+  | { readonly type: "text"; readonly text: string }
+  | { readonly type: "reasoning"; readonly chars: number }
+  | { readonly type: "tool-start"; readonly call: ToolCall; readonly name: ToolName | string }
+  | { readonly type: "tool-output"; readonly callId: string; readonly line: string }
+  | { readonly type: "tool-end"; readonly callId: string; readonly name?: string; readonly result: ToolResult; readonly declined: boolean }
+  | { readonly type: "notice"; readonly notice: Notice }
+  | { readonly type: "countdown"; readonly secondsLeft: number; readonly reason: "rate_limited" }
+  | { readonly type: "turn-end"; readonly summary: TurnSummary }
+  /** §15: sandbox state for the header, footer badge and /trabajos. */
+  | { readonly type: "sandbox"; readonly event: SandboxEvent }
+  | { readonly type: "error"; readonly error: LoopError };
+
+/** Why a turn ended in error: a transport failure, or an answer the loop could not use. */
+export type LoopError =
+  | TransportError
+  | { readonly kind: "malformed"; readonly provider: string; readonly model: string }
+  /** §6.4: the answer was empty again after one retry; the message names the provider. */
+  | { readonly kind: "empty"; readonly provider: string; readonly model: string };
+
+/** Questions only the user can answer mid-turn. */
+export type LoopQuestion =
+  | { readonly kind: "repeating"; readonly tool: string; readonly times: number }
+  | { readonly kind: "markup-leak"; readonly origin: AnswerOrigin }
+  | {
+      readonly kind: "quota";
+      readonly resetsAt?: number;
+      readonly attempts: readonly AttemptSummary[];
+      readonly localAvailable: boolean;
+    };
+
+export type LoopAnswer =
+  | { readonly kind: "continue" }
+  | { readonly kind: "stop" }
+  | { readonly kind: "tell"; readonly note: string }
+  | { readonly kind: "retry-other-model" }
+  | { readonly kind: "wait-until"; readonly at: number }
+  | { readonly kind: "add-key" }
+  | { readonly kind: "use-local" };
+
+/** What the loop needs from the app. */
+export interface AgentHost {
+  emit(event: AgentEvent): void;
+  askPermission(request: PermissionRequest): Promise<PermissionDecision>;
+  ask(question: LoopQuestion): Promise<LoopAnswer>;
+  /**
+   * Called by the loop before every request it sends (S11). Absent in normal sessions. Required on
+   * UnattendedHost (src/agent/sandbox/types.ts). allow → send; wait → emit a `waiting` notice and call
+   * again at `until` (Esc and stop abort the wait); stop → end the turn with stoppedBy = reason.
+   */
+  beforeRequest?(gate: RequestGate): Promise<GateDecision>;
+}

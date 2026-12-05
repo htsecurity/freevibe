@@ -1,0 +1,231 @@
+/**
+ * Redaction sets (spec §4.6, T3, T13).
+ *
+ * - Global set (`redact`): every resolved provider key, config.token and the ephemeral token, plus the
+ *   pattern rules. Applied to all tool output, sessions and input history.
+ * - Command set (`redactCommandOutput`): the global set plus values harvested from the project's own
+ *   .env* files. Applied only to run_command and !cmd output, because redacting ordinary values inside
+ *   source files would corrupt edits.
+ *
+ * The command set follows the .env* files in two synchronous checks. On every call, a few lstats: a
+ * known .env* file that changed is re-read, and the root or a folder holding a .env* file that changed
+ * is re-listed, so `vercel env pull && cat .env.local` is caught at once. At most once per
+ * RECHECK_INTERVAL_MS, the full walk (up to 2,000 folders) is re-stamped and redone if anything changed;
+ * only a .env in a folder that had none waits for it. `refresh()` runs the walk check at once.
+ * The files are always read from the real project (A13.5), even in a sandbox session.
+ */
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, statSync } from "node:fs";
+import path from "node:path";
+import { redactSecrets } from "../../lib/keys.js";
+import { envFilesIn, scanProjectEnvFiles } from "./deny.js";
+import { MIN_GLOBAL_SECRET, harvestEnvSecrets } from "./env-harvest.js";
+export { MAX_EXTRA_USERINFOS, MAX_USERINFO_LENGTH, MIN_ENV_SECRET, MIN_GLOBAL_SECRET, envFileValues, harvestEnvSecrets, keptSecrets, } from "./env-harvest.js";
+export const REDACTED = "[redacted]";
+export const REDACTED_MARKER_ERROR = 'Your content contains "[redacted]", a placeholder for a secret. Keep the original text or ask the user for the value.';
+/** Bytes read from each .env* file. */
+export const MAX_ENV_FILE_BYTES = 64 * 1024;
+/**
+ * The streaming hold-back also covers pattern secrets (sk-…, github_pat_… up to ~93 characters), which
+ * have no fixed length; private-key blocks are longer and are caught only in the final text.
+ */
+export const PATTERN_HOLD_BACK = 100;
+/**
+ * What may come right before an `sk-` secret (§4.6 deviation: `sk-` also ends ordinary words such as
+ * `task-` and `disk-`, so it keeps a left boundary). Each entry ends in a letter or digit and would
+ * otherwise hide the boundary. Keys glued to anything else are left to GLUED_SK_PATTERN.
+ */
+const SK_LEFT = [
+    /^|[^A-Za-z0-9_-]/.source,
+    /\\[A-Za-z]|\\u[0-9A-Fa-f]{4}|\\x[0-9A-Fa-f]{2}/.source, // a backslash escape written as text
+    /%(?:25)?[0-9A-Fa-f]{2}/.source, // a URL escape, once or twice encoded
+    // eslint-disable-next-line no-control-regex -- the ESC of an ANSI sequence is matched on purpose
+    /(?:\x1b|\\u001[bB]|\\x1[bB]|\\033|\\e|\^\[)\[[0-9;?]*[A-Za-z]/.source, // ANSI, raw or written as text
+].join("|");
+/**
+ * Pattern rules (§4.6). The other prefixes do not occur in prose, so they match anywhere, as in the spec.
+ */
+export const SECRET_PATTERNS = [
+    new RegExp(`(?<=${SK_LEFT})sk-[A-Za-z0-9_-]{16,}`, "g"),
+    /gh[pousr]_[A-Za-z0-9]{16,}/g,
+    /github_pat_[A-Za-z0-9_]{16,}/g,
+    /AKIA[0-9A-Z]{16}/g,
+    /xox[abp]-[A-Za-z0-9-]{8,}/g,
+    /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+];
+/**
+ * An `sk-` key with no left boundary (glued to a word, `_`, a digit, an ANSI code whose ESC was
+ * stripped, `=3D`…). Instead of a boundary it needs a long tail (32+ characters) holding a run of 16+
+ * letters and digits with both in it: almost every real `sk-` key has one, while words joined by `-` or `_`
+ * (`task-runner-…`, a UUID) do not. The regex has no lookaround; `isKeyTail` checks the run in one pass.
+ */
+export const GLUED_SK_PATTERN = /sk-[A-Za-z0-9_-]{32,}/g;
+const KEY_RUN = /[A-Za-z0-9]{16,}/g;
+const DIGIT = /\d/;
+const ASCII_LETTER = /[A-Za-z]/;
+/** Does this `sk-…` match carry a key-like run (16+ letters and digits, both present)? */
+export function isKeyTail(match) {
+    return (match.slice(3).match(KEY_RUN) ?? []).some((run) => DIGIT.test(run) && ASCII_LETTER.test(run));
+}
+/* ───────────────────────── Redaction ───────────────────────── */
+const byLengthDesc = (secrets) => [...new Set(secrets)].filter((secret) => secret.length > 0).sort((a, b) => b.length - a.length);
+/**
+ * Replaces each literal with lib/keys.ts `redactSecrets` (secrets of 8 characters or more, §4.6),
+ * longest first so a secret that contains another is replaced whole, then the patterns, then glued
+ * `sk-` keys.
+ */
+export function redactWith(text, literals) {
+    const replaced = redactSecrets(text, byLengthDesc(literals));
+    const patterned = SECRET_PATTERNS.reduce((out, pattern) => out.replace(pattern, REDACTED), replaced);
+    return patterned.replace(GLUED_SK_PATTERN, (match) => (isKeyTail(match) ? REDACTED : match));
+}
+const countMarkers = (text) => text.split(REDACTED).length - 1;
+/**
+ * Write guard (§4.6): `write_file` and `edit_file` refuse content that adds a `[redacted]` marker not
+ * already in the file. `current` is the file's content before the change (undefined for a new file).
+ */
+export function redactedMarkerError(current, next) {
+    return countMarkers(next) > countMarkers(current ?? "") ? REDACTED_MARKER_ERROR : undefined;
+}
+/* ───────────────────────── Reading the project's .env* files ───────────────────────── */
+const READ_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+/**
+ * Reads at most MAX_ENV_FILE_BYTES of a regular file, opened without following a symlink and without
+ * blocking on a FIFO; the opened file must be the one lstat saw (dev/ino), as in A13.3.
+ */
+export function readEnvFile(file) {
+    let fd;
+    try {
+        const before = lstatSync(file, { bigint: true });
+        if (!before.isFile())
+            return undefined;
+        fd = openSync(file, READ_FLAGS);
+        const opened = fstatSync(fd, { bigint: true });
+        if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino)
+            return undefined;
+        const buffer = Buffer.alloc(Math.min(Number(opened.size), MAX_ENV_FILE_BYTES));
+        let read = 0;
+        while (read < buffer.length) {
+            const n = readSync(fd, buffer, read, buffer.length - read, read);
+            if (n === 0)
+                break;
+            read += n;
+        }
+        return buffer.subarray(0, read).toString("utf8");
+    }
+    catch {
+        return undefined;
+    }
+    finally {
+        if (fd !== undefined)
+            closeSync(fd);
+    }
+}
+function fingerprint(paths) {
+    return paths
+        .map((p) => {
+        try {
+            const info = statSync(p, { bigint: true });
+            return `${p}\0${info.mtimeNs}\0${info.size}\0${info.ino}`;
+        }
+        catch {
+            return `${p}\0gone`;
+        }
+    })
+        .join("\n");
+}
+function stampOf(p) {
+    try {
+        const info = lstatSync(p, { bigint: true });
+        const kind = info.isDirectory() ? "d" : info.isFile() ? "f" : "o";
+        return `${kind}\0${info.mtimeNs}\0${info.size}\0${info.ino}`;
+    }
+    catch {
+        return "gone";
+    }
+}
+const isDirStamp = (stamp) => stamp.startsWith("d");
+/** Stamps the file before reading it, so a write after the stamp is seen at the next check. */
+function harvestFile(file) {
+    const stamp = stampOf(file);
+    return { path: file, stamp, secrets: harvestEnvSecrets(readEnvFile(file) ?? "") };
+}
+const withFiles = (set, files) => ({
+    ...set,
+    files,
+    secrets: files.flatMap((file) => file.secrets),
+});
+function loadCommandSet(projectRoot) {
+    const rootStamp = stampOf(projectRoot);
+    const scan = scanProjectEnvFiles(projectRoot);
+    const walked = [...scan.dirs, ...scan.files];
+    const holders = [...new Set(scan.files.slice(0, MAX_HOT_FILES).map((file) => path.dirname(file)))].filter((dir) => dir !== projectRoot);
+    const hotDirs = [{ path: projectRoot, stamp: rootStamp }, ...holders.map((dir) => ({ path: dir, stamp: stampOf(dir) }))];
+    return withFiles({ walked, walkStamp: fingerprint(walked), hotDirs }, scan.files.map(harvestFile));
+}
+/** New .env* files in the watched folders whose stamp changed (only real folders are listed). */
+function addedFiles(set, changed) {
+    const listed = changed.filter((dir) => isDirStamp(dir.stamp)).flatMap((dir) => envFilesIn(dir.path));
+    if (listed.length === 0)
+        return [];
+    const known = new Set(set.files.map((file) => file.path));
+    return listed.filter((file) => !known.has(file)).map(harvestFile);
+}
+/**
+ * The per-call check (a few hundred lstats at most): re-reads one of the first MAX_HOT_FILES known
+ * .env* files whose stamp changed, and re-lists a watched folder whose stamp changed for new .env*
+ * files. A folder that is no longer a real folder is neither listed nor read through; the next walk
+ * decides.
+ */
+function hotChecked(set) {
+    const hotDirs = set.hotDirs.map((dir) => {
+        const stamp = stampOf(dir.path);
+        return stamp === dir.stamp ? dir : { path: dir.path, stamp };
+    });
+    const changed = hotDirs.filter((dir, i) => dir !== set.hotDirs[i]);
+    const gone = new Set(hotDirs.filter((dir) => !isDirStamp(dir.stamp)).map((dir) => dir.path));
+    const hot = set.files.slice(0, MAX_HOT_FILES);
+    const checked = hot.map((file) => (gone.has(path.dirname(file.path)) || stampOf(file.path) === file.stamp ? file : harvestFile(file.path)));
+    const added = addedFiles(set, changed);
+    const same = changed.length === 0 && added.length === 0 && checked.every((file, i) => file === hot[i]);
+    return same ? set : withFiles({ ...set, hotDirs }, [...checked, ...set.files.slice(MAX_HOT_FILES), ...added]);
+}
+/* ───────────────────────── The set ───────────────────────── */
+/** The full .env* walk is re-checked at most this often (milliseconds). */
+export const RECHECK_INTERVAL_MS = 1_000;
+/** At most this many .env* files (the first the walk found, shallow first) are re-stamped on every call. */
+export const MAX_HOT_FILES = 256;
+/**
+ * The global set is fixed; the command set follows the .env* files. Only `redactCommandOutput`,
+ * `longestSecret` and `refresh()` touch the file system (see the module comment for the two checks).
+ */
+export function createSecretSet(options) {
+    const now = options.now ?? (() => performance.now());
+    const global = byLengthDesc(options.globalSecrets.filter((secret) => secret.length >= MIN_GLOBAL_SECRET));
+    let command = loadCommandSet(options.projectRoot);
+    let checkedAt = now();
+    const refresh = () => {
+        checkedAt = now();
+        command = fingerprint(command.walked) === command.walkStamp ? hotChecked(command) : loadCommandSet(options.projectRoot);
+    };
+    const current = () => {
+        if (now() - checkedAt >= RECHECK_INTERVAL_MS)
+            refresh();
+        else
+            command = hotChecked(command);
+        return command;
+    };
+    const longest = (secrets) => secrets.reduce((max, secret) => Math.max(max, secret.length), 0);
+    return {
+        redact: (text) => redactWith(text, global),
+        redactCommandOutput: (text) => redactWith(text, [...global, ...current().secrets]),
+        get longestSecret() {
+            return Math.max(PATTERN_HOLD_BACK, longest(global), longest(current().secrets));
+        },
+        refresh,
+    };
+}
+/** The global set's literal secrets (§4.6), in a stable order. */
+export function globalSecretsFrom(sources) {
+    const tokens = [sources.configToken, sources.ephemeralToken].filter((token) => token !== undefined && token.length > 0);
+    return [...Object.values(sources.keys).map((key) => key.value), ...tokens];
+}

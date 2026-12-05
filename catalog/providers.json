@@ -1,0 +1,1132 @@
+[
+  {
+    "id": "gemini",
+    "billing": "possible",
+    "name": "Google AI Studio (Gemini)",
+    "kind": "cloud",
+    "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "keyEnv": "GEMINI_API_KEY",
+    "urls": {
+      "signup": "https://aistudio.google.com",
+      "keys": "https://aistudio.google.com/apikey",
+      "docs": "https://ai.google.dev/gemini-api/docs/openai",
+      "limits": "https://ai.google.dev/gemini-api/docs/rate-limits"
+    },
+    "rateLimitScope": "model",
+    "models": [
+      {
+        "id": "gemini-4-hydrogen",
+        "label": "Gemini 4 Hydrogen",
+        "tags": [
+          "coder",
+          "reasoning",
+          "tools",
+          "long-context"
+        ]
+      },
+      {
+        "id": "gemini-3.8-flash",
+        "label": "Gemini 3.8 Flash",
+        "tags": [
+          "coder",
+          "tools",
+          "long-context"
+        ]
+      },
+      {
+        "id": "gemini-3.6-flash",
+        "label": "Gemini 3.6 Flash",
+        "tags": [
+          "coder",
+          "tools",
+          "long-context"
+        ]
+      },
+      {
+        "id": "gemini-3.5-flash-lite",
+        "label": "Gemini 3.5 Flash-Lite",
+        "tags": [
+          "fast",
+          "tools"
+        ]
+      },
+      {
+        "id": "gemini-3.1-flash-lite",
+        "label": "Gemini 3.1 Flash-Lite",
+        "tags": [
+          "fast",
+          "tools"
+        ]
+      },
+      {
+        "id": "gemma-4-31b-it",
+        "label": "Gemma 4 31B",
+        "tags": [
+          "coder"
+        ]
+      },
+      {
+        "id": "gemma-4-26b-a4b-it",
+        "label": "Gemma 4 26B A4B",
+        "tags": [
+          "fast"
+        ]
+      }
+    ],
+    "quotas": [],
+    "liveUsage": {
+      "errorBody": "google-rpc"
+    },
+    "summary": {
+      "en": "Google's newest Gemini models with a free Google account and no card. The best free quality today.",
+      "es": "Los Gemini más nuevos de Google con una cuenta gratis y sin tarjeta. La mejor calidad gratis hoy."
+    },
+    "limits": {
+      "en": "Google no longer publishes fixed free limits: you see yours per model in AI Studio (aistudio.google.com/rate-limit). Limits are per Google Cloud project (a second key in the same project adds nothing) and reset at midnight Pacific time. Each model has its own daily count, so freevibe rotates across them. The top Flash models give few requests per day; Flash-Lite and Gemma give many more.",
+      "es": "Google ya no publica límites fijos: ves los tuyos por modelo en AI Studio (aistudio.google.com/rate-limit). Los límites son por proyecto de Google Cloud (otra clave en el mismo proyecto no suma) y se reinician a medianoche de California. Cada modelo tiene su propio contador diario, así que freevibe va rotando entre ellos. Los Flash más potentes dan pocas peticiones al día; Flash-Lite y Gemma dan muchas más."
+    },
+    "requiresCard": "no",
+    "requiresPhone": "unknown",
+    "privacy": {
+      "trainsOnFreeTier": "yes",
+      "note": {
+        "en": "Official: on the free tier Google uses your prompts and answers to improve its products. Do not send secrets or private code.",
+        "es": "Oficial: en el plan gratis Google usa tus mensajes y respuestas para mejorar sus productos. No envíes secretos ni código privado."
+      }
+    },
+    "rank": 1,
+    "sources": [
+      "https://ai.google.dev/gemini-api/docs/pricing",
+      "https://ai.google.dev/gemini-api/docs/rate-limits",
+      "https://ai.google.dev/gemini-api/docs/openai",
+      "https://ai.google.dev/gemma/docs/core/gemma_on_gemini_api"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "nvidia",
+    "billing": "unknown",
+    "name": "NVIDIA NIM",
+    "kind": "cloud",
+    "baseUrl": "https://integrate.api.nvidia.com/v1",
+    "keyEnv": "NVIDIA_API_KEY",
+    "keyPattern": "^nvapi-",
+    "urls": {
+      "signup": "https://build.nvidia.com",
+      "keys": "https://build.nvidia.com",
+      "docs": "https://docs.api.nvidia.com/nim/docs/product",
+      "limits": "https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317"
+    },
+    "rateLimitScope": "provider",
+    "models": [
+      {
+        "id": "moonshotai/kimi-k3.1-pro",
+        "label": "Kimi K3.1 Pro",
+        "tags": [
+          "coder",
+          "reasoning"
+        ]
+      },
+      {
+        "id": "z-ai/glm-5.3-flash",
+        "label": "GLM-5.3 Flash",
+        "tags": [
+          "coder",
+          "fast"
+        ]
+      },
+      {
+        "id": "mistralai/mistral-large-4-1t-a52b",
+        "label": "Mistral Large 4",
+        "tags": [
+          "coder"
+        ]
+      },
+      {
+        "id": "nvidia/nemotron-3-ultra-550b-a55b",
+        "label": "Nemotron 3 Ultra",
+        "tags": [
+          "reasoning"
+        ]
+      },
+      {
+        "id": "stepfun-ai/step-5-preview",
+        "label": "Step 5 Preview",
+        "tags": [
+          "reasoning"
+        ]
+      },
+      {
+        "id": "minimaxai/minimax-m3.1-flash",
+        "label": "MiniMax M3.1 Flash",
+        "tags": [
+          "fast"
+        ]
+      }
+    ],
+    "quotas": [],
+    "liveUsage": {},
+    "summary": {
+      "en": "Big open models (Kimi, GLM, Mistral Large, Nemotron) for free with an NVIDIA developer account.",
+      "es": "Modelos abiertos grandes (Kimi, GLM, Mistral Large, Nemotron) gratis con una cuenta de desarrollador de NVIDIA."
+    },
+    "limits": {
+      "en": "NVIDIA does not publish fixed numbers: the rate depends on the model and current load, and your account page on build.nvidia.com shows yours. It is meant for prototyping and testing, and endpoints are retired with little notice, so freevibe checks the live model list.",
+      "es": "NVIDIA no publica cifras fijas: el ritmo depende del modelo y de la carga, y en tu cuenta de build.nvidia.com ves el tuyo. Está pensado para prototipos y pruebas, y retira modelos con poco aviso, así que freevibe consulta la lista de modelos en vivo."
+    },
+    "requiresCard": "no",
+    "requiresPhone": "unknown",
+    "privacy": {
+      "trainsOnFreeTier": "yes",
+      "note": {
+        "en": "NVIDIA's trial terms: trial use only, do not send personal or confidential data, and usage is logged to improve NVIDIA products.",
+        "es": "Condiciones de prueba de NVIDIA: solo para pruebas, no envíes datos personales ni confidenciales, y el uso se registra para mejorar sus productos."
+      }
+    },
+    "rank": 2,
+    "sources": [
+      "https://integrate.api.nvidia.com/v1/models",
+      "https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317",
+      "https://forums.developer.nvidia.com/t/api-rate-limit-increase-is-not-granted-by-requesting-it-here/368420",
+      "https://kilo.ai/docs/gateway/models-and-providers"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "groq",
+    "billing": "possible",
+    "name": "Groq",
+    "kind": "cloud",
+    "baseUrl": "https://api.groq.com/openai/v1",
+    "keyEnv": "GROQ_API_KEY",
+    "keyPattern": "^gsk_",
+    "urls": {
+      "signup": "https://console.groq.com",
+      "keys": "https://console.groq.com/keys",
+      "docs": "https://console.groq.com/docs/openai",
+      "limits": "https://console.groq.com/docs/rate-limits"
+    },
+    "rateLimitScope": "model",
+    "models": [
+      {
+        "id": "openai/gpt-oss-120b",
+        "label": "gpt-oss-120b",
+        "tags": [
+          "coder",
+          "reasoning",
+          "tools"
+        ]
+      },
+      {
+        "id": "qwen/qwen3.8-27b",
+        "label": "Qwen3.8 27B",
+        "tags": [
+          "coder",
+          "fast",
+          "tools"
+        ]
+      },
+      {
+        "id": "openai/gpt-oss-20b",
+        "label": "gpt-oss-20b",
+        "tags": [
+          "fast",
+          "tools"
+        ]
+      }
+    ],
+    "quotas": [
+      {
+        "basis": "official-docs",
+        "id": "requests-per-minute",
+        "unit": "requests",
+        "limit": 30,
+        "window": "minute",
+        "reset": {
+          "kind": "rolling"
+        },
+        "scope": "organization",
+        "counter": "each-model",
+        "models": [
+          "openai/gpt-oss-120b",
+          "qwen/qwen3.8-27b",
+          "openai/gpt-oss-20b"
+        ],
+        "sources": [
+          "https://console.groq.com/docs/rate-limits",
+          "https://web.archive.org/web/20261202103021/https://console.groq.com/docs/rate-limits"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "medium"
+      },
+      {
+        "basis": "official-docs",
+        "id": "requests-per-day",
+        "unit": "requests",
+        "limit": 1000,
+        "window": "day",
+        "reset": {
+          "kind": "rolling"
+        },
+        "scope": "organization",
+        "counter": "each-model",
+        "models": [
+          "openai/gpt-oss-120b",
+          "qwen/qwen3.8-27b",
+          "openai/gpt-oss-20b"
+        ],
+        "sources": [
+          "https://console.groq.com/docs/rate-limits",
+          "https://web.archive.org/web/20261202103021/https://console.groq.com/docs/rate-limits"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "medium"
+      },
+      {
+        "basis": "official-docs",
+        "id": "tokens-per-minute",
+        "unit": "tokens",
+        "limit": 8000,
+        "window": "minute",
+        "reset": {
+          "kind": "rolling"
+        },
+        "scope": "organization",
+        "counter": "each-model",
+        "models": [
+          "openai/gpt-oss-120b",
+          "qwen/qwen3.8-27b",
+          "openai/gpt-oss-20b"
+        ],
+        "sources": [
+          "https://console.groq.com/docs/rate-limits",
+          "https://web.archive.org/web/20261202103021/https://console.groq.com/docs/rate-limits"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "medium"
+      },
+      {
+        "basis": "official-docs",
+        "id": "tokens-per-day",
+        "unit": "tokens",
+        "limit": 200000,
+        "window": "day",
+        "reset": {
+          "kind": "rolling"
+        },
+        "scope": "organization",
+        "counter": "each-model",
+        "models": [
+          "openai/gpt-oss-120b",
+          "qwen/qwen3.8-27b",
+          "openai/gpt-oss-20b"
+        ],
+        "sources": [
+          "https://console.groq.com/docs/rate-limits",
+          "https://web.archive.org/web/20261202103021/https://console.groq.com/docs/rate-limits"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "medium"
+      }
+    ],
+    "liveUsage": {
+      "headers": "groq-ratelimit"
+    },
+    "summary": {
+      "en": "Very fast open models (gpt-oss, Qwen) with a free account.",
+      "es": "Modelos abiertos muy rápidos (gpt-oss, Qwen) con una cuenta gratis."
+    },
+    "limits": {
+      "en": "For gpt-oss-120b, gpt-oss-20b and Qwen3.8 27B, each model: 30 requests and 8,000 tokens per minute, 1,000 requests and 200,000 tokens per day, shared by your whole Groq organisation. Other Groq models have other limits. Read from an archived copy of the official page; your console shows your exact limits. Long agent prompts can hit the tokens-per-minute limit; freevibe then moves to the next provider.",
+      "es": "Para gpt-oss-120b, gpt-oss-20b y Qwen3.8 27B, cada modelo: 30 peticiones y 8.000 tokens por minuto, 1.000 peticiones y 200.000 tokens al día, compartidos por toda tu organización de Groq. Otros modelos de Groq tienen otros límites. Leído de una copia archivada de la página oficial; tu consola muestra tus límites exactos. Los prompts largos de agentes pueden chocar con el límite de tokens por minuto; entonces freevibe pasa al siguiente proveedor."
+    },
+    "requiresCard": "no",
+    "requiresPhone": "unknown",
+    "privacy": {
+      "trainsOnFreeTier": "unknown",
+      "note": {
+        "en": "Not confirmed on Groq's site. Third-party summaries say Groq does not train on your data.",
+        "es": "No confirmado en la web de Groq. Resúmenes de terceros dicen que no entrena con tus datos."
+      }
+    },
+    "rank": 3,
+    "sources": [
+      "https://console.groq.com/docs/rate-limits",
+      "https://benchlm.ai/md/free-tier/groq.md",
+      "https://www.developersdigest.tech/models/free-api/groq",
+      "https://web.archive.org/web/20261202103021/https://console.groq.com/docs/rate-limits"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "low"
+  },
+  {
+    "id": "kilo",
+    "billing": "never",
+    "name": "Kilo AI Gateway",
+    "kind": "cloud",
+    "baseUrl": "https://ai-gateway.kilo.ai/api/v1",
+    "keyEnv": "KILO_API_KEY",
+    "keyOptional": true,
+    "urls": {
+      "signup": "https://kilo.ai/docs/gateway/quickstart",
+      "keys": "https://kilo.ai/docs/gateway/quickstart",
+      "docs": "https://kilo.ai/docs/gateway/models-and-providers",
+      "limits": "https://kilo.ai/docs/gateway/authentication"
+    },
+    "freeFilter": "openrouter-free",
+    "rateLimitScope": "provider",
+    "models": [
+      {
+        "id": "kilo-auto/free",
+        "label": "Kilo Auto Free",
+        "tags": [
+          "coder",
+          "tools"
+        ]
+      },
+      {
+        "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "label": "Nemotron 3 Ultra (free)",
+        "tags": [
+          "coder",
+          "reasoning",
+          "tools"
+        ]
+      },
+      {
+        "id": "recursive/flint-v1.1:free",
+        "label": "Flint v1.1 (free)",
+        "tags": [
+          "coder",
+          "tools"
+        ]
+      },
+      {
+        "id": "baidu/ernie-5.5-flash-preview:free",
+        "label": "ERNIE 5.5 Flash (free)",
+        "tags": [
+          "fast",
+          "tools"
+        ]
+      },
+      {
+        "id": "particle-ai/particle-1:free",
+        "label": "Particle-1 (free)",
+        "tags": [
+          "tools"
+        ]
+      },
+      {
+        "id": "nvidia/nemotron-3.5-super-vl:free",
+        "label": "Nemotron 3.5 Super VL (free)",
+        "tags": [
+          "vision",
+          "tools"
+        ]
+      }
+    ],
+    "quotas": [
+      {
+        "basis": "official-docs",
+        "id": "free-per-hour",
+        "unit": "requests",
+        "limit": 200,
+        "window": "hour",
+        "reset": {
+          "kind": "unspecified"
+        },
+        "scope": "ip",
+        "counter": "shared",
+        "keyState": "without-key",
+        "sources": [
+          "https://kilo.ai/docs/gateway/authentication"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "high"
+      }
+    ],
+    "liveUsage": {},
+    "summary": {
+      "en": "Free models through Kilo's gateway. Works even without an account, so freevibe can answer from minute one.",
+      "es": "Modelos gratis a través del gateway de Kilo. Funciona incluso sin cuenta, así que freevibe responde desde el primer minuto."
+    },
+    "limits": {
+      "en": "Official: 200 requests per hour per IP without an account (shared with everyone behind the same network). Signed-in free use is rate limited, with no published number.",
+      "es": "Oficial: 200 peticiones por hora y por IP sin cuenta (compartidas con todos los que salen por la misma red). Con cuenta también hay límite, sin cifra publicada."
+    },
+    "requiresCard": "no",
+    "requiresPhone": "unknown",
+    "privacy": {
+      "trainsOnFreeTier": "yes",
+      "note": {
+        "en": "The free models run on third-party providers that may log your prompts and use them to improve their services. Not for private code.",
+        "es": "Los modelos gratis corren en proveedores externos que pueden guardar tus mensajes y usarlos para mejorar sus servicios. No es para código privado."
+      }
+    },
+    "rank": 4,
+    "sources": [
+      "https://kilo.ai/docs/gateway/models-and-providers",
+      "https://kilo.ai/docs/gateway/authentication",
+      "https://kilo.ai/docs/gateway/quickstart",
+      "https://ai-gateway.kilo.ai/api/v1/models"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "openrouter",
+    "billing": "never",
+    "name": "OpenRouter",
+    "kind": "cloud",
+    "baseUrl": "https://openrouter.ai/api/v1",
+    "keyEnv": "OPENROUTER_API_KEY",
+    "keyPattern": "^sk-or-",
+    "urls": {
+      "signup": "https://openrouter.ai",
+      "keys": "https://openrouter.ai/settings/keys",
+      "docs": "https://openrouter.ai/docs/api/reference/limits",
+      "limits": "https://openrouter.ai/docs/api/reference/limits"
+    },
+    "freeFilter": "openrouter-free",
+    "rateLimitScope": "provider",
+    "headers": {
+      "HTTP-Referer": "https://github.com/htsecurity/freevibe",
+      "X-Title": "freevibe"
+    },
+    "models": [
+      {
+        "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "label": "Nemotron 3 Ultra (free)",
+        "tags": [
+          "coder",
+          "reasoning",
+          "tools"
+        ]
+      },
+      {
+        "id": "google/gemma-4-31b-it:free",
+        "label": "Gemma 4 31B (free)",
+        "tags": [
+          "coder",
+          "tools"
+        ]
+      },
+      {
+        "id": "recursive/flint-v1.1:free",
+        "label": "Flint v1.1 (free)",
+        "tags": [
+          "coder",
+          "tools"
+        ]
+      },
+      {
+        "id": "google/gemma-4-26b-a4b-it:free",
+        "label": "Gemma 4 26B (free)",
+        "tags": [
+          "fast",
+          "tools"
+        ]
+      },
+      {
+        "id": "baidu/ernie-5.5-flash-preview:free",
+        "label": "ERNIE 5.5 Flash (free)",
+        "tags": [
+          "fast",
+          "tools"
+        ]
+      },
+      {
+        "id": "openrouter/free",
+        "label": "OpenRouter free router",
+        "tags": [
+          "tools"
+        ]
+      }
+    ],
+    "quotas": [
+      {
+        "basis": "official-docs",
+        "id": "free-per-minute",
+        "unit": "requests",
+        "limit": 20,
+        "window": "minute",
+        "reset": {
+          "kind": "unspecified"
+        },
+        "scope": "account",
+        "counter": "shared",
+        "sources": [
+          "https://openrouter.ai/docs/api/reference/limits"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "medium"
+      },
+      {
+        "basis": "official-docs",
+        "id": "free-per-day",
+        "unit": "requests",
+        "limit": 50,
+        "window": "day",
+        "reset": {
+          "kind": "calendar",
+          "timeZone": "UTC"
+        },
+        "scope": "account",
+        "counter": "shared",
+        "condition": {
+          "en": "Credits purchased (all time): less than 10, as OpenRouter's table says. The same page adds that the higher daily ceiling is granted from one credit below that threshold (currently 9 credits), to absorb rounding and top-up fees.",
+          "es": "Créditos comprados (en total): menos de 10, según la tabla de OpenRouter. La misma página añade que el límite diario alto se da desde un crédito por debajo de esa cifra (ahora 9 créditos), por redondeos y comisiones de recarga."
+        },
+        "sources": [
+          "https://openrouter.ai/docs/api/reference/limits"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "high"
+      },
+      {
+        "basis": "official-docs",
+        "id": "free-per-day-with-credits",
+        "unit": "requests",
+        "limit": 1000,
+        "window": "day",
+        "reset": {
+          "kind": "calendar",
+          "timeZone": "UTC"
+        },
+        "scope": "account",
+        "counter": "shared",
+        "condition": {
+          "en": "Credits purchased (all time): at least 10, as OpenRouter's table says. The same page adds that this ceiling is granted from one credit below that threshold (currently 9 credits), to absorb rounding and top-up fees.",
+          "es": "Créditos comprados (en total): al menos 10, según la tabla de OpenRouter. La misma página añade que este límite se da desde un crédito por debajo de esa cifra (ahora 9 créditos), por redondeos y comisiones de recarga."
+        },
+        "sources": [
+          "https://openrouter.ai/docs/api/reference/limits"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "high"
+      }
+    ],
+    "liveUsage": {
+      "headers": "openrouter-429",
+      "keyInfo": "openrouter-key"
+    },
+    "summary": {
+      "en": "One key for a rotating list of free models (IDs ending in :free).",
+      "es": "Una sola clave para una lista cambiante de modelos gratis (los que acaban en :free)."
+    },
+    "limits": {
+      "en": "Official: 20 requests per minute, and 50 requests per day across all free models, or 1,000 per day once you have bought at least 10 credits in total. Days are counted in UTC.",
+      "es": "Oficial: 20 peticiones por minuto y 50 al día entre todos los modelos gratis, o 1.000 al día si alguna vez has comprado al menos 10 créditos. Los días se cuentan en UTC."
+    },
+    "requiresCard": "no",
+    "requiresPhone": "no",
+    "privacy": {
+      "trainsOnFreeTier": "opt-out",
+      "note": {
+        "en": "Each underlying provider has its own data policy; free-model providers may log prompts. Your OpenRouter privacy settings let you block providers that train on data.",
+        "es": "Cada proveedor de fondo tiene su política; los de modelos gratis pueden guardar los mensajes. En los ajustes de privacidad de OpenRouter puedes bloquear a los que entrenan con datos."
+      }
+    },
+    "rank": 5,
+    "sources": [
+      "https://openrouter.ai/docs/api/reference/limits",
+      "https://openrouter.ai/api/v1/models",
+      "https://openrouter.ai/docs/guides/privacy/logging"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "cloudflare",
+    "billing": "possible",
+    "name": "Cloudflare Workers AI",
+    "kind": "cloud",
+    "baseUrl": "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1",
+    "keyEnv": "CLOUDFLARE_API_KEY",
+    "extraEnv": [
+      {
+        "name": "CLOUDFLARE_ACCOUNT_ID",
+        "label": {
+          "en": "Account ID (dashboard → Workers AI → REST API)",
+          "es": "ID de cuenta (panel → Workers AI → REST API)"
+        },
+        "secret": false
+      }
+    ],
+    "modelsUrl": "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/models/search",
+    "freeFilter": "curated",
+    "urls": {
+      "signup": "https://dash.cloudflare.com/sign-up",
+      "keys": "https://dash.cloudflare.com/profile/api-tokens",
+      "docs": "https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/",
+      "limits": "https://developers.cloudflare.com/workers-ai/platform/pricing/"
+    },
+    "rateLimitScope": "provider",
+    "models": [
+      {
+        "id": "@cf/zai-org/glm-4.7-flash",
+        "label": "GLM-4.7 Flash",
+        "tags": [
+          "coder",
+          "fast"
+        ],
+        "cost": {
+          "unit": "neurons",
+          "perMillionInput": 5500,
+          "perMillionOutput": 36400,
+          "sources": [
+            "https://developers.cloudflare.com/workers-ai/platform/pricing/"
+          ],
+          "verifiedAt": "2026-12-04"
+        }
+      },
+      {
+        "id": "@cf/openai/gpt-oss-120b",
+        "label": "gpt-oss-120b",
+        "tags": [
+          "coder",
+          "reasoning"
+        ],
+        "cost": {
+          "unit": "neurons",
+          "perMillionInput": 31818,
+          "perMillionOutput": 68182,
+          "sources": [
+            "https://developers.cloudflare.com/workers-ai/platform/pricing/"
+          ],
+          "verifiedAt": "2026-12-04"
+        }
+      },
+      {
+        "id": "@cf/qwen/qwen3.8-27b",
+        "label": "Qwen3.8 27B",
+        "tags": [
+          "coder"
+        ],
+        "cost": {
+          "unit": "neurons",
+          "perMillionInput": 40909,
+          "perMillionOutput": 290909,
+          "sources": [
+            "https://developers.cloudflare.com/workers-ai/platform/pricing/"
+          ],
+          "verifiedAt": "2026-12-04"
+        }
+      },
+      {
+        "id": "@cf/google/gemma-4-26b-a4b-it",
+        "label": "Gemma 4 26B",
+        "tags": [
+          "fast"
+        ],
+        "cost": {
+          "unit": "neurons",
+          "perMillionInput": 9091,
+          "perMillionOutput": 27273,
+          "sources": [
+            "https://developers.cloudflare.com/workers-ai/platform/pricing/"
+          ],
+          "verifiedAt": "2026-12-04"
+        }
+      },
+      {
+        "id": "@cf/openai/gpt-oss-20b",
+        "label": "gpt-oss-20b",
+        "tags": [
+          "fast"
+        ],
+        "cost": {
+          "unit": "neurons",
+          "perMillionInput": 18182,
+          "perMillionOutput": 27273,
+          "sources": [
+            "https://developers.cloudflare.com/workers-ai/platform/pricing/"
+          ],
+          "verifiedAt": "2026-12-04"
+        }
+      }
+    ],
+    "quotas": [
+      {
+        "basis": "official-docs",
+        "id": "neurons-per-day",
+        "unit": "neurons",
+        "limit": 10000,
+        "window": "day",
+        "reset": {
+          "kind": "calendar",
+          "timeZone": "UTC"
+        },
+        "scope": "account",
+        "counter": "shared",
+        "sources": [
+          "https://developers.cloudflare.com/workers-ai/platform/pricing/"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "high"
+      },
+      {
+        "basis": "official-docs",
+        "id": "requests-per-minute",
+        "unit": "requests",
+        "limit": 300,
+        "window": "minute",
+        "reset": {
+          "kind": "unspecified"
+        },
+        "scope": "account",
+        "counter": "shared",
+        "sources": [
+          "https://developers.cloudflare.com/workers-ai/platform/limits/"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "medium"
+      }
+    ],
+    "liveUsage": {
+      "errorBody": "cloudflare-code"
+    },
+    "summary": {
+      "en": "A free daily budget on Cloudflare's models, with no training on your data.",
+      "es": "Un presupuesto diario gratis en los modelos de Cloudflare, sin entrenar con tus datos."
+    },
+    "limits": {
+      "en": "Official: 10,000 Neurons per day, reset at 00:00 UTC. Neurons are a compute budget, not a request count, so long prompts use more. The newest Kimi, GLM-5 and DeepSeek models are paid only. On the Workers Paid plan extra use is billed, so stay on Workers Free if you want $0.",
+      "es": "Oficial: 10.000 Neurons al día, se reinician a las 00:00 UTC. Los Neurons son un presupuesto de cómputo, no un número de peticiones: los prompts largos gastan más. Los Kimi, GLM-5 y DeepSeek más nuevos son de pago. En el plan Workers Paid el exceso se cobra, así que quédate en Workers Free si quieres 0 €."
+    },
+    "requiresCard": "no",
+    "requiresPhone": "unknown",
+    "privacy": {
+      "trainsOnFreeTier": "no",
+      "note": {
+        "en": "Official: zero data retention for standard inference, and your content is not used to train models.",
+        "es": "Oficial: no guarda los datos de las peticiones normales y no usa tu contenido para entrenar modelos."
+      }
+    },
+    "rank": 6,
+    "sources": [
+      "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+      "https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/",
+      "https://developers.cloudflare.com/workers-ai/platform/data-usage/",
+      "https://developers.cloudflare.com/api/resources/ai/subresources/models/methods/list/"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "zai",
+    "billing": "unknown",
+    "name": "Z.ai (GLM)",
+    "kind": "cloud",
+    "baseUrl": "https://api.z.ai/api/paas/v4",
+    "keyEnv": "ZAI_API_KEY",
+    "urls": {
+      "signup": "https://z.ai",
+      "keys": "https://z.ai/manage-apikey/apikey-list",
+      "docs": "https://docs.z.ai/guides/overview/pricing"
+    },
+    "rateLimitScope": "provider",
+    "models": [
+      {
+        "id": "glm-4.7-flash",
+        "label": "GLM-4.7 Flash",
+        "tags": [
+          "coder",
+          "long-context"
+        ]
+      },
+      {
+        "id": "glm-4.5-flash",
+        "label": "GLM-4.5 Flash",
+        "tags": [
+          "fast"
+        ]
+      }
+    ],
+    "quotas": [],
+    "liveUsage": {
+      "errorBody": "zai-code"
+    },
+    "summary": {
+      "en": "GLM-4.7-Flash, Z.ai's free coding model with a 200K context.",
+      "es": "GLM-4.7-Flash, el modelo de código gratis de Z.ai con 200K de contexto."
+    },
+    "limits": {
+      "en": "Official: GLM-4.7-Flash, GLM-4.5-Flash and GLM-4.6V-Flash are free. Rate limits only appear in the Z.ai console; expect very few requests at the same time. Use a standard API key, not a Coding Plan key. The exact model ID is not in the public docs: check it with freevibe models.",
+      "es": "Oficial: GLM-4.7-Flash, GLM-4.5-Flash y GLM-4.6V-Flash son gratis. Los límites solo aparecen en la consola de Z.ai; cuenta con muy pocas peticiones a la vez. Usa una clave de API normal, no una del Coding Plan. El ID exacto del modelo no está en la documentación pública: compruébalo con freevibe models."
+    },
+    "requiresCard": "unknown",
+    "requiresPhone": "unknown",
+    "privacy": {
+      "trainsOnFreeTier": "unknown",
+      "note": {
+        "en": "Not checked. Assume your prompts may be stored.",
+        "es": "Sin comprobar. Da por hecho que tus mensajes pueden guardarse."
+      }
+    },
+    "rank": 7,
+    "sources": [
+      "https://docs.z.ai/guides/overview/pricing",
+      "https://docs.z.ai/guides/llm/glm-4.7",
+      "https://docs.z.ai/llms.txt"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "cohere",
+    "billing": "possible",
+    "name": "Cohere (trial)",
+    "kind": "cloud",
+    "baseUrl": "https://api.cohere.ai/compatibility/v1",
+    "keyEnv": "COHERE_API_KEY",
+    "urls": {
+      "signup": "https://dashboard.cohere.com",
+      "keys": "https://dashboard.cohere.com/api-keys",
+      "docs": "https://docs.cohere.com/docs/compatibility-api",
+      "limits": "https://docs.cohere.com/docs/rate-limits"
+    },
+    "rateLimitScope": "provider",
+    "models": [
+      {
+        "id": "north-mini-code-1.0",
+        "label": "North Mini Code",
+        "tags": [
+          "coder",
+          "tools"
+        ]
+      },
+      {
+        "id": "command-a-plus-05-2026",
+        "label": "Command A+",
+        "tags": [
+          "coder",
+          "tools"
+        ]
+      }
+    ],
+    "quotas": [
+      {
+        "basis": "official-docs",
+        "id": "trial-per-month",
+        "unit": "calls",
+        "limit": 1000,
+        "window": "month",
+        "reset": {
+          "kind": "unspecified"
+        },
+        "scope": "account",
+        "counter": "shared",
+        "condition": {
+          "en": "Trial keys. Cohere says production keys on newer chat models are limited the same way; otherwise a production key has no published monthly cap.",
+          "es": "Claves de prueba. Cohere dice que las claves de producción en los modelos de chat más nuevos tienen el mismo límite; si no, una clave de producción no tiene tope mensual publicado."
+        },
+        "sources": [
+          "https://docs.cohere.com/docs/rate-limits"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "medium"
+      },
+      {
+        "basis": "official-docs",
+        "id": "requests-per-minute",
+        "unit": "requests",
+        "limit": 20,
+        "window": "minute",
+        "reset": {
+          "kind": "unspecified"
+        },
+        "scope": "account",
+        "counter": "each-model",
+        "condition": {
+          "en": "Trial keys. Production keys get 500 per minute on North Mini Code; for Command A+ Cohere publishes no number (it says to contact sales).",
+          "es": "Claves de prueba. Las claves de producción tienen 500 por minuto en North Mini Code; para Command A+ Cohere no publica cifra (pide contactar con ventas)."
+        },
+        "sources": [
+          "https://docs.cohere.com/docs/rate-limits"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "medium"
+      }
+    ],
+    "liveUsage": {},
+    "summary": {
+      "en": "Trial key with Cohere's coding model North Mini Code. A small monthly budget, good as a last fallback.",
+      "es": "Clave de prueba con North Mini Code, el modelo de código de Cohere. Poco presupuesto al mes, útil como último recurso."
+    },
+    "limits": {
+      "en": "Official: trial keys get 1,000 calls per month in total and 20 requests per minute per chat model. Trial keys are for evaluation, not production.",
+      "es": "Oficial: las claves de prueba tienen 1.000 llamadas al mes en total y 20 peticiones por minuto por modelo de chat. Son para evaluar, no para producción."
+    },
+    "requiresCard": "no",
+    "requiresPhone": "unknown",
+    "privacy": {
+      "trainsOnFreeTier": "unknown",
+      "note": {
+        "en": "Not checked. Assume your prompts may be stored.",
+        "es": "Sin comprobar. Da por hecho que tus mensajes pueden guardarse."
+      }
+    },
+    "rank": 8,
+    "sources": [
+      "https://docs.cohere.com/docs/rate-limits",
+      "https://docs.cohere.com/docs/models.md",
+      "https://docs.cohere.com/docs/compatibility-api.md"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "requesty",
+    "billing": "possible",
+    "name": "Requesty",
+    "kind": "cloud",
+    "baseUrl": "https://router.requesty.ai/v1",
+    "keyEnv": "REQUESTY_API_KEY",
+    "freeFilter": "curated",
+    "urls": {
+      "signup": "https://app.requesty.ai",
+      "keys": "https://app.requesty.ai",
+      "docs": "https://docs.requesty.ai/features/free-models"
+    },
+    "rateLimitScope": "provider",
+    "models": [
+      {
+        "id": "nvidia/nemotron-3-ultra-550b-a55b",
+        "label": "Nemotron 3 Ultra",
+        "tags": [
+          "coder",
+          "reasoning",
+          "tools"
+        ]
+      },
+      {
+        "id": "google/gemma-4-31b-it",
+        "label": "Gemma 4 31B",
+        "tags": [
+          "coder",
+          "tools"
+        ]
+      },
+      {
+        "id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "label": "Nemotron 3.5 Lightning",
+        "tags": [
+          "fast",
+          "tools"
+        ]
+      }
+    ],
+    "quotas": [
+      {
+        "basis": "official-docs",
+        "id": "free-per-day",
+        "unit": "requests",
+        "limit": 200,
+        "window": "day",
+        "reset": {
+          "kind": "unspecified"
+        },
+        "scope": "organization",
+        "counter": "shared",
+        "condition": {
+          "en": "For new organisations; paying ones get 1,000 per day.",
+          "es": "Para organizaciones nuevas; las que pagan tienen 1.000 al día."
+        },
+        "sources": [
+          "https://docs.requesty.ai/features/free-models.md"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "high"
+      },
+      {
+        "basis": "official-docs",
+        "id": "free-per-minute",
+        "unit": "requests",
+        "limit": 20,
+        "window": "minute",
+        "reset": {
+          "kind": "unspecified"
+        },
+        "scope": "organization",
+        "counter": "shared",
+        "condition": {
+          "en": "For new organisations; paying ones get 60 per minute.",
+          "es": "Para organizaciones nuevas; las que pagan tienen 60 por minuto."
+        },
+        "sources": [
+          "https://docs.requesty.ai/features/free-models.md"
+        ],
+        "verifiedAt": "2026-12-04",
+        "confidence": "high"
+      }
+    ],
+    "liveUsage": {},
+    "summary": {
+      "en": "A router with a few free models and a daily cap.",
+      "es": "Un router con unos pocos modelos gratis y un tope diario."
+    },
+    "limits": {
+      "en": "Official: new organisations get 200 requests per day and 20 per minute across all free models.",
+      "es": "Oficial: las organizaciones nuevas tienen 200 peticiones al día y 20 por minuto entre todos los modelos gratis."
+    },
+    "requiresCard": "unknown",
+    "requiresPhone": "unknown",
+    "privacy": {
+      "trainsOnFreeTier": "yes",
+      "note": {
+        "en": "Its model list marks the free NVIDIA models as using your data for training and retaining it.",
+        "es": "Su lista de modelos indica que los modelos gratis de NVIDIA usan tus datos para entrenar y los guardan."
+      }
+    },
+    "rank": 9,
+    "sources": [
+      "https://docs.requesty.ai/features/free-models.md",
+      "https://router.requesty.ai/v1/models"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "ollama",
+    "billing": "never",
+    "name": "Ollama (local)",
+    "kind": "local",
+    "baseUrl": "http://127.0.0.1:11434/v1",
+    "urls": {
+      "signup": "https://ollama.com/download",
+      "keys": "https://ollama.com/download",
+      "docs": "https://docs.ollama.com"
+    },
+    "rateLimitScope": "model",
+    "models": [],
+    "quotas": [],
+    "liveUsage": {},
+    "summary": {
+      "en": "Models on your own computer. Unlimited, private and offline.",
+      "es": "Modelos en tu propio ordenador. Sin límites, privados y sin conexión."
+    },
+    "limits": {
+      "en": "No limits: it runs on your machine. Speed and quality depend on your RAM and GPU.",
+      "es": "Sin límites: funciona en tu equipo. La velocidad y la calidad dependen de tu RAM y tu GPU."
+    },
+    "requiresCard": "no",
+    "requiresPhone": "no",
+    "privacy": {
+      "trainsOnFreeTier": "no",
+      "note": {
+        "en": "Nothing leaves your computer.",
+        "es": "Nada sale de tu ordenador."
+      }
+    },
+    "rank": 99,
+    "sources": [
+      "https://docs.ollama.com",
+      "https://ollama.com/pricing"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  }
+]

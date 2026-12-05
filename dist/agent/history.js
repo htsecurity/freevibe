@@ -1,0 +1,91 @@
+/**
+ * Provider-neutral history (spec §6.5) and the request it serializes to (§2.7 step 3).
+ *
+ * Call ids are canonicalised on receipt to `fv` + 7 base-36 characters (9 alphanumerics, which every
+ * provider accepts), unique within the session, so a missing, reused or over-long provider id can
+ * never reach history. Assistant messages carry `freevibe_origin` (the interceptor strips it and echoes
+ * vendor fields only to the same provider, §2.2). `reasoning` and `reasoning_content` are never stored.
+ *
+ * Pure: every function returns new values and never changes what it is given.
+ */
+import { randomInt } from "node:crypto";
+export const CALL_ID_PATTERN = /^fv[0-9a-z]{7}$/;
+const ID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
+const ID_LENGTH = 7;
+/** A fresh canonical id not in `taken`. `random(n)` returns an integer in [0, n). */
+export function newCallId(taken, random = randomInt) {
+    for (;;) {
+        const tail = Array.from({ length: ID_LENGTH }, () => ID_ALPHABET[random(ID_ALPHABET.length)] ?? "0").join("");
+        const id = `fv${tail}`;
+        if (!taken.has(id))
+            return id;
+    }
+}
+/** Every call id already used in `history`. */
+export function historyCallIds(history) {
+    return new Set(history.flatMap((entry) => (entry.role === "assistant" ? entry.toolCalls.map((call) => call.id) : [])));
+}
+/** The received calls with fresh canonical ids, unique against the history and each other. */
+export function canonicalCalls(calls, history) {
+    return calls.reduce((acc, call) => {
+        const id = newCallId(acc.taken);
+        return { taken: new Set([...acc.taken, id]), out: [...acc.out, { id, name: call.name, args: call.args }] };
+    }, { taken: historyCallIds(history), out: [] }).out;
+}
+const wireCall = (call) => ({ id: call.id, type: "function", function: { name: call.name, arguments: call.args } });
+/** One stored entry as sent to the gateway (§6.5 "Serialized"). */
+export function toWireMessage(entry) {
+    switch (entry.role) {
+        case "user":
+            return { role: "user", content: entry.text };
+        case "tool":
+            return { role: "tool", tool_call_id: entry.callId, content: entry.content };
+        case "assistant":
+            return {
+                role: "assistant",
+                content: entry.text === "" ? null : entry.text,
+                ...(entry.toolCalls.length > 0 ? { tool_calls: entry.toolCalls.map(wireCall) } : {}),
+                freevibe_origin: entry.origin.provider,
+                ...(entry.vendor?.reasoning_details !== undefined ? { reasoning_details: entry.vendor.reasoning_details } : {}),
+                ...(entry.vendor?.extra_content !== undefined ? { extra_content: entry.vendor.extra_content } : {}),
+            };
+    }
+}
+export function toWireMessages(history) {
+    return history.map(toWireMessage);
+}
+/** `stream: true`; no temperature, max_tokens, parallel_tool_calls or stream_options (§2.7 step 3). */
+export function buildChatRequest(input) {
+    const tools = input.tools !== undefined && input.tools.length > 0 ? { tools: input.tools } : {};
+    return {
+        model: input.model,
+        messages: [{ role: "system", content: input.system }, ...toWireMessages(input.history)],
+        ...tools,
+        stream: true,
+    };
+}
+/** Calls of the history that have no tool message yet, in order. */
+export function unansweredCalls(history) {
+    const answered = new Set(history.flatMap((entry) => (entry.role === "tool" ? [entry.callId] : [])));
+    return history.flatMap((entry) => entry.role === "assistant" ? entry.toolCalls.filter((call) => !answered.has(call.id)).map((call) => ({ id: call.id, name: call.name })) : []);
+}
+/**
+ * A new history where every unanswered call gets `content`, placed after its assistant message and
+ * the results it already has, so a tool_calls message is never separated from its results.
+ */
+export function answerCalls(history, content) {
+    const answered = new Set(history.flatMap((entry) => (entry.role === "tool" ? [entry.callId] : [])));
+    const missingFor = (entry) => entry.role === "assistant"
+        ? entry.toolCalls.filter((call) => !answered.has(call.id)).map((call) => ({ role: "tool", callId: call.id, name: call.name, content }))
+        : [];
+    const out = [];
+    let missing = [];
+    for (const entry of history) {
+        if (entry.role !== "tool") {
+            out.push(...missing);
+            missing = missingFor(entry);
+        }
+        out.push(entry);
+    }
+    return [...out, ...missing];
+}

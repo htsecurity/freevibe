@@ -1,0 +1,136 @@
+/**
+ * Shell resolution and invocation (spec §5.4, §5.5). Pure: the file system is reached only through
+ * the injected `isFile`, and nothing here starts a process (only run.ts does, A13.3).
+ *
+ * POSIX: an `/ajustes` override, else `/bin/bash`, else `/bin/sh`. Windows order: the override, Git
+ * Bash in its known folders, the bash.exe that belongs to git.exe on PATH (never System32 or
+ * WindowsApps, the WSL launchers), pwsh.exe on PATH, then Windows PowerShell.
+ */
+import { statSync } from "node:fs";
+import path from "node:path";
+const LABELS = {
+    bash: "bash",
+    sh: "sh",
+    "git-bash": "Git Bash",
+    pwsh: "PowerShell 7",
+    powershell: "Windows PowerShell 5.1",
+};
+/** Prepended to every PowerShell command so its output is UTF-8 (§5.5). */
+export const POWERSHELL_PREFIX = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; ";
+/**
+ * How every "the command never started" output begins (run.ts, host-executor.ts). It lives here
+ * because those files and run-command.ts may not import each other.
+ */
+export const NOT_STARTED_PREFIX = "Could not start the command: ";
+/**
+ * ExecResult has no started flag (an S0 contract issue). The executors mark the result objects they
+ * build for a command that never started, and run-command.ts asks by identity, so a command that prints
+ * NOT_STARTED_PREFIX and is then killed is still reported as killed.
+ */
+const notStartedResults = new WeakSet();
+export function markNotStarted(result) {
+    notStartedResults.add(result);
+    return result;
+}
+export function isNotStarted(result) {
+    return notStartedResults.has(result);
+}
+/** Git Bash reads the command from this variable, which avoids the ~8 KB argument cut (§5.5). */
+export const COMMAND_VARIABLE = "FREEVIBE_CMD";
+const WSL_LAUNCHERS = /\\(system32|windowsapps)(\\|$)/i;
+const spec = (kind, file) => ({ kind, path: file, label: LABELS[kind] });
+function defaultIsFile(p) {
+    try {
+        return statSync(p).isFile();
+    }
+    catch {
+        return false;
+    }
+}
+/** Environment lookup, case-insensitive on Windows. */
+function envValue(probe, name) {
+    if (probe.platform !== "win32")
+        return probe.env[name];
+    const key = Object.keys(probe.env).find((candidate) => candidate.toLowerCase() === name.toLowerCase() && probe.env[candidate] !== undefined);
+    return key === undefined ? undefined : probe.env[key];
+}
+function kindFromName(file, platform) {
+    const base = (platform === "win32" ? path.win32 : path.posix).basename(file).toLowerCase();
+    if (base.startsWith("pwsh"))
+        return "pwsh";
+    if (base.startsWith("powershell"))
+        return "powershell";
+    if (base.startsWith("bash"))
+        return platform === "win32" ? "git-bash" : "bash";
+    return "sh";
+}
+function fromOverride(probe) {
+    const file = probe.override;
+    const api = probe.platform === "win32" ? path.win32 : path.posix;
+    if (file === undefined || !api.isAbsolute(file) || !probe.isFile(file))
+        return undefined;
+    return spec(kindFromName(file, probe.platform), file);
+}
+/** The bash.exe next to a git.exe found in `dir` (`<Git>\cmd`, `<Git>\bin` or `<Git>\mingw64\bin`). */
+function bashForGitDir(dir) {
+    const api = path.win32;
+    const parent = api.dirname(dir);
+    const root = api.basename(parent).toLowerCase() === "mingw64" ? api.dirname(parent) : parent;
+    return api.join(root, "bin", "bash.exe");
+}
+function windowsShell(probe) {
+    const api = path.win32;
+    const found = (file) => file !== undefined && !WSL_LAUNCHERS.test(file) && probe.isFile(file);
+    const programFiles = envValue(probe, "ProgramFiles");
+    const localAppData = envValue(probe, "LocalAppData");
+    const known = [
+        programFiles ? api.join(programFiles, "Git", "bin", "bash.exe") : undefined,
+        localAppData ? api.join(localAppData, "Programs", "Git", "bin", "bash.exe") : undefined,
+    ];
+    const gitBash = known.find(found);
+    if (gitBash)
+        return spec("git-bash", gitBash);
+    const pathDirs = (envValue(probe, "Path") ?? "").split(";").filter((dir) => dir.length > 0 && api.isAbsolute(dir));
+    const viaGit = pathDirs
+        .filter((dir) => !WSL_LAUNCHERS.test(dir) && probe.isFile(api.join(dir, "git.exe")))
+        .map(bashForGitDir)
+        .find(found);
+    if (viaGit)
+        return spec("git-bash", viaGit);
+    const pwsh = pathDirs.map((dir) => api.join(dir, "pwsh.exe")).find((file) => probe.isFile(file));
+    if (pwsh)
+        return spec("pwsh", pwsh);
+    const systemRoot = envValue(probe, "SystemRoot");
+    const root = systemRoot && api.isAbsolute(systemRoot) ? systemRoot : "C:\\Windows";
+    return spec("powershell", api.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"));
+}
+/** Picks the shell for run_command and !cmd. Defaults to this process's platform, environment and disk. */
+export function resolveShell(partial = {}) {
+    const probe = { platform: process.platform, env: process.env, isFile: defaultIsFile, ...partial };
+    const chosen = fromOverride(probe);
+    if (chosen)
+        return chosen;
+    if (probe.platform === "win32")
+        return windowsShell(probe);
+    return probe.isFile("/bin/bash") ? spec("bash", "/bin/bash") : spec("sh", "/bin/sh");
+}
+/** PowerShell's -EncodedCommand: base64 of UTF-16LE, with the UTF-8 output prefix (§5.5). */
+export function encodePowerShellCommand(command) {
+    return Buffer.from(`${POWERSHELL_PREFIX}${command}`, "utf16le").toString("base64");
+}
+/** How to start `command` in `shell`. The execution policy is never bypassed. */
+export function shellInvocation(shell, command) {
+    switch (shell.kind) {
+        case "git-bash":
+            return { file: shell.path, args: ["-c", `eval "$${COMMAND_VARIABLE}"`], env: { [COMMAND_VARIABLE]: command } };
+        case "pwsh":
+        case "powershell":
+            return { file: shell.path, args: ["-NoProfile", "-NonInteractive", "-EncodedCommand", encodePowerShellCommand(command)], env: {} };
+        default:
+            return { file: shell.path, args: ["-c", command], env: {} };
+    }
+}
+/** Which classification rules apply: bash rules for every bash-like shell, PowerShell rules otherwise. */
+export function classifierShellFor(kind) {
+    return kind === "pwsh" || kind === "powershell" ? "powershell" : "bash";
+}

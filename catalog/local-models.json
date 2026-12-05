@@ -1,0 +1,165 @@
+[
+  {
+    "id": "ornith:9b",
+    "name": "Ornith 9B",
+    "minMemoryGb": 8,
+    "downloadGb": 5.6,
+    "toolCalling": "poor",
+    "bestFor": {
+      "en": "8 GB computers: built for agentic coding, but small models lose the thread in long tool chains. Good for explanations and small edits; keep the context at 8-16K.",
+      "es": "Ordenadores de 8 GB: pensado para programar con agentes, aunque los modelos pequeños se pierden en cadenas largas de herramientas. Bien para explicar código y cambios pequeños; deja el contexto en 8-16K."
+    },
+    "sources": [
+      "https://ollama.com/library/ornith/tags",
+      "https://ollama.com/library/ornith"
+    ]
+  },
+  {
+    "id": "qwen3.5:4b",
+    "name": "Qwen3.5 4B",
+    "minMemoryGb": 8,
+    "downloadGb": 4,
+    "toolCalling": "poor",
+    "bestFor": {
+      "en": "8 GB computers: quick answers, explanations and small edits. Too small for long agent tasks.",
+      "es": "Ordenadores de 8 GB: respuestas rápidas, explicaciones y cambios pequeños. Se queda corto para tareas largas con agentes."
+    },
+    "sources": [
+      "https://ollama.com/library/qwen3.5/tags"
+    ]
+  },
+  {
+    "id": "qwen3.5:9b",
+    "name": "Qwen3.5 9B",
+    "minMemoryGb": 16,
+    "downloadGb": 7.6,
+    "toolCalling": "poor",
+    "bestFor": {
+      "en": "16 GB computers: everyday coding help with a 32K context. Under 10B parameters, so expect it to lose the thread in long agent runs.",
+      "es": "Ordenadores de 16 GB: ayuda diaria para programar con 32K de contexto. Tiene menos de 10B de parámetros, así que puede perderse en tareas largas con agentes."
+    },
+    "sources": [
+      "https://ollama.com/library/qwen3.5/tags"
+    ]
+  },
+  {
+    "id": "mimo-v2.6:9b",
+    "name": "MiMo-V2.6 9B",
+    "minMemoryGb": 16,
+    "downloadGb": 8.7,
+    "toolCalling": "poor",
+    "bestFor": {
+      "en": "16 GB computers: MIT-licensed coding model from Xiaomi, an alternative to Qwen3.5 9B at a 32K context. Small, so keep tasks short.",
+      "es": "Ordenadores de 16 GB: modelo de programación de Xiaomi con licencia MIT, alternativa a Qwen3.5 9B con 32K de contexto. Es pequeño, así que mantén las tareas cortas."
+    },
+    "sources": [
+      "https://ollama.com/library/mimo-v2.6/tags",
+      "https://ollama.com/library/mimo-v2.6"
+    ]
+  },
+  {
+    "id": "gemma4:12b",
+    "name": "Gemma 4 12B",
+    "minMemoryGb": 16,
+    "downloadGb": 8,
+    "toolCalling": "unknown",
+    "bestFor": {
+      "en": "16 GB computers: chat, explanations and small edits, with image input. In a competitor's test the bigger Gemma 4 31B scored near zero on an agent benchmark, so treat it as a chat and small-edit model.",
+      "es": "Ordenadores de 16 GB: chat, explicaciones y cambios pequeños, y entiende imágenes. En la prueba de un competidor, el Gemma 4 31B, más grande, sacó casi cero en tareas de agente: úsalo para chat y cambios pequeños."
+    },
+    "sources": [
+      "https://ollama.com/library/gemma4/tags",
+      "https://thinkingmachines.ai/model-card/inkling-2-mini/"
+    ]
+  },
+  {
+    "id": "gpt-oss:20b",
+    "name": "gpt-oss 20B",
+    "minMemoryGb": 16,
+    "downloadGb": 14,
+    "toolCalling": "unknown",
+    "bestFor": {
+      "en": "16 GB computers if it fits (it is a tight fit): OpenAI's open-weight model for reasoning and coding.",
+      "es": "Ordenadores de 16 GB si cabe (va muy justo): el modelo abierto de OpenAI para razonar y programar."
+    },
+    "sources": [
+      "https://ollama.com/library/gpt-oss/tags"
+    ]
+  },
+  {
+    "id": "qwen3.8:27b",
+    "name": "Qwen3.8 27B",
+    "minMemoryGb": 32,
+    "downloadGb": 18,
+    "toolCalling": "good",
+    "bestFor": {
+      "en": "32 GB computers or a 24 GB GPU: the default pick for coding agents, with tool calling well supported across runtimes and agents.",
+      "es": "Ordenadores de 32 GB o una GPU de 24 GB: la opción por defecto para agentes de programación, con llamadas a herramientas bien soportadas en los distintos programas y agentes."
+    },
+    "sources": [
+      "https://ollama.com/library/qwen3.8/tags",
+      "https://huggingface.co/Qwen/Qwen3.8-27B",
+      "https://andrew.ooo/answers/best-local-coding-model-for-32gb-mac-or-gpu-2026/",
+      "https://haimaker.ai/blog/best-ollama-models-for-coding-agents"
+    ]
+  },
+  {
+    "id": "qwen3-coder:30b",
+    "name": "Qwen3-Coder 30B",
+    "minMemoryGb": 32,
+    "downloadGb": 19,
+    "toolCalling": "ok",
+    "bestFor": {
+      "en": "32 GB computers: fast coding model (30B MoE, 3.3B active, no thinking mode). Kilo Code recommends it but warns it sometimes fails to call tools.",
+      "es": "Ordenadores de 32 GB: modelo de programación rápido (MoE de 30B con 3,3B activos, sin modo de razonamiento). Kilo Code lo recomienda, pero avisa de que a veces falla al llamar a herramientas."
+    },
+    "sources": [
+      "https://ollama.com/library/qwen3-coder/tags",
+      "https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct",
+      "https://kilo.ai/docs/ai-providers/ollama"
+    ]
+  },
+  {
+    "id": "qwen3.6:35b-a3b",
+    "name": "Qwen3.6 35B-A3B",
+    "minMemoryGb": 32,
+    "downloadGb": 23,
+    "toolCalling": "unknown",
+    "bestFor": {
+      "en": "32 GB computers: a mixture-of-experts alternative to Qwen3.8 27B for coding agents.",
+      "es": "Ordenadores de 32 GB: alternativa de tipo mezcla de expertos a Qwen3.8 27B para agentes de programación."
+    },
+    "sources": [
+      "https://ollama.com/library/qwen3.6/tags"
+    ]
+  },
+  {
+    "id": "devstral-small-2:24b",
+    "name": "Devstral Small 2 24B",
+    "minMemoryGb": 32,
+    "downloadGb": 15,
+    "toolCalling": "unknown",
+    "bestFor": {
+      "en": "32 GB computers: Mistral's Apache-2.0 coding-agent model with a very long context. On 16 GB it only fits with a small context.",
+      "es": "Ordenadores de 32 GB: modelo de Mistral para agentes de programación, con licencia Apache 2.0 y contexto muy largo. Con 16 GB solo cabe con poco contexto."
+    },
+    "sources": [
+      "https://ollama.com/library/devstral-small-2/tags"
+    ]
+  },
+  {
+    "id": "qwen3-coder-next",
+    "name": "Qwen3-Coder-Next 80B",
+    "minMemoryGb": 64,
+    "downloadGb": 52,
+    "toolCalling": "unknown",
+    "bestFor": {
+      "en": "64 GB+ computers: the largest local coder in this list (80B MoE, 3B active, no thinking mode) for long agent sessions.",
+      "es": "Ordenadores de 64 GB o más: el modelo de programación local más grande de esta lista (MoE de 80B con 3B activos, sin modo de razonamiento) para sesiones largas con agentes."
+    },
+    "sources": [
+      "https://ollama.com/library/qwen3-coder-next/tags",
+      "https://ollama.com/library/qwen3-coder-next"
+    ]
+  }
+]

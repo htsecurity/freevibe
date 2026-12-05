@@ -1,0 +1,66 @@
+{
+  "name": "colima-freevibe",
+  "status": "Running",
+  "config": {
+    "portForwards": [
+      {
+        "guestIP": "127.0.0.1",
+        "guestIPMustBeZero": false,
+        "guestPortRange": [
+          1,
+          65535
+        ],
+        "proto": "any",
+        "ignore": true,
+        "guestSocket": null
+      },
+      {
+        "guestIP": "0.0.0.0",
+        "guestIPMustBeZero": false,
+        "guestPortRange": [
+          1,
+          65535
+        ],
+        "proto": "any",
+        "ignore": true,
+        "guestSocket": null
+      },
+      {
+        "guestIP": "127.0.0.1",
+        "guestIPMustBeZero": false,
+        "guestPortRange": [
+          1,
+          65535
+        ],
+        "proto": "tcp",
+        "ignore": null,
+        "guestSocket": "/var/run/docker.sock"
+      },
+      {
+        "guestIP": "127.0.0.1",
+        "guestIPMustBeZero": false,
+        "guestPortRange": [
+          1,
+          65535
+        ],
+        "proto": "tcp",
+        "ignore": null,
+        "guestSocket": "/var/run/containerd/containerd.sock"
+      },
+      {
+        "guestIP": "0.0.0.0",
+        "guestIPMustBeZero": true,
+        "guestPortRange": [
+          1,
+          65535
+        ],
+        "proto": "any",
+        "ignore": true,
+        "guestSocket": null
+      }
+    ],
+    "hostResolver": {
+      "enabled": false
+    }
+  }
+}

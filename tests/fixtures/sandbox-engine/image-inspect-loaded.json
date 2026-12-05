@@ -1,0 +1,25 @@
+[
+  {
+    "Id": "sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f",
+    "RepoDigests": [],
+    "RepoTags": [],
+    "Os": "linux",
+    "Architecture": "arm64",
+    "Variant": "v8",
+    "Size": 81054298,
+    "Config": {
+      "Env": [
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "NODE_VERSION=24.23.0",
+        "YARN_VERSION=1.22.22"
+      ],
+      "Cmd": [
+        "node"
+      ],
+      "Entrypoint": [
+        "docker-entrypoint.sh"
+      ],
+      "User": ""
+    }
+  }
+]

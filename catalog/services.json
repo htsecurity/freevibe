@@ -1,0 +1,653 @@
+[
+  {
+    "id": "github",
+    "name": "GitHub Free",
+    "category": "dev",
+    "url": "https://github.com/pricing",
+    "free": {
+      "en": "Unlimited public and private repos. Private repos get 2,000 CI/CD minutes a month (shown as $12 of Actions compute) and a shared 500 MB for artifacts and packages. Standard runners are free in public repos.",
+      "es": "Repositorios públicos y privados ilimitados. Los privados tienen 2.000 minutos de CI/CD al mes (equivalen a 12 $ de Actions) y 500 MB compartidos para artefactos y paquetes. En repositorios públicos los runners estándar son gratis."
+    },
+    "gotchas": {
+      "en": "Windows and macOS runners use up the minutes faster. Usage is billed to the repo owner, not to whoever started the run.",
+      "es": "Los runners de Windows y macOS gastan los minutos más rápido. El consumo se carga al dueño del repositorio, no a quien lanza la ejecución."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://github.com/pricing",
+      "https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "github-codespaces",
+    "name": "GitHub Codespaces",
+    "category": "dev",
+    "url": "https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-codespaces/about-billing-for-github-codespaces",
+    "free": {
+      "en": "Personal accounts get 120 core-hours and 15 GB-month of storage a month: 60 real hours on a 2-core machine. The spend limit starts at $0, so no card is needed.",
+      "es": "Las cuentas personales tienen 120 horas de núcleo y 15 GB-mes de almacenamiento al mes: 60 horas reales con una máquina de 2 núcleos. El límite de gasto empieza en 0 $, así que no hace falta tarjeta."
+    },
+    "gotchas": {
+      "en": "A 4-core machine burns the quota twice as fast. Stopped codespaces still count towards storage. Repos owned by an organization get no free quota.",
+      "es": "Una máquina de 4 núcleos gasta la cuota el doble de rápido. Los codespaces parados siguen contando como almacenamiento. Los repositorios de una organización no tienen cuota gratis."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-codespaces/about-billing-for-github-codespaces",
+      "https://github.com/pricing"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "github-pages",
+    "name": "GitHub Pages",
+    "category": "hosting",
+    "url": "https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits",
+    "free": {
+      "en": "Free static hosting from public repos: sites up to 1 GB, with a soft limit of 100 GB of bandwidth a month.",
+      "es": "Alojamiento estático gratis desde repositorios públicos: webs de hasta 1 GB, con un límite orientativo de 100 GB de tráfico al mes."
+    },
+    "gotchas": {
+      "en": "Static sites only. Not allowed as free hosting for an online business, shop or SaaS, and it must not handle passwords or card numbers.",
+      "es": "Solo webs estáticas. No se permite como alojamiento gratis de un negocio online, una tienda o un SaaS, ni para manejar contraseñas o números de tarjeta."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "vercel",
+    "name": "Vercel Hobby",
+    "category": "hosting",
+    "url": "https://vercel.com/docs/plans/hobby",
+    "free": {
+      "en": "$0 plan with 100 GB of fast data transfer, 1M function invocations, 1M CDN requests and 4 active CPU-hours a month.",
+      "es": "Plan de 0 $ con 100 GB de transferencia rápida, 1M de invocaciones de funciones, 1M de peticiones a la CDN y 4 horas de CPU activa al mes."
+    },
+    "gotchas": {
+      "en": "Personal, non-commercial use only: client work or a paid SaaS needs Pro. A feature over its limit stops for up to 30 days. By default Vercel may use Hobby content to train AI models (you can opt out). Cron jobs run at most once a day.",
+      "es": "Solo uso personal y no comercial: trabajos para clientes o un SaaS de pago exigen Pro. Una función que pasa su límite se para hasta 30 días. Por defecto Vercel puede usar el contenido Hobby para entrenar IA (se puede desactivar). Los cron van como mucho una vez al día."
+    },
+    "requiresCard": "unknown",
+    "sources": [
+      "https://vercel.com/docs/plans/hobby",
+      "https://vercel.com/docs/limits",
+      "https://vercel.com/docs/cron-jobs/usage-and-pricing",
+      "https://vercel.com/legal/terms"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "netlify",
+    "name": "Netlify Free",
+    "category": "hosting",
+    "url": "https://www.netlify.com/pricing/",
+    "free": {
+      "en": "300 credits a month with a hard cap: it never bills, projects pause instead. A production deploy costs 15 credits, so about 20 deploys a month if nothing else is used.",
+      "es": "300 créditos al mes con tope fijo: nunca cobra, los proyectos se pausan. Cada publicación en producción cuesta 15 créditos, así que da para unas 20 al mes si no gastas en nada más."
+    },
+    "gotchas": {
+      "en": "If one project goes over the limits, every project on the account pauses until the next cycle. Don't auto-deploy every commit. New projects stay private until you publish them. Netlify may suspend free sites at any time.",
+      "es": "Si un proyecto pasa los límites, se pausan todos los de la cuenta hasta el siguiente ciclo. No publiques automáticamente cada commit. Los proyectos nuevos son privados hasta que los publicas. Netlify puede suspender las webs gratis en cualquier momento."
+    },
+    "requiresCard": "unknown",
+    "sources": [
+      "https://www.netlify.com/pricing/",
+      "https://www.netlify.com/pdf/self-serve-subscription-agreement.pdf"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "cloudflare-workers",
+    "name": "Cloudflare Workers",
+    "category": "hosting",
+    "url": "https://developers.cloudflare.com/workers/platform/limits/",
+    "free": {
+      "en": "100,000 Worker requests a day with 10 ms of CPU each. Static asset requests are free and unlimited, and so is egress. No card required.",
+      "es": "100.000 peticiones a Workers al día, con 10 ms de CPU cada una. Las peticiones a archivos estáticos son gratis e ilimitadas, igual que el tráfico de salida. Sin tarjeta."
+    },
+    "gotchas": {
+      "en": "10 ms of CPU per request is tight for server-rendered apps. Past 100,000 requests a day Workers fail until 00:00 UTC, though static files keep loading. Node.js APIs are only partly supported. For new projects prefer Workers over Pages.",
+      "es": "10 ms de CPU por petición se quedan cortos para apps renderizadas en servidor. Pasadas las 100.000 peticiones diarias, los Workers fallan hasta las 00:00 UTC (los archivos estáticos siguen). Las APIs de Node.js solo están en parte. Para proyectos nuevos, mejor Workers que Pages."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://developers.cloudflare.com/workers/platform/limits/",
+      "https://developers.cloudflare.com/workers/platform/pricing/",
+      "https://developers.cloudflare.com/pages/platform/limits/"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "render",
+    "name": "Render",
+    "category": "hosting",
+    "url": "https://render.com/docs/free",
+    "free": {
+      "en": "Free web services (512 MB, 0.1 CPU) with 750 instance-hours a month, free static sites and one free 1 GB Postgres database. No card needed.",
+      "es": "Servicios web gratis (512 MB, 0,1 CPU) con 750 horas de instancia al mes, webs estáticas gratis y una base de datos Postgres gratis de 1 GB. Sin tarjeta."
+    },
+    "gotchas": {
+      "en": "Services sleep after 15 idle minutes and take about a minute to wake. Using up the 750 hours (or the bandwidth, without a card) suspends all free services for the month. Local files are lost on restart. The free Postgres is deleted after 30 days (plus 14 days' grace).",
+      "es": "Se duermen tras 15 minutos sin uso y tardan cerca de un minuto en despertar. Agotar las 750 horas (o el tráfico, sin tarjeta) suspende todos tus servicios gratis ese mes. Los archivos locales se pierden al reiniciar. El Postgres gratis se borra a los 30 días (más 14 de margen)."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://render.com/docs/free",
+      "https://render.com/pricing"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "railway",
+    "name": "Railway Free",
+    "category": "hosting",
+    "url": "https://docs.railway.com/pricing/free-plan",
+    "free": {
+      "en": "Free plan with $5 of usage every month and no card: 1 project with up to 3 services that sleep when idle. New accounts start with a 30-day trial.",
+      "es": "Plan gratis con 5 $ de uso cada mes y sin tarjeta: 1 proyecto con hasta 3 servicios que se duermen cuando no se usan. Las cuentas nuevas empiezan con una prueba de 30 días."
+    },
+    "gotchas": {
+      "en": "A service only sleeps when it has no outbound traffic, so a bot holding a connection stays awake and burns the $5. When the $5 runs out, services stop until the next cycle. No custom domains or cron jobs on Free.",
+      "es": "Un servicio solo se duerme si no tiene tráfico de salida, así que un bot con una conexión abierta sigue despierto y se come los 5 $. Al acabarse los 5 $, los servicios se paran hasta el siguiente ciclo. En el plan gratis no hay dominios propios ni cron."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://docs.railway.com/pricing/free-plan",
+      "https://railway.com/pricing"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "fly-io",
+    "name": "Fly.io Free",
+    "category": "hosting",
+    "url": "https://fly.io/docs/about/free-plan/",
+    "free": {
+      "en": "With a card: $5 of usage every month for up to 3 Machines. Without a card: a one-time $1 credit that lasts 7 days.",
+      "es": "Con tarjeta: 5 $ de uso cada mes para hasta 3 máquinas. Sin tarjeta: un crédito único de 1 $ que dura 7 días."
+    },
+    "gotchas": {
+      "en": "Biggest trap: once the $5 is used up, the account moves to pay-as-you-go automatically and the whole month is billed from the first cent, with no hard cap. Fly emails you when $1 is left.",
+      "es": "La gran trampa: cuando se gastan los 5 $, la cuenta pasa sola a pago por uso y se factura el mes entero desde el primer céntimo, sin tope. Fly te avisa por correo cuando queda 1 $."
+    },
+    "requiresCard": "yes",
+    "sources": [
+      "https://fly.io/docs/about/free-plan/",
+      "https://fly.io/docs/about/pricing/"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "aws-amplify",
+    "name": "AWS Amplify Basic",
+    "category": "hosting",
+    "url": "https://aws.amazon.com/amplify/pricing/",
+    "free": {
+      "en": "$0 plan with hosting, serverless Postgres and auth: up to 25 apps, 5 vCPU-hours, 100 GB of transfer and 1M requests a month. Resources pause instead of billing.",
+      "es": "Plan de 0 $ con alojamiento, Postgres sin servidor y autenticación: hasta 25 apps, 5 horas de vCPU, 100 GB de transferencia y 1M de peticiones al mes. Al llegar al límite se pausa en vez de cobrar."
+    },
+    "gotchas": {
+      "en": "Other AWS services your app calls are billed separately. When compute pauses, server-rendered pages and database queries fail. An AWS account usually asks for a payment method at signup.",
+      "es": "Los demás servicios de AWS que use tu app se cobran aparte. Cuando se pausa el cómputo, fallan las páginas renderizadas en servidor y las consultas a la base de datos. Abrir una cuenta de AWS suele pedir un método de pago."
+    },
+    "requiresCard": "unknown",
+    "sources": [
+      "https://aws.amazon.com/amplify/pricing/"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "coolify",
+    "name": "Coolify (self-hosted)",
+    "category": "hosting",
+    "url": "https://coolify.io/docs/get-started/introduction",
+    "free": {
+      "en": "Open-source, self-hosted platform in the style of Heroku or Vercel: deploy many apps and databases with git push and HTTPS on your own server, such as a free Oracle VM.",
+      "es": "Plataforma de código abierto que instalas tú, al estilo de Heroku o Vercel: publica muchas apps y bases de datos con git push y HTTPS en tu propio servidor, por ejemplo una máquina gratis de Oracle."
+    },
+    "gotchas": {
+      "en": "You run the server: updates, security patches and backups are on you. It needs 2 cores and 2 GB of RAM, so it doesn't fit Google's free e2-micro. Open ports 80 and 443 in both the cloud and the server firewall.",
+      "es": "El servidor lo mantienes tú: actualizaciones, parches de seguridad y copias de seguridad. Necesita 2 núcleos y 2 GB de RAM, así que no cabe en la e2-micro gratis de Google. Abre los puertos 80 y 443 en el cortafuegos de la nube y en el del servidor."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://coolify.io/docs/get-started/introduction",
+      "https://coolify.io/docs/get-started/installation",
+      "https://github.com/coollabsio/coolify"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "supabase",
+    "name": "Supabase Free",
+    "category": "database",
+    "url": "https://supabase.com/pricing",
+    "free": {
+      "en": "Postgres, auth, storage, realtime and edge functions: 2 active projects, a 500 MB database, 50,000 monthly active users and 1 GB of file storage.",
+      "es": "Postgres, autenticación, almacenamiento, tiempo real y funciones: 2 proyectos activos, base de datos de 500 MB, 50.000 usuarios activos al mes y 1 GB para archivos."
+    },
+    "gotchas": {
+      "en": "Projects pause after a week without activity. No backups, so run pg_dump yourself. The built-in email sender allows 2 emails an hour, which breaks signups: set up custom SMTP. Enable RLS on every table.",
+      "es": "Los proyectos se pausan tras una semana sin actividad. No hay copias de seguridad: haz tú pg_dump. El correo integrado solo envía 2 emails por hora, lo que rompe los registros: configura tu propio SMTP. Activa RLS en todas las tablas."
+    },
+    "requiresCard": "unknown",
+    "sources": [
+      "https://supabase.com/pricing",
+      "https://supabase.com/docs/guides/auth/rate-limits"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "neon",
+    "name": "Neon Free",
+    "category": "database",
+    "url": "https://neon.com/pricing",
+    "free": {
+      "en": "Serverless Postgres with no card and no time limit: 100 projects, 100 CU-hours per project a month, 1 GB per project, and it scales to zero after 5 idle minutes.",
+      "es": "Postgres sin servidor, sin tarjeta y sin fecha de caducidad: 100 proyectos, 100 horas de CU por proyecto al mes, 1 GB por proyecto, y se apaga solo tras 5 minutos sin uso."
+    },
+    "gotchas": {
+      "en": "100 CU-hours isn't enough for an always-on database: compute is suspended until next month. The first query after 5 idle minutes waits for a cold start. Data is never deleted for inactivity.",
+      "es": "100 horas de CU no bastan para una base de datos siempre encendida: el cómputo se suspende hasta el mes siguiente. La primera consulta tras 5 minutos parada tarda en arrancar. Los datos nunca se borran por inactividad."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://neon.com/pricing",
+      "https://neon.com/docs/introduction/plans"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "prisma-postgres",
+    "name": "Prisma Postgres Free",
+    "category": "database",
+    "url": "https://www.prisma.io/pricing",
+    "free": {
+      "en": "Managed Postgres with no card and no cold starts: 200,000 operations a month and 2 GB shared by up to 50 databases.",
+      "es": "Postgres gestionado, sin tarjeta y sin arranques en frío: 200.000 operaciones al mes y 2 GB compartidos entre hasta 50 bases de datos."
+    },
+    "gotchas": {
+      "en": "At 200,000 operations the databases stop accepting queries until next month (after a one-time 24-hour grace period); no data is lost. No backups on Free.",
+      "es": "Al llegar a 200.000 operaciones las bases de datos dejan de aceptar consultas hasta el mes siguiente (tras un único margen de 24 horas); no se pierden datos. El plan gratis no tiene copias de seguridad."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://www.prisma.io/pricing",
+      "https://www.prisma.io/docs/postgres/getting-started.md"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "turso",
+    "name": "Turso Free",
+    "category": "database",
+    "url": "https://turso.tech/pricing",
+    "free": {
+      "en": "SQLite in the cloud with no card: 100 databases, 5 GB of storage, 500M rows read and 10M rows written a month.",
+      "es": "SQLite en la nube sin tarjeta: 100 bases de datos, 5 GB de almacenamiento, 500M de filas leídas y 10M de filas escritas al mes."
+    },
+    "gotchas": {
+      "en": "SQLite dialect, not Postgres. Queries without an index burn through rows read. Supabase is buying Turso, so the product may change, although existing users are told nothing changes.",
+      "es": "Usa el dialecto de SQLite, no Postgres. Las consultas sin índice gastan muchas filas leídas. Supabase está comprando Turso, así que el producto puede cambiar, aunque dicen que para los usuarios actuales nada cambia."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://turso.tech/pricing",
+      "https://supabase.com/blog/supabase-is-acquiring-turso"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "cloudflare-d1",
+    "name": "Cloudflare D1",
+    "category": "database",
+    "url": "https://developers.cloudflare.com/d1/platform/pricing/",
+    "free": {
+      "en": "Serverless SQLite: 5M rows read and 100,000 rows written a day, 5 GB of storage, and 10 databases of up to 500 MB each.",
+      "es": "SQLite sin servidor: 5M de filas leídas y 100.000 escritas al día, 5 GB de almacenamiento y 10 bases de datos de hasta 500 MB cada una."
+    },
+    "gotchas": {
+      "en": "Past a daily limit, queries fail until 00:00 UTC. Queries without an index count every scanned row. Only reachable from Workers or the HTTP API, not over a normal database connection.",
+      "es": "Pasado un límite diario, las consultas fallan hasta las 00:00 UTC. Las consultas sin índice cuentan cada fila recorrida. Solo se accede desde Workers o la API HTTP, no con una conexión de base de datos normal."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://developers.cloudflare.com/d1/platform/pricing/",
+      "https://developers.cloudflare.com/d1/platform/limits/"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "cloudflare-kv",
+    "name": "Cloudflare Workers KV",
+    "category": "database",
+    "url": "https://developers.cloudflare.com/kv/platform/pricing/",
+    "free": {
+      "en": "Key-value store with 100,000 reads and 1,000 writes a day and 1 GB of storage.",
+      "es": "Almacén clave-valor con 100.000 lecturas y 1.000 escrituras al día y 1 GB de almacenamiento."
+    },
+    "gotchas": {
+      "en": "1,000 writes a day is very low: use it for settings and cache, not as your main database. It is eventually consistent and allows 1 write per second per key.",
+      "es": "1.000 escrituras al día es muy poco: úsalo para ajustes y caché, no como base de datos principal. Los cambios tardan en propagarse y solo admite 1 escritura por segundo en cada clave."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://developers.cloudflare.com/kv/platform/pricing/",
+      "https://developers.cloudflare.com/kv/platform/limits/"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "firebase",
+    "name": "Firebase Spark",
+    "category": "database",
+    "url": "https://firebase.google.com/pricing",
+    "free": {
+      "en": "No payment method needed: Firestore (1 GiB, 50,000 reads and 20,000 writes a day), Auth (50,000 monthly users), Hosting (10 GB) and Realtime Database (1 GB).",
+      "es": "Sin método de pago: Firestore (1 GiB, 50.000 lecturas y 20.000 escrituras al día), Auth (50.000 usuarios al mes), Hosting (10 GB) y Realtime Database (1 GB)."
+    },
+    "gotchas": {
+      "en": "File uploads (Cloud Storage) and Cloud Functions need the Blaze plan, which needs a card and bills per use: set a budget alert. Quotas are daily, so one bad loop can use up a day's reads.",
+      "es": "Subir archivos (Cloud Storage) y las Cloud Functions exigen el plan Blaze, que pide tarjeta y cobra por uso: pon una alerta de presupuesto. Las cuotas son diarias, así que un bucle mal hecho puede gastar las lecturas del día."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://firebase.google.com/pricing"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "appwrite",
+    "name": "Appwrite Cloud Free",
+    "category": "database",
+    "url": "https://appwrite.io/pricing",
+    "free": {
+      "en": "Auth, database, storage, functions and messaging in one: 2 projects, 75,000 monthly users, 5 GB of bandwidth and 2 GB of storage.",
+      "es": "Autenticación, base de datos, almacenamiento, funciones y mensajería en uno: 2 proyectos, 75.000 usuarios al mes, 5 GB de tráfico y 2 GB de almacenamiento."
+    },
+    "gotchas": {
+      "en": "Free projects pause after a week without activity. At a limit the project freezes until the next cycle. Only 1 database, 1 bucket and 2 functions per project, and no custom SMTP.",
+      "es": "Los proyectos gratis se pausan tras una semana sin actividad. Al llegar a un límite, el proyecto se congela hasta el siguiente ciclo. Solo 1 base de datos, 1 bucket y 2 funciones por proyecto, y sin SMTP propio."
+    },
+    "requiresCard": "unknown",
+    "sources": [
+      "https://appwrite.io/pricing",
+      "https://appwrite.io/docs/advanced/billing/free",
+      "https://appwrite.io/changelog/entry/2026-01-08"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "convex",
+    "name": "Convex Free",
+    "category": "database",
+    "url": "https://www.convex.dev/pricing",
+    "free": {
+      "en": "Reactive TypeScript backend with hard caps: 1M function calls, a 0.5 GB database, 1 GB of files and 1 GB of egress a month.",
+      "es": "Backend reactivo en TypeScript con topes fijos: 1M de llamadas a funciones, base de datos de 0,5 GB, 1 GB de archivos y 1 GB de tráfico de salida al mes."
+    },
+    "gotchas": {
+      "en": "Hard caps: past the limits, new writes may fail. The 0.5 GB includes indexes. The API is Convex's own, though an open-source self-hosted backend exists.",
+      "es": "Topes fijos: pasados los límites, las escrituras nuevas pueden fallar. Los 0,5 GB incluyen los índices. La API es propia de Convex, aunque existe un backend de código abierto que puedes alojar tú."
+    },
+    "requiresCard": "unknown",
+    "sources": [
+      "https://www.convex.dev/pricing",
+      "https://docs.convex.dev/production/state/limits"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "mongodb-atlas",
+    "name": "MongoDB Atlas Free cluster",
+    "category": "database",
+    "url": "https://www.mongodb.com/pricing",
+    "free": {
+      "en": "Free-forever shared cluster: 512 MB of storage, 100 operations a second and 500 connections.",
+      "es": "Clúster compartido gratis para siempre: 512 MB de almacenamiento, 100 operaciones por segundo y 500 conexiones."
+    },
+    "gotchas": {
+      "en": "Meant for learning. It pauses automatically after 30 days with no connections, so export data you care about. Bursty apps hit the 100 operations a second throttle.",
+      "es": "Pensado para aprender. Se pausa solo tras 30 días sin conexiones, así que exporta los datos que te importen. Las apps con picos de uso chocan con el límite de 100 operaciones por segundo."
+    },
+    "requiresCard": "unknown",
+    "sources": [
+      "https://www.mongodb.com/pricing",
+      "https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "upstash-redis",
+    "name": "Upstash Redis Free",
+    "category": "database",
+    "url": "https://upstash.com/pricing/redis",
+    "free": {
+      "en": "Serverless Redis over HTTP: 1 database with 256 MB, 500,000 commands a month and 10 GB of bandwidth.",
+      "es": "Redis sin servidor por HTTP: 1 base de datos de 256 MB, 500.000 comandos al mes y 10 GB de tráfico."
+    },
+    "gotchas": {
+      "en": "Adding a card upgrades the database to pay-as-you-go. It is archived after 30+ days of inactivity (after warning emails). Polling loops use up the 500,000 commands quickly.",
+      "es": "Añadir una tarjeta pasa la base de datos a pago por uso. Se archiva tras más de 30 días sin actividad (después de avisarte por correo). Los bucles que consultan sin parar agotan los 500.000 comandos enseguida."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://upstash.com/pricing/redis",
+      "https://upstash.com/docs/redis/help/faq"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "pocketbase",
+    "name": "PocketBase (self-hosted)",
+    "category": "database",
+    "url": "https://pocketbase.io/docs/",
+    "free": {
+      "en": "Open-source backend in a single file (SQLite, auth, file storage, realtime and an admin panel). Free: you only pay for wherever you run it.",
+      "es": "Backend de código abierto en un solo archivo (SQLite, autenticación, archivos, tiempo real y panel de administración). Gratis: solo pagas el sitio donde lo ejecutes."
+    },
+    "gotchas": {
+      "en": "Not recommended for critical production before v1.0. Releases moved off GitHub to pocketbase.io. Don't host it where the disk is wiped (Render free, Railway without a volume). Backups are your job.",
+      "es": "No se recomienda para producción crítica antes de la v1.0. Las versiones nuevas ya no están en GitHub, sino en pocketbase.io. No lo alojes donde se borra el disco (Render gratis, Railway sin volumen). Las copias de seguridad son cosa tuya."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://pocketbase.io/docs/",
+      "https://github.com/pocketbase/pocketbase/releases/tag/v0.40.6"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "clerk",
+    "name": "Clerk Hobby",
+    "category": "auth",
+    "url": "https://clerk.com/pricing",
+    "free": {
+      "en": "No card required: unlimited apps, 50,000 monthly retained users per app, ready-made sign-in pages and a custom domain.",
+      "es": "Sin tarjeta: apps ilimitadas, 50.000 usuarios recurrentes al mes por app, pantallas de inicio de sesión ya hechas y dominio propio."
+    },
+    "gotchas": {
+      "en": "Production needs a domain you own, and social login there needs your own OAuth credentials. No multi-factor authentication on the free plan. Never expose CLERK_SECRET_KEY in browser code.",
+      "es": "En producción necesitas un dominio tuyo, y el inicio de sesión con redes sociales exige tus propias credenciales OAuth. El plan gratis no tiene verificación en dos pasos. No expongas nunca CLERK_SECRET_KEY en el código del navegador."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://clerk.com/pricing",
+      "https://clerk.com/docs/guides/development/deployment/production"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "workos-authkit",
+    "name": "WorkOS AuthKit",
+    "category": "auth",
+    "url": "https://workos.com/pricing",
+    "free": {
+      "en": "AuthKit user management (social login, multi-factor authentication, roles) is free up to 1 million users.",
+      "es": "La gestión de usuarios de AuthKit (inicio de sesión con redes sociales, verificación en dos pasos, roles) es gratis hasta 1 millón de usuarios."
+    },
+    "gotchas": {
+      "en": "Enterprise SSO and Directory Sync are paid per connection. The pricing page doesn't list every Free-tier restriction, so check the dashboard.",
+      "es": "El SSO empresarial y Directory Sync se pagan por conexión. La página de precios no detalla todas las restricciones del plan gratis, así que revisa el panel."
+    },
+    "requiresCard": "unknown",
+    "sources": [
+      "https://workos.com/pricing",
+      "https://workos.com/docs/authkit/nextjs"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "cloudflare-r2",
+    "name": "Cloudflare R2",
+    "category": "storage",
+    "url": "https://developers.cloudflare.com/r2/pricing/",
+    "free": {
+      "en": "S3-compatible storage: 10 GB-month, 1M Class A and 10M Class B operations a month, and free egress (Standard class only).",
+      "es": "Almacenamiento compatible con S3: 10 GB-mes, 1M de operaciones de clase A y 10M de clase B al mes, y tráfico de salida gratis (solo en la clase Standard)."
+    },
+    "gotchas": {
+      "en": "It may ask for a payment method before your first bucket; once a card is on file, usage past the free tier is billed. Never choose Infrequent Access on the free tier: it isn't included.",
+      "es": "Puede pedir un método de pago antes del primer bucket; con la tarjeta guardada, lo que pase del nivel gratis se cobra. No elijas nunca Infrequent Access en el nivel gratis: no está incluido."
+    },
+    "requiresCard": "unknown",
+    "sources": [
+      "https://developers.cloudflare.com/r2/pricing/",
+      "https://www.cloudflare.com/developer-platform/products/r2/"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  },
+  {
+    "id": "resend",
+    "name": "Resend Free",
+    "category": "email",
+    "url": "https://resend.com/pricing",
+    "free": {
+      "en": "Transactional email API: 100 emails a day and 3,000 a month, with 3 verified domains.",
+      "es": "API de correo transaccional: 100 emails al día y 3.000 al mes, con 3 dominios verificados."
+    },
+    "gotchas": {
+      "en": "Over quota you get HTTP 429 and the email is neither queued nor retried. Inbound emails and every recipient count towards the quota. Real sending needs a domain you control.",
+      "es": "Al pasar la cuota recibes un HTTP 429 y el email ni se encola ni se reintenta. Los correos recibidos y cada destinatario cuentan para la cuota. Para enviar de verdad necesitas un dominio tuyo."
+    },
+    "requiresCard": "unknown",
+    "sources": [
+      "https://resend.com/pricing",
+      "https://resend.com/docs/knowledge-base/account-quotas-and-limits"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "google-cloud",
+    "name": "Google Cloud Free Tier",
+    "category": "compute",
+    "url": "https://cloud.google.com/free/docs/free-cloud-features",
+    "free": {
+      "en": "Always free: one e2-micro VM in a US region with 30 GB of disk, plus Cloud Run with 2M requests a month. New accounts also get a $300 trial for 90 days.",
+      "es": "Gratis siempre: una máquina e2-micro en una región de EE. UU. con 30 GB de disco, y Cloud Run con 2M de peticiones al mes. Las cuentas nuevas tienen además 300 $ de prueba durante 90 días."
+    },
+    "gotchas": {
+      "en": "Signup needs a card. Anything outside the free limits is billed: another region, a premium disk, an unused static IP. Set a budget alert. The e2-micro has only 1 GB of RAM.",
+      "es": "El registro pide tarjeta. Todo lo que salga de los límites gratis se cobra: otra región, un disco premium, una IP fija sin usar. Pon una alerta de presupuesto. La e2-micro solo tiene 1 GB de RAM."
+    },
+    "requiresCard": "yes",
+    "sources": [
+      "https://cloud.google.com/free/docs/free-cloud-features"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "oracle-cloud",
+    "name": "Oracle Cloud Always Free",
+    "category": "compute",
+    "url": "https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm",
+    "free": {
+      "en": "Always-free VMs: Arm A1 with 2 OCPUs and 12 GB of RAM in total, 2 small AMD VMs, 200 GB of block storage and 20 GB of object storage.",
+      "es": "Máquinas virtuales gratis para siempre: Arm A1 con 2 OCPU y 12 GB de RAM en total, 2 máquinas AMD pequeñas, 200 GB de disco y 20 GB de almacenamiento de objetos."
+    },
+    "gotchas": {
+      "en": "A card is needed to verify your identity. Idle instances (CPU, network and memory under 20% for 7 days) can be reclaimed, and accounts idle for 30+ days may be suspended. 'Out of capacity' errors are common in busy regions.",
+      "es": "Pide tarjeta para verificar tu identidad. Las máquinas inactivas (CPU, red y memoria por debajo del 20 % durante 7 días) pueden ser retiradas, y las cuentas sin uso 30 días o más pueden suspenderse. Los errores de «sin capacidad» son habituales en regiones con mucha demanda."
+    },
+    "requiresCard": "yes",
+    "sources": [
+      "https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm",
+      "https://www.oracle.com/cloud/free/faq/"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "sentry",
+    "name": "Sentry Developer",
+    "category": "dev",
+    "url": "https://sentry.io/pricing/",
+    "free": {
+      "en": "Free plan for one developer: 5,000 errors, 5 GB of logs and 50 session replays a month, plus 1 uptime and 1 cron monitor.",
+      "es": "Plan gratis para un desarrollador: 5.000 errores, 5 GB de logs y 50 grabaciones de sesión al mes, más 1 monitor de disponibilidad y 1 de tareas cron."
+    },
+    "gotchas": {
+      "en": "One user only. A noisy loop can use up the 5,000 errors. Strip personal data before sending events.",
+      "es": "Un solo usuario. Un bucle que falle sin parar puede gastar los 5.000 errores. Quita los datos personales antes de enviar eventos."
+    },
+    "requiresCard": "unknown",
+    "sources": [
+      "https://sentry.io/pricing/"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "high"
+  },
+  {
+    "id": "is-a-dev",
+    "name": "is-a.dev",
+    "category": "dev",
+    "url": "https://github.com/is-a-dev/register",
+    "free": {
+      "en": "Free *.is-a.dev subdomain for developers, requested with a pull request on GitHub. Hosts such as Vercel, Netlify or Cloudflare also give you a free subdomain.",
+      "es": "Subdominio *.is-a.dev gratis para desarrolladores, que se pide con un pull request en GitHub. Los alojamientos como Vercel, Netlify o Cloudflare también te dan un subdominio gratis."
+    },
+    "gotchas": {
+      "en": "The project rejects requests written with AI and pull requests that skip its docs. Community subdomains can be revoked or flagged as spam; for a real business a cheap paid domain avoids that.",
+      "es": "El proyecto rechaza las solicitudes escritas con IA y los pull requests que no siguen su documentación. Los subdominios comunitarios pueden retirarse o marcarse como spam; para un negocio real, un dominio de pago barato evita esos problemas."
+    },
+    "requiresCard": "no",
+    "sources": [
+      "https://github.com/is-a-dev/register",
+      "https://docs.is-a.dev/"
+    ],
+    "verifiedAt": "2026-12-03",
+    "confidence": "medium"
+  }
+]

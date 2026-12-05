@@ -1,0 +1,285 @@
+{
+  "UNATTENDED_GATE_PASSED": true,
+  "round": 3,
+  "gateRule": "F.3 as amended in S17 round 2: true only if steps 2, 3, 4, 5 (or an amended §15.6), 8 (P1–P14), 9, 10, 12, 13, 14 and 16's fresh-VM check pass",
+  "gateSteps": {
+    "2": "PASS (S17 round 3 citation fix: the creates that match amended step 2, colima.yaml and override.yaml written first, are r2/09 and r2/10: rc 0, start 20.87 s and 20.08 s, cache listing unchanged (one 332,354,401-byte file). Round 2 cited r2/02, which was the S17_FIX=0 negative control with no override.yaml)",
+    "3": "PASS (round 2: one virtiofs share at ~/.freevibe-work/ plus cidata iso9660 ro; forwardAgent false x2; rosetta false; log r2/05)",
+    "4": "PASS (S17 round 3: the amended command ran for real; log r3/02. Loaded image removed first, 0/8 pinned blobs left; docker pull node:24-bookworm-slim@sha256:f3690d9d… under fw-pull.nft: rc 0 in 4.63 s, 5 layers 'Pull complete', 0 'Already exists'; fw.nft re-applied, window 5.27 s. Index blob hashes to sha256:f3690d9d…; its linux/arm64 entry is sha256:93da5625… (blob hash equal); config sha256:5a225911… (blob hash equal); 5 layer digests equal the pin; .Id = index digest (in acceptedIds); P4 tree hash 9481007d… (0.71 s); P13 PASS after the window. docker save of the pulled image = the tarball's sha a3369759…)",
+    "5": "PASS (round 2: contexts, ~/.docker/config.json, ~/.ssh/config, ~/.colima/ssh_config, default colima.yaml/lima.yaml, networks.yaml unchanged across create, start, stop, delete, recreate; logs r2/00, r2/05, r2/17); (S17 round 3) the same hashes and contexts equal before start and after stop again (logs r3/00, r3/06)",
+    "8": "PASS (round 2: P1–P14 all PASS, 13.0 s; repeated at the end, 12.8 s; logs r2/12, r2/16); (S17 round 3) P1–P14 all PASS on the amended probe (P6 fstype and ro options), 12.6 s; log r3/03",
+    "9": "PASS (round 2: P11 kill 0.055 s, setsid survivor gone, no container left; log r2/14)",
+    "10": "PASS (round 2: container exited at the in-VM deadline with the host client killed, no sleep 900 left; log r2/14)",
+    "12": "PASS (round 2: engine ID 5f3211cd unchanged, ha pid/start and boot_id changed; P2 FAIL with the extra mount, PASS without; log r2/06)",
+    "13": "PASS (round 2: full rules block 1.1.1.1:443, 192.168.5.2:4198 and :11434; narrow pull rules allow only DNS to 1.1.1.1/1.0.0.1 and public IPv4 :443; P13 fails in pull mode and passes after re-apply; log r2/13); re-run after the final s17-vm.sh edit with the same results (log r2/18)",
+    "14": "PASS (round 2: host agent SIGKILLed, VZ XPC gone, ticks 11/11/11, timed docker info rc 124 after 8.06 s (<= 10 s), quiesce() asserted it; recovery stop --force 0.98 s, next start 17.82 s with P1, P13, P14 PASS; logs r2/07, r2/08); (S17 round 3) re-run with the 10 s deadline (T_DOCKER_QUIESCE): VZ 1 -> 0, ticks 11/11/11, timed docker info rc 124 after 10.06 s; recovery stop --force 0.94 s, next start 17.63 s, P1, P13, P14 PASS; the step-14 container came back Created and was removed; logs r3/04, r3/05",
+    "16": "PASS fresh-VM check (round 2: delete --data 1.07 s, start 20.08 s, new engine da69d16f (was 21f67524), 0 containers and 0 images before load, .Id = index digest after, P13 and P14 PASS at the first probe; total 22.45 s; log r2/10)"
+  },
+  "gateBlockers": [],
+  "round1Blockers": [
+    "step 8 strict: P6 sees the --init bind /usr/sbin/docker-init (A-INIT); P3/P8 see the image's own env keys and HOSTNAME (A-ENV)",
+    "step 14 strict: 'the socket fails' not observed; docker info hung on the socket held by the orphaned ssh mux (A-TIMEOUT)"
+  ],
+  "round1Resolution": "step 8: A-ENV and A-INIT adopted in §15.6/§15.7 and the probe; step 14: A-TIMEOUT (every docker/colima call timed; timeout = lease lost); A-PORTFWD fixed and checked by the new P14",
+  "notReRunInRound2": {
+    "4": "round 1 PASS; no re-pull allowed in round 2. (S17 round 3) re-run for real, see gateSteps.4",
+    "7": "round 1 PASS (non-gate)",
+    "15": "round 1 (non-gate)",
+    "17": "round 1 PASS (non-gate)",
+    "18": "round 1 PASS (non-gate)",
+    "19": "skipped: would sleep the owner's Mac"
+  },
+  "amendedRuleNote": "P14 and the fresh-VM check were added to the gate in round 2. P14's live part allows exactly two usernet exceptions: TCP LISTEN on 127.0.0.1:<sshLocalPort> (Lima SSH) and connected UDP flows to 1.1.1.1:53 / 1.0.0.1:53 (the VM's DNS upstream). The second exception was added after P14 failed on that flow (log r2/14) and was re-run (log r2/15).",
+  "measuredOn": "2026-12-04, macOS 27.0.1 arm64, colima 0.10.3, lima 2.2.0 (vz, virtiofs), Docker Engine 29.5.2 (containerd image store) in the freevibe VM",
+  "COLIMA_HOME": "~/.freevibe/colima (A-HOME, round 2); Lima home ~/.freevibe/colima/_lima; override ~/.freevibe/colima/_lima/_config/override.yaml",
+  "limaOverride": {
+    "portForwards": [
+      {
+        "guestIP": "127.0.0.1",
+        "guestPortRange": [
+          1,
+          65535
+        ],
+        "proto": "any",
+        "ignore": true
+      },
+      {
+        "guestIP": "0.0.0.0",
+        "guestIPMustBeZero": false,
+        "guestPortRange": [
+          1,
+          65535
+        ],
+        "proto": "any",
+        "ignore": true
+      }
+    ],
+    "hostResolver": {
+      "enabled": false
+    }
+  },
+  "vmResolvers": [
+    "1.1.1.1",
+    "1.0.0.1"
+  ],
+  "COLIMA_MIN_VERSION": "0.10.3",
+  "KERNEL_MIN": "6.8.0-117",
+  "RUNC_MIN": "1.3.5",
+  "IMAGE_PIN": {
+    "ref": "node:24-bookworm-slim",
+    "platform": "linux/arm64",
+    "indexDigest": "sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f",
+    "arm64ManifestDigest": "sha256:93da562578f137588e8f1c01684c502b82637e2b914c98e70f8fd623499d156e",
+    "arm64ConfigDigest": "sha256:5a225911e753c97bda1ab7ed5f9b1892470335ea1ddc005adffb7b0a7818bdd8",
+    "acceptedIds": [
+      "sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f",
+      "sha256:5a225911e753c97bda1ab7ed5f9b1892470335ea1ddc005adffb7b0a7818bdd8"
+    ],
+    "acceptedIdsNote": "index digest: measured as .Id under the containerd image store (Docker 29.5.2, Colima 0.10.3 VM), after pull and after docker load; config digest: classic store, derived from the registry, not measured",
+    "rootfsTreeSha256": "9481007dc8d198616d0d67b6711b0ec27426c4e32cbd8e9d038f55f80ff8709c",
+    "imageEnvKeys": [
+      "PATH",
+      "NODE_VERSION",
+      "YARN_VERSION"
+    ],
+    "pullVerifiedRound3": "(S17 round 3) a real pull under fw-pull.nft produced the pinned index, arm64 manifest, config and 5 layers (blob hashes equal their digests, read from the VM's containerd content store), .Id = index digest, tree hash = pin"
+  },
+  "ROOTFS_TREE_SHA256": "9481007dc8d198616d0d67b6711b0ec27426c4e32cbd8e9d038f55f80ff8709c",
+  "latency": {
+    "method": "20 runs: create (full §15.6 args) -> inspect -> start -a -> inspect -> rm -f; seconds; upper bounds",
+    "true": {
+      "median": 0.187,
+      "p95": 0.2,
+      "min": 0.181,
+      "max": 0.211
+    },
+    "nodeE0": {
+      "median": 0.193,
+      "p95": 0.202,
+      "min": 0.187,
+      "max": 0.206
+    }
+  },
+  "vmTimes": {
+    "round1": {
+      "firstCreateSeconds": 21.78,
+      "coldStartSeconds": [
+        18.44,
+        21.54
+      ],
+      "stopSeconds": [
+        2.16,
+        2.15,
+        2.17,
+        2.13
+      ],
+      "restartStartSeconds": [
+        20.11,
+        17.61
+      ],
+      "coldStartCardNote": "not consistently <= 20 s: do not say 'about 15 s'; 'about 20 s'",
+      "recreate": {
+        "deleteDataSeconds": 0.95,
+        "startSeconds": 21.61,
+        "tarballSha256CheckSeconds": 0.24,
+        "dockerLoadSeconds": 2.42,
+        "totalSeconds": 25.22
+      },
+      "probeFullSeconds": [
+        13.2,
+        15.9,
+        14.3
+      ]
+    },
+    "round2": {
+      "firstCreateSeconds": 21.22,
+      "coldStartSeconds": [
+        18.48,
+        17.68
+      ],
+      "restartStartSeconds": [
+        17.6,
+        17.07,
+        17.82
+      ],
+      "stopSeconds": [
+        2.06,
+        2.07,
+        2.1,
+        2.11
+      ],
+      "stopForceRecoverySeconds": 0.98,
+      "legacyDeleteDataSeconds": 0.68,
+      "freshVm": [
+        {
+          "deleteDataSeconds": 1.07,
+          "startSeconds": 20.08,
+          "tarballSha256CheckSeconds": 0.18,
+          "dockerLoadSeconds": 1.12,
+          "totalSeconds": 22.45
+        },
+        {
+          "deleteDataSeconds": 1.1,
+          "startSeconds": 20.87,
+          "tarballSha256CheckSeconds": 0.19,
+          "dockerLoadSeconds": 1.14,
+          "totalSeconds": 23.3,
+          "note": "first round-2 fresh VM, before freevibe-fw.service existed"
+        }
+      ],
+      "probeFullSeconds": [
+        13.0,
+        12.8
+      ],
+      "treeHashSeconds": [
+        0.9,
+        0.73
+      ]
+    },
+    "cards": {
+      "coldStart": "about 20 s (17.07–21.54 s over every recorded cold start and restart, rounds 1–3)",
+      "freshVm": "about 25 s (22.45–25.2 s over 3 fresh VMs)"
+    },
+    "round3": {
+      "startSeconds": [
+        17.83,
+        17.63
+      ],
+      "stopSeconds": [
+        2.21
+      ],
+      "stopForceRecoverySeconds": 0.94,
+      "pullSeconds": 4.63,
+      "pullWindowSeconds": 5.27,
+      "probeFullSeconds": [
+        12.6
+      ],
+      "treeHashSeconds": [
+        0.71,
+        0.67
+      ]
+    }
+  },
+  "bootWindow": {
+    "freshVmFirstBootSeconds": [
+      1.38,
+      1.7
+    ],
+    "note": "DHCP to first rules on a fresh VM's first boot (cloud-init); dockerd starts after the rules. Later boots: freevibe-fw.service applies the rules before carrier/DHCP (16:19:05.83 vs 16:19:06.66). Round 1: 12 s, then about 3 s."
+  },
+  "narrowLift": {
+    "allowed": "DNS (TCP/UDP 53) to 1.1.1.1, 1.0.0.1; IPv4 TCP 443 to public addresses",
+    "blocked": [
+      "192.168.5.2:4198",
+      "192.168.5.2:11434",
+      "192.168.5.2:53",
+      "192.168.5.2:443",
+      "10.0.0.1:443",
+      "172.16.0.1:443",
+      "169.254.169.254:443",
+      "100.64.0.1:443",
+      "1.1.1.1:80",
+      "UDP 192.168.5.2:53 (EPERM)"
+    ],
+    "registryHead": "HTTP/2 401",
+    "fullPullUnderNarrowRules": "(S17 round 3) PASS: docker pull by index digest under fw-pull.nft, rc 0 in 4.63 s, window 5.27 s, rules unchanged (DNS to 1.1.1.1/1.0.0.1 + public IPv4 :443 were enough); log r3/02"
+  },
+  "tarball": {
+    "path": "~/.freevibe/sandboxes/image/a3369759fd62fdee2017c39d90ac69100c175958897161a8a788f05aa79612df.tar",
+    "sha256": "a3369759fd62fdee2017c39d90ac69100c175958897161a8a788f05aa79612df",
+    "sizeBytes": 83670016,
+    "format": "OCI layout from docker save of the index digest; deterministic (two saves, same sha)"
+  },
+  "copyIn": {
+    "files880": {
+      "cpSeconds": [
+        0.797,
+        0.804
+      ],
+      "verifySeconds": [
+        0.123,
+        0.127
+      ],
+      "renameBaseSeconds": [
+        0.104,
+        0.108
+      ]
+    },
+    "files5000": {
+      "cpSeconds": [
+        1.949,
+        2.007
+      ],
+      "verifySeconds": [
+        0.551,
+        0.555
+      ],
+      "renameBaseSeconds": [
+        0.492,
+        0.452
+      ]
+    }
+  },
+  "engineIdFinal": "da69d16f-ac85-40e2-a1c9-76886c47ee07",
+  "engineIdRound1Final": "8508131b-b337-4f2d-9796-50e26365ce28",
+  "KERNEL_MIN_NOTE": "compared after stripping the flavour suffix; measured kernel 6.8.0-117-generic",
+  "verdictRound3": "(S17 round 3) true: every gate step of the amended F.3 rule (2, 3, 4, 5, 8 with P1–P14, 9, 10, 12, 13, 14, 16's fresh-VM check) has round-2 or round-3 evidence that matches its Pass column. Step 4, the only step that rested on round 1, now passes on the amended command itself (pull under fw-pull.nft, log r3/02). Conditions carried over from the round-2 verification: the owner accepts A-HOME and the gate rule as amended in round 2.",
+  "reRunInRound3": {
+    "4": "pull under fw-pull.nft + pin verification (r3/02)",
+    "8": "full probe on the amended script (r3/03)",
+    "14": "quiescence with the 10 s deadline, recovery, restart (r3/04, r3/05)"
+  },
+  "timeouts": {
+    "note": "(S17 round 3) deadlines in s17-common.sh; §15.6's table",
+    "docker": 30,
+    "dockerInfoStep14Quiesce": 10,
+    "dockerLoad": 120,
+    "dockerPull": 300,
+    "dockerPullNote": "script value for step 4 / C8; §15.6's deadline table has no docker pull row yet",
+    "colimaStart": 180,
+    "colimaStopDelete": 60,
+    "colimaSsh": 60,
+    "colimaSshP10": 180
+  },
+  "colimaYamlIntegrityNote": "(S17 round 3) colima.yaml is rewritten by Colima on every start (as its commented template; 8,126 -> 15,853 bytes, parsed content equal; log r3/07), so its hash is not an integrity input. Integrity rests on override.yaml (unchanged, ffc0404f…) and P14's config read (limactl list --json)"
+}

@@ -1,0 +1,102 @@
+[
+  {
+    "Id": "0000000000000000000000000000000000000000000000000000000000000000",
+    "Name": "/fv-s1-1",
+    "Created": "2026-12-04T16:09:05.000000000Z",
+    "Image": "sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f",
+    "State": {
+      "Status": "created",
+      "Running": false,
+      "ExitCode": 0,
+      "StartedAt": "0001-01-01T00:00:00Z",
+      "FinishedAt": "0001-01-01T00:00:00Z"
+    },
+    "Config": {
+      "User": "1000:1000",
+      "Env": [
+        "HOME=/tmp/home",
+        "npm_config_cache=/tmp/.npm",
+        "PATH=/usr/local/bin:/usr/bin:/bin",
+        "GIT_TERMINAL_PROMPT=0",
+        "PAGER=cat",
+        "GIT_PAGER=cat",
+        "NO_COLOR=1",
+        "FORCE_COLOR=0",
+        "FREEVIBE_AGENT=1",
+        "FREEVIBE_CMD=true",
+        "NODE_VERSION=24.23.0",
+        "YARN_VERSION=1.22.22"
+      ],
+      "Cmd": [
+        "/usr/bin/timeout",
+        "-s",
+        "KILL",
+        "125",
+        "/bin/bash",
+        "-c",
+        "mkdir -p \"$HOME\" && exec /bin/bash -c \"$FREEVIBE_CMD\""
+      ],
+      "Entrypoint": [
+        "docker-entrypoint.sh"
+      ],
+      "Labels": {
+        "freevibe.sandbox": "s1",
+        "freevibe.kind": "command"
+      },
+      "WorkingDir": "/work",
+      "Image": "sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f"
+    },
+    "HostConfig": {
+      "NetworkMode": "none",
+      "Privileged": false,
+      "ReadonlyRootfs": true,
+      "CapAdd": null,
+      "CapDrop": [
+        "ALL"
+      ],
+      "SecurityOpt": [
+        "no-new-privileges"
+      ],
+      "PidsLimit": 256,
+      "Memory": 2147483648,
+      "MemorySwap": 2147483648,
+      "NanoCpus": 2000000000,
+      "Init": true,
+      "LogConfig": {
+        "Type": "none",
+        "Config": {}
+      },
+      "RestartPolicy": {
+        "Name": "no",
+        "MaximumRetryCount": 0
+      },
+      "Binds": null,
+      "Mounts": [
+        {
+          "Type": "bind",
+          "Source": "/w/.freevibe-work/s1/ws",
+          "Target": "/work"
+        },
+        {
+          "Type": "bind",
+          "Source": "/w/.freevibe-work/s1/run",
+          "Target": "/run/fv",
+          "ReadOnly": true
+        }
+      ],
+      "Tmpfs": {
+        "/tmp": "rw,nosuid,nodev,noexec,size=256m"
+      },
+      "Devices": [],
+      "ExtraHosts": null,
+      "PortBindings": {},
+      "Ulimits": [
+        {
+          "Name": "nofile",
+          "Hard": 1024,
+          "Soft": 1024
+        }
+      ]
+    }
+  }
+]

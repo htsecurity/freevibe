@@ -1,0 +1,178 @@
+[
+  {
+    "alias": "freevibe/coder",
+    "description": {
+      "en": "Best free coding models first, then the next free provider when one runs out. Use this for agents and chat.",
+      "es": "Primero los mejores modelos gratis para programar y, si uno se agota, el siguiente proveedor gratis. Úsalo en agentes y en el chat."
+    },
+    "candidates": [
+      {
+        "provider": "gemini",
+        "model": "gemini-4-hydrogen"
+      },
+      {
+        "provider": "nvidia",
+        "model": "moonshotai/kimi-k3.1-pro"
+      },
+      {
+        "provider": "nvidia",
+        "model": "z-ai/glm-5.3-flash"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.8-flash"
+      },
+      {
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      {
+        "provider": "openrouter",
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free"
+      },
+      {
+        "provider": "kilo",
+        "model": "kilo-auto/free"
+      },
+      {
+        "provider": "kilo",
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free"
+      },
+      {
+        "provider": "cloudflare",
+        "model": "@cf/zai-org/glm-4.7-flash"
+      },
+      {
+        "provider": "zai",
+        "model": "glm-4.7-flash"
+      },
+      {
+        "provider": "cohere",
+        "model": "north-mini-code-1.0"
+      },
+      {
+        "provider": "requesty",
+        "model": "nvidia/nemotron-3-ultra-550b-a55b"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.6-flash"
+      },
+      {
+        "provider": "groq",
+        "model": "qwen/qwen3.8-27b"
+      },
+      {
+        "provider": "ollama",
+        "model": "@local"
+      }
+    ]
+  },
+  {
+    "alias": "freevibe/fast",
+    "description": {
+      "en": "Quick answers and autocomplete: small, fast free models.",
+      "es": "Respuestas rápidas y autocompletado: modelos gratis pequeños y veloces."
+    },
+    "candidates": [
+      {
+        "provider": "groq",
+        "model": "openai/gpt-oss-20b"
+      },
+      {
+        "provider": "groq",
+        "model": "qwen/qwen3.8-27b"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.5-flash-lite"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-3.1-flash-lite"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemma-4-26b-a4b-it"
+      },
+      {
+        "provider": "cloudflare",
+        "model": "@cf/openai/gpt-oss-20b"
+      },
+      {
+        "provider": "nvidia",
+        "model": "minimaxai/minimax-m3.1-flash"
+      },
+      {
+        "provider": "openrouter",
+        "model": "google/gemma-4-26b-a4b-it:free"
+      },
+      {
+        "provider": "kilo",
+        "model": "kilo-auto/free"
+      },
+      {
+        "provider": "ollama",
+        "model": "@local"
+      }
+    ]
+  },
+  {
+    "alias": "freevibe/reasoning",
+    "description": {
+      "en": "Hard problems, planning and debugging: big models that think before answering. Slower.",
+      "es": "Problemas difíciles, planificar y depurar: modelos grandes que piensan antes de responder. Más lentos."
+    },
+    "candidates": [
+      {
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3-ultra-550b-a55b"
+      },
+      {
+        "provider": "gemini",
+        "model": "gemini-4-hydrogen"
+      },
+      {
+        "provider": "nvidia",
+        "model": "moonshotai/kimi-k3.1-pro"
+      },
+      {
+        "provider": "groq",
+        "model": "openai/gpt-oss-120b"
+      },
+      {
+        "provider": "openrouter",
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free"
+      },
+      {
+        "provider": "kilo",
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free"
+      },
+      {
+        "provider": "kilo",
+        "model": "kilo-auto/free"
+      },
+      {
+        "provider": "cloudflare",
+        "model": "@cf/openai/gpt-oss-120b"
+      },
+      {
+        "provider": "ollama",
+        "model": "@local"
+      }
+    ]
+  },
+  {
+    "alias": "freevibe/local",
+    "description": {
+      "en": "Only your own computer (Ollama). Private, offline and unlimited.",
+      "es": "Solo tu ordenador (Ollama). Privado, sin conexión y sin límites."
+    },
+    "candidates": [
+      {
+        "provider": "ollama",
+        "model": "@local"
+      }
+    ]
+  }
+]
