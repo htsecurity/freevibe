@@ -1,29 +1,21 @@
-> English: [README.md](README.md)
+<p align="center">
+  <img src="assets/freevibe-banner.png" alt="Freevibe" width="100%">
+</p>
 
-# freevibe
+<h1 align="center">Freevibe</h1>
+<p align="center"><strong>Todas tus IA para programar, en una terminal.</strong></p>
 
-**Todas las IA gratis para programar, en un solo programa.**
+[English](README.md) · [Versión preliminar y demo](https://github.com/htsecurity/freevibe/releases/tag/v0.1.0)
 
-> **Vista previa v0.1.0.** El agente de terminal y la conexión con editores ya están disponibles. Las copias aisladas, la revisión de cambios y las tareas desatendidas siguen en desarrollo. En esta versión, los comandos que apruebes se ejecutan en tu ordenador.
+Programa con Kilo sin clave, usa Ollama en tu equipo o conecta los proveedores que ya usas desde tu editor.
 
-[Ver una captura del panel](assets/freevibe-dashboard.png)
+> **Vista previa v0.1.0.** Los comandos aprobados se ejecutan en tu equipo. Las copias aisladas y las tareas desatendidas siguen en desarrollo.
 
-Google, Groq, NVIDIA, OpenRouter y otras empresas regalan IA para programar. Pero cada una está en su propia web, con su propia cuenta, sus propios límites y su propia app. freevibe las junta todas en un solo programa. Lo abres en la carpeta de tu proyecto y pides lo que quieres. Escribe y arregla el código con la IA gratis que esté disponible, y pasa a la siguiente cuando se agota un límite gratis. Siempre te enseña qué IA te está respondiendo y cuánto uso gratis te queda, cuando el proveedor publica la cifra.
+## Freevibe en acción
 
-```text
- tú ─► freevibe ─► Gemini · Groq · NVIDIA · Kilo · OpenRouter
-                   Cloudflare · Z.ai · Cohere · Requesty
-                   Ollama (tu ordenador)
-```
-
-- **Sin cuenta para empezar.** Los modelos gratis de Kilo responden desde el primer minuto.
-- **Más IA, más uso gratis.** Añade claves gratis de Gemini, Groq, NVIDIA y otras. freevibe abre la página correcta y comprueba cada clave, unos 2 minutos cada una.
-- **10 fuentes de IA en un solo sitio:** Google Gemini, NVIDIA, Groq, Kilo, OpenRouter, Cloudflare, Z.ai, Cohere, Requesty y Ollama en tu ordenador.
-- **Nunca te quedas atascado en un límite.** Si una IA se agota o falla, responde la siguiente y tu trabajo sigue.
-- **Uso que se entiende.** De cada IA: si está lista o en pausa, cuánto llevas, el límite oficial y cuándo se reinicia.
-- **Pregunta antes de actuar.** Nada cambia un archivo ni ejecuta un comando que pueda cambiar algo sin tu permiso. Tus claves y tus archivos `.env` nunca se envían a una IA.
-- **Privado cuando lo necesitas.** Trabaja solo con la IA de tu ordenador: no sale nada de él.
-- **También en tu editor.** Las mismas IA gratis funcionan en VS Code, OpenCode, Codex, Cline, Continue, Aider y cualquier app que hable la API de OpenAI, con un solo comando.
+| Agente de terminal | Panel web |
+| --- | --- |
+| [![Agente de terminal](assets/freevibe-terminal.png)](assets/freevibe-terminal.png) | [![Panel web](assets/freevibe-dashboard.png)](assets/freevibe-dashboard.png) |
 
 ## Empieza
 

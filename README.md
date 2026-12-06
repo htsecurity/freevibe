@@ -1,29 +1,21 @@
-> Español: [README.es.md](README.es.md)
+<p align="center">
+  <img src="assets/freevibe-banner.png" alt="Freevibe" width="100%">
+</p>
 
-# freevibe
+<h1 align="center">Freevibe</h1>
+<p align="center"><strong>Your coding AI, together in one terminal.</strong></p>
 
-**Every free AI for coding, in one program.**
+[Español](README.es.md) · [Preview release and demo](https://github.com/htsecurity/freevibe/releases/tag/v0.1.0)
 
-> **v0.1.0 preview.** The terminal agent and editor gateway are available. Isolated copies, change review and unattended jobs are still in development. In this preview, approved terminal commands run on your computer.
+Start coding with Kilo without an API key, use Ollama on your machine, or connect your existing providers to your editor.
 
-[View the dashboard screenshot](assets/freevibe-dashboard.png)
+> **v0.1.0 preview.** Approved commands run on your computer. Isolated copies and unattended jobs are still in development.
 
-Google, Groq, NVIDIA, OpenRouter and other companies give away AI for coding for free. But each one lives on its own website, with its own account, its own limits and its own app. freevibe puts all of them in one program. Open it in your project folder and ask for what you want. It writes and fixes the code with whichever free AI is available, and moves to the next one when a free limit runs out. It always shows you which AI is answering and how much free use you have left, where the provider publishes a number.
+## Freevibe in action
 
-```text
- you ─► freevibe ─► Gemini · Groq · NVIDIA · Kilo · OpenRouter
-                    Cloudflare · Z.ai · Cohere · Requesty
-                    Ollama (your computer)
-```
-
-- **No account needed to start.** Kilo's free models answer from the first minute.
-- **More AIs, more free use.** Add free keys for Gemini, Groq, NVIDIA and others. freevibe opens the right page and checks each key, about 2 minutes each.
-- **10 AI sources in one place:** Google Gemini, NVIDIA, Groq, Kilo, OpenRouter, Cloudflare, Z.ai, Cohere, Requesty and Ollama on your own computer.
-- **Never stuck on a limit.** When one AI runs out or fails, the next one answers, and your work carries on.
-- **Usage you can read.** For every AI: ready or resting, how much you have used, the official limit and when it resets.
-- **Asks before it acts.** Nothing changes a file or runs a command that could change anything without your OK. Your keys and `.env` files are never sent to an AI.
-- **Private when you need it.** Work only with the AI on your own computer: nothing leaves it.
-- **Also in your editor.** The same free AIs work in VS Code, OpenCode, Codex, Cline, Continue, Aider and any app that speaks the OpenAI API, set up with one command.
+| Terminal agent | Web dashboard |
+| --- | --- |
+| [![Terminal agent](assets/freevibe-terminal.png)](assets/freevibe-terminal.png) | [![Web dashboard](assets/freevibe-dashboard.png)](assets/freevibe-dashboard.png) |
 
 ## Get started
 
