@@ -190,6 +190,11 @@ export interface Redactor {
   redactCommandOutput(text: string): string;
   /** Length of the longest known secret (the streaming hold-back is this minus one). */
   readonly longestSecret: number;
+  /**
+   * Re-checks the project's .env* files now, past the throttle. run_command calls it after a command ends,
+   * before redacting the final output, so a .env the command itself just wrote is known (optional for fakes).
+   */
+  refresh?(): void;
 }
 
 /* ───────────────────────── Permissions (§5; slice S4) ───────────────────────── */

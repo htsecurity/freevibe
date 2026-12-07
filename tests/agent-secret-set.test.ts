@@ -547,7 +547,7 @@ describe("exactStats (Windows reads stamps through a handle)", () => {
   const openedPaths = (): readonly string[] => vi.mocked(openSync).mock.calls.map((call) => String(call[0]));
   const byPath = (p: string): Fs.BigIntStats => lstatSync(p, { bigint: true });
 
-  it("asks an open handle for a folder and a regular file", async () => {
+  it("asks an open handle for a folder and a regular file (fail closed: an edited .env is never missed)", async () => {
     const folder = await project.mkdir("apps");
     const file = project.path(".env.local");
     for (const p of [folder, file]) {
@@ -556,6 +556,27 @@ describe("exactStats (Windows reads stamps through a handle)", () => {
       expect(stats.mtimeNs).toBe(byPath(p).mtimeNs);
     }
     expect(openedPaths()).toEqual([folder, file]);
+  });
+
+  it("is wired into the walk and per-call checks: on Windows the root, watched folders and .env files are stamped through a handle", async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, "platform");
+    Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+    try {
+      await project.write("apps/web/.env", "WEB=web-secret-1111-aaaa\n");
+      const set = createSecretSet({ projectRoot: project.root, globalSecrets: [], now: () => 0 });
+      vi.mocked(openSync).mockClear();
+      set.refresh();
+      expect(openedPaths()).toContain(project.root);
+      // The walk itself (where a new .env in a folder that had none is found) stamps through a handle.
+      expect(openedPaths()).toContain(project.path("apps"));
+      expect(openedPaths()).toContain(project.path("apps/web"));
+      expect(openedPaths()).toContain(project.path("apps/web/.env"));
+      vi.mocked(openSync).mockClear();
+      expect(set.redactCommandOutput("x")).toBe("x");
+      expect(openedPaths()).toContain(project.path("apps/web"));
+    } finally {
+      if (platform) Object.defineProperty(process, "platform", platform);
+    }
   });
 
   it("never opens a link or a FIFO, and keeps the by-path answer", async () => {

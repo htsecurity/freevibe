@@ -1,6 +1,7 @@
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { createHostExecutor } from "../src/agent/exec/host-executor.js";
+import { createSecretSet } from "../src/agent/fs/secret-set.js";
 import { createGrantStore } from "../src/agent/permissions/grants.js";
 import { PLAN_MODE_COMMAND_REFUSAL, SANDBOX_LOST_REFUSAL, createSandboxCommandAutoApproval, grantFromDecision } from "../src/agent/permissions/policy.js";
 import { RUN_COMMAND_OMITTED, createRunCommandTool, formatCommandOutput, type RunCommandArgs } from "../src/agent/tools/run-command.js";
@@ -183,6 +184,44 @@ describe("run_command execute: only through context.executor.run()", () => {
     expect(out.content).toBe("exit 2 · 1.2 s\nred\n100%\nkey=[redacted]\n");
     expect(out.summary).toEqual({ es: "salida 2 · 1,2 s", en: "exit 2 · 1.2 s" });
     expect(out.fullOutput).toBe("red\n100%\nkey=[redacted]\n");
+  });
+
+  it("re-checks the .env files before redacting the final output (the command may have just written one)", async () => {
+    const calls: string[] = [];
+    const late: Redactor = {
+      redact: (text) => text,
+      redactCommandOutput: (text) => { calls.push("redact"); return calls.includes("refresh") ? text.split(SECRET).join("[redacted]") : text; },
+      longestSecret: SECRET.length,
+      refresh: () => { calls.push("refresh"); },
+    };
+    const { executor } = fakeHost(() => ({ kind: "ran", result: result({ output: `API_KEY=${SECRET}\n` }) }));
+    const out = await tool().execute({ command: "x" }, hostContext(executor, "ask", { redactor: late }));
+    expect(calls[0]).toBe("refresh");
+    expect(out.content).toContain("API_KEY=[redacted]");
+    expect(out.fullOutput).not.toContain(SECRET);
+  });
+
+  it("with the real secret set, a .env the command writes in a new folder is redacted at once (inside the throttle window)", async () => {
+    const project = await createTempProject();
+    try {
+      let t = 0;
+      const set = createSecretSet({ projectRoot: project.root, globalSecrets: [], now: () => t });
+      t = 400;
+      expect(set.redactCommandOutput("building...")).toBe("building...");
+      const LATE = "Zx9-apiKey-77aa-QQ11-late-secret";
+      const { executor } = fakeHost(() => {
+        mkdirSync(project.path("apps/api"), { recursive: true });
+        writeFileSync(project.path("apps/api/.env"), `API_KEY=${LATE}\n`);
+        t = 700;
+        return { kind: "ran", result: result({ output: `API_KEY=${LATE}\n` }) };
+      });
+      const out = await tool().execute({ command: "x" }, hostContext(executor, "ask", { redactor: set }));
+      expect(out.content).toContain("API_KEY=[redacted]");
+      expect(out.content).not.toContain(LATE);
+      expect(out.fullOutput).not.toContain(LATE);
+    } finally {
+      await project.cleanup();
+    }
   });
 
   it("keeps the first 30% and the last 70% of a long output", async () => {

@@ -123,10 +123,11 @@ export function readEnvFile(file) {
 /**
  * On Windows, Node 24's libuv (1.49+) answers stat and lstat by path from the copy of a folder's times kept
  * in its parent's index, which NTFS updates late: a folder can keep its old mtime after a file is added,
- * so a new .env* beside nothing known would never be noticed. A handle reads the item itself, as stat did
- * before (libuv opens with backup semantics, so folders open, and shares read, write and delete, so the
- * open never blocks the user's own commands). Only a regular file or a folder is opened (never a FIFO or
- * a link); if the open fails, the by-path answer stands.
+ * so a new .env* beside nothing known would never be noticed, and a file's copy can lag too. A handle reads
+ * the item itself, as stat did before (libuv opens with backup semantics, so folders open). Fail closed: a
+ * regular file is opened as well as a folder, so an edited .env is never missed. The open shares read, write
+ * and delete and lasts one fstat, so only a program that demands exclusive access in that instant can see a
+ * sharing violation. Never a FIFO or a link; if the open fails, the by-path answer stands.
  */
 export function exactStats(p, byPath, throughHandle = process.platform === "win32") {
     if (!throughHandle || !(byPath.isDirectory() || byPath.isFile()))

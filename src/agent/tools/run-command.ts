@@ -189,6 +189,8 @@ function headerAndSummary(result: ExecResult, limitSeconds: number): { readonly 
 }
 
 function ranResult(result: ExecResult, context: ToolContext, limitSeconds: number): ToolResult {
+  // The command may have just written a .env (vercel env pull, a new app folder): re-check before redacting.
+  context.redactor.refresh?.();
   const cleaned = context.redactor.redactCommandOutput(stripTerminal(collapseProgress(result.output)));
   const { header, summary } = headerAndSummary(result, limitSeconds);
   const dropped = result.droppedBytes > 0 ? `[${result.droppedBytes} bytes of output were not kept]\n` : "";

@@ -52,6 +52,14 @@ try {
   let visible = "";
   let step = 0;
   let errors = "";
+  // Keys typed while no prompt is open are dropped on purpose (they could otherwise answer a later card), so
+  // each step waits for its marker AND, after it, the open input prompt (rich: the composer; plain: the prompt line).
+  const PROMPT_OPEN = "sk for a task, @file";
+  let from = 0;
+  const readyAfter = (marker) => {
+    const at = visible.indexOf(marker, from);
+    return at >= 0 && visible.indexOf(PROMPT_OPEN, at) >= 0;
+  };
   child.stderr.on("data", (chunk) => { errors += String(chunk); });
   const transcript = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => { child.kill(); reject(new Error(`PTY stalled at step ${step}: ${visible.slice(-600)}`)); }, 15_000);
@@ -60,11 +68,13 @@ try {
       if (step === 0 && visible.includes("Yes, trust this folder and start")) {
         step += 1;
         child.stdin.write(plain ? "1\r" : "1");
-      } else if (step === 1 && visible.includes("/model · /help")) {
+      } else if (step === 1 && readyAfter("/model · /help")) {
         step += 1;
+        from = visible.length;
         child.stdin.write("/help\r");
-      } else if (step === 2 && visible.includes("git and everything else still ask")) {
+      } else if (step === 2 && readyAfter("git and everything else still ask")) {
         step += 1;
+        from = visible.length;
         child.stdin.write("/quit\r");
       }
     });

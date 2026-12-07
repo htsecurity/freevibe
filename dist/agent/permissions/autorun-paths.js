@@ -32,7 +32,20 @@ const HOME_AUTORUN_WIN32 = [
 const POWERSHELL_FOLDERS = new Set(["powershell", "windowspowershell"]);
 /** The folded Startup chain, matched wherever it sits; a target ending in `start menu` or a Documents folder holds one. */
 const STARTUP_CHAIN = ["start menu", "programs", "startup"];
-const AUTOSTART_PARENTS = new Set(["start menu", "documents", "my documents"]);
+/**
+ * Folded names of a Documents folder as it appears on disk: English, plus the localized names OneDrive's
+ * folder backup and older Windows versions create (`OneDrive\\Documentos`, `Mis documentos`, `Eigene Dateien`).
+ */
+const DOCUMENTS_NAMES = [
+    "documents", "my documents", "mes documents",
+    "documentos", "mis documentos", "meus documentos",
+    "dokumente", "eigene dokumente", "eigene dateien",
+    "documenti", "documenten", "mijn documenten", "dokumenty", "moje dokumenty", "dokument", "mina dokument",
+];
+/** Folded names of folders that hold an autostart folder: `programs` holds Startup, the others a Documents folder. */
+const AUTOSTART_PARENTS = new Set(["start menu", "programs", "onedrive", ...DOCUMENTS_NAMES]);
+/** A OneDrive for work or school folder (`OneDrive - Contoso`), which holds a redirected Documents. */
+const ONEDRIVE_ORG = /^onedrive - ./u;
 /**
  * An 8.3 short name in the word (`STARTM~1`, `DOCUME~1`): Windows maps it to a long name nothing here can
  * see. Checked on the word only, not the project root (a temp root may be spelled `RUNNER~1`).
@@ -105,12 +118,14 @@ function homeAutorun({ api, home, platform }) {
 /**
  * Windows (reviews W1, R2-2), on folded segments of a resolved path, wherever they sit: the Startup chain
  * or anything in it; a `PowerShell` or `WindowsPowerShell` folder or anything in it, whatever is above it
- * (the folder holds profiles and autoloaded Modules); a target named `documents`, `my documents` or
- * `start menu` (a folder above one). Fail closed: a project's own `PowerShell` folder asks too, and so does
- * every writer in a project whose own path runs through one.
+ * (the folder holds profiles and autoloaded Modules); a target named like a Documents folder (any of
+ * DOCUMENTS_NAMES), `start menu`, `programs`, `onedrive` or `onedrive - <org>` (a folder above one). Fail
+ * closed: a project's own `PowerShell` folder asks too, and so does every writer in a project whose own path
+ * runs through one.
  */
 function isWindowsAutostart(segments) {
-    if (AUTOSTART_PARENTS.has(segments.at(-1) ?? ""))
+    const last = segments.at(-1) ?? "";
+    if (AUTOSTART_PARENTS.has(last) || ONEDRIVE_ORG.test(last))
         return true;
     return segments.some((segment, i) => POWERSHELL_FOLDERS.has(segment) || STARTUP_CHAIN.every((name, k) => segments[i + k] === name));
 }

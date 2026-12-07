@@ -152,6 +152,8 @@ function headerAndSummary(result, limitSeconds) {
     return { header: `exit ${result.exitCode} · ${en} s`, summary: { es: `salida ${result.exitCode} · ${es} s`, en: `exit ${result.exitCode} · ${en} s` } };
 }
 function ranResult(result, context, limitSeconds) {
+    // The command may have just written a .env (vercel env pull, a new app folder): re-check before redacting.
+    context.redactor.refresh?.();
     const cleaned = context.redactor.redactCommandOutput(stripTerminal(collapseProgress(result.output)));
     const { header, summary } = headerAndSummary(result, limitSeconds);
     const dropped = result.droppedBytes > 0 ? `[${result.droppedBytes} bytes of output were not kept]\n` : "";

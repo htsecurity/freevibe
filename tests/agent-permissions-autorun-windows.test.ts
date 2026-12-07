@@ -112,6 +112,21 @@ describe("Windows autostart locations are not known, even inside the project (Fu
     ["D:\\Docs", "PowerShell/Modules/x/x.psm1"],
     ["D:\\Docs\\PowerShell", "Modules/x/x.psm1"],
     [HOME, "My Documents"],
+    // Folders above a redirected autostart folder, with the project above them (windows-plugin finding 2):
+    // `cp -r payload Programs` can create Programs/Startup, and a OneDrive folder holds a redirected Documents.
+    ["D:\\Profile\\Start Menu", "Programs"],
+    ["D:\\", "OneDrive"],
+    ["D:\\", "OneDrive - Contoso"],
+    ["D:\\", "onedrive - contoso ltd"],
+    // A localized Documents folder (OneDrive's backup creates one in the user's language) holds the
+    // PowerShell profile folders, so writing the folder itself asks too.
+    [`${HOME}\\OneDrive`, "Documentos"],
+    [HOME, "Mis documentos"],
+    [HOME, "Eigene Dateien"],
+    ["D:\\", "Dokumente"],
+    ["D:\\", "Documenti"],
+    ["D:\\", "Documenten"],
+    ["D:\\", "Dokumenty"],
   ])("root %s: cp src/a.ts %s", (root, target) => {
     expect(writes(root, target)).toBe(true);
   });
@@ -133,6 +148,11 @@ describe("Windows autostart locations are not known, even inside the project (Fu
     [ROOT, "src/powershell.ts"],
     [ROOT, "docs/start-menu.md"],
     [ROOT, "scripts/profile.ps1"],
+    [ROOT, "src/programs.ts"],
+    [ROOT, "docs/onedrive-sync.md"],
+    ["D:\\", "OneDriveBackup/notes.txt"],
+    [HOME, "Documentos/notas.txt"],
+    [ROOT, "docs/documentos.md"],
     ["C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\proj", "src/b.ts"],
   ])("control, root %s: cp src/a.ts %s stays known", (root, target) => {
     expect(writes(root, target)).toBe(false);
