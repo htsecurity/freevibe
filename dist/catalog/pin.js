@@ -1,6 +1,8 @@
 function pinnedFrom(provider) {
     return {
         kind: provider.kind,
+        protocol: provider.protocol,
+        tier: provider.tier,
         billing: provider.billing,
         freeFilter: provider.freeFilter,
         baseUrl: provider.baseUrl,

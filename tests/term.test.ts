@@ -4,8 +4,26 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ignoreBrokenPipe } from "../src/lib/term.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { c, ignoreBrokenPipe } from "../src/lib/term.js";
+
+describe("classic CLI accent", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("paints the brand purple (256-colour 135), the same accent as the rich interface", () => {
+    vi.stubEnv("NO_COLOR", undefined);
+    vi.stubEnv("FORCE_COLOR", "1");
+    expect(c.accent("freevibe")).toBe("\u001b[38;5;135mfreevibe\u001b[39m");
+    expect(c.lime).toBe(c.accent);
+  });
+
+  it("prints plain text under NO_COLOR", () => {
+    vi.stubEnv("NO_COLOR", "1");
+    expect(c.accent("freevibe")).toBe("freevibe");
+  });
+});
 
 const errnoError = (code: string): NodeJS.ErrnoException => Object.assign(new Error(`write ${code}`), { code });
 

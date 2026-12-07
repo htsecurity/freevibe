@@ -152,9 +152,9 @@ describe("tool registry (§4.1)", () => {
         grants: createGrantStore(),
         shell: { kind: "bash", label: "/bin/bash" },
       });
-      expect(registry.defs(false).map((def) => def.function.name)).toEqual(["read_file", "write_file", "edit_file", "list_files", "grep", "run_command"]);
+      expect(registry.defs(false).map((def) => def.function.name)).toEqual(["read_file", "write_file", "edit_file", "list_files", "grep", "run_command", "project_map"]);
       const compact = registry.defs(true);
-      expect(compact.map((def) => def.function.name)).toEqual(["read_file", "write_file", "edit_file", "list_files", "run_command"]);
+      expect(compact.map((def) => def.function.name)).toEqual(["read_file", "write_file", "edit_file", "list_files", "run_command", "project_map"]);
       for (const def of compact) expect(def.function.description).toMatch(/^[^.]*\.$/);
       expect(registry.find("bash")?.name).toBe("run_command");
       expect(registry.find("functions.read_file")?.name).toBe("read_file");

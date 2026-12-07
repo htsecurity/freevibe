@@ -9,7 +9,7 @@ import type {
   UnattendedBudget,
   UnattendedHost,
 } from "../sandbox/types.js";
-import type { AgentEvent, LoopQuestion } from "../types.js";
+import type { AgentEvent, EscalationSignal, LoopQuestion } from "../types.js";
 import { DEFAULT_KILO_PACE, usesAnonymousKilo } from "./budget.js";
 import { UnattendedPacing } from "./pacing.js";
 import { copyFingerprint, StuckDetector } from "./stuck.js";
@@ -34,6 +34,8 @@ export interface UnattendedHostOptions {
   readonly emit?: (event: AgentEvent) => void;
   readonly recordProgress?: (event: ProgressEvent) => void;
   readonly replay?: readonly ProgressEvent[];
+  /** A guard escalated (a repeat nobody can answer): the hook for switching to a stronger model. */
+  readonly onEscalate?: (signal: EscalationSignal) => void;
 }
 
 export function createUnattendedHost(options: UnattendedHostOptions): UnattendedHost {
@@ -72,6 +74,9 @@ export function createUnattendedHost(options: UnattendedHostOptions): Unattended
         return mark("repeating") ? { kind: "tell", note: REPEATING_NOTE } : { kind: "stop" };
       case "markup-leak":
         return mark("markup-leak") ? { kind: "retry-other-model" } : { kind: "stop" };
+      // The loop never asks an unattended run (it has beforeRequest and its own spend caps); if it did, spending stops.
+      case "spend-checkpoint":
+        return { kind: "stop" };
       case "quota": {
         const current = now();
         if (current >= budget.deadline) return { kind: "stop" };
@@ -168,6 +173,7 @@ export function createUnattendedHost(options: UnattendedHostOptions): Unattended
 
   return {
     unattended: true, executor, ask, emit, beforeRequest,
+    escalate: (signal: EscalationSignal) => options.onEscalate?.(signal),
     askPermission: async () => ({ kind: "deny", note: "Nobody can approve this now." }),
   };
 }

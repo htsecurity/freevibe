@@ -1,3 +1,4 @@
+import { isLocalOllamaModel } from "../../agent/gateway/agent-routes.js";
 import type { Provider } from "../../catalog/schema.js";
 import { getLang } from "../../lib/lang.js";
 import { joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
@@ -51,13 +52,21 @@ function noMeterText(row: UsageRow, ctx: ViewContext): SafeText {
   const { usage, provider } = row;
   if (provider?.kind === "local") return joinSafe([tokensText(usage.today), ui({ en: " tokens", es: " tokens" })]);
   if (usage.state.kind === "no-key" || usage.state.kind === "disabled") return ui({ en: "—", es: "—" });
-  if (provider && provider.quotas.length > 0) return ctx.theme.style.dim(ui({ en: "no number we can show", es: "sin cifra que podamos mostrar" }));
-  return ctx.theme.style.dim(ui({ en: "no published number", es: "sin cifra publicada" }));
+  if (provider && provider.quotas.length > 0) return ctx.theme.style.textMuted(ui({ en: "no number we can show", es: "sin cifra que podamos mostrar" }));
+  return ctx.theme.style.textMuted(ui({ en: "no published number", es: "sin cifra publicada" }));
+}
+
+/** The local row's model is really local: the configured one and the last one that answered (no `:cloud`). */
+function staysLocal(usage: ProviderUsage): boolean {
+  const served = usage.lastAnswer?.servedModel;
+  return usage.privacy === "local" && (served === undefined || isLocalOllamaModel(served));
 }
 
 function resetColumn(row: UsageRow, meter: Meter | undefined, ctx: ViewContext): SafeText {
   const { usage, provider } = row;
-  if (provider?.kind === "local") return ui({ en: "no limit · doesn't leave your computer", es: "sin límite · no sale de tu ordenador" });
+  if (provider?.kind === "local") return staysLocal(usage)
+    ? ui({ en: "no limit · doesn't leave your computer", es: "sin límite · no sale de tu ordenador" })
+    : ui({ en: "Ollama Cloud: leaves your computer", es: "Ollama Cloud: sale de tu ordenador" });
   if (usage.state.kind === "no-key") return uiFormat({ en: "/keys {p}", es: "/claves {p}" }, { p: label(usage.provider) });
   if (!meter) return ui({ en: "not published", es: "no publicado" });
   const quota = quotaOf(provider, meter);
@@ -83,13 +92,13 @@ function extraLines(row: UsageRow, shown: Meter | undefined, ctx: ViewContext): 
   });
   const hidden = idle(usage) ? 0 : usage.meters.length - (shown ? 1 : 0) - meters.length;
   const more = hidden === 1
-    ? [ctx.theme.style.dim(ui({ en: "1 more limit: Enter", es: "1 límite más: Enter" }))]
-    : hidden > 1 ? [ctx.theme.style.dim(uiFormat({ en: "{n} more limits: Enter", es: "{n} límites más: Enter" }, { n: count(hidden) }))] : [];
+    ? [ctx.theme.style.textMuted(ui({ en: "1 more limit: Enter", es: "1 límite más: Enter" }))]
+    : hidden > 1 ? [ctx.theme.style.textMuted(uiFormat({ en: "{n} more limits: Enter", es: "{n} límites más: Enter" }, { n: count(hidden) }))] : [];
   const seen = (row.seen ?? []).map((item) =>
     uiFormat({ en: "limit seen: {n} {u}{w} ({t})", es: "límite visto: {n} {u}{w} ({t})" }, { n: count(item.limit), u: unitLabel(item.unit), w: windowLabel(item.window), t: clock(item.observedAt, ctx.timeZone) }),
   );
-  const served = usage.lastAnswer?.servedModel !== undefined ? [ctx.theme.style.dim(uiFormat({ en: "answered: {m}", es: "respondió: {m}" }, { m: label(usage.lastAnswer.servedModel, MAX_MODEL) }))] : [];
-  const live = usage.meters.some((meter) => meter.usedBasis === "live") ? [ctx.theme.style.dim(ui({ en: "(live: includes other apps)", es: "(en vivo: incluye otras apps)" }))] : [];
+  const served = usage.lastAnswer?.servedModel !== undefined ? [ctx.theme.style.textMuted(uiFormat({ en: "answered: {m}", es: "respondió: {m}" }, { m: label(usage.lastAnswer.servedModel, MAX_MODEL) }))] : [];
+  const live = usage.meters.some((meter) => meter.usedBasis === "live") ? [ctx.theme.style.textMuted(ui({ en: "(live: includes other apps)", es: "(en vivo: incluye otras apps)" }))] : [];
   return [...served, ...live, ...meters, ...more, ...seen];
 }
 
@@ -107,7 +116,7 @@ function usageCellOf(row: UsageRow, meter: Meter | undefined, ctx: ViewContext):
   if (!meter) return noMeterText(row, ctx);
   if (idle(row.usage)) return limitOnlyText(meter) ?? ui({ en: "—", es: "—" });
   const text = meterText(meter, ctx, quotaOf(row.provider, meter), false);
-  return meter.model !== undefined ? joinSafe([text, ctx.theme.style.dim(uiFormat({ en: " ({m})", es: " ({m})" }, { m: label(meter.model, MAX_MODEL) }))]) : text;
+  return meter.model !== undefined ? joinSafe([text, ctx.theme.style.textMuted(uiFormat({ en: " ({m})", es: " ({m})" }, { m: label(meter.model, MAX_MODEL) }))]) : text;
 }
 
 function providerRows(row: UsageRow, ctx: ViewContext): SafeText[] {
@@ -135,11 +144,11 @@ function stateWord(state: ProviderState, ctx: ViewContext): SafeText {
   const { style } = ctx.theme;
   switch (state.kind) {
     case "resting":
-      return style.yellow(ui({ en: "paused", es: "en pausa" }));
+      return style.warning(ui({ en: "paused", es: "en pausa" }));
     case "exhausted":
-      return style.red(ui({ en: "used up", es: "agotado" }));
+      return style.danger(ui({ en: "used up", es: "agotado" }));
     case "attention":
-      return style.yellow(ui({ en: "needs a look", es: "revisar" }));
+      return style.warning(ui({ en: "needs a look", es: "revisar" }));
     case "ready":
     case "no-key":
     case "not-running":
@@ -152,7 +161,7 @@ function stateWord(state: ProviderState, ctx: ViewContext): SafeText {
 }
 
 function columnHeader(ctx: ViewContext): SafeText[] {
-  const dim = ctx.theme.style.dim;
+  const dim = ctx.theme.style.textMuted;
   const base = [spaces(3), cell(ui({ en: "Provider", es: "Proveedor" }), COLUMNS.name), cell(ui({ en: "State", es: "Estado" }), COLUMNS.state), cell(ui({ en: "Today*", es: "Hoy*" }), COLUMNS.today)];
   if (ctx.width < WIDE_PANEL) return [];
   return wrapText(dim(joinSafe([...base, cell(ui({ en: "Usage / limit", es: "Uso / límite" }), COLUMNS.usage), ui({ en: "Reset", es: "Reinicio" })])), ctx.width);
@@ -169,7 +178,7 @@ export function usageFootnote(ctx: ViewContext): SafeText[] {
 function trainersLine(rows: readonly UsageRow[], ctx: ViewContext): SafeText[] {
   const names = rows.filter((row) => row.usage.privacy === "yes").map((row) => label(row.usage.name));
   if (names.length === 0) return [];
-  return indented(ctx.theme.style.yellow(uiFormat({ en: "May train on what you send: {p} (per the catalog).", es: "Pueden entrenar con lo que envías: {p} (según el catálogo)." }, { p: joinSafe(names, ui({ en: ", ", es: ", " })) })), ctx);
+  return indented(ctx.theme.style.warning(uiFormat({ en: "May train on what you send: {p} (per the catalog).", es: "Pueden entrenar con lo que envías: {p} (según el catálogo)." }, { p: joinSafe(names, ui({ en: ", ", es: ", " })) })), ctx);
 }
 
 export function usagePanelLines(rows: readonly UsageRow[], ctx: ViewContext): SafeText[] {

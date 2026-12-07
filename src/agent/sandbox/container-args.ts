@@ -26,6 +26,7 @@ export interface ContainerInput {
   readonly relativeCwd: string;
   readonly command: string;
   readonly timeoutMs: number;
+  readonly network?: "none" | "bridge";
 }
 
 export interface ContainerArguments extends ContainerInput {
@@ -33,6 +34,7 @@ export interface ContainerArguments extends ContainerInput {
   readonly env: Readonly<Record<string, string>>;
   readonly workdir: string;
   readonly cmd: readonly string[];
+  readonly networkMode: "none" | "bridge";
 }
 
 function mountField(field: string): string {
@@ -58,9 +60,11 @@ export function containerArguments(input: ContainerInput): ContainerArguments {
   const seconds = Math.ceil(Math.min(600_000, Math.max(1, input.timeoutMs)) / 1_000) + 5;
   const cmd = ["/usr/bin/timeout", "-s", "KILL", String(seconds), "/bin/bash", "-c", SHELL_ENTRY];
   const env = { ...BASE_ENV, FREEVIBE_CMD: input.command };
+  const networkMode: "none" | "bridge" = input.network === "bridge" ? "bridge" : "none";
+  const netFlags = networkMode === "bridge" ? ["--network", "bridge", "--dns", "1.1.1.1", "--dns", "1.0.0.1"] : ["--network", "none"];
   const argv = [
     "create", "--name", input.name, "--label", `freevibe.sandbox=${input.id}`, "--label", "freevibe.kind=command",
-    "--pull", "never", "--init", "--network", "none", "--user", "1000:1000", "--cap-drop", "ALL",
+    "--pull", "never", "--init", ...netFlags, "--user", "1000:1000", "--cap-drop", "ALL",
     "--security-opt", "no-new-privileges", "--read-only", "--log-driver", "none",
     "--tmpfs", `/tmp:${TMPFS_OPTIONS}`, "--pids-limit", "256", "--memory", "2g", "--memory-swap", "2g",
     "--cpus", "2", "--ulimit", "nofile=1024:1024",
@@ -68,7 +72,7 @@ export function containerArguments(input: ContainerInput): ContainerArguments {
     "--workdir", workdir, ...Object.entries(env).flatMap(([key, value]) => ["--env", `${key}=${value}`]),
     input.imageId, ...cmd,
   ];
-  return { ...input, argv, env, workdir, cmd };
+  return { ...input, argv, env, workdir, cmd, networkMode };
 }
 
 function sameList(left: readonly string[] | null | undefined, right: readonly string[]): boolean {
@@ -98,7 +102,7 @@ export function verifyContainer(container: ContainerInspect, image: ImageInspect
     && config.Labels?.["freevibe.sandbox"] === args.id && config.Labels["freevibe.kind"] === "command"
     && sameList(config.Cmd, args.cmd) && sameList(config.Entrypoint, ["docker-entrypoint.sh"])
     && envMatches(config.Env, image, args)
-    && host.NetworkMode === "none" && !host.Privileged && host.ReadonlyRootfs
+    && host.NetworkMode === args.networkMode && !host.Privileged && host.ReadonlyRootfs
     && sameList(host.CapDrop, ["ALL"]) && sameList(host.CapAdd, []) && sameList(host.SecurityOpt, ["no-new-privileges"])
     && host.PidsLimit === 256 && host.Memory === MEMORY_BYTES && host.MemorySwap === MEMORY_BYTES && host.NanoCpus === 2e9
     && host.Init === true && host.LogConfig.Type === "none" && (!host.RestartPolicy?.Name || host.RestartPolicy.Name === "no")

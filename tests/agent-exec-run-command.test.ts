@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { createHostExecutor } from "../src/agent/exec/host-executor.js";
 import { createGrantStore } from "../src/agent/permissions/grants.js";
 import { PLAN_MODE_COMMAND_REFUSAL, SANDBOX_LOST_REFUSAL, createSandboxCommandAutoApproval, grantFromDecision } from "../src/agent/permissions/policy.js";
@@ -7,6 +7,7 @@ import { RUN_COMMAND_OMITTED, createRunCommandTool, formatCommandOutput, type Ru
 import type { ExecOutcome, ExecRequest, ExecResult, HostExecutor } from "../src/agent/sandbox/types.js";
 import type { AnswerOrigin, HostToolContext, PermissionMode, PermissionRequest, Redactor, SandboxToolContext, Tool } from "../src/agent/types.js";
 import { fakeSandboxExecutor, isMintedExecutor, isMintedLease, type FakeSandboxOptions } from "./helpers/fake-sandbox-executor.js";
+import { createFullModeProject } from "./helpers/full-mode-project.js";
 import { createTempProject } from "./helpers/temp-project.js";
 
 const SECRET = "project-secret-value-42";
@@ -341,3 +342,95 @@ describe("review fixes: prompt text, shell mismatch, live lines, budgets, not st
     expect(out.content.split("\n")[0]).toMatch(/^killed · /);
   });
 });
+
+describe("Full on the host in a real project: a shell the grammar can't read asks", () => {
+  const project = createFullModeProject();
+  afterAll(() => project.cleanup());
+  const inProject = (shellLabel: string): HostExecutor => ({ ...fakeHost(() => ({ kind: "ran", result: result() })).executor, root: project.root, shellLabel });
+  const powershellTool = (): Tool<RunCommandArgs> =>
+    createRunCommandTool({ grants: createGrantStore(), shell: { kind: "powershell", label: "PowerShell 7" } });
+
+  it.each(["npm test", "ls src"])("with a bash executor, %s runs unasked (the control)", async (command) => {
+    const prepared = await tool().prepare({ command }, hostContext(inProject("bash"), "full"), origin);
+    expect(prepared.permission).toBeUndefined();
+    expect(prepared.refusal).toBeUndefined();
+  });
+
+  it("git asks in Full (polish F1-F3): with a bash executor, git status asks", async () => {
+    const request = commandRequest((await tool().prepare({ command: "git status" }, hostContext(inProject("bash"), "full"), origin)).permission);
+    expect(request.classification.fullGrammar).toBe(false);
+  });
+
+  it.each(["npm test", "git status"])("under a shell mismatch, Full asks for %s", async (command) => {
+    const request = commandRequest((await tool().prepare({ command }, hostContext(inProject("PowerShell 7"), "full"), origin)).permission);
+    expect(request.classification).toMatchObject({ knownLocal: false, fullGrammar: false, grantable: false });
+  });
+
+  it.each(["npm test", "git status", "Get-ChildItem", "ls src"])("in PowerShell, Full asks for %s", async (command) => {
+    const request = commandRequest((await powershellTool().prepare({ command }, hostContext(inProject("PowerShell 7"), "full"), origin)).permission);
+    expect(request.classification.fullGrammar).not.toBe(true);
+  });
+});
+
+describe("Full on the host: only a shell the grammar models runs anything unasked (review C-BYP-1)", () => {
+  const project = createFullModeProject();
+  afterAll(() => project.cleanup());
+  const executor: HostExecutor = { ...fakeHost(() => ({ kind: "ran", result: result() })).executor, root: project.root, shellLabel: "sh" };
+  const shellTool = (shell: { readonly kind: "sh" | "bash"; readonly path?: string }): Tool<RunCommandArgs> =>
+    createRunCommandTool({ grants: createGrantStore(), shell: { ...shell, label: "sh" } });
+  const COMMANDS = ["npm test", "git status", "cat src/a.ts", "cp src/a.ts =mytool", "rm =tool2", "mv =tool3 src/", "touch =node", "cat =ssh", "touch notes.md"];
+
+  it.each(["/bin/zsh", "/usr/local/bin/fish", "/opt/homebrew/bin/nu", "/usr/local/bin/mypwsh"])("an override to %s (kind sh) asks for everything Full would run", async (file) => {
+    for (const command of COMMANDS) {
+      const prepared = await shellTool({ kind: "sh", path: file }).prepare({ command }, hostContext(executor, "full"), origin);
+      expect(commandRequest(prepared.permission).classification.fullGrammar).toBe(false);
+    }
+  });
+
+  // Review round 3, F5: what the four Full texts say. zsh or fish still run the look-ups every mode runs
+  // (the auto-run list); PowerShell asks for those too; /bin/sh is read like bash.
+  it.each(["/bin/zsh", "/usr/local/bin/fish"])("under %s, only the look-ups every mode runs go unasked", async (file) => {
+    const zsh = shellTool({ kind: "sh", path: file });
+    for (const command of ["ls", "pwd", "ls -la src"]) {
+      expect((await zsh.prepare({ command }, hostContext(executor, "full"), origin)).permission).toBeUndefined();
+      expect((await zsh.prepare({ command }, hostContext(executor, "ask"), origin)).permission).toBeUndefined();
+    }
+    for (const command of ["git status", "cat src/a.ts", "npm test", "touch notes.md"]) {
+      expect((await zsh.prepare({ command }, hostContext(executor, "full"), origin)).permission?.kind).toBe("command");
+    }
+  });
+
+  it("in PowerShell even the look-ups ask in Full", async () => {
+    const pwsh = createRunCommandTool({ grants: createGrantStore(), shell: { kind: "pwsh", label: "PowerShell 7" } });
+    for (const command of ["ls", "pwd", "git status"]) {
+      expect((await pwsh.prepare({ command }, hostContext({ ...executor, shellLabel: "PowerShell 7" }, "full"), origin)).permission?.kind).toBe("command");
+    }
+  });
+
+  it("an sh-kind shell with no known path asks too", async () => {
+    const prepared = await shellTool({ kind: "sh" }).prepare({ command: "npm test" }, hostContext(executor, "full"), origin);
+    expect(commandRequest(prepared.permission).classification.fullGrammar).toBe(false);
+  });
+
+  it("/bin/sh is read like bash: the controls run, a leading = still asks", async () => {
+    const sh = shellTool({ kind: "sh", path: "/bin/sh" });
+    for (const command of ["npm test", "cat src/a.ts"]) {
+      expect((await sh.prepare({ command }, hostContext(executor, "full"), origin)).permission).toBeUndefined();
+    }
+    // Full asks for every git command (polish review F1-F3, 2026-12-07).
+    for (const command of ["git status", "cp src/a.ts =mytool", "touch =node", "cat =ssh"]) {
+      expect(commandRequest((await sh.prepare({ command }, hostContext(executor, "full"), origin)).permission).classification.fullGrammar).toBe(false);
+    }
+  });
+
+  it("outside Full the grammar is not computed at all", async () => {
+    const bashTool = shellTool({ kind: "bash" });
+    const prepared = await bashTool.prepare({ command: "cat src/a.ts" }, hostContext({ ...executor, shellLabel: "sh" }, "ask"), origin);
+    expect(commandRequest(prepared.permission).classification.fullGrammar).toBe(false);
+  });
+});
+
+function commandRequest(request: PermissionRequest | undefined): Extract<PermissionRequest, { kind: "command" }> {
+  if (request?.kind !== "command") throw new Error("expected a command prompt");
+  return request;
+}

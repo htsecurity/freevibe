@@ -8,9 +8,15 @@
  * `git -c alias.*` run. Compound, unparseable and invisible-character commands, commands that run
  * another command or code from an argument (`node -e`, `python -c`), and computed command names
  * (`$CMD`, `{rm,-rf,x}`) are never auto and never granted. Classification only adds warnings or removes options: nothing here
- * authorises a command by itself (policy.ts decides).
+ * authorises a command by itself (policy.ts decides). `knownLocal` says whether every command in it is
+ * on Full mode's allowlist (full-allowlist.ts) with safe environment variables (env-prefix.ts); code fed
+ * on stdin or written in an argument (interpreters.ts, code-args.ts) is hidden. `fullGrammar` says
+ * whether Full mode's closed grammar (full-grammar.ts) accepts the raw bash command (checked only when
+ * the caller asks: Full mode on a shell the grammar models; otherwise false): Full needs both, so these
+ * tables can only add prompts there (slice C rebuild, 2026-12-07).
  */
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import type { Localized } from "../../catalog/schema.js";
@@ -18,6 +24,19 @@ import { hasInvisible } from "../../lib/sanitize.js";
 import { isInsideRoot } from "../fs/confine.js";
 import { deniedByName, foldName, isEnvFileName } from "../fs/deny.js";
 import type { CommandClassification, CommandLevel } from "../types.js";
+import { namesAutorunPath, touchesAutorunPath } from "./autorun-paths.js";
+import { gitDiscardsWork } from "./git-discards.js";
+import { gitSubcommandIndex, inspectsArguments, runsCodeFromArgument } from "./code-args.js";
+import { envVerdictOf } from "./env-prefix.js";
+import { insideProjectPath, knownLocal } from "./full-allowlist.js";
+import { acceptsFullGrammar, type GrammarProject } from "./full-grammar.js";
+import { diskGrammarProject } from "./full-grammar-project.js";
+import { innerTool } from "./inner-tool.js";
+import { exposesServer } from "./serve-hosts.js";
+import { hasEvalArgument, interpreterFamily, isStdinPath, readsCodeFromStdin } from "./interpreters.js";
+import { hasQuotedSubstitution, simpleCommands, type SimpleCommand, type StdinSource } from "./simple-commands.js";
+import { isProjectTask } from "./task-args.js";
+import { WRAPPERS, wrapperOptions } from "./wrappers.js";
 import { tokenize, tokenizePowerShell, type CommandPart, type WordToken } from "./tokenize.js";
 
 export type ClassifierShell = "bash" | "powershell";
@@ -28,6 +47,13 @@ export interface ClassifyOptions {
   readonly root: string;
   /** Package names from the project's package.json (dependencies and devDependencies), for `npx`. */
   readonly projectPackages?: ReadonlySet<string>;
+  /** What Full's closed grammar reads from the project (scripts, Make targets, realpaths); read from `root` on disk when absent. */
+  readonly grammarProject?: GrammarProject;
+  /**
+   * Check Full's closed grammar: only for Full mode, on a shell the grammar models (exec/shell.ts
+   * grammarShell). When absent or false, `fullGrammar` is false and nothing is read from disk for it.
+   */
+  readonly fullGrammar?: boolean;
 }
 
 export interface CommandPartInfo {
@@ -66,6 +92,10 @@ interface Facts {
   readonly runsProjectCode: boolean;
   /** Runs a command written in an argument (`sh -c`, `find -exec`, `git -c`): never granted. */
   readonly runsHiddenCommand: boolean;
+  /** Reaches the network: anything it sends can leave this computer. */
+  readonly network: boolean;
+  /** Every command in it is on Full mode's allowlist (full-allowlist.ts) with safe environment variables. */
+  readonly known: boolean;
 }
 
 interface FactsScope {
@@ -74,10 +104,15 @@ interface FactsScope {
   readonly depth: number;
   /** Bash rules: a `$`, `{`, `}` or backquote in a command name means the shell computes it. */
   readonly bash: boolean;
+  /** realpath of the project, for `cd` (Full's allowlist). */
+  readonly root: string;
 }
 
-const OTHER: Facts = { level: "other", reasons: [], runsProjectCode: false, runsHiddenCommand: false };
+const OTHER: Facts = { level: "other", reasons: [], runsProjectCode: false, runsHiddenCommand: false, network: false, known: false };
+const HIDDEN: Facts = { ...OTHER, runsHiddenCommand: true };
 const red = (reason?: Localized): Facts => ({ ...OTHER, level: "red", reasons: reason ? [reason] : [] });
+/** A rule that both reaches the network and installs/downloads. */
+const netAmber = (reason: Localized): Facts => ({ ...amber(reason), network: true });
 const amber = (reason: Localized): Facts => ({ ...OTHER, level: "amber", reasons: [reason] });
 const projectCode: Facts = { ...OTHER, runsProjectCode: true };
 /** Deeper nesting than this is not read: it is red, so it can never hide a red command. */
@@ -91,46 +126,23 @@ const ALWAYS_RED = new Set([
 const NETWORK = new Set(["curl", "wget", "ssh", "scp", "sftp", "nc", "ncat", "netcat", "invoke-webrequest", "iwr", "irm", "invoke-restmethod"]);
 /** Commands that download (for the `curl … | sh` rule). */
 const FETCHERS = new Set(["curl", "wget", "iwr", "irm", "invoke-webrequest", "invoke-restmethod"]);
-/** Stages that run what they read. */
-const PIPE_TARGETS = new Set(["sh", "bash", "zsh", "dash", "ksh", "fish", "iex", "invoke-expression", "node", "python", "python3", "perl", "ruby", "pwsh", "powershell"]);
+/** PowerShell stages that run what they read; every interpreter family (interpreters.ts) does too. */
+const POWERSHELL_PIPE_TARGETS = new Set(["iex", "invoke-expression"]);
+const runsWhatItReads = (name: string): boolean => POWERSHELL_PIPE_TARGETS.has(name) || interpreterFamily(name) !== undefined;
 const NODE_PMS = new Set(["npm", "pnpm", "yarn"]);
 const INSTALL_SUBCOMMANDS = new Set(["add", "install", "i", "in", "isntall"]);
 const SCRIPT_SUBCOMMANDS = new Set(["run", "run-script", "test", "t", "start", "exec"]);
-/** Wrappers that run the next word as a command; their own flags are skipped. */
-const WRAPPERS = new Set(["sudo", "doas", "env", "command", "builtin", "exec", "nohup", "time", "nice", "xargs", "timeout", "stdbuf", "busybox"]);
-/** Wrapper flags whose value is the next word (`env -u HOME`, `xargs -I {}`, `timeout -s KILL`). */
-const WRAPPER_VALUE_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
-  env: new Set(["-u", "--unset", "-C", "--chdir", "-S", "--split-string"]),
-  sudo: new Set(["-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U", "--user", "--group", "--chdir", "--host", "--prompt", "--role", "--type", "--other-user"]),
-  doas: new Set(["-u", "-C"]),
-  timeout: new Set(["-s", "--signal", "-k", "--kill-after"]),
-  xargs: new Set(["-I", "-L", "-n", "-P", "-d", "-E", "-s", "-a", "--max-lines", "--max-args", "--max-procs", "--delimiter", "--arg-file"]),
-  nice: new Set(["-n", "--adjustment"]),
-  stdbuf: new Set(["-i", "-o", "-e", "--input", "--output", "--error"]),
-};
-/** git's global flags whose value is the next word. */
-const GIT_VALUE_FLAGS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--attr-source"]);
-/** Interpreters that run code written in an argument after one of these flags (never granted). */
-const EVAL_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
-  node: new Set(["-e", "--eval", "-p", "--print"]),
-  perl: new Set(["-e", "-E"]),
-  ruby: new Set(["-e"]),
-  python: new Set(["-c"]),
-  python3: new Set(["-c"]),
-};
-/** PowerShell's -Command and every prefix of it down to -c. */
-const POWERSHELL_COMMAND = /^-c(o(m(m(a(n(d)?)?)?)?)?)?$/i;
+/** PowerShell's -Command and every prefix of it down to -c, with one or two dashes or a slash. */
+const POWERSHELL_COMMAND = /^(--?|\/)c(o(m(m(a(n(d)?)?)?)?)?)?$/i;
+/** PowerShell's -EncodedCommand (any prefix from -e, one or two dashes or a slash): it can't be read. */
+const POWERSHELL_ENCODED = /^(--?|\/)e/i;
 /** A command name the shell computes (`$CMD`, `${X:-rm}`, `$'rm'`, `{rm,-rf,x}`): what runs can't be read. */
 const DYNAMIC_NAME = /[${}`]/;
-/** Shells whose `-c` argument is a command line, classified like the outer one. */
-const SCRIPT_SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh", "fish"]);
 /** `find` actions that run the words after them, up to `;` or `+`. */
 const FIND_EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
 /** Remove-Item and its PowerShell aliases: `-r…` (Recurse) or `-f…` (Force) make them red. */
 const REMOVE_ITEM = new Set(["remove-item", "ri", "rm", "rmdir", "rd", "del", "erase"]);
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
-/** Numbers and durations a wrapper takes (`nice 10`, `timeout 1.5`, `timeout 10s`). */
-const NUMERIC = /^\d+(\.\d+)?[a-z]?$/;
 
 const isFlag = (word: string): boolean => word.startsWith("-");
 const lower = (words: readonly string[]): readonly string[] => words.map((word) => word.toLowerCase());
@@ -141,53 +153,60 @@ export function commandName(word: string): string {
   return base.toLowerCase().replace(/\.exe$/, "");
 }
 
-/** Past a wrapper's own flags (and their values), assignments and numbers, from index `i`. */
-function skipWrapperOptions(name: string, words: readonly string[], from: number): number {
-  const valued = WRAPPER_VALUE_FLAGS[name];
-  let i = from;
-  while (i < words.length) {
-    const word = words[i] ?? "";
-    if (valued?.has(word) === true) i += 2;
-    else if (isFlag(word) || ASSIGNMENT.test(word) || NUMERIC.test(word)) i += 1;
-    else break;
-  }
-  return i;
+/** One command a simple command runs, with the environment assignments in front of it. */
+interface FoundCommand {
+  readonly words: readonly string[];
+  /** `VAR=value` words before it, its wrappers' included (`env VAR=x cmd`). */
+  readonly assignments: readonly string[];
+  /** Run by `xargs`, which appends words read from stdin. */
+  readonly underXargs: boolean;
+  /** A wrapper before it (or it, as a wrapper) has an option that is not known: what runs can't be told. */
+  readonly uncertain: boolean;
 }
 
+/**
+ * Shell keywords that can stand before a command (`! rm -rf ~`, `then rm -rf ~`, `coproc rm -rf ~`): the
+ * command after them runs (recheck R13). Skipped like a wrapper, only at the start of a command.
+ */
+const SHELL_KEYWORDS = new Set(["!", "if", "then", "else", "elif", "while", "until", "do", "coproc"]);
+
 /** Every command a simple command runs: the command itself and what its wrappers run. */
-function commandsIn(words: readonly string[]): readonly (readonly string[])[] {
-  const found: (readonly string[])[] = [];
+function foundCommands(words: readonly string[]): readonly FoundCommand[] {
+  const found: FoundCommand[] = [];
+  const assignments: string[] = [];
+  let underXargs = false;
+  let uncertain = false;
   let i = 0;
+  while (i < words.length && SHELL_KEYWORDS.has(words[i] ?? "")) i += 1;
   while (i < words.length) {
-    while (i < words.length && ASSIGNMENT.test(words[i] ?? "")) i += 1;
+    while (i < words.length && ASSIGNMENT.test(words[i] ?? "")) assignments.push(words[(i += 1) - 1] ?? "");
     if (i >= words.length) break;
     const name = commandName(words[i] ?? "");
-    found.push(words.slice(i));
-    if (!WRAPPERS.has(name)) break;
-    i = skipWrapperOptions(name, words, i + 1);
+    const options = WRAPPERS.has(name) ? wrapperOptions(name, words, i + 1) : undefined;
+    uncertain ||= options?.unknown === true;
+    found.push({ words: words.slice(i), assignments, underXargs, uncertain });
+    if (options === undefined || options.runsNothing) break;
+    for (let at = i + 1; at < options.next; at += 1) if (ASSIGNMENT.test(words[at] ?? "")) assignments.push(words[at] ?? "");
+    underXargs ||= name === "xargs";
+    i = options.next;
   }
   return found;
 }
 
-/** Where git's subcommand is: after its global flags (`-C dir`, `-c key=value`, `--git-dir dir` … take a value). */
-function gitSubcommandIndex(args: readonly string[]): number {
-  let i = 0;
-  while (i < args.length && isFlag(args[i] ?? "")) i += GIT_VALUE_FLAGS.has(args[i] ?? "") ? 2 : 1;
-  return i;
-}
+const commandsIn = (words: readonly string[]): readonly (readonly string[])[] => foundCommands(words).map((found) => found.words);
 
 function gitSubcommand(args: readonly string[]): { readonly sub: string; readonly rest: readonly string[] } {
   const i = gitSubcommandIndex(args);
   return { sub: (args[i] ?? "").toLowerCase(), rest: args.slice(i + 1) };
 }
 
+const GIT_NETWORK = new Set(["clone", "fetch", "pull", "push", "submodule", "remote", "ls-remote"]);
+
 function gitSubFacts(sub: string, rest: readonly string[]): Facts {
-  const lowered = lower(rest);
-  if (sub === "push") return red(REASONS.discards);
-  if (sub === "reset" && lowered.includes("--hard")) return red(REASONS.discards);
-  if (sub === "clean" && lowered.some((arg) => /^-[a-z]*f/.test(arg) || arg === "--force")) return red(REASONS.discards);
-  if ((sub === "checkout" || sub === "restore") && rest.includes(".")) return red(REASONS.discards);
-  return OTHER;
+  const remote = GIT_NETWORK.has(sub);
+  if (sub === "push") return { ...red(REASONS.discards), network: true };
+  if (gitDiscardsWork(sub, rest)) return red(REASONS.discards);
+  return remote ? { ...OTHER, network: true } : OTHER;
 }
 
 /** The `-c key=value` settings and `--config-env` flags before the subcommand. */
@@ -235,15 +254,19 @@ function deleteFacts(name: string, args: readonly string[]): Facts | undefined {
 /** A command line found in an argument, classified like a whole command, one level deeper. */
 function scriptFacts(script: string, scope: FactsScope): Facts {
   if (scope.depth >= MAX_NESTING) return { ...red(), runsHiddenCommand: true };
-  const segments = tokenize(script).segments.map((segment) => segment.map((word) => word.value));
-  return { ...gatherSegments(segments, { ...scope, depth: scope.depth + 1 }), runsHiddenCommand: true };
+  const parsed = bashCommands(script);
+  return { ...merge([gatherSegments(parsed.commands, { ...scope, depth: scope.depth + 1 }), ...parsed.extra]), runsHiddenCommand: true };
 }
 
-/** `sh -c '…'`, `bash -lc '…'`: the script is the word after the first flag holding `c`. */
+/**
+ * `sh -c '…'`, `bash -lc '…'`: the script is the word after the first flag holding `c`. A single-dash
+ * argument holding `c` with other characters, or fish's `--command`/`--init-command`/`-C`, can't be read.
+ */
 function shellScriptFacts(args: readonly string[], scope: FactsScope): Facts | undefined {
   const at = args.findIndex((arg) => /^-[A-Za-z]*c[A-Za-z]*$/.test(arg));
-  if (at < 0) return undefined;
-  return scriptFacts(args[at + 1] ?? "", scope);
+  if (at >= 0) return scriptFacts(args[at + 1] ?? "", scope);
+  const unreadable = args.some((arg) => /^-[^-]*[cC]/.test(arg) || /^--(init-)?command/i.test(arg));
+  return unreadable ? HIDDEN : undefined;
 }
 
 /** `env -S '…'` / `--split-string=…`: env splits the string into a command line. */
@@ -264,17 +287,21 @@ function otherShellFacts(name: string, args: readonly string[], scope: FactsScop
   }
   const at = args.findIndex((arg) => POWERSHELL_COMMAND.test(arg));
   if (at >= 0) return scriptFacts(args.slice(at + 1).join(" "), scope);
-  return lowered.some((arg) => arg.startsWith("-e")) ? { ...red(), runsHiddenCommand: true } : undefined;
+  return args.some((arg) => POWERSHELL_ENCODED.test(arg)) ? { ...red(), runsHiddenCommand: true } : undefined;
 }
 
 /** Every command an argument runs, or undefined when none does. */
 function nestedFacts(name: string, args: readonly string[], scope: FactsScope): Facts | undefined {
-  if (SCRIPT_SHELLS.has(name)) return shellScriptFacts(args, scope);
+  const family = interpreterFamily(name);
+  if (family === "shell") return shellScriptFacts(args, scope);
   if (name === "find") return findExecFacts(args, scope);
   if (name === "env") return envSplitFacts(args, scope);
-  if (name === "cmd" || name === "powershell" || name === "pwsh") return otherShellFacts(name, args, scope);
-  const evalFlags = EVAL_FLAGS[name];
-  return evalFlags !== undefined && args.some((arg) => evalFlags.has(arg)) ? { ...OTHER, runsHiddenCommand: true } : undefined;
+  if (name === "cmd" || family === "powershell") return otherShellFacts(name, args, scope);
+  if (family === "deno" && (args[0] ?? "").toLowerCase() === "eval") return HIDDEN;
+  if (family !== undefined && hasEvalArgument(family, args)) return HIDDEN;
+  const inner = innerTool(name, family, args);
+  if (inner !== undefined && runsCodeFromArgument(inner.name, inner.args)) return HIDDEN;
+  return runsCodeFromArgument(name, args) ? HIDDEN : undefined;
 }
 
 /** `find … -exec cmd … ;` (and -execdir, -ok, -okdir): each command it runs, one level deeper. */
@@ -285,7 +312,7 @@ function findExecFacts(args: readonly string[], scope: FactsScope): Facts | unde
   const inner = { ...scope, depth: scope.depth + 1 };
   const all = starts.map((start) => {
     const end = args.findIndex((arg, i) => i >= start && (arg === ";" || arg === "+"));
-    return gatherSegments([args.slice(start, end < 0 ? undefined : end)], inner);
+    return gatherSegments([{ words: args.slice(start, end < 0 ? undefined : end), stdin: "none" }], inner);
   });
   return { ...merge(all), runsHiddenCommand: true };
 }
@@ -304,8 +331,8 @@ function nodePmFacts(name: string, args: readonly string[]): Facts {
   const sub = at < 0 ? "" : (args[at] ?? "").toLowerCase();
   const afterSub = at < 0 ? [] : args.slice(at + 1);
   if (sub === "publish") return red();
-  if (INSTALL_SUBCOMMANDS.has(sub) && afterSub.some((arg) => !isFlag(arg))) return amber(REASONS.install);
-  if (sub === "dlx") return amber(REASONS.install);
+  if (INSTALL_SUBCOMMANDS.has(sub) && afterSub.some((arg) => !isFlag(arg))) return netAmber(REASONS.install);
+  if (sub === "dlx") return netAmber(REASONS.install);
   if (SCRIPT_SUBCOMMANDS.has(sub)) return projectCode;
   return name === "yarn" && sub !== "" && !INSTALL_SUBCOMMANDS.has(sub) ? projectCode : OTHER;
 }
@@ -314,11 +341,11 @@ function toolchainFacts(name: string, args: readonly string[], packages: Readonl
   if (NODE_PMS.has(name)) return nodePmFacts(name, args);
   if (name === "npx" || name === "bunx") {
     const pkg = npxPackage(args);
-    return pkg !== undefined && name === "npx" && packages.has(pkg) ? projectCode : amber(REASONS.install);
+    return pkg !== undefined && name === "npx" && packages.has(pkg) ? projectCode : netAmber(REASONS.install);
   }
-  if ((name === "pip" || name === "pip3") && args[0] === "install" && args.slice(1).length > 0) return amber(REASONS.install);
+  if ((name === "pip" || name === "pip3") && args[0] === "install" && args.slice(1).length > 0) return netAmber(REASONS.install);
   if ((name === "python" || name === "python3") && args[0] === "-m" && (args[1] === "pip" || args[1] === "pip3") && args[2] === "install") {
-    return amber(REASONS.install);
+    return netAmber(REASONS.install);
   }
   if ((name === "node" || name === "python" || name === "python3") && args[0] !== undefined && !isFlag(args[0])) return projectCode;
   if (name === "pytest" || name === "make") return projectCode;
@@ -326,7 +353,66 @@ function toolchainFacts(name: string, args: readonly string[], packages: Readonl
   return undefined;
 }
 
-function factsFor(words: readonly string[], scope: FactsScope): Facts {
+/** Commands that always talk to a remote service. */
+const ALWAYS_NETWORK = new Set(["rsync", "ftp", "telnet", "aws", "gcloud", "gsutil", "az", "gh", "mail", "sendmail", "mutt"]);
+/** Subcommands that download, upload or serve, per tool (`docker push`, `brew install`, `cargo install`…). */
+const NETWORK_SUBCOMMANDS: Readonly<Record<string, ReadonlySet<string>>> = {
+  docker: new Set(["push", "pull", "login", "run", "build", "compose", "buildx", "search"]),
+  podman: new Set(["push", "pull", "login", "run", "build", "search"]),
+  brew: new Set(["install", "reinstall", "upgrade", "update", "tap", "fetch"]),
+  cargo: new Set(["install", "publish", "fetch", "update", "search", "login"]),
+  go: new Set(["install", "get", "mod"]),
+  gem: new Set(["install", "push", "update", "fetch"]),
+  deno: new Set(["run", "install", "cache", "upgrade", "compile"]),
+  bun: new Set(["install", "i", "add", "update", "upgrade", "publish", "x", "create"]),
+  npm: new Set(["install", "i", "in", "isntall", "ci", "add", "update", "upgrade", "publish", "login", "create", "init"]),
+  pnpm: new Set(["install", "i", "add", "update", "upgrade", "publish", "login", "create", "dlx"]),
+  yarn: new Set(["install", "add", "upgrade", "publish", "login", "create", "dlx"]),
+  pip: new Set(["install", "download"]),
+  pip3: new Set(["install", "download"]),
+  pipx: new Set(["install", "run", "upgrade"]),
+  uv: new Set(["pip", "add", "sync", "tool", "run", "lock"]),
+  composer: new Set(["install", "require", "update", "create-project"]),
+};
+/** `python -m <module>` modules that download or serve. */
+const NETWORK_MODULES = new Set(["http.server", "pip", "SimpleHTTPServer", "ensurepip"]);
+
+/**
+ * Whether a command reaches the network, beyond the NETWORK list. It only marks: the level stays what
+ * the other rules say, so `docker ps`, `cargo test` and bare `npm install` keep their session grant.
+ */
+const TAR_NAMES = new Set(["tar", "gtar", "bsdtar"]);
+
+/** GNU tar reads an archive named `host:file` over rsh unless --force-local is given. */
+function tarRemoteArchive(args: readonly string[]): boolean {
+  if (args.includes("--force-local")) return false;
+  return args.some((arg) => /^([^-/][^/]*|--file=[^/]*):/u.test(arg));
+}
+
+/** Interpreters with node's inspector (`--inspect=host:port`), versioned names included (recheck R13). */
+const INSPECTOR_FAMILIES = new Set(["node", "bun", "deno"]);
+
+/** A server or debugger on another interface, with versioned interpreter names read as their family. */
+function servesNetwork(name: string, args: readonly string[]): boolean {
+  const family = interpreterFamily(name);
+  if (exposesServer(name, args)) return true;
+  if (family !== undefined && INSPECTOR_FAMILIES.has(family) && exposesServer("node", args)) return true;
+  return family === "php" && exposesServer("php", args);
+}
+
+function reachesNetwork(name: string, args: readonly string[]): boolean {
+  if (ALWAYS_NETWORK.has(name) || servesNetwork(name, args)) return true;
+  const inner = innerTool(name, interpreterFamily(name), args);
+  if (inner !== undefined && exposesServer(inner.name, inner.args)) return true;
+  if (name === "yarn" && args.every(isFlag)) return true;
+  if (interpreterFamily(name) === "python" && args[0] === "-m") return NETWORK_MODULES.has(args[1] ?? "");
+  if (name === "open" || name === "xdg-open") return args.some((arg) => /^[a-z][a-z0-9+.-]*:\/\//iu.test(arg));
+  if (TAR_NAMES.has(name)) return tarRemoteArchive(args);
+  const sub = args.find((arg) => !isFlag(arg))?.toLowerCase();
+  return sub !== undefined && NETWORK_SUBCOMMANDS[name]?.has(sub) === true;
+}
+
+function ruleFacts(words: readonly string[], scope: FactsScope): Facts {
   if (scope.bash && DYNAMIC_NAME.test(words[0] ?? "")) return { ...red(), runsHiddenCommand: true };
   const name = commandName(words[0] ?? "");
   const args = words.slice(1);
@@ -335,11 +421,72 @@ function factsFor(words: readonly string[], scope: FactsScope): Facts {
   if (ALWAYS_RED.has(name) || name.startsWith("mkfs")) return red();
   if (name === "reg" && ["add", "delete"].includes((args[0] ?? "").toLowerCase())) return red();
   if ((name === "chmod" || name === "chown") && args.some((arg) => /^-[a-zA-Z]*R/.test(arg) || arg === "--recursive")) return red();
-  if (name === "git") return gitFacts(args, scope);
-  if (NETWORK.has(name)) return amber(REASONS.network);
+  if (name === "git") return runsCodeFromArgument("git", args) ? merge([gitFacts(args, scope), HIDDEN]) : gitFacts(args, scope);
+  if (NETWORK.has(name)) return netAmber(REASONS.network);
   const nested = nestedFacts(name, args, scope);
-  const own = deleteFacts(name, args) ?? toolchainFacts(name, args, scope.packages) ?? OTHER;
+  const rules = deleteFacts(name, args) ?? toolchainFacts(name, args, scope.packages) ?? OTHER;
+  const own = reachesNetwork(name, args) ? { ...rules, network: true } : rules;
   return nested === undefined ? own : merge([own, nested]);
+}
+
+/** `export`/`declare` set variables for the rest of the command line, like an assignment in front. */
+const EXPORTERS = new Set(["export", "declare", "typeset", "readonly", "local"]);
+const SOURCES = new Set(["source", "."]);
+
+/**
+ * Code the command line does not show (audit 2026-12-07 §3.1): an interpreter fed on a pipe or by
+ * xargs, or reading its code from stdin, a here-string, a heredoc or a file descriptor.
+ */
+function stdinCodeFacts(name: string, args: readonly string[], stdin: StdinSource, underXargs: boolean): readonly Facts[] {
+  if (SOURCES.has(name)) return args.some(isStdinPath) ? [HIDDEN] : [];
+  const family = interpreterFamily(name);
+  if (family === undefined) return stdin === "pipe" && runsWhatItReads(name) ? [HIDDEN] : [];
+  const fed = stdin !== "none" || underXargs;
+  return fed || readsCodeFromStdin(family, args) ? [HIDDEN] : [];
+}
+
+/** Tools whose arguments are read for code here: a word bash rewrites (`$X`, `{a,b}`, `*`) could hide it. */
+function inspected(name: string): boolean {
+  return inspectsArguments(name) || interpreterFamily(name) !== undefined || name === "find" || name === "env" || name === "xargs";
+}
+
+/** `cd`/`pushd` to one folder inside the project (on disk too, so a symlink out does not count). */
+function cdStaysInside(args: readonly string[], root: string): boolean {
+  const [target] = args;
+  return args.length === 1 && target !== undefined && insideProjectPath(target) && !namesAutorunPath(target, root, homedir())
+    && insideRootOnDisk(root, path.resolve(root, target));
+}
+
+/** Bare names after `export`/`declare` export a variable set earlier: judged like an assignment with an empty value. */
+const exportedNames = (args: readonly string[]): readonly string[] =>
+  args.flatMap((arg) => (ASSIGNMENT.test(arg) ? [arg] : /^[A-Za-z_][A-Za-z0-9_]*$/u.test(arg) ? [`${arg}=`] : []));
+
+/** One command found in a simple command: its rules, hidden code, its environment, and whether Full knows it. */
+function factsFor(found: FoundCommand, command: SimpleCommand, scope: FactsScope): Facts {
+  const { words } = found;
+  const name = commandName(words[0] ?? "");
+  const args = words.slice(1);
+  const assignments = EXPORTERS.has(name) ? [...found.assignments, ...exportedNames(args)] : found.assignments;
+  const env = envVerdictOf(assignments);
+  const rewritten = command.rewritten === true || found.underXargs;
+  const hidden = env === "code" || found.uncertain || (rewritten && inspected(name)) ? [HIDDEN] : [];
+  const facts = merge([ruleFacts(words, scope), ...stdinCodeFacts(name, args, command.stdin, found.underXargs), ...hidden]);
+  const listed = CD_COMMANDS.has(name) ? cdStaysInside(args, scope.root) : knownLocal(words[0] ?? "", name, args, scope.packages);
+  const known = scope.bash && env === "safe" && listed && !(rewritten && !FILE_ARGUMENTS_ONLY.has(name));
+  return { ...facts, known };
+}
+
+const CD_COMMANDS = new Set(["cd", "pushd"]);
+/**
+ * Tools whose arguments are only files or text, with no flag that asks or runs code: a `$X` there
+ * changes nothing Full cares about (`cat $f`). rm, chmod and printf are left out (`rm $X` could be `-rf`).
+ */
+const FILE_ARGUMENTS_ONLY = new Set(["cat", "head", "tail", "wc", "grep", "egrep", "fgrep", "ls", "echo", "touch", "mkdir", "cp", "mv", "diff", "stat", "file", "test", "[", "jq", "uniq", "cut", "tr", "basename", "dirname"]);
+
+/** A command made only of assignments (`PATH=.;`) sets shell variables the next commands inherit. */
+function assignmentOnlyFacts(command: SimpleCommand): Facts {
+  const env = envVerdictOf(command.words);
+  return env === "code" ? HIDDEN : { ...OTHER, known: env === "safe" };
 }
 
 const LEVEL_ORDER: readonly CommandLevel[] = ["auto", "other", "amber", "red"];
@@ -352,6 +499,8 @@ function merge(all: readonly Facts[]): Facts {
     reasons: reasons.filter((reason, index) => reasons.findIndex((other) => other.es === reason.es) === index),
     runsProjectCode: all.some((facts) => facts.runsProjectCode),
     runsHiddenCommand: all.some((facts) => facts.runsHiddenCommand),
+    network: all.some((facts) => facts.network),
+    known: all.every((facts) => facts.known),
   };
 }
 
@@ -391,21 +540,36 @@ function namesProtectedPath(texts: readonly string[]): boolean {
 }
 
 /** A download stage followed by a stage that runs code (`curl … | sh`). */
-function pipeRunsDownload(segments: readonly (readonly string[])[]): boolean {
-  const names = segments.map((words) => commandName(words[0] ?? ""));
+function pipeRunsDownload(commands: readonly SimpleCommand[]): boolean {
+  const names = commands.flatMap((command) => commandsIn(command.words).map((words) => commandName(words[0] ?? "")));
   const fetchAt = names.findIndex((name) => FETCHERS.has(name));
-  return fetchAt >= 0 && names.slice(fetchAt + 1).some((name) => PIPE_TARGETS.has(name));
+  return fetchAt >= 0 && names.slice(fetchAt + 1).some(runsWhatItReads);
 }
 
-/** Every simple command of a command line (wrappers unwrapped) and the `curl … | sh` rule. */
-function gatherSegments(segments: readonly (readonly string[])[], scope: FactsScope): Facts {
-  const perCommand = segments.flatMap((words) => commandsIn(words).map((found) => factsFor(found, scope)));
-  return merge([...perCommand, ...(pipeRunsDownload(segments) ? [red(REASONS.downloadRun)] : [])]);
+/** Every simple command of a command line (wrappers unwrapped), the `curl … | sh` rule and code fed to an interpreter. */
+function commandFacts(command: SimpleCommand, scope: FactsScope): readonly Facts[] {
+  const found = foundCommands(command.words);
+  const own = found.length === 0 && command.words.length > 0 ? [assignmentOnlyFacts(command)] : found.map((each) => factsFor(each, command, scope));
+  const name = commandName(found[0]?.words[0] ?? "");
+  const autorun = touchesAutorunPath(name, command.words, command.outputs ?? [], scope.root, homedir()) ? [OTHER] : [];
+  const computed = command.computedRedirect === true ? [{ ...red(), runsHiddenCommand: true }] : [];
+  return command.networkRedirect === true ? [...own, ...autorun, ...computed, netAmber(REASONS.network)] : [...own, ...autorun, ...computed];
 }
 
-function gatherFacts(command: string, segments: readonly (readonly string[])[], packages: ReadonlySet<string>, bash: boolean): Facts {
-  const protectedPath = namesProtectedPath([command, ...segments.flat()]) ? [red(REASONS.protectedFile)] : [];
-  return merge([gatherSegments(segments, { packages, depth: 0, bash }), ...protectedPath]);
+function gatherSegments(commands: readonly SimpleCommand[], scope: FactsScope): Facts {
+  const perCommand = commands.flatMap((command) => commandFacts(command, scope));
+  return merge([...perCommand, ...(pipeRunsDownload(commands) ? [red(REASONS.downloadRun)] : [])]);
+}
+
+/** The simple commands of a bash command line, and a hidden fact for a `$(…)` the tokenizer kept inside quotes. */
+function bashCommands(command: string): { readonly commands: readonly SimpleCommand[]; readonly extra: readonly Facts[] } {
+  const tokenized = tokenize(command);
+  return { commands: simpleCommands(command, tokenized), extra: hasQuotedSubstitution(tokenized) ? [HIDDEN] : [] };
+}
+
+function gatherFacts(command: string, words: readonly string[], parsed: ReturnType<typeof bashCommands>, scope: FactsScope): Facts {
+  const protectedPath = namesProtectedPath([command, ...words]) ? [red(REASONS.protectedFile)] : [];
+  return merge([gatherSegments(parsed.commands, scope), ...parsed.extra, ...protectedPath]);
 }
 
 /* ───────────────────────── Auto-run list (bash only) ───────────────────────── */
@@ -490,23 +654,34 @@ function partsWithAutoRun(parts: readonly CommandPart[], root: string, eligible:
 function classifyBash(command: string, options: ClassifyOptions, invisible: boolean): ClassifiedCommand {
   const tokenized = tokenize(command);
   const segments = tokenized.segments.map((segment) => segment.map((word) => word.value));
-  const facts = gatherFacts(command, segments, options.projectPackages ?? new Set(), true);
+  const scope = { packages: options.projectPackages ?? new Set<string>(), depth: 0, bash: true, root: options.root };
+  const facts = gatherFacts(command, segments.flat(), bashCommands(command), scope);
   const parts = partsWithAutoRun(tokenized.parts, options.root, !tokenized.compound && !invisible);
   const plain = facts.level === "other" && !facts.runsProjectCode && !facts.runsHiddenCommand;
   const level = plain && parts.length > 0 && parts.every((part) => part.auto) ? "auto" : facts.level;
-  return classified({ ...facts, level }, tokenized.compound, invisible, parts);
+  const [only] = segments;
+  const task = !tokenized.compound && !invisible && segments.length === 1 && only !== undefined && isProjectTask(only);
+  const grammar = options.fullGrammar === true && !invisible && acceptsFullGrammar(command, options.grammarProject ?? diskGrammarProject(options.root));
+  return { ...classified({ ...facts, level }, tokenized.compound, invisible, parts, task), fullGrammar: grammar };
 }
 
 function classifyPowerShell(command: string, options: ClassifyOptions, invisible: boolean): ClassifiedCommand {
   const parsed = tokenizePowerShell(command);
-  const facts = gatherFacts(command, parsed.segments, options.projectPackages ?? new Set(), false);
-  return classified(facts, parsed.compound, invisible, []);
+  const commands = parsed.segments.map((words, i): SimpleCommand => ({ words, stdin: i > 0 ? "pipe" : "none" }));
+  const scope = { packages: options.projectPackages ?? new Set<string>(), depth: 0, bash: false, root: options.root };
+  const facts = gatherFacts(command, parsed.segments.flat(), { commands, extra: [] }, scope);
+  return classified({ ...facts, known: false }, parsed.compound, invisible, [], false);
 }
 
 /** Option 2 only for a plain, visible command whose level allows it and that runs no hidden command. */
-function classified(facts: Facts, compound: boolean, invisible: boolean, parts: readonly CommandPartInfo[]): ClassifiedCommand {
+function classified(facts: Facts, compound: boolean, invisible: boolean, parts: readonly CommandPartInfo[], task: boolean): ClassifiedCommand {
   const grantable = !compound && !invisible && !facts.runsHiddenCommand && (facts.level === "other" || facts.level === "auto");
-  return { level: facts.level, compound, reasons: facts.reasons, runsProjectCode: facts.runsProjectCode, invisible, grantable, parts };
+  return {
+    level: facts.level, compound, reasons: facts.reasons, runsProjectCode: facts.runsProjectCode, invisible, grantable, parts,
+    network: facts.network, runsHiddenCommand: facts.runsHiddenCommand,
+    projectTask: task && grantable && facts.level === "other" && !facts.network,
+    knownLocal: facts.known && !facts.runsHiddenCommand && !facts.network,
+  };
 }
 
 /** Classifies one command for the prompt and the policy (§5.3; PowerShell §5.5: nothing auto-runs). */

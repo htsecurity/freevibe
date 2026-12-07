@@ -1,111 +1,199 @@
 import type { Localized } from "../../catalog/schema.js";
-import { joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
+import { EMPTY_SAFE, joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
+import { getLang } from "../../lib/lang.js";
+import { spaces } from "../../tui/theme.js";
+import { textWidth } from "../../tui/width.js";
 import { dotted, heading, indented, label, localized, unreachable, type ViewContext } from "./format.js";
 import { usageFootnote } from "./usage-panel.js";
 
-/**
- * `/ayuda` (spec §9): commands grouped (Trabajo, IA gratis, Uso, Sesión, App), keys, modes, and what
- * `*`, `~` and `?` mean. `/ayuda <cmd>` shows one command; `/ayuda uso` the usage legend (rule 3).
- * The table holds only the summaries shown here; S15's slash.ts owns dispatch.
- */
-
 type HelpGroup = "work" | "free-ai" | "usage" | "session" | "app";
 
-interface HelpEntry {
+export interface HelpEntry {
+  /** Canonical name the command switch runs; every name below resolves to it. */
+  readonly id: string;
   readonly group: HelpGroup;
-  /** Spanish name first, then English aliases (§9). */
-  readonly names: readonly string[];
+  /** Names per interface language; the first one is shown. All of them are accepted in either language. */
+  readonly names: { readonly es: readonly string[]; readonly en: readonly string[] };
+  /** Quits, wipes, spends, restarts or changes a mode: never auto-picked from a typed prefix. */
+  readonly risky?: true;
   readonly summary: Localized;
 }
 
 export const HELP_COMMANDS: readonly HelpEntry[] = [
-  { group: "work", names: ["/modo", "/mode"], summary: { en: "Ask, Auto-edit or Plan only (⇧Tab cycles)", es: "Preguntar, Editar sin preguntar o Solo plan (⇧Tab cambia)" } },
-  { group: "work", names: ["/permisos", "/permissions"], summary: { en: "List and revoke this session's grants", es: "Ver y quitar los permisos de esta sesión" } },
-  { group: "work", names: ["/deshacer", "/undo"], summary: { en: "Restore the files of the last turn (not what commands did)", es: "Devolver los archivos del último turno (no deshace lo que hicieron los comandos)" } },
-  { group: "work", names: ["/diff", "/cambios"], summary: { en: "Files changed this session", es: "Archivos cambiados en esta sesión" } },
-  { group: "work", names: ["/salida", "/output"], summary: { en: "Full output of the last command", es: "Salida completa del último comando" } },
-  { group: "work", names: ["/init"], summary: { en: "Write AGENTS.md for this project", es: "Escribir AGENTS.md para este proyecto" } },
-  { group: "free-ai", names: ["/claves", "/keys"], summary: { en: "Add or remove free AI keys", es: "Añadir o quitar claves de IA gratis" } },
-  { group: "free-ai", names: ["/setup", "/inicio"], summary: { en: "Provider wizard and Ollama detection", es: "Asistente de proveedores y detección de Ollama" } },
-  { group: "free-ai", names: ["/modelo", "/model"], summary: { en: "Choose the model or route", es: "Elegir el modelo o la ruta" } },
-  { group: "free-ai", names: ["/privado", "/private"], summary: { en: "Only your local model works with tools", es: "Solo tu modelo local trabaja con herramientas" } },
-  { group: "free-ai", names: ["/local"], summary: { en: "Use Ollama on this computer", es: "Usar Ollama en este ordenador" } },
-  { group: "free-ai", names: ["/pensar", "/think"], summary: { en: "Local thinking on or off", es: "Pensamiento local sí o no" } },
-  { group: "free-ai", names: ["/herramientas", "/tools"], summary: { en: "Catalog of free tools", es: "Catálogo de herramientas gratis" } },
-  { group: "free-ai", names: ["/configurar", "/configure", "/conectar"], summary: { en: "Connect another tool to freevibe", es: "Conectar otra herramienta a freevibe" } },
-  { group: "usage", names: ["/uso", "/usage"], summary: { en: "Usage and limits of every provider", es: "Consumo y límites de cada proveedor" } },
-  { group: "usage", names: ["/probar", "/test"], summary: { en: "Test each provider (1 request each)", es: "Probar cada proveedor (1 petición cada uno)" } },
-  { group: "session", names: ["/nuevo", "/new", "/clear", "/limpiar"], summary: { en: "New session in this folder", es: "Sesión nueva en esta carpeta" } },
-  { group: "session", names: ["/reanudar", "/resume"], summary: { en: "Resume an earlier session", es: "Seguir una sesión anterior" } },
-  { group: "session", names: ["/contexto", "/context"], summary: { en: "What fills the context", es: "Qué ocupa el contexto" } },
-  { group: "session", names: ["/compactar", "/compact"], summary: { en: "Summarise the conversation (1 request)", es: "Resumir la conversación (1 petición)" } },
-  { group: "app", names: ["/estado", "/status"], summary: { en: "Gateway, folder, mode and session", es: "Gateway, carpeta, modo y sesión" } },
-  { group: "app", names: ["/ajustes", "/settings"], summary: { en: "Default mode, step cap, interface, language", es: "Modo por defecto, límite de pasos, interfaz, idioma" } },
-  { group: "app", names: ["/ide", "/editor"], summary: { en: "Set up your editor", es: "Configurar tu editor" } },
-  { group: "app", names: ["/gateway"], summary: { en: "Background gateway on port 4141", es: "Gateway de fondo en el puerto 4141" } },
-  { group: "app", names: ["/doctor", "/revisar"], summary: { en: "Check the installation", es: "Revisar la instalación" } },
-  { group: "app", names: ["/actualizar", "/update"], summary: { en: "Update the catalog", es: "Actualizar el catálogo" } },
-  { group: "app", names: ["/idioma", "/lang"], summary: { en: "es or en", es: "es o en" } },
-  { group: "app", names: ["/ayuda", "/help", "/?"], summary: { en: "This help; /help <command> for one", es: "Esta ayuda; /ayuda <comando> para uno" } },
-  { group: "app", names: ["/salir", "/exit", "/quit"], summary: { en: "Quit", es: "Salir" } },
+  { group: "free-ai", id: "/apis", names: { es: ["/conectar", "/apis", "/conectar-api"], en: ["/connect", "/apis", "/login", "/api"] }, summary: { en: "Connect any AI API (Anthropic, OpenAI, Gemini, Groq, custom...)", es: "Conectar cualquier API (Anthropic, OpenAI, Gemini, Groq, custom...)" } },
+  { group: "free-ai", id: "/roles", names: { es: ["/roles", "/modelos-rol"], en: ["/roles"] }, summary: { en: "Assign models by role (architect, coder, advisor, subtasks)", es: "Asignar modelos por rol (arquitecto, programador, asesor, subtareas)" } },
+  { group: "free-ai", id: "/plan-uso", names: { es: ["/plan-uso", "/plan"], en: ["/plan-uso", "/plan", "/strategy", "/optimize"] }, summary: { en: "Custom AI plan for your style & budget (e.g. /plan-uso best quality < $20)", es: "Plan IA a medida según tu estilo y presupuesto (ej. /plan-uso toda la tarde < 20$)" } },
+  { group: "free-ai", id: "/esfuerzo", names: { es: ["/esfuerzo"], en: ["/effort"] }, summary: { en: "Set reasoning effort (low, medium, high, max)", es: "Cambiar nivel de esfuerzo/razonamiento (bajo, medio, alto, máx)" } },
+  { group: "work", id: "/goal", names: { es: ["/goal", "/objetivo"], en: ["/goal"] }, summary: { en: "Set the objective and start (add /maxcost 20 to cap spend)", es: "Fija el objetivo y empieza (añade /maxcost 20 para topar el gasto)" } },
+  { group: "work", id: "/maxcost", names: { es: ["/maxcost", "/presupuesto"], en: ["/maxcost"] }, summary: { en: "Hard USD ceiling for this session; requests stop at it", es: "Tope duro de USD para la sesión; las peticiones paran al llegar" } },
+  { group: "free-ai", id: "/advisor", names: { es: ["/advisor"], en: ["/advisor"] }, summary: { en: "Configure or ask the fast Advisor model (e.g. Haiku)", es: "Configurar o consultar al Asesor rápido (ej. Haiku)" } },
+  { group: "free-ai", id: "/subtareas", names: { es: ["/subtareas"], en: ["/subtasks"] }, summary: { en: "Toggle or inspect the subtask worker model", es: "Activar o ver el modelo de subtareas" } },
+  { group: "free-ai", id: "/modelo", names: { es: ["/modelo", "/modelos", "/m"], en: ["/model", "/models", "/m"] }, summary: { en: "Switch the primary model or automatic route", es: "Cambiar el modelo principal o ruta automática" } },
+  { group: "free-ai", id: "/local", names: { es: ["/local"], en: ["/local"] }, risky: true, summary: { en: "Use a private Ollama model on your computer", es: "Usar un modelo privado de Ollama en tu equipo" } },
+  { group: "free-ai", id: "/privado", names: { es: ["/privado"], en: ["/private"] }, risky: true, summary: { en: "Private mode: your local model and providers that don't train on your data", es: "Modo privado: tu modelo local y proveedores que no entrenan con tus datos" } },
+  { group: "free-ai", id: "/claves", names: { es: ["/claves"], en: ["/keys"] }, summary: { en: "Inspect or remove saved API keys", es: "Ver o quitar claves API guardadas" } },
+  { group: "free-ai", id: "/setup", names: { es: ["/setup", "/inicio"], en: ["/setup"] }, risky: true, summary: { en: "Guided provider & Ollama setup wizard", es: "Asistente guiado de proveedores y Ollama" } },
+  { group: "free-ai", id: "/pensar", names: { es: ["/pensar"], en: ["/think"] }, risky: true, summary: { en: "Toggle local reasoning mode", es: "Activar o desactivar pensamiento local" } },
+  { group: "free-ai", id: "/herramientas", names: { es: ["/herramientas"], en: ["/tools"] }, summary: { en: "Browse free coding tools catalog", es: "Catálogo de herramientas gratis" } },
+  { group: "free-ai", id: "/configurar", names: { es: ["/configurar"], en: ["/configure"] }, risky: true, summary: { en: "Wire another editor or CLI to freevibe", es: "Conectar otro editor o CLI a freevibe" } },
+  { group: "work", id: "/sandbox", names: { es: ["/sandbox"], en: ["/sandbox"] }, summary: { en: "Persistent sandbox VM (enter, rerun, exec, net, diff, apply)", es: "VM sandbox persistente (enter, rerun, exec, net, diff, apply)" } },
+  { group: "work", id: "/modo", names: { es: ["/modo"], en: ["/mode"] }, risky: true, summary: { en: "Permission mode: Ask, Auto-edit, Auto, Plan or Full permissions (⇧Tab)", es: "Modo de permisos: Preguntar, Auto-editar, Auto, Solo plan o Permisos completos (⇧Tab)" } },
+  { group: "work", id: "/seguridad", names: { es: ["/seguridad"], en: ["/security"] }, summary: { en: "Is this session isolated? What can leave the computer", es: "¿Está aislada la sesión? Qué puede salir del ordenador" } },
+  { group: "work", id: "/privacidad", names: { es: ["/privacidad"], en: ["/privacy"] }, summary: { en: "What each provider does with your data, and how to opt out", es: "Qué hace cada proveedor con tus datos y cómo evitarlo" } },
+  { group: "work", id: "/loops", names: { es: ["/bucles", "/loops"], en: ["/loops"] }, summary: { en: "Loop-detector & Advisor auto-recovery status", es: "Estado del detector de bucles y Asesor automático" } },
+  { group: "work", id: "/diff", names: { es: ["/diff", "/cambios"], en: ["/diff"] }, summary: { en: "Review files changed in this session", es: "Ver archivos cambiados en esta sesión" } },
+  { group: "work", id: "/deshacer", names: { es: ["/deshacer"], en: ["/undo"] }, risky: true, summary: { en: "Restore files edited in the last turn", es: "Restaurar archivos editados en el último turno" } },
+  { group: "work", id: "/salida", names: { es: ["/salida"], en: ["/output"] }, summary: { en: "Full output of the last command", es: "Salida completa del último comando" } },
+  { group: "work", id: "/permisos", names: { es: ["/permisos"], en: ["/permissions"] }, summary: { en: "View or revoke command permissions", es: "Ver o revocar permisos de comandos" } },
+  { group: "work", id: "/init", names: { es: ["/init"], en: ["/init"] }, risky: true, summary: { en: "Generate AGENTS.md for this project", es: "Generar AGENTS.md para este proyecto" } },
+  { group: "work", id: "/pensamiento", names: { es: ["/pensamiento"], en: ["/thinking"] }, summary: { en: "Read the last thought (Ctrl+T); /thinking 2 for an older one", es: "Leer el último pensamiento (Ctrl+T); /pensamiento 2 para uno anterior" } },
+  { group: "usage", id: "/estadisticas", names: { es: ["/estadisticas"], en: ["/stats"] }, summary: { en: "Session stats: cost, budget bar, tokens, speed, savings & breakdown", es: "Estadísticas: coste, barra de presupuesto, tokens, velocidad, ahorro y desglose" } },
+  { group: "usage", id: "/uso", names: { es: ["/uso"], en: ["/usage"] }, summary: { en: "Quotas, limits & reset times per provider", es: "Consumo, límites y reinicios por proveedor" } },
+  { group: "usage", id: "/probar", names: { es: ["/probar"], en: ["/test"] }, risky: true, summary: { en: "Test every connected provider", es: "Probar cada proveedor conectado" } },
+  { group: "session", id: "/nuevo", names: { es: ["/nuevo", "/limpiar"], en: ["/new", "/clear"] }, risky: true, summary: { en: "Start a fresh session", es: "Empezar una sesión nueva" } },
+  { group: "session", id: "/reanudar", names: { es: ["/reanudar"], en: ["/resume"] }, risky: true, summary: { en: "Resume an earlier session", es: "Reanudar una sesión anterior" } },
+  { group: "session", id: "/continuar", names: { es: ["/continuar"], en: ["/continue"] }, risky: true, summary: { en: "Continue the last session of this project", es: "Continuar la última sesión de este proyecto" } },
+  { group: "session", id: "/compactar", names: { es: ["/compactar"], en: ["/compact"] }, risky: true, summary: { en: "Compact conversation history", es: "Compactar el historial de conversación" } },
+  { group: "session", id: "/contexto", names: { es: ["/contexto"], en: ["/context"] }, summary: { en: "Inspect context size", es: "Ver tamaño del contexto" } },
+  { group: "app", id: "/estado", names: { es: ["/estado"], en: ["/status"] }, summary: { en: "Gateway, folder, mode & VM status", es: "Estado del gateway, carpeta, modo y VM" } },
+  { group: "app", id: "/ajustes", names: { es: ["/ajustes"], en: ["/settings"] }, summary: { en: "Default mode, step cap, premium request cost, UI & language", es: "Modo por defecto, pasos, coste por petición premium, interfaz e idioma" } },
+  { group: "app", id: "/ide", names: { es: ["/ide"], en: ["/ide", "/editor"] }, risky: true, summary: { en: "Install free AI extension in VS Code", es: "Instalar extensión gratis en VS Code" } },
+  { group: "app", id: "/gateway", names: { es: ["/gateway"], en: ["/gateway"] }, risky: true, summary: { en: "Start or stop background gateway", es: "Iniciar o parar el gateway de fondo" } },
+  { group: "app", id: "/doctor", names: { es: ["/doctor", "/revisar"], en: ["/doctor"] }, summary: { en: "System & Ollama health check", es: "Diagnóstico del sistema y Ollama" } },
+  { group: "app", id: "/actualizar", names: { es: ["/actualizar"], en: ["/update"] }, risky: true, summary: { en: "Refresh free models catalog", es: "Actualizar catálogo de modelos" } },
+  { group: "app", id: "/idioma", names: { es: ["/idioma"], en: ["/lang"] }, risky: true, summary: { en: "Switch Spanish / English", es: "Cambiar Español / Inglés" } },
+  { group: "app", id: "/ayuda", names: { es: ["/ayuda", "/?"], en: ["/help", "/?"] }, summary: { en: "Show commands (/help <cmd> for details)", es: "Mostrar comandos (/ayuda <cmd> para detalle)" } },
+  { group: "app", id: "/salir", names: { es: ["/salir"], en: ["/exit", "/quit"] }, risky: true, summary: { en: "Quit freevibe", es: "Salir de freevibe" } },
 ];
 
 function groupTitle(group: HelpGroup): SafeText {
   switch (group) {
     case "work":
-      return ui({ en: "Work", es: "Trabajo" });
+      return ui({ en: "Workspace & Sandbox", es: "Trabajo y Sandbox" });
     case "free-ai":
-      return ui({ en: "Free AI", es: "IA gratis" });
+      return ui({ en: "Models, Roles & APIs", es: "Modelos, Roles y APIs" });
     case "usage":
-      return ui({ en: "Usage", es: "Uso" });
+      return ui({ en: "Usage & Quotas", es: "Uso y Cuotas" });
     case "session":
       return ui({ en: "Session", es: "Sesión" });
     case "app":
-      return ui({ en: "App", es: "App" });
+      return ui({ en: "App & System", es: "App y Sistema" });
     default:
       return unreachable(group);
   }
 }
 
-const GROUPS: readonly HelpGroup[] = ["work", "free-ai", "usage", "session", "app"];
+const GROUPS: readonly HelpGroup[] = ["free-ai", "work", "usage", "session", "app"];
+const CMD_COL = 15;
+
+/** Every accepted name of an entry, in both languages, without duplicates. */
+export function allNames(entry: HelpEntry): readonly string[] {
+  return [...new Set([entry.id, ...entry.names.es, ...entry.names.en])];
+}
+
+function primaryName(entry: HelpEntry): string {
+  return entry.names[getLang()][0] ?? entry.id;
+}
+
+function commandLine(name: string, summary: Localized, ctx: ViewContext): SafeText[] {
+  const shown = label(name, 20);
+  const pad = spaces(Math.max(2, CMD_COL - textWidth(shown)));
+  const line = joinSafe([ctx.theme.style.cyan(ctx.theme.style.bold(shown)), pad, localized(summary)]);
+  return indented(line, ctx, ui({ en: "     ", es: "     " }));
+}
 
 function entryLine(entry: HelpEntry, ctx: ViewContext): SafeText[] {
-  const [name, ...aliases] = entry.names.map((alias) => label(alias, 20));
-  const head = aliases.length > 0 ? joinSafe([ctx.theme.style.bold(name ?? ui({ en: "", es: "" })), ctx.theme.style.dim(joinSafe([ui({ en: " (", es: " (" }), joinSafe(aliases, ui({ en: ", ", es: ", " })), ui({ en: ")", es: ")" })]))]) : ctx.theme.style.bold(name ?? ui({ en: "", es: "" }));
-  return indented(joinSafe([head, ui({ en: "  ", es: "  " }), localized(entry.summary)]), ctx, ui({ en: "     ", es: "     " }));
+  return commandLine(primaryName(entry), entry.summary, ctx);
 }
+
+/** The short /ayuda: the commands most people need, by id, in three groups. */
+const KEY_GROUPS: readonly { readonly title: Localized; readonly ids: readonly string[] }[] = [
+  { title: { en: "Get started", es: "Empezar" }, ids: ["/plan-uso", "/modelo", "/goal", "/maxcost"] },
+  { title: { en: "Work", es: "Trabajo" }, ids: ["/sandbox", "/diff", "/deshacer", "/seguridad"] },
+  { title: { en: "Session", es: "Sesión" }, ids: ["/estadisticas", "/nuevo", "/reanudar"] },
+];
+const ALL_WORDS: readonly string[] = ["todo", "todos", "all"];
+
+function allCommandsLine(ctx: ViewContext): SafeText[] {
+  const help = HELP_COMMANDS.find((entry) => entry.id === "/ayuda");
+  const name = `${help ? primaryName(help) : "/ayuda"} ${getLang() === "es" ? "todo" : "all"}`;
+  return commandLine(name, { en: "Every command", es: "Todos los comandos" }, ctx);
+}
+
+function keyGroupLines(ctx: ViewContext): SafeText[] {
+  return KEY_GROUPS.flatMap((group, index) => [
+    EMPTY_SAFE,
+    ...indented(ctx.theme.style.bold(localized(group.title)), ctx),
+    ...group.ids.flatMap((id) => {
+      const entry = HELP_COMMANDS.find((item) => item.id === id);
+      return entry ? entryLine(entry, ctx) : [];
+    }),
+    ...(index === KEY_GROUPS.length - 1 ? allCommandsLine(ctx) : []),
+  ]);
+}
+
+/** /modo picker and /ayuda: what Auto runs, and that outside the sandbox it asks once the AI wrote something. */
+export const AUTO_MODE_DETAIL = {
+  en: "Edit files and run the project's tests and builds (npm test, pytest, make…); outside the sandbox, once the AI has written something they ask first; every other command asks",
+  es: "Edita archivos y ejecuta los tests y builds del proyecto (npm test, pytest, make…); fuera del sandbox, si la IA ha escrito algo, preguntan antes; el resto de comandos pregunta",
+} as const;
+
+/** /modo picker and /ayuda: what Full runs unasked (the closed grammar, permissions/full-grammar.ts); everything else asks. */
+export const FULL_MODE_DETAIL = {
+  en: "This session only. Without asking it can read files, run any project script (npm run …, make …), deploy or publish too if they exist, and change files inside the project; git and everything else still ask. In PowerShell, everything asks; with a shell other than bash or /bin/sh in /settings, everything asks except look-ups such as ls or pwd, which no mode asks about",
+  es: "Solo esta sesión. Sin preguntar puede leer archivos, ejecutar cualquier script del proyecto (npm run …, make …), también deploy o publish si existen, y cambiar archivos dentro del proyecto; git y todo lo demás siguen preguntando. En PowerShell, todo pregunta; con un shell que no sea bash ni /bin/sh en /ajustes, todo pregunta salvo consultas como ls o pwd, que no preguntan en ningún modo",
+} as const;
 
 function keysAndModes(ctx: ViewContext): SafeText[] {
   return [
-    ...indented(ctx.theme.style.bold(ui({ en: "Keys", es: "Teclas" })), ctx),
-    ...indented(ui({ en: "Enter send · Alt+Enter or Ctrl+J new line · Esc interrupt · Ctrl+C clear, twice quits · ⇧Tab mode · Tab complete /command and @file · !command runs your own command", es: "Enter enviar · Alt+Enter o Ctrl+J nueva línea · Esc interrumpir · Ctrl+C borrar, dos veces sale · ⇧Tab modo · Tab completa /comando y @archivo · !comando ejecuta tu propio comando" }), ctx, ui({ en: "     ", es: "     " })),
-    ...indented(ctx.theme.style.bold(ui({ en: "Modes", es: "Modos" })), ctx),
-    ...indented(ui({ en: "Ask: asks before changing files or running commands · Auto-edit: changes files without asking, still asks for commands · Plan only: reads, changes nothing", es: "Preguntar: pide permiso antes de cambiar archivos o ejecutar comandos · Editar sin preguntar: cambia archivos sin preguntar, los comandos siguen preguntando · Solo plan: lee, no cambia nada" }), ctx, ui({ en: "     ", es: "     " })),
+    EMPTY_SAFE,
+    ...indented(ctx.theme.style.bold(ui({ en: "Shortcuts", es: "Atajos" })), ctx),
+    ...indented(ctx.theme.style.dim(ui({
+      en: "Enter send · Alt+Enter newline · ⇧Tab mode · / commands · @ file · !cmd shell · Esc stop · Ctrl+C ×2 quit",
+      es: "Enter enviar · Alt+Enter nueva línea · ⇧Tab modo · / comandos · @ archivo · !cmd shell · Esc parar · Ctrl+C ×2 salir",
+    })), ctx),
+    ...indented(ctx.theme.style.dim(uiFormat({ en: "Auto mode: {d}.", es: "Modo Auto: {d}." }, { d: ui(AUTO_MODE_DETAIL) })), ctx),
+    ...indented(ctx.theme.style.dim(uiFormat({ en: "Full permissions: {d}.", es: "Permisos completos: {d}." }, { d: ui(FULL_MODE_DETAIL) })), ctx),
   ];
 }
 
-export function helpLines(ctx: ViewContext): SafeText[] {
-  const groups = GROUPS.flatMap((group) => [...indented(ctx.theme.style.bold(groupTitle(group)), ctx), ...HELP_COMMANDS.filter((entry) => entry.group === group).flatMap((entry) => entryLine(entry, ctx))]);
-  return [...heading(ui({ en: "Help", es: "Ayuda" }), ctx), ...groups, ...keysAndModes(ctx), ...usageLegend(ctx)];
+/** /ayuda: the key commands; "all" lists every command. Only current-language names are shown. */
+export function helpLines(ctx: ViewContext, scope: "key" | "all" = "key"): SafeText[] {
+  const groups = scope === "key" ? keyGroupLines(ctx) : GROUPS.flatMap((group) => [
+    EMPTY_SAFE,
+    ...indented(ctx.theme.style.bold(groupTitle(group)), ctx),
+    ...HELP_COMMANDS.filter((entry) => entry.group === group).flatMap((entry) => entryLine(entry, ctx)),
+  ]);
+  return [EMPTY_SAFE, ...heading(ui({ en: "Commands", es: "Comandos" }), ctx), ...groups, ...keysAndModes(ctx), EMPTY_SAFE, ...usageLegend(ctx), EMPTY_SAFE];
 }
 
-/** `/ayuda uso`: what the marks mean (rule 3: the footnote is always in /uso and here). */
+/** What `/ayuda [arg]` shows: the key commands, every command ("todo" / "all"), or one command. */
+export function helpFor(arg: string, ctx: ViewContext): SafeText[] {
+  const word = arg.trim().toLowerCase();
+  if (word === "") return helpLines(ctx);
+  if (ALL_WORDS.includes(word)) return helpLines(ctx, "all");
+  return helpDetailLines(word, ctx);
+}
+
 export function usageLegend(ctx: ViewContext): SafeText[] {
   return [
     ...indented(ctx.theme.style.bold(ui({ en: "Usage numbers", es: "Cifras de uso" })), ctx),
     ...usageFootnote(ctx),
-    ...indented(ui({ en: "X/Y only when the limit is live or officially published; “N left” only when the provider says so; resets name their source.", es: "X/Y solo cuando el límite es en vivo o está publicado oficialmente; «quedan N» solo cuando lo dice el proveedor; cada reinicio dice de dónde sale." }), ctx),
+    ...indented(ctx.theme.style.dim(ui({ en: "X/Y only when live or official; “N left” only when reported by provider.", es: "X/Y solo cuando es en vivo u oficial; «quedan N» solo si lo dice el proveedor." })), ctx),
   ];
 }
 
-/** `/ayuda <cmd>`: one command, found by any of its names. */
 export function helpDetailLines(name: string, ctx: ViewContext): SafeText[] {
   const wanted = name.startsWith("/") ? name.toLowerCase() : `/${name.toLowerCase()}`;
   if (wanted === "/uso" || wanted === "/usage") {
-    const entry = HELP_COMMANDS.find((item) => item.names.includes(wanted));
+    const entry = HELP_COMMANDS.find((item) => allNames(item).includes(wanted));
     return [...(entry ? entryLine(entry, ctx) : []), ...usageLegend(ctx)];
   }
-  const entry = HELP_COMMANDS.find((item) => item.names.includes(wanted));
-  if (!entry) return indented(uiFormat({ en: "There is no {c} command. /help lists them all.", es: "No existe el comando {c}. /ayuda los muestra todos." }, { c: label(wanted, 40) }), ctx);
-  return [...indented(dotted([groupTitle(entry.group)]), ctx), ...entryLine(entry, ctx)];
+  const entry = HELP_COMMANDS.find((item) => allNames(item).includes(wanted));
+  if (!entry) return indented(uiFormat({ en: "Unknown command {c}. Type /help all to see every command.", es: "No existe el comando {c}. Escribe /ayuda todo para ver todos." }, { c: label(wanted, 40) }), ctx);
+  const aliases = entry.names[getLang()].map((n) => label(n, 20));
+  return [
+    ...indented(dotted([groupTitle(entry.group), ctx.theme.style.dim(joinSafe(aliases, ui({ en: " · ", es: " · " })))]), ctx),
+    ...entryLine(entry, ctx),
+  ];
 }

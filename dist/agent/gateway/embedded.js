@@ -1,7 +1,9 @@
 import { totalmem } from "node:os";
 import { modelKey, providerKey } from "../../gateway/cooldown.js";
 import { startGateway } from "../../gateway/server.js";
-import { providerEnvNames } from "../../gateway/targets.js";
+import { candidatesForModels, providerEnvNames } from "../../gateway/targets.js";
+import { marketReasoningEfforts } from "../../gateway/effort.js";
+import { lastMarketIndex, lastModelCapabilities } from "../../providers/live-catalog.js";
 import { setUsageSource } from "../../gateway/usage.js";
 import { newToken } from "../../lib/config.js";
 import { freevibePaths } from "../../lib/paths.js";
@@ -21,10 +23,13 @@ function credentialsChanged(key, before, after) {
     const provider = after.catalog.providers.find(({ id }) => id === providerId);
     return !provider || providerEnvNames(provider).some((name) => before.keys[name]?.value !== after.keys[name]?.value);
 }
-function keyFor(runtime, target) {
-    return runtime.catalog.providers.find(({ id }) => id === target.provider)?.rateLimitScope === "provider"
-        ? providerKey(target.provider)
-        : modelKey(target.provider, target.model);
+/**
+ * Only a rate limit on a provider whose limits are shared benches the whole provider (as the router
+ * does): an empty or broken answer from one model says nothing about the provider's other models.
+ */
+function keyFor(runtime, target, reason) {
+    const shared = runtime.catalog.providers.find(({ id }) => id === target.provider)?.rateLimitScope === "provider";
+    return shared && reason === "rate_limited" ? providerKey(target.provider) : modelKey(target.provider, target.model);
 }
 export async function startEmbeddedGateway(options = {}) {
     const token = newToken();
@@ -42,6 +47,7 @@ export async function startEmbeddedGateway(options = {}) {
     let settings = options.local ?? {};
     let closed = false;
     let window;
+    let sessionRoutes = {};
     const start = async (runtime, localSettings, carried) => {
         const provider = runtime.catalog.providers.find(({ kind, id }) => kind === "local" && !runtime.config.disabledProviders.includes(id));
         const localBase = provider && ollamaLoopbackOrigin(provider.baseUrl) ? provider.baseUrl : undefined;
@@ -52,12 +58,15 @@ export async function startEmbeddedGateway(options = {}) {
         const context = {
             ...runtime,
             config: { ...runtime.config, host: "127.0.0.1", port: 0, token, allowedOrigins: [], routes: { ...runtime.config.routes, ...routes } },
+            sessionRoutes: () => sessionRoutes,
         };
         const localProviders = new Set(runtime.catalog.providers.filter(({ kind }) => kind === "local").map(({ id }) => id));
         const usagePath = options.usagePath === false ? undefined : options.usagePath ?? freevibePaths().usage;
         setUsageSource("app");
         const gateway = await startGateway({
             ...context,
+            reasoningEfforts: marketReasoningEfforts(lastMarketIndex),
+            anthropicCapabilities: (target) => lastModelCapabilities(target.provider.id, target.model),
             version: VERSION,
             clock,
             fetchImpl: interceptor.fetch,
@@ -176,8 +185,14 @@ export async function startEmbeddedGateway(options = {}) {
                 release?.();
             }
         },
+        setSessionRoute(alias, models) {
+            sessionRoutes = { ...sessionRoutes, [alias]: candidatesForModels(models, state.context) };
+        },
+        clearSessionRoute(alias) {
+            sessionRoutes = Object.fromEntries(Object.entries(sessionRoutes).filter(([name]) => name !== alias));
+        },
         bench(target, ms, reason) {
-            const key = keyFor(state.runtime, target);
+            const key = keyFor(state.runtime, target, reason);
             state.gateway.cooldowns.bench(key, ms, reason);
             if (ms < LONG_BENCH)
                 return;

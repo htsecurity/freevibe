@@ -120,10 +120,12 @@ describe("saving and removing provider values", () => {
 
 describe("onboardProvider", () => {
   const KEY = "sk-alpha-good-key-0001";
+  /** A provider whose model list needs a key, so the probe proves the key. */
+  const keyedList = (body: unknown) => fakeFetch((_url, init) => (headerValue(init, "authorization") ? jsonResponse(body) : jsonResponse({ error: "missing key" }, 401)));
 
   it("saves a key the provider accepts and opens the keys page", async () => {
     const prompter = fakePrompter({ secrets: [KEY] });
-    const fetchImpl = fakeFetch(() => jsonResponse({ data: [{ id: "alpha-coder" }] }));
+    const fetchImpl = keyedList({ data: [{ id: "alpha-coder" }] });
     expect(await onboardProvider(alpha, { config, prompter, fetchImpl })).toBe("saved");
     expect(await readStoredKeys()).toEqual({ ALPHA_API_KEY: KEY });
     expect(prompter.opened).toEqual([alpha.urls.keys]);
@@ -151,6 +153,13 @@ describe("onboardProvider", () => {
     expect(await readStoredKeys()).toEqual({ ALPHA_API_KEY: KEY });
   });
 
+  it("saves without claiming the key works when the model list needs no key", async () => {
+    const prompter = fakePrompter({ secrets: [KEY] });
+    const fetchImpl = fakeFetch(() => jsonResponse({ data: [] }));
+    expect(await onboardProvider(alpha, { config, prompter, fetchImpl })).toBe("saved-unverified");
+    expect(await readStoredKeys()).toEqual({ ALPHA_API_KEY: KEY });
+  });
+
   it("skips when the user presses Enter instead of pasting a key", async () => {
     const fetchImpl = fakeFetch(() => jsonResponse({ data: [] }));
     expect(await onboardProvider(alpha, { config, prompter: fakePrompter({ secrets: [""] }), fetchImpl })).toBe("skipped");
@@ -160,14 +169,14 @@ describe("onboardProvider", () => {
   it("re-asks once when the key does not match the pattern", async () => {
     const patterned: Provider = { ...alpha, keyPattern: "^sk-alpha-" };
     const prompter = fakePrompter({ secrets: ["oops-wrong-thing", KEY] });
-    const fetchImpl = fakeFetch(() => jsonResponse({ data: [] }));
+    const fetchImpl = keyedList({ data: [] });
     expect(await onboardProvider(patterned, { config, prompter, fetchImpl })).toBe("saved");
     expect(await readStoredKeys()).toEqual({ ALPHA_API_KEY: KEY });
   });
 
   it("asks extra settings and probes the filled-in base URL", async () => {
     const prompter = fakePrompter({ secrets: ["cf-key-0123456789"], asks: ["acct42"] });
-    const fetchImpl = fakeFetch(() => jsonResponse({ data: [] }));
+    const fetchImpl = keyedList({ data: [] });
     expect(await onboardProvider(cf, { config, prompter, fetchImpl })).toBe("saved");
     expect(fetchImpl.calls[0]?.url).toBe("https://api.example.com/accounts/acct42/ai/v1/models");
     expect(await readStoredKeys()).toEqual({ CF_API_KEY: "cf-key-0123456789", CF_ACCOUNT_ID: "acct42" });

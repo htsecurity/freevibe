@@ -125,7 +125,7 @@ export const READ_FILE_DEF = {
     type: "function",
     function: {
         name: "read_file",
-        description: "Read a text file in the project. Lines come back as 'N: text'; never copy the 'N: ' prefix into edits. Use offset/limit for long files. Read a file before editing or overwriting it.",
+        description: "Read a project file as 'N: text' (never copy the 'N: ' prefix). Use offset/limit for long files. Read before editing.",
         parameters: {
             type: "object",
             properties: {

@@ -5,6 +5,8 @@
  *   line 1        {"type":"meta","v":1,"id","projectRoot","rootHash","createdAt"}
  *   then          {"type":"entry","entry":<HistoryEntry>}   one per history entry (§6.5)
  *                 {"type":"turn","at","requests","byProvider","stoppedBy"?}   one per finished turn
+ *                 {"type":"handoff","at","objective","files","failing"?,"ended"}   written by the app at each
+ *                 turn end; the last one is what a resume shows (older builds skip it as an unknown line)
  *
  * - Every string of a record (keys too) goes through the global secret set (`Redactor.redact`, §4.6)
  *   before JSON.stringify, so multi-line secrets such as PEM blocks are caught before escaping. The
@@ -85,6 +87,7 @@ export const historyEntrySchema = z.discriminatedUnion("role", [
     })
         .readonly(),
     z.object({ role: z.literal("tool"), callId: z.string(), name: z.string(), content: z.string() }).readonly(),
+    z.object({ role: z.literal("note"), kind: z.literal("loop"), loopKind: z.string(), summary: z.string(), text: z.string() }).readonly(),
 ]);
 const parsedIsEntry = true;
 const entryIsParsed = true;
@@ -100,8 +103,17 @@ const metaSchema = z.object({
     createdAt: z.number(),
 });
 const count = z.number().int().nonnegative();
+const handoffSchema = z.object({
+    type: z.literal("handoff"),
+    at: z.number(),
+    objective: z.string(),
+    files: z.array(z.string()).readonly(),
+    failing: z.object({ command: z.string(), error: z.string() }).readonly().optional(),
+    ended: z.string(),
+});
 const recordSchema = z.discriminatedUnion("type", [
     metaSchema,
+    handoffSchema,
     z.object({ type: z.literal("entry"), entry: historyEntrySchema }),
     z.object({
         type: z.literal("turn"),
@@ -342,6 +354,12 @@ function parseMeta(id, bytes) {
     const meta = first.done === true ? undefined : parseRecord(first.value);
     return meta?.type === "meta" && meta.id === id ? meta : undefined;
 }
+function storedHandoff(record) {
+    return {
+        at: record.at, objective: record.objective, files: record.files, ended: record.ended,
+        ...(record.failing ? { failing: record.failing } : {}),
+    };
+}
 /**
  * The records after the meta line, one line at a time: lines are never collected into an array (one
  * view per line of a file of newlines would exhaust the heap). Throws past MAX_SESSION_LINES.
@@ -351,6 +369,7 @@ function parseBody(bytes, cleanLength) {
     let requests = 0;
     let skippedLines = 0;
     let lineCount = 0;
+    let handoff;
     for (const line of linesBefore(bytes, cleanLength)) {
         lineCount += 1;
         if (lineCount > MAX_SESSION_LINES)
@@ -362,17 +381,19 @@ function parseBody(bytes, cleanLength) {
             entries.push(record.entry);
         else if (record?.type === "turn")
             requests += record.requests;
+        else if (record?.type === "handoff")
+            handoff = storedHandoff(record);
         else
             skippedLines += 1;
     }
-    return { entries, requests, skippedLines };
+    return { entries, requests, skippedLines, ...(handoff ? { handoff } : {}) };
 }
 function parseSession(id, bytes) {
     const meta = parseMeta(id, bytes);
     if (meta === undefined)
         return undefined;
     const cleanLength = bytes.lastIndexOf(NEWLINE) + 1;
-    const { entries, requests, skippedLines } = parseBody(bytes, cleanLength);
+    const { entries, requests, skippedLines, handoff } = parseBody(bytes, cleanLength);
     const paired = pairCalls(entries);
     const session = {
         id,
@@ -383,6 +404,7 @@ function parseSession(id, bytes) {
         unansweredCallIds: paired.unanswered,
         skippedLines,
         truncatedTail: cleanLength < bytes.length,
+        ...(handoff ? { handoff } : {}),
     };
     return { meta, session };
 }
@@ -451,6 +473,10 @@ function createWriter(setup) {
         projectRoot: setup.projectRoot,
         append: (entry) => enqueue({ type: "entry", entry }),
         recordTurn: (turn) => enqueue({ type: "turn", at: setup.now(), requests: turn.requests, byProvider: { ...turn.byProvider }, ...(turn.stoppedBy ? { stoppedBy: turn.stoppedBy } : {}) }),
+        recordHandoff: (handoff) => enqueue({
+            type: "handoff", at: setup.now(), objective: handoff.objective, files: [...handoff.files], ended: handoff.ended,
+            ...(handoff.failing ? { failing: { command: handoff.failing.command, error: handoff.failing.error } } : {}),
+        }),
         flush: () => chain,
     };
 }

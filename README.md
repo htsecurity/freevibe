@@ -1,80 +1,159 @@
+<p align="right"><b>English</b> | <a href="README.es.md">Español</a></p>
+
 <p align="center">
-  <img src="assets/freevibe-banner.png" alt="Freevibe" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/v0.2/hero-dark.png">
+    <img src="docs/media/v0.2/hero-light.png" width="100%" alt="The freevibe logo next to its mascot, a capybara in a purple suit checking a gold watch">
+  </picture>
 </p>
 
-<h1 align="center">Freevibe</h1>
-<p align="center"><strong>Your coding AI, together in one terminal.</strong></p>
+<h3 align="center">Every free AI for coding, in one program.</h3>
+<p align="center">A coding agent for your terminal, like Claude Code, that starts on free models<br>and uses paid ones only when you say so.</p>
+<p align="center"><b>No account. No key. No card.</b> One command and you are coding with AI.</p>
 
-[Español](README.es.md) · [Preview release and demo](https://github.com/htsecurity/freevibe/releases/tag/v0.1.0)
+<p align="center">
+  <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
+  <img alt="Node.js 22 or newer" src="https://img.shields.io/badge/node-%E2%89%A5%2022-7a2fd1?style=flat-square&labelColor=3f0043">
+  <a href="https://github.com/htsecurity/freevibe/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
+</p>
 
-Start coding with Kilo without an API key, use Ollama on your machine, or connect your existing providers to your editor.
-
-> **v0.1.0 preview.** Approved commands run on your computer. Isolated copies and unattended jobs are still in development.
-
-## Freevibe in action
-
-| Terminal agent | Web dashboard |
-| --- | --- |
-| [![Terminal agent](assets/freevibe-terminal.png)](assets/freevibe-terminal.png) | [![Web dashboard](assets/freevibe-dashboard.png)](assets/freevibe-dashboard.png) |
-
-## Get started
-
-You need [Node.js 22 or newer](https://nodejs.org).
-
-Open a terminal in your project folder and type:
+<p align="center"><a href="#quick-start">Quick start</a> | <a href="#whats-new-in-v02">What's new</a> | <a href="#see-it">Screenshots</a> | <a href="#faq">FAQ</a></p>
 
 ```bash
 npx github:htsecurity/freevibe
 ```
 
-This opens the app. The first time, it asks whether it may work in this folder. Then write what you want in your own words, for example "add a contact form". Kilo answers with no account and no key. Kilo's free models may keep and use what you send, so do not use them with private data.
+<p align="center">
+  <a href="docs/media/v0.2/demo-en.svg"><img src="docs/media/v0.2/demo-en.svg" width="100%" alt="Terminal recording: freevibe opens with its pixel capybara, is asked to fix a wrong invoice total, reads the code, runs the failing tests, asks before changing one line, and the tests pass, all on a free model"></a>
+  <br><sub>A real session on a free Kilo model, with no account. Pauses shortened ×3. Tap to open full size.</sub>
+</p>
 
-To get more free AIs, type `/keys` inside the app. For full privacy, install [Ollama](https://ollama.com), type `/local` to choose a model on your computer, then type `/model` and pick "local only": nothing leaves your computer.
+> [!NOTE]
+> **v0.2.0 preview.** Commands you approve run on your computer unless you use the sandbox (Apple silicon Mac with Colima).
 
-To type just `freevibe` in any folder, install it once:
+## What's new in v0.2
+
+<table>
+<tr>
+<td width="50%"><b>A real coding agent</b><br>It reads your project, edits files and runs commands, each behind an approval card. Five modes, from <i>plan only</i> to <i>full permissions</i>.</td>
+<td width="50%"><b>Every model, with today's prices</b><br><code>/model</code> lists free, cheap and premium models with live prices. <code>/plan-uso</code> picks one per role within your budget.</td>
+</tr>
+<tr>
+<td><b>Premium models for less</b><br>Prompt caching, a context window sized by cost, and a pause every $5 unless you set <code>/maxcost</code>.</td>
+<td><b>Safe by default</b><br><code>web_fetch</code> asks per site, git asks first even in Full mode, and <code>/sandbox</code> runs the agent in a VM away from your files.</td>
+</tr>
+</table>
+
+<p align="center"><a href="https://github.com/htsecurity/freevibe/releases/tag/v0.2.0">Full release notes</a></p>
+
+## Why freevibe
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/v0.2/icons/free.svg" width="48" height="48" alt=""><br><b>Free from the first minute</b><br>Kilo's free models answer with no account and no key.</td>
+<td width="50%"><img src="docs/media/v0.2/icons/fallback.svg" width="48" height="48" alt=""><br><b>Never stuck on a limit</b><br>When one free AI runs out, the next one answers, and you see which.</td>
+</tr>
+<tr>
+<td><img src="docs/media/v0.2/icons/asks.svg" width="48" height="48" alt=""><br><b>Asks before it acts</b><br>File edits and commands wait for your OK unless you choose a faster mode.</td>
+<td><img src="docs/media/v0.2/icons/cap.svg" width="48" height="48" alt=""><br><b>Spending you can cap</b><br><code>/maxcost 20</code> stops before $20. Free models never count.</td>
+</tr>
+<tr>
+<td><img src="docs/media/v0.2/icons/private.svg" width="48" height="48" alt=""><br><b>Private when you need it</b><br>Keep model calls on your computer with Ollama.</td>
+<td><img src="docs/media/v0.2/icons/editor.svg" width="48" height="48" alt=""><br><b>Also in your editor</b><br>One local address for VS Code, Cline, Continue, Aider, OpenCode and more.</td>
+</tr>
+</table>
+
+### On your own, or with freevibe
+
+| | On your own | With freevibe |
+| --- | --- | --- |
+| Accounts | A website and an app per provider | One program. `/connect` opens each key page and checks the key |
+| A free limit runs out | You switch by hand | The next AI answers |
+| Which AI answered | Depends on the app | Shown on every answer |
+| Spending | One dashboard per provider | `/maxcost` cap and `/stats` per model |
+| Private code | Up to you | `/local` with Ollama |
+| Your editor | Configure each tool | `freevibe configure` |
+
+
+## Quick start
+
+You need [Node.js 22 or newer](https://nodejs.org).
+
+1. Open a terminal in your project folder and run:
+   ```bash
+   npx github:htsecurity/freevibe
+   ```
+2. The first time, pick your language and let freevibe work in this folder.
+3. Type what you want in your own words, for example `add a contact form`.
+4. For more free AIs, type `/connect`. freevibe opens the key page, checks the key and saves it.
+
+> [!WARNING]
+> Kilo's free models may keep and use what you send. For private code, see [Privacy and the sandbox](#privacy-and-the-sandbox).
+
+<details>
+<summary>Install it once and type just <code>freevibe</code></summary>
 
 ```bash
 npm install -g github:htsecurity/freevibe
 ```
 
-```bash
-freevibe
-```
+</details>
 
-## Inside the app
+<details>
+<summary>Keep model calls on your computer (Ollama)</summary>
 
-Commands start with `/`. The main ones:
+Install [Ollama](https://ollama.com), type `/local` to pick a model, then `/privacy` → **Use Ollama only**. Web search and web pages still use the internet.
 
-| Command | What it does |
-| --- | --- |
-| `/keys` | Add free keys for more AIs: it opens the right page and checks each key |
-| `/usage` | For every AI: ready or resting, how much you have used, the official limit and when it resets |
-| `/model` | Choose the AI: automatic (recommended), fast, reasoning, private (your computer first; then only a cloud AI that does not train on your data), local only, or one model you pick |
-| `/local` | Choose which model on your computer (Ollama) freevibe can use. For local only, pick it in `/model` |
-| `/tools` | Browse the catalog of free tools and services |
-| `/configure` | Set up another coding tool or editor to use the same free AIs |
-| `/help` | Every command, with what it does |
-| `/exit` | Close the app |
+</details>
 
-The Spanish names work too, for example `/claves` or `/uso`.
+## See it
 
-## Use the same free AIs in your editor
+<table>
+<tr><th width="50%">Start</th><th width="50%">Pick any model, with today's prices</th></tr>
+<tr><td width="50%"><a href="docs/media/v0.2/term/welcome-en.svg"><img width="100%" src="docs/media/v0.2/term/welcome-en.svg" alt="The welcome card with the pixel capybara, the folder, the free model and the mode"></a></td><td width="50%"><a href="docs/media/v0.2/term/models-en.svg"><img width="100%" src="docs/media/v0.2/term/models-en.svg" alt="The /model picker with free, cheap and premium models, their prices and scores"></a></td></tr>
+<tr><th>Is this session isolated? <code>/security</code></th><th>The web dashboard</th></tr>
+<tr><td><a href="docs/media/v0.2/term/security-en.svg"><img width="100%" src="docs/media/v0.2/term/security-en.svg" alt="The /security card: host mode, what can leave the computer, and how to use the sandbox"></a></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/v0.2/web/chat-dark-en.webp"><img width="100%" src="docs/media/v0.2/web/chat-light-en.webp" alt="The local web dashboard answering a question and showing which provider answered"></picture></td></tr>
+</table>
 
-freevibe can also run in the background as a local gateway: one address on your computer that any app that speaks the OpenAI API can use, with the same free AIs and the same switching when a limit runs out. Start it, then let freevibe set up your tool:
+## Free models, and what happens when one runs out
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/v0.2/diagram/fallback-dark.png"><img src="docs/media/v0.2/diagram/fallback-light.png" width="640" alt="A staircase of free models: the first one is resting after a rate limit, so the next one answers and the reply says which provider it was"></picture></p>
+
+freevibe starts on free models and stays there unless you choose otherwise. When one hits its limit, it rests and the next one in line answers; freevibe asks before it switches to a paid model.
+
+10 free sources, checked against each provider's official pages (verified 2026-12-04):
+
+| Provider | Key | Card | Trains on what you send (free tier) |
+| --- | --- | --- | --- |
+| **Gemini** | [free key](https://aistudio.google.com/apikey) | no | yes |
+| **NVIDIA** | [free key](https://build.nvidia.com) | no | yes |
+| **Groq** | [free key](https://console.groq.com/keys) | no | unknown |
+| **Kilo** | not needed | no | yes |
+| **OpenRouter** | [free key](https://openrouter.ai/settings/keys) | no | you can opt out |
+| **Cloudflare** | [free key](https://dash.cloudflare.com/profile/api-tokens) | no | no |
+| **Z.ai** | [free key](https://z.ai/manage-apikey/apikey-list) | unknown | unknown |
+| **Cohere** | [free key](https://dashboard.cohere.com/api-keys) | no | unknown |
+| **Requesty** | [free key](https://app.requesty.ai) | unknown | yes |
+| **Ollama** | on your computer | no | no |
+
+With an [OpenRouter](https://openrouter.ai) key, one key also reaches paid models such as Claude, GPT and Gemini, with live prices. Any other OpenAI-compatible server connects with `/connect` → custom API.
+
+## Use it from your editor
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/v0.2/diagram/gateway-dark.png"><img src="docs/media/v0.2/diagram/gateway-light.png" width="640" alt="Editors and coding agents connect to one local address, 127.0.0.1:4141, which routes each request to free AI providers or your local Ollama"></picture></p>
+
+freevibe can also run in the background as a local gateway: one address on your computer for any app that speaks the OpenAI API, with the same free AIs and the same switching when a limit runs out.
 
 ```bash
 freevibe start
-```
-
-```bash
 freevibe configure
 ```
 
-Without installing, put `npx github:htsecurity/freevibe` in place of `freevibe`. `start --open` also opens a dashboard in your browser. `configure` lists the tools it can set up; `configure <tool>` writes that tool's settings (with a preview and a backup) or shows you the exact steps. `freevibe ide` installs a free AI extension (Kilo Code, Cline or Continue) in VS Code, VSCodium and other VS Code-based editors. To add free keys without the app: `freevibe setup`.
+`freevibe configure` sets up 15 tools: OpenCode, GitHub Copilot CLI, Pi coding agent, Qwen Code, Crush, Aider, goose, Hermes Agent, Mistral Vibe CLI, OpenAI Codex CLI, VS Code + GitHub Copilot Free, Zed, Kilo Code, Cline and Continue. `freevibe start --open` also opens the dashboard in your browser.
 
-Step by step, from zero: [Start vibecoding for free](docs/beginners-guide.md) ([en español](docs/guia-principiantes.md)) walks through this editor setup.
-
-### Settings for any other app
+<details>
+<summary>Settings for any other app</summary>
 
 | Setting | Value |
 | --- | --- |
@@ -84,69 +163,150 @@ Step by step, from zero: [Start vibecoding for free](docs/beginners-guide.md) ([
 
 | Model | For | Tries, in order |
 | --- | --- | --- |
-| `freevibe/coder` | everyday coding, agents | Gemini, Kimi and GLM on NVIDIA, gpt-oss on Groq, Nemotron on OpenRouter, Kilo, Cloudflare, Z.ai, Cohere, Requesty… then your local model |
-| `freevibe/fast` | quick answers, autocomplete | small fast models on Groq, Gemini Flash-Lite, Gemma, Cloudflare… |
-| `freevibe/reasoning` | planning, hard bugs | Nemotron Ultra, Gemini, Kimi, gpt-oss-120b… |
-| `freevibe/local` | private code, offline | only your Ollama model |
+| `freevibe/coder` | Best free coding models first, then the next free provider when one runs out. Use this for agents and chat. | Gemini, NVIDIA, Groq, OpenRouter, Kilo and more |
+| `freevibe/fast` | Quick answers and autocomplete: small, fast free models. | Groq, Gemini, Cloudflare, NVIDIA, OpenRouter and more |
+| `freevibe/reasoning` | Hard problems, planning and debugging: big models that think before answering. Slower. | NVIDIA, Gemini, Groq, OpenRouter, Kilo and more |
+| `freevibe/local` | Only your own computer (Ollama). Private, offline and unlimited. | Ollama |
 
-You can also call one model directly with `<provider>/<model>`, for example `groq/openai/gpt-oss-120b`. The full chains are in the [catalog](docs/catalog.md#model-aliases).
+</details>
 
-### Tools it sets up
+<details>
+<summary>How it decides</summary>
 
-`freevibe configure` supports OpenCode, Kilo CLI, GitHub Copilot CLI, Pi, Qwen Code, Crush, Aider, goose, Zed, Hermes Agent, Continue, Mistral Vibe, OpenAI Codex CLI, VS Code with Copilot, and Cline. Any other app that speaks the OpenAI API works with the settings above.
-
-<!-- tools-table -->
-
-Claude Code, Grok Build (formerly Cursor), Devin Desktop (formerly Windsurf), Kiro and Antigravity cannot point their built-in agent at a custom OpenAI-compatible endpoint. In the VS Code-based ones you can still install a free extension with `freevibe ide`.
-
-### How it decides
-
-1. It resolves the model name to a chain of candidates (see above), skipping providers with no key or that you turned off.
+1. It resolves the model name to a chain of candidates, skipping providers with no key or that you turned off.
 2. It skips candidates that are resting after a recent failure.
-3. It sends the request. On a rate limit, a quota error, a dead key, a timeout, a dropped connection or an error hidden inside a 200, it benches that model (or the whole provider, when the limit is shared or the provider is unreachable), using the provider's own reset time when it sends one, and tries the next.
+3. On a rate limit, a quota error, a dead key, a timeout or a dropped connection, it benches that model (or the whole provider, when the limit is shared) and tries the next.
 4. It only falls back before the first byte reaches your tool, so a streamed answer never mixes two models. Every response says who answered in the `x-freevibe-provider` and `x-freevibe-model` headers.
 5. If every candidate is at its limit, your tool gets a normal 429 with `Retry-After`.
 
+</details>
+
+## Privacy and the sandbox
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/v0.2/diagram/privacy-dark-en.png"><img src="docs/media/v0.2/diagram/privacy-light-en.png" width="640" alt="What stays on your computer, what runs in the sandbox VM, and which cloud AIs may train on what you send"></picture></p>
+
+<sub>Dots: filled = trains on what you send, half = you can opt out, ring = does not train, ? = not confirmed.</sub>
+
+- `.env` files, keys and `.git` are protected from the file tools. **A command you approve runs with your account and is not isolated**: use the sandbox for that.
+- Keys live in `~/.freevibe/keys.env` (0600). The gateway listens on `127.0.0.1` only.
+- `/privacy` shows what each provider does with your data and how to opt out.
+
+```bash
+freevibe -p "Fix the build error and verify the result" --sandbox
+```
+
+> [!TIP]
+> `/sandbox diff` shows what changed in the copy. `/sandbox apply` brings it back to your project.
+
+## Know what you spend
+
+<p align="center"><a href="docs/media/v0.2/cost-en.svg"><img src="docs/media/v0.2/cost-en.svg" width="100%" alt="The /plan-uso card with one model per role and its expected cost, above the /stats budget bar and per-model breakdown"></a></p>
+
+`/plan-uso all afternoon, best results, under $20` picks a model for each role and sets the cap when you apply it. `/maxcost 20` is a hard cap. `/stats` shows cost, tokens and speed per model.
+
+## Coming next
+
+v0.3 brings the full web app: the same agent in your browser, with folders, modes, the model picker, providers and the sandbox. Until then, `freevibe start --open` opens the local dashboard shown above.
+
 ## Commands
+
+<details><summary>Inside the app (Spanish and English names both work)</summary>
+
+| English | Spanish | What it does |
+| --- | --- | --- |
+| `/connect` | `/conectar` | Connect any AI API (Anthropic, OpenAI, Gemini, Groq, custom...) |
+| `/model` | `/modelo` | Switch the primary model or automatic route |
+| `/plan-uso` | `/plan-uso` | Custom AI plan for your style & budget (e.g. /plan-uso best quality < $20) |
+| `/roles` | `/roles` | Assign models by role (architect, coder, advisor, subtasks) |
+| `/maxcost` | `/maxcost` | Hard USD ceiling for this session; requests stop at it |
+| `/stats` | `/estadisticas` | Session stats: cost, budget bar, tokens, speed, savings & breakdown |
+| `/usage` | `/uso` | Quotas, limits & reset times per provider |
+| `/mode` | `/modo` | Permission mode: Ask, Auto-edit, Auto, Plan or Full permissions (⇧Tab) |
+| `/continue` | `/continuar` | Continue the last session of this project |
+| `/undo` | `/deshacer` | Restore files edited in the last turn |
+| `/security` | `/seguridad` | Is this session isolated? What can leave the computer |
+| `/privacy` | `/privacidad` | What each provider does with your data, and how to opt out |
+| `/local` | `/local` | Use a private Ollama model on your computer |
+| `/sandbox` | `/sandbox` | Persistent sandbox VM (enter, rerun, exec, net, diff, apply) |
+| `/help` | `/ayuda` | Show commands (/help <cmd> for details) |
+
+Type `/` to see them all, and `/help all` for the full list. Press Enter to queue a message while the AI answers, Esc to interrupt.
+
+</details>
+
+<details><summary>From your shell</summary>
 
 | Command | What it does |
 | --- | --- |
-| `freevibe` | Opens the app in the current folder, in a terminal window (see [Get started](#get-started)) |
-| `freevibe setup` | Guided setup: local model and free keys, one provider at a time |
-| `freevibe start` / `stop` | Run the gateway in the background / stop it |
-| `freevibe serve` | Run the gateway in this terminal, with a live request log |
-| `freevibe status` | Which providers are ready, resting after a limit, or missing a key, and today's usage |
-| `freevibe configure [tool]` | Write the config of a coding agent or editor (`--print` to only show it) |
-| `freevibe ide` | Install a free AI extension in VS Code, VSCodium and other VS Code-based editors |
-| `freevibe keys` | List, add (`keys add <provider>`) or remove (`keys remove <provider>`) keys |
-| `freevibe test` | Check every saved key (`--chat` also sends a tiny message) |
-| `freevibe models` | Free models you can use now, per provider |
-| `freevibe tools` | Browse the catalog of free tools and services |
-| `freevibe doctor` | Check Node, git, Ollama, memory and file permissions; recommend a local model |
-| `freevibe token` | Print the base URL and local key for any OpenAI-compatible tool |
-| `freevibe update` | Download the latest catalog of free plans |
+| `freevibe app` | Open the terminal app |
+| `freevibe setup` | Set up free AI providers step by step |
+| `freevibe connect` | Connect any built-in or custom OpenAI/Anthropic API |
+| `freevibe start` | Start the gateway in the background |
+| `freevibe stop` | Stop the background gateway |
+| `freevibe status` | Show which free providers are ready and today's usage |
+| `freevibe serve` | Run the local gateway in this terminal (Ctrl+C stops it) |
+| `freevibe configure` | Write the config for an IDE or coding agent |
+| `freevibe ide` | Set up VS Code or VSCodium with free AI |
+| `freevibe keys` | List, add or remove provider keys |
+| `freevibe test` | Check that every saved key works |
+| `freevibe models` | List the free models you can use right now |
+| `freevibe tools` | Browse the catalog of free tools |
+| `freevibe doctor` | Check your computer is ready to vibecode |
+| `freevibe token` | Print the base URL and API key for any OpenAI-compatible tool |
+| `freevibe update` | Download the latest free-tier catalog |
 
-Every command speaks English and Spanish (`--lang en|es`, or `FREEVIBE_LANG`).
+`freevibe` alone opens the app; `-c` continues the last session and `-p "task"` runs one task without the interface. Every command speaks English and Spanish (`--lang en|es`).
 
-## Privacy and security
+</details>
 
-- The gateway listens on `127.0.0.1` only. It checks the `Host` header (against DNS rebinding) and the `Origin` header, and requires the local key on every API call.
-- Provider keys live in `~/.freevibe/keys.env` (folder 0700, file 0600). Environment variables with the same names override it. Keys are removed from every error message.
-- One official key per provider. freevibe does not rotate multiple accounts or reuse other apps' logins: that breaks the providers' terms and puts your accounts at risk.
-- Some free tiers use your prompts for training (for example Google AI Studio and NVIDIA). The [catalog](docs/catalog.md) says which, per provider. Keep private code on `freevibe/local`.
+## FAQ
 
-Found a vulnerability? See [SECURITY.md](SECURITY.md).
+<details><summary>Is it really free?</summary>
 
-## Free plans change
+Kilo's free models answer with no account and no key. Gemini, NVIDIA, Groq, OpenRouter, Cloudflare, Cohere, Z.ai and Requesty give free keys, most without a card (see the table above). `/usage` shows each provider's limit and when it resets. Paid models are only used when you choose them, and `/maxcost` caps the spend.
 
-Free tiers in 2026 move fast: GitHub Models, Mistral, Cerebras, Hugging Face, Together, DeepSeek and others stopped being usable for free, and OVHcloud's keyless access now allows one request per model per year. Every provider, limit and model in [`catalog/`](catalog/) was checked against official pages, with the date (`verifiedAt`) and sources. No made-up numbers: where a provider publishes none, we say so. `freevibe update` downloads the latest version, and [docs/research/no-longer-free.md](docs/research/no-longer-free.md) lists what dropped out.
+</details>
+
+<details><summary>What happens to my code?</summary>
+
+It goes to the AI that answers. Some free tiers keep and use what you send (Gemini, NVIDIA, Kilo and Requesty say so); Cloudflare says it does not; OpenRouter lets you opt out. `/privacy` shows each one. `.env` files, keys and `.git` are protected from the file tools, but a command you approve is not isolated: use the sandbox. To keep model calls on your computer, use `/local` with Ollama.
+
+</details>
+
+<details><summary>Does it work on Windows and Linux?</summary>
+
+Yes. Every change is tested on macOS, Linux and Windows with Node 22 and 24. The sandbox needs an Apple silicon Mac with Colima.
+
+</details>
+
+<details><summary>Can Claude Code or Cursor use it?</summary>
+
+Claude Code, Grok Build (formerly Cursor), Devin Desktop (formerly Windsurf), Kiro and Antigravity cannot point their built-in agent at a custom OpenAI-compatible address. In the VS Code-based ones you can still install a free AI extension with `freevibe ide`.
+
+</details>
+
+<details><summary>Can I use my own API?</summary>
+
+Type `/connect` and choose a custom API: enter any OpenAI- or Anthropic-compatible address.
+
+</details>
+
+<details><summary>Is freevibe part of Kilo, OpenRouter or Google?</summary>
+
+No. freevibe is independent. It uses each provider's official API with one key per provider, and never rotates accounts or reuses other apps' logins.
+
+</details>
+
+<details><summary>How do I stop or remove it?</summary>
+
+`freevibe stop` stops the background gateway. `npm uninstall -g freevibe` removes a global install. Your settings and keys live in `~/.freevibe`.
+
+</details>
 
 ## More
 
-- [Catalog: providers, tools, services, local models](docs/catalog.md) ([español](docs/catalogo.md))
-- [Best practices for vibecoding with free models](docs/best-practices.md) ([español](docs/buenas-practicas.md))
-- [Run and develop freevibe](RUN.md) · [Contributing](CONTRIBUTING.md) · [Design decisions](docs/decisions.md)
-
-## License
+[Catalog](docs/catalog.md) | [Best practices](docs/best-practices.md) | [Beginner's guide](docs/beginners-guide.md) | [Run and develop](RUN.md) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)
 
 MIT © htsecurity
+
+<p align="center"><img src="docs/media/v0.2/mascot-240.png" width="120" alt="The freevibe capybara in its purple suit, checking its gold watch"></p>

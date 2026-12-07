@@ -46,7 +46,7 @@ export const GREP_DEF = {
     type: "function",
     function: {
         name: "grep",
-        description: "Search file contents in the project with a JavaScript regular expression. Returns 'path:line: text'.",
+        description: "Search file contents with a JavaScript regex. Returns 'path:line: text'.",
         parameters: {
             type: "object",
             properties: {

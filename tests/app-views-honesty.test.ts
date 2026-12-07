@@ -79,7 +79,8 @@ describe("usage honesty at render level", () => {
         expect(text(tokensText(today))).toBe("?");
         expect(text(tokensText({ ...today, tokens: 900, tokensUnknown: 1 }))).toMatch(/^≥900\* \(1 /u);
         const footer = plain(footerLines({ model: "freevibe/agent", context: { estimate: 9_000 }, turnRequests: 0, meters: [], mode: "ask", chatOnly: false, running: false }, c)).join("\n");
-        expect(footer).toContain("ctx ? (~9");
+        // An unknown context limit is left out (never 0); the estimate keeps its `~`.
+        expect(footer).toContain("ctx ~9");
         expect(footer).not.toMatch(/ctx 0/u);
       });
 
@@ -112,9 +113,13 @@ describe("usage honesty at render level", () => {
 
       it("rule 8: the served model is shown; an unknown served model is marked as only requested", () => {
         const c = ctx();
-        expect(text(answerTag(ORIGIN, "yes", c)[0] ?? ("" as never))).toContain("reflection/beam-contributor");
+        // The served model's name (not the requested alias) is what the tag shows.
+        expect(text(answerTag(ORIGIN, "yes", c)[0] ?? ("" as never))).toContain("Beam Contributor");
+        expect(text(answerTag(ORIGIN, "yes", c, { name: "Beam: Contributor 2", isFree: true, inputPer1M: 0, outputPer1M: 0 })[0] ?? ("" as never))).toContain("Contributor 2");
         const requested = text(answerTag({ provider: "kilo", model: "kilo-auto/free" }, "yes", c)[0] ?? ("" as never));
-        expect(requested).toContain(language === "es" ? "kilo-auto/free (pedido)" : "kilo-auto/free (requested)");
+        expect(requested).toContain(language === "es" ? "Kilo Auto (pedido)" : "Kilo Auto (requested)");
+        const direct = text(answerTag({ provider: "openrouter", model: "nvidia/nemotron-3-ultra-550b-a55b:free" }, "yes", c)[0] ?? ("" as never));
+        expect(direct).not.toMatch(/pedido|requested/u);
       });
 
       it("rule 9: a limit from an error body is «límite visto», never the Y of a fraction", () => {
@@ -148,7 +153,7 @@ describe("usage honesty at render level", () => {
     }
   });
 
-  it("the footer keeps the provider and the badge at 40 columns, and drops a meter whole, never cutting its mark", () => {
+  it("the footer keeps the privacy warning at 40 columns, and drops a meter whole, never cutting its mark", () => {
     for (const language of LANGS) {
       const c = viewContext(40, language);
       const kilo = usageRows()[0];
@@ -169,7 +174,7 @@ describe("usage honesty at render level", () => {
         ),
       );
       const all = footer.join("\n");
-      expect(all).toContain("ollama");
+      // The provider is named by the answer tag and the one-time notice; the status line keeps the warning.
       expect(all).toContain(language === "es" ? "Ollama Cloud: sale de tu ordenador" : "Ollama Cloud: leaves your computer");
       for (const row of footer) expect(row.length).toBeLessThanOrEqual(39);
       // A meter is shown whole (with its `*`) or not at all.

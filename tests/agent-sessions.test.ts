@@ -576,6 +576,47 @@ describe("resume", () => {
   });
 });
 
+describe("handoff (deterministic resume block)", () => {
+  const handoff = {
+    objective: "Haz un video de 30 s con el logo",
+    files: ["src/app.ts", "src/video.ts"],
+    failing: { command: "npm test", error: "Error: expected 1 to be 2" },
+    ended: "step-cap",
+  };
+
+  it("stores one handoff record per turn and loads the last one", async () => {
+    const writer = store.start(project.root);
+    await writer.append(user("Haz un video de 30 s con el logo"));
+    await writer.recordHandoff({ ...handoff, files: ["src/app.ts"], ended: "done" });
+    await writer.recordTurn({ requests: 1, byProvider: { kilo: 1 } });
+    await writer.recordHandoff(handoff);
+    await writer.flush();
+
+    const loaded = await store.load(writer.id);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.session.handoff).toEqual({ ...handoff, at: expect.any(Number) as number });
+    expect(loaded.session.skippedLines).toBe(0);
+    expect(loaded.session.requests).toBe(1);
+  });
+
+  it("has no handoff when none was written, and redacts secrets inside it", async () => {
+    const secretStore = createSessionStore({ redactor: { redact: (text) => text.replaceAll("hunter2", "[redacted]") } });
+    const writer = secretStore.start(project.root);
+    await writer.append(user("hola"));
+    await writer.flush();
+    const empty = await secretStore.load(writer.id);
+    if (!empty.ok) throw new Error(empty.reason);
+    expect(empty.session.handoff).toBeUndefined();
+
+    await writer.recordHandoff({ ...handoff, failing: { command: "login --pass hunter2", error: "bad hunter2" } });
+    await writer.flush();
+    expect((await rawLines(writer.id)).join("\n")).not.toContain("hunter2");
+    const loaded = await secretStore.load(writer.id);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.session.handoff?.failing).toEqual({ command: "login --pass [redacted]", error: "bad [redacted]" });
+  });
+});
+
 describe("damaged files", () => {
   it("drops a truncated last line on load and ends it with a newline on resume, so later appends stay valid", async () => {
     const writer = store.start(project.root);

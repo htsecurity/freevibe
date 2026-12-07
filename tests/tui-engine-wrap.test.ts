@@ -5,6 +5,7 @@ import { textWidth } from "../src/tui/width.js";
 import { padCells, truncateCells, wrapExact, wrapText } from "../src/tui/wrap.js";
 import { joinSafe } from "../src/lib/safe-text.js";
 import { stripSgr } from "./helpers/fake-tty.js";
+import { fastestRun } from "./helpers/timing.js";
 
 const safe = (text: string) => stripTerminal(text);
 const color = createTheme({ color: true, ascii: false });
@@ -58,14 +59,14 @@ describe("wrapText", () => {
     }
   });
 
-  it("wraps long lines in linear time (200 KB plain, 185 KB in 5,000 styled spans)", () => {
+  it("wraps long lines in linear time (200 KB plain, 185 KB in 5,000 styled spans)", async () => {
     const plainLine = safe("palabra ".repeat(25_000));
     const styledLine = joinSafe(Array.from({ length: 5_000 }, () => color.style.bold(safe("palabra uno dos tres cuatro "))));
     for (const line of [plainLine, styledLine]) {
-      const started = performance.now();
-      const rows = wrapText(line, 79);
-      expect(performance.now() - started).toBeLessThan(250);
-      expect(rows.length).toBeGreaterThan(1_500);
+      // CPU time, the fastest of up to three runs: a busy machine's queue is not quadratic time (helpers/timing.ts).
+      const timed = await fastestRun(() => wrapText(line, 79), 250);
+      expect(timed.ms).toBeLessThan(250);
+      expect(timed.result.length).toBeGreaterThan(1_500);
     }
   });
 
@@ -106,14 +107,22 @@ describe("wrapExact (box bodies: a command must read back exactly, §7.4)", () =
     expect(rows.map(stripSgr)).toEqual(["uno d", "os tr", "es"]);
     expect(rows[0]?.endsWith("\x1b[0m")).toBe(true);
     expect(rows[1]?.startsWith("\x1b[1m")).toBe(true);
-    const gapped = wrapExact(color.style.bold(safe("abc日")), 4, color.style.dim(gap));
-    expect(gapped[0]).toBe("\x1b[1mabc\x1b[0m\x1b[2m·\x1b[22m");
+    const gapped = wrapExact(color.style.bold(safe("abc日")), 4, color.style.textFaint(gap));
+    expect(gapped[0]).toBe("\x1b[1mabc\x1b[0m\x1b[38;5;240m·\x1b[39m");
   });
 
-  it("wraps a 200 KB line in linear time and never exceeds the width", () => {
-    const started = performance.now();
-    const rows = wrapExact(safe("palabra ".repeat(25_000)), 79, gap);
-    expect(performance.now() - started).toBeLessThan(250);
+  it("tracks background colours too: a diff background is closed at a break and reopened", () => {
+    const rows = wrapExact(color.style.diffAddBg(safe("uno dos tres")), 5, gap);
+    expect(rows[0]?.endsWith("\x1b[0m")).toBe(true);
+    expect(rows[1]?.startsWith("\x1b[48;5;22m")).toBe(true);
+    expect(wrapText(color.style.diffAddBg(safe("ab")), 5)).toEqual(["\x1b[48;5;22mab\x1b[49m"]);
+  });
+
+  it("wraps a 200 KB line in linear time and never exceeds the width", async () => {
+    // CPU time, the fastest of up to three runs (helpers/timing.ts).
+    const timed = await fastestRun(() => wrapExact(safe("palabra ".repeat(25_000)), 79, gap), 250);
+    const rows = timed.result;
+    expect(timed.ms).toBeLessThan(250);
     expect(rows.join("")).toBe("palabra ".repeat(25_000));
     for (const width of [2, 3, 7, 13]) {
       for (const row of wrapExact(safe("Lorem 日本語のテキスト 😀 x e\u0301"), width, gap)) expect(textWidth(row)).toBeLessThanOrEqual(width);

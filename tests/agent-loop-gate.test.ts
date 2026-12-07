@@ -151,7 +151,8 @@ describe("one send function: every path asks beforeRequest exactly once per send
     const host = allowingHost();
     const session = await hostSession(project.root, transport, host, { window: () => 16_384 });
     await session.runTurn("x".repeat(32_000), new AbortController().signal);
-    expect(transport.requests()[0]?.tools).toBeUndefined();
+    // R4-1: the summary keeps the loop's tools, for the cached prefix.
+    expect(transport.requests()[0]?.tools).toEqual(transport.requests()[1]?.tools);
     expect(transport.sends()).toBe(2);
     expect(host.gates()).toHaveLength(2);
   });
@@ -189,15 +190,16 @@ describe("one send function: every path asks beforeRequest exactly once per send
 });
 
 describe("step cap", () => {
-  it("stops locally after stepCap requests with no extra request", async () => {
+  it("stops locally after stepCap requests, plus only the wrap-up's two retries when it keeps calling tools (R4-1)", async () => {
     const loop = toolAnswer("alpha", [{ name: "list_files", args: {} }]);
     const transport = scriptedTransport([], () => ({ ...loop, events: loop.events }));
     const host = recordingHost();
     const session = await hostSession(project.root, transport, host, { stepCap: 2 });
     const summary = await session.runTurn("go", new AbortController().signal);
     expect(summary.stoppedBy).toBe("step-cap");
-    expect(summary.requests).toBe(2);
-    expect(transport.sends()).toBe(2);
+    expect(summary.requests).toBe(4);
+    expect(transport.sends()).toBe(4);
+    expect(transport.requests().at(-1)?.tools).toBeUndefined();
   });
 });
 

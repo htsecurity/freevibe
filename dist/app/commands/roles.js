@@ -1,0 +1,237 @@
+import { FLAGSHIP_OUTPUT_PER_1M } from "../../models/price-tier.js";
+import { AGENT_LOCAL_ROUTE, AGENT_PRIVATE_ROUTE } from "../../agent/gateway/agent-routes.js";
+import { formatModelPrice, modelCostProfile } from "../../agent/orchestrator/pricing.js";
+import { AGENT_ROLES } from "../../agent/orchestrator/roles.js";
+import { getLang } from "../../lib/lang.js";
+import { EMPTY_SAFE, joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
+import { updateAppState } from "../app-state.js";
+import { compact, label as safeLabel, shortModel, SPACE } from "../views/format.js";
+import { roleLabel, tierLabel } from "../views/role-labels.js";
+import { select } from "./dialogs.js";
+import { confirmPaidSwitch } from "./model-select.js";
+/** Session models /privado and /local choose: a role change never moves the session off them. */
+const KEPT_ROUTES = new Set([AGENT_PRIVATE_ROUTE, AGENT_LOCAL_ROUTE]);
+/** The session runs a private route or a local model, so the conversation must not move to a cloud coder. */
+function keepsSessionModel(app) {
+    const current = app.session.model();
+    if (KEPT_ROUTES.has(current))
+        return true;
+    const provider = app.gateway.runtime().catalog.providers.find((item) => current.startsWith(`${item.id}/`));
+    return provider?.kind === "local";
+}
+function keptLine(app) {
+    return uiFormat({
+        en: "The session stays on {m} so your conversation does not move to another provider. The role is saved; switch model with /model when you want to leave.",
+        es: "La sesión sigue en {m} para que la conversación no pase a otro proveedor. El rol queda guardado; cambia de modelo con /modelo cuando quieras salir.",
+    }, { m: shortModel(app.session.model(), 40) });
+}
+async function save(app, change) {
+    app.state = await updateAppState((state) => ({ ...state, ...change }));
+}
+/** Price per million tokens, coloured by cost; a free model reads "free", with no unit. */
+export function styledPriceBadge(model, ctx) {
+    const { theme } = ctx;
+    const raw = formatModelPrice(model, getLang());
+    if (model.isFree)
+        return theme.style.green(safeLabel(raw, 12));
+    const labelWithUnit = safeLabel(`${raw}/1M`, 18);
+    if (model.outputPer1M <= 2.5)
+        return theme.style.cyan(labelWithUnit);
+    if (model.outputPer1M <= 16)
+        return theme.style.yellow(labelWithUnit);
+    return theme.style.red(labelWithUnit);
+}
+/** Capability badge: ★ + score on the Artificial Analysis scale, dim when it is only an estimate. */
+function capabilityBadge(model, ctx) {
+    const { theme } = ctx;
+    if (model.capabilitySource === "none")
+        return theme.style.dim(safeLabel("  ·", 6));
+    const label = safeLabel(`★${Math.round(model.coding)}`, 6);
+    if (model.capabilitySource !== "measured" && model.capabilitySource !== "arena")
+        return theme.style.dim(label);
+    return model.coding >= 50 ? theme.style.green(label) : model.coding >= 30 ? theme.style.cyan(label) : label;
+}
+function liveModelToSearchItem(model, current, ctx) {
+    const { theme } = ctx;
+    const isCurrent = model.ref === current;
+    const badges = [
+        ...(model.isNew ? [theme.style.accent(ui({ en: " NEW", es: " NUEVO" }))] : []),
+        ...(model.expiresSoon ? [theme.style.yellow(ui({ en: " retiring", es: " se retira" }))] : []),
+        ...(model.superseded ? [theme.style.dim(ui({ en: " old", es: " antiguo" }))] : []),
+        ...(isCurrent ? [theme.style.accent(ui({ en: " (current)", es: " (actual)" }))] : []),
+    ];
+    const name = joinSafe([shortModel(model.ref, isCurrent || badges.length > 0 ? 32 : 38), ...badges]);
+    const ctxTag = model.contextLength ? joinSafe([theme.style.dim(compact(model.contextLength)), theme.style.dim(ui({ en: " · ", es: " · " }))]) : EMPTY_SAFE;
+    const provTag = joinSafe([theme.style.dim(safeLabel(model.providerId, 14)), theme.style.dim(ui({ en: " · ", es: " · " }))]);
+    const right = joinSafe([capabilityBadge(model, ctx), SPACE(), provTag, ctxTag, styledPriceBadge(model, ctx)]);
+    const priceWords = model.isFree
+        ? "free gratis 0$"
+        : model.outputPer1M <= FLAGSHIP_OUTPUT_PER_1M
+            ? "paid pago cheap barato baratos premium"
+            : "paid pago flagship premium";
+    const regionWords = model.isChinese ? "chinese chino chinos" : "";
+    const freshness = [
+        model.isNew ? "new nuevo nuevos recent reciente" : "",
+        model.coding >= 50 && model.capabilitySource !== "none" ? "best mejor mejores top frontier" : "",
+        model.reasoning ? "reasoning razonamiento thinking" : "",
+    ].join(" ");
+    const searchText = `${model.ref} ${model.displayName} ${model.providerId} ${model.providerName} ${model.vendor} ${priceWords} ${regionWords} ${freshness}`.toLowerCase();
+    return { value: model.ref, label: name, right, searchText };
+}
+function roleTitle(role) {
+    switch (role) {
+        case "architect": return ui({ en: "Architect (planning / hard bugs)", es: "Arquitecto (planificación / bugs difíciles)" });
+        case "coder": return ui({ en: "Coder (main editing & coding)", es: "Programador (código principal y ediciones)" });
+        case "advisor": return ui({ en: "Advisor (fast review / loop break)", es: "Asesor (revisión rápida / romper bucles)" });
+        case "worker": return ui({ en: "Worker (subtasks / explore / tests)", es: "Subtareas (explorar / tests / búsqueda)" });
+        case "reviewer": return ui({ en: "Reviewer (diff verification)", es: "Revisor (verificación de cambios)" });
+    }
+}
+async function reopen(app) {
+    await app.open(app.session.history(), app.writer, true);
+}
+/**
+ * After the coder role changes, the session runs the model /roles now shows for it, except on a
+ * private or local session, and a paid model only after the /modelo price card (`agreed` is the model
+ * the user already accepted). An automatic coder is not pinned to the project, so later automatic
+ * picks still apply.
+ */
+async function syncCoder(app, live, agreed) {
+    await reopen(app);
+    if (keepsSessionModel(app)) {
+        app.commit(keptLine(app));
+        return;
+    }
+    const coder = app.resolveRole("coder");
+    if (!coder)
+        return;
+    const current = app.session.model();
+    if (coder !== current && coder !== agreed && !await confirmPaidSwitch(app, coder, live)) {
+        app.commit(stayLine(current));
+        return;
+    }
+    await app.chooseModel(coder, { pin: app.state.roleModels.coder !== undefined });
+}
+function stayLine(current) {
+    return uiFormat({ en: "The session stays on {m}.", es: "La sesión sigue en {m}." }, { m: shortModel(current, 40) });
+}
+/**
+ * A coder the user names: on a session that will switch, the price card comes before anything is saved,
+ * so Cancel leaves the role and the session as they were. Returns the model agreed to, or false.
+ */
+async function agreeToCoder(app, model, live) {
+    if (model === "auto" || keepsSessionModel(app) || model === app.session.model())
+        return undefined;
+    if (await confirmPaidSwitch(app, model, live))
+        return model;
+    app.commit(ui({ en: "Coder not changed.", es: "Programador sin cambios." }));
+    return false;
+}
+function roleDetail(app, role, ref, live, ctx) {
+    const profile = ref ? live.find((m) => m.ref === ref) ?? modelCostProfile(ref) : undefined;
+    return joinSafe([
+        shortModel(ref ?? "none", 30),
+        ...(profile ? [ui({ en: " · ", es: " · " }), styledPriceBadge(profile, ctx)] : []),
+        app.state.roleModels[role] ? ui({ en: " · manual", es: " · manual" }) : ui({ en: " · auto", es: " · auto" }),
+    ]);
+}
+export async function rolesCommand(app, arg) {
+    const live = await app.discoverModels();
+    const parts = arg.trim().split(/\s+/u).filter(Boolean);
+    if (parts[0] === "auto" || parts[0] === "reset") {
+        await save(app, { roleModels: {} });
+        await syncCoder(app, live);
+        app.commit(ui({ en: "Roles reset to automatic smart selection.", es: "Roles restablecidos a selección automática inteligente." }));
+        return;
+    }
+    if (parts.length >= 2 && parts[0] !== undefined && AGENT_ROLES.includes(parts[0])) {
+        const role = parts[0];
+        const model = parts.slice(1).join(" ");
+        const agreed = role === "coder" ? await agreeToCoder(app, model, live) : undefined;
+        if (agreed === false)
+            return;
+        await save(app, { roleModels: { ...app.state.roleModels, [role]: model === "auto" ? undefined : model } });
+        if (role === "coder")
+            await syncCoder(app, live, agreed);
+        else
+            await reopen(app);
+        app.commit(uiFormat({ en: "Role {r} → {m}", es: "Rol {r} → {m}" }, { r: roleLabel(role), m: shortModel(model, 40) }));
+        return;
+    }
+    const ctx = app.view();
+    const current = app.roleAssignments();
+    const options = [
+        ...AGENT_ROLES.map((role) => ({
+            label: roleTitle(role),
+            value: role,
+            detail: roleDetail(app, role, current[role], live, ctx),
+        })),
+        {
+            label: ui({ en: "Priority strategy", es: "Estrategia de prioridad" }),
+            value: "tier",
+            detail: tierLabel(app.state.tierPreference),
+        },
+        {
+            label: ui({ en: "Reset all roles to auto", es: "Restablecer roles a automático" }),
+            value: "reset",
+        },
+    ];
+    const choice = await select(app, ui({ en: "Model Roles & Specialization", es: "Roles y especialización de modelos" }), options);
+    if (!choice)
+        return;
+    if (choice === "reset") {
+        await rolesCommand(app, "reset");
+        return;
+    }
+    if (choice === "tier") {
+        const pref = await select(app, ui({ en: "Choose prioritization strategy", es: "Elige estrategia de prioridad" }), [
+            { label: ui({ en: "Balanced (fast/free subtasks + Haiku/fast advisor + top coder)", es: "Equilibrado (subtareas gratis/rápidas + asesor rápido + mejor programador)" }), value: "balanced" },
+            { label: ui({ en: "Free first (strictly prefer free & local models)", es: "Gratis primero (priorizar modelos gratis y locales)" }), value: "free-first" },
+            { label: ui({ en: "Best quality (flagship models on coder & architect)", es: "Máxima calidad (modelos top de programador y arquitecto)" }), value: "best-quality" },
+        ]);
+        if (pref) {
+            await save(app, { tierPreference: pref });
+            await reopen(app);
+            app.commit(uiFormat({ en: "Priority set to {p}.", es: "Prioridad cambiada a {p}." }, { p: tierLabel(pref) }));
+        }
+        return;
+    }
+    const currentRef = current[choice] ?? "";
+    let picked;
+    if (app.screen.searchChoose) {
+        picked = await app.screen.searchChoose({
+            title: roleTitle(choice),
+            placeholder: ui({ en: "Search any model or price (deepseek, claude, qwen, free, cheap)...", es: "Buscar modelo o precio (deepseek, claude, qwen, gratis, barato)..." }),
+            items: [
+                {
+                    value: "__auto__",
+                    label: ctx.theme.style.accent(ui({ en: "Automatic (recommended)", es: "Automático (recomendado)" })),
+                    searchText: "auto automatico recommended",
+                },
+                ...live.map((m) => liveModelToSearchItem(m, currentRef, ctx)),
+            ],
+            cancelValue: undefined,
+            maxVisible: 12,
+        });
+    }
+    else {
+        picked = await select(app, roleTitle(choice), [
+            { label: ui({ en: "Automatic (recommended)", es: "Automático (recomendado)" }), value: "__auto__" },
+            ...live.slice(0, 20).map((m) => ({
+                label: joinSafe([shortModel(m.ref, 30), SPACE(), styledPriceBadge(m, ctx)]),
+                value: m.ref,
+            })),
+        ]);
+    }
+    if (!picked)
+        return;
+    const agreed = choice === "coder" ? await agreeToCoder(app, picked === "__auto__" ? "auto" : picked, live) : undefined;
+    if (agreed === false)
+        return;
+    await save(app, { roleModels: { ...app.state.roleModels, [choice]: picked === "__auto__" ? undefined : picked } });
+    if (choice === "coder")
+        await syncCoder(app, live, agreed);
+    else
+        await reopen(app);
+    app.commit(uiFormat({ en: "Role {r} updated.", es: "Rol {r} actualizado." }, { r: roleLabel(choice) }));
+}

@@ -1,5 +1,5 @@
 import { trustAsSafeText, type SafeText } from "../lib/safe-text.js";
-import { ASCII_GLYPHS, SPINNER_ASCII, SPINNER_UNICODE, UNICODE_GLYPHS, useAsciiGlyphs, type GlyphName } from "./glyphs.js";
+import { ASCII_GLYPHS, HALF_BLOCK_LOWER, HALF_BLOCK_UPPER, SPINNER_ASCII, SPINNER_UNICODE, UNICODE_GLYPHS, useAsciiGlyphs, type GlyphName } from "./glyphs.js";
 import { escapeLength } from "./width.js";
 
 /**
@@ -14,7 +14,7 @@ import { escapeLength } from "./width.js";
  */
 
 export interface ThemeOptions {
-  /** SGR colours and attributes (bold, dim). The editor cursor is drawn even when this is off. */
+  /** SGR colours and attributes (bold, italic). The editor cursor is drawn even when this is off. */
   readonly color: boolean;
   /** ASCII fallbacks for glyphs and spinner frames. */
   readonly ascii: boolean;
@@ -40,17 +40,47 @@ type Style = (text: SafeText) => SafeText;
 
 export interface ThemeStyles {
   readonly bold: Style;
-  readonly dim: Style;
   readonly italic: Style;
-  readonly red: Style;
-  readonly green: Style;
-  readonly yellow: Style;
-  readonly cyan: Style;
-  readonly gray: Style;
-  /** The brand accent (lime), as in the classic CLI. */
+  /** The one brand accent (purple 135, the mascot's suit): prompt, spinner, the ● of answers and tools, selected rows. */
   readonly accent: Style;
+  /** Body text: the terminal's own foreground. */
+  readonly text: Style;
+  /** Secondary text: hints, labels, the answer tag, the status line. */
+  readonly textMuted: Style;
+  /** Structure: rules, borders, gutters, line numbers, the thought line. */
+  readonly textFaint: Style;
+  readonly success: Style;
+  readonly warning: Style;
+  readonly danger: Style;
+  /** Every role label (architect, coder, advisor…). */
+  readonly info: Style;
+  /** Inline code in answers. */
+  readonly code: Style;
+  readonly diffAddBg: Style;
+  readonly diffDelBg: Style;
   /** Inverse video for the editor's own cursor; drawn even without colour. */
   readonly cursor: Style;
+  /* Colour-named styles kept as aliases of the semantic tokens, so older views still compile. */
+  /** @deprecated alias of textMuted (no longer SGR 2). */
+  readonly dim: Style;
+  /** @deprecated alias of danger. */
+  readonly red: Style;
+  /** @deprecated alias of success. */
+  readonly green: Style;
+  /** @deprecated alias of warning. */
+  readonly yellow: Style;
+  /** @deprecated alias of info. */
+  readonly cyan: Style;
+  /** @deprecated alias of textFaint. */
+  readonly gray: Style;
+  /** @deprecated alias of textFaint. */
+  readonly border: Style;
+  /** @deprecated alias of textMuted. */
+  readonly muted: Style;
+  /** @deprecated alias of info. */
+  readonly violet: Style;
+  /** @deprecated alias of info. */
+  readonly blue: Style;
 }
 
 export interface Theme {
@@ -60,8 +90,37 @@ export interface Theme {
   readonly spinner: readonly SafeText[];
 }
 
-const sgr = (open: string, close: string, enabled: boolean): Style =>
-  enabled ? (text) => trustAsSafeText(`\u001b[${open}m${text}\u001b[${close}m`) : (text) => text;
+/** The palette as SGR parameters (one accent; every other colour has a meaning). */
+export const PALETTE = Object.freeze({
+  /** Brand purple #af5fff (xterm-256 135). */
+  accent: "38;5;135",
+  textMuted: "38;5;245",
+  textFaint: "38;5;240",
+  success: "38;5;114",
+  warning: "38;5;179",
+  danger: "38;5;203",
+  info: "38;5;75",
+  code: "38;5;152",
+  diffAddBg: "48;5;22",
+  diffDelBg: "48;5;52",
+});
+
+const identity: Style = (text) => text;
+
+/**
+ * A style that survives nesting: an inner close of the same attribute (or a full reset) inside the
+ * text re-opens this style right after, so `muted("a " + accent("b") + " c")` keeps " c" muted.
+ */
+const sgr = (open: string, close: string, enabled: boolean): Style => {
+  if (!enabled) return identity;
+  const start = `\u001b[${open}m`;
+  const end = `\u001b[${close}m`;
+  const reset = "\u001b[0m";
+  return (text) => {
+    const reopened = text.includes("\u001b") ? text.replaceAll(end, `${end}${start}`).replaceAll(reset, `${reset}${start}`) : text;
+    return trustAsSafeText(`${start}${reopened}${end}`);
+  };
+};
 
 function mintAll<K extends string>(table: Readonly<Record<K, string>>): Readonly<Record<K, SafeText>> {
   const entries = Object.entries(table) as [K, string][];
@@ -70,21 +129,74 @@ function mintAll<K extends string>(table: Readonly<Record<K, string>>): Readonly
 
 export function createTheme(options: ThemeOptions): Theme {
   const on = options.color;
+  const fg = (code: string): Style => sgr(code, "39", on);
+  const bg = (code: string): Style => sgr(code, "49", on);
+  const textMuted = fg(PALETTE.textMuted);
+  const textFaint = fg(PALETTE.textFaint);
+  const success = fg(PALETTE.success);
+  const warning = fg(PALETTE.warning);
+  const danger = fg(PALETTE.danger);
+  const info = fg(PALETTE.info);
   const style: ThemeStyles = Object.freeze({
     bold: sgr("1", "22", on),
-    dim: sgr("2", "22", on),
     italic: sgr("3", "23", on),
-    red: sgr("31", "39", on),
-    green: sgr("32", "39", on),
-    yellow: sgr("33", "39", on),
-    cyan: sgr("36", "39", on),
-    gray: sgr("90", "39", on),
-    accent: sgr("38;5;155", "39", on),
+    accent: fg(PALETTE.accent),
+    text: identity,
+    textMuted,
+    textFaint,
+    success,
+    warning,
+    danger,
+    info,
+    code: fg(PALETTE.code),
+    diffAddBg: bg(PALETTE.diffAddBg),
+    diffDelBg: bg(PALETTE.diffDelBg),
     cursor: sgr("7", "27", true),
+    dim: textMuted,
+    red: danger,
+    green: success,
+    yellow: warning,
+    cyan: info,
+    gray: textFaint,
+    border: textFaint,
+    muted: textMuted,
+    violet: info,
+    blue: info,
   });
   const glyph = mintAll(options.ascii ? ASCII_GLYPHS : UNICODE_GLYPHS);
   const spinner = Object.freeze((options.ascii ? SPINNER_ASCII : SPINNER_UNICODE).map((frame) => trustAsSafeText(frame)));
   return Object.freeze({ options: Object.freeze({ ...options }), style, glyph, spinner });
+}
+
+/** One pixel of a picture: an xterm-256 colour index, or undefined for transparent. */
+export type Pixel = number | undefined;
+
+const colourIndex = (pixel: Pixel): number | undefined =>
+  pixel !== undefined && Number.isInteger(pixel) && pixel >= 0 && pixel <= 255 ? pixel : undefined;
+
+/** Two stacked pixels as one cell; each cell closes its own colours so nothing bleeds past it. */
+function halfBlockCell(top: Pixel, bottom: Pixel): string {
+  const upper = colourIndex(top);
+  const lower = colourIndex(bottom);
+  if (upper !== undefined && lower !== undefined) return `\u001b[38;5;${upper};48;5;${lower}m${HALF_BLOCK_UPPER}\u001b[39;49m`;
+  if (upper !== undefined) return `\u001b[38;5;${upper}m${HALF_BLOCK_UPPER}\u001b[39m`;
+  if (lower !== undefined) return `\u001b[38;5;${lower}m${HALF_BLOCK_LOWER}\u001b[39m`;
+  return " ";
+}
+
+/**
+ * Raw 256-colour pixel art, two pixel rows per text row: ▀ with fg = top and bg = bottom, ▄ with
+ * fg = bottom when only the bottom is set, ▀ fg-only when only the top is set, a space when both are
+ * transparent. Indexes outside 0–255 are transparent. Blank without colour (callers hide it then).
+ */
+export function pixelArt(pixels: readonly (readonly Pixel[])[], theme: Theme): SafeText[] {
+  return Array.from({ length: Math.ceil(pixels.length / 2) }, (_, row) => {
+    const top = pixels[row * 2] ?? [];
+    const bottom = pixels[row * 2 + 1] ?? [];
+    const width = Math.max(top.length, bottom.length);
+    const cells = Array.from({ length: width }, (__, x) => (theme.options.color ? halfBlockCell(top[x], bottom[x]) : " "));
+    return trustAsSafeText(cells.join(""));
+  });
 }
 
 /** Resets every SGR attribute; wrap.ts closes a styled row with it. */
@@ -190,4 +302,9 @@ export function spaces(count: number): SafeText {
 /** A glyph repeated `count` times (rules and box borders). */
 export function repeatGlyph(glyph: SafeText, count: number): SafeText {
   return trustAsSafeText(glyph.repeat(whole(count)));
+}
+
+/** A clean hairline horizontal divider across `width` cells. */
+export function rule(width: number, theme: Theme): SafeText {
+  return theme.style.textFaint(repeatGlyph(theme.glyph.horizontal, Math.max(1, width)));
 }

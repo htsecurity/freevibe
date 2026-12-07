@@ -3,6 +3,7 @@ import {
   POWERSHELL_PREFIX,
   classifierShellFor,
   encodePowerShellCommand,
+  grammarShell,
   resolveShell,
   shellInvocation,
   type ShellProbe,
@@ -35,6 +36,29 @@ describe("POSIX shell (§5.4)", () => {
 
   it("classifies with bash rules", () => {
     expect(classifierShellFor(resolveShell(probe("linux", ["/bin/sh"])).kind)).toBe("bash");
+  });
+});
+
+describe("Full's closed grammar models bash only (review C-BYP-1)", () => {
+  it("bash, Git Bash and /bin/sh are read like bash", () => {
+    expect(grammarShell(resolveShell(probe("linux", ["/bin/bash"])))).toBe(true);
+    expect(grammarShell(resolveShell(probe("linux", ["/bin/sh"])))).toBe(true);
+    expect(grammarShell(resolveShell(probe("darwin", ["/bin/sh", "/opt/homebrew/bin/bash"], {}, "/opt/homebrew/bin/bash")))).toBe(true);
+    expect(grammarShell(resolveShell(probe("linux", ["/bin/bash", "/bin/sh"], {}, "/bin/sh")))).toBe(true);
+    expect(grammarShell({ kind: "git-bash", path: "C:\\Program Files\\Git\\bin\\bash.exe" })).toBe(true);
+  });
+
+  it.each(["/bin/zsh", "/usr/bin/zsh", "/usr/local/bin/fish", "/opt/homebrew/bin/nu", "/usr/local/bin/mypwsh", "/bin/ksh", "/usr/bin/sh"])(
+    "an override to %s is not (zsh expands a leading =, the others are not bash)",
+    (file) => {
+      expect(grammarShell(resolveShell(probe("darwin", ["/bin/bash", file], {}, file)))).toBe(false);
+    },
+  );
+
+  it("PowerShell and an sh-kind shell with no path are not", () => {
+    expect(grammarShell({ kind: "pwsh" })).toBe(false);
+    expect(grammarShell({ kind: "powershell" })).toBe(false);
+    expect(grammarShell({ kind: "sh" })).toBe(false);
   });
 });
 

@@ -40,6 +40,9 @@ export function createUnattendedHost(options) {
                 return mark("repeating") ? { kind: "tell", note: REPEATING_NOTE } : { kind: "stop" };
             case "markup-leak":
                 return mark("markup-leak") ? { kind: "retry-other-model" } : { kind: "stop" };
+            // The loop never asks an unattended run (it has beforeRequest and its own spend caps); if it did, spending stops.
+            case "spend-checkpoint":
+                return { kind: "stop" };
             case "quota": {
                 const current = now();
                 if (current >= budget.deadline)
@@ -147,6 +150,7 @@ export function createUnattendedHost(options) {
     };
     return {
         unattended: true, executor, ask, emit, beforeRequest,
+        escalate: (signal) => options.onEscalate?.(signal),
         askPermission: async () => ({ kind: "deny", note: "Nobody can approve this now." }),
     };
 }

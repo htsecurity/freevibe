@@ -1,9 +1,10 @@
 import { joinSafe, ui } from "../lib/safe-text.js";
 import { safeSlice, spaces } from "./theme.js";
-import { splitLines } from "./wrap.js";
+import { textWidth } from "./width.js";
+import { splitLines, wrapExact, wrapText } from "./wrap.js";
 /**
  * Markdown-lite for model text (spec §7.5): bold headings, bullets, `**bold**`, `inline code` in
- * cyan, fenced code behind a dim gutter (committed when the fence closes; no reflow, no
+ * the code colour, fenced code behind a faint gutter (committed when the fence closes; no
  * highlighting), and links as `text (url)`, never OSC 8. Input is SafeText that already passed
  * stripTerminal; the output is built from safe slices of it plus our own styles and constants.
  * A line that carries escape sequences (already styled) is returned unchanged.
@@ -75,7 +76,7 @@ function inlineSpans(line) {
 function inlinePiece(line, piece, theme) {
     const inner = safeSlice(line, piece.inner, piece.innerEnd);
     if (piece.kind === "code")
-        return theme.style.cyan(inner);
+        return theme.style.code(inner);
     if (piece.kind === "bold")
         return theme.style.bold(inner);
     return joinSafe([inner, OPEN_PAREN, safeSlice(line, piece.url, piece.end - 1), CLOSE_PAREN]);
@@ -104,20 +105,45 @@ export function renderMarkdownLine(line, theme) {
     }
     return renderInline(line, theme);
 }
-/** A code line behind the dim gutter, unstyled. */
+/** A code line behind the faint gutter, unstyled. */
 function codeLine(line, theme) {
-    return joinSafe([theme.style.dim(theme.glyph.vertical), spaces(1), line]);
+    return joinSafe([theme.style.textFaint(theme.glyph.vertical), spaces(1), line]);
 }
-export function createMarkdownStream(theme) {
+/** Cells the code gutter takes (`│ `). */
+const GUTTER = 2;
+/**
+ * One prose line rendered and wrapped at word breaks to `width` cells. A bullet keeps a hanging
+ * indent, so its continuation rows start under the text, not under the dash.
+ */
+function proseRows(line, theme, width) {
+    const bullet = line.includes("\u001b") ? null : BULLET_LINE.exec(line);
+    if (!bullet)
+        return wrapText(renderMarkdownLine(line, theme), width);
+    const prefix = joinSafe([spaces((bullet[1] ?? "").replaceAll("\t", "  ").length), BULLET]);
+    const hang = spaces(textWidth(prefix));
+    const body = wrapText(renderInline(safeSlice(line, bullet[0].length), theme), Math.max(1, width - textWidth(prefix)));
+    return body.map((row, index) => joinSafe([index === 0 ? prefix : hang, row]));
+}
+/**
+ * `width` (optional, read at every line so a resize applies) is the cells a row may take: prose is
+ * wrapped at word breaks to it, and code losslessly to it minus the gutter. Without it rows are
+ * returned unwrapped, as before.
+ */
+export function createMarkdownStream(theme, width) {
+    const codeRows = (line) => {
+        const columns = width?.();
+        const rows = columns === undefined ? [line] : wrapExact(line, Math.max(1, columns - GUTTER), theme.glyph.gap);
+        return rows.map((row) => codeLine(row, theme));
+    };
     let fence;
     return {
         push(line) {
             if (fence !== undefined) {
                 if (!FENCE.test(line)) {
-                    fence = [...fence, codeLine(line, theme)];
+                    fence = [...fence, line];
                     return [];
                 }
-                const done = fence;
+                const done = fence.flatMap(codeRows);
                 fence = undefined;
                 return done;
             }
@@ -125,18 +151,19 @@ export function createMarkdownStream(theme) {
                 fence = [];
                 return [];
             }
-            return [renderMarkdownLine(line, theme)];
+            const columns = width?.();
+            return columns === undefined ? [renderMarkdownLine(line, theme)] : proseRows(line, theme, Math.max(1, columns));
         },
-        pending: () => [...(fence ?? [])],
+        pending: () => (fence ?? []).flatMap(codeRows),
         end() {
-            const rest = fence ?? [];
+            const rest = (fence ?? []).flatMap(codeRows);
             fence = undefined;
             return rest;
         },
     };
 }
 /** Whole text at once (replayed sessions, a finished answer). */
-export function renderMarkdown(text, theme) {
-    const stream = createMarkdownStream(theme);
+export function renderMarkdown(text, theme, width) {
+    const stream = createMarkdownStream(theme, width);
     return [...splitLines(text).flatMap((line) => stream.push(line)), ...stream.end()];
 }

@@ -25,6 +25,14 @@ export function modelsUrl(provider, access) {
     return access.modelsUrl ?? `${access.baseUrl.replace(/\/+$/, "")}${provider.modelsPath}`;
 }
 function requestHeaders(provider, apiKey) {
+    if (provider.protocol === "anthropic") {
+        return {
+            ...provider.headers,
+            accept: "application/json",
+            "anthropic-version": "2023-06-01",
+            ...(apiKey ? { "x-api-key": apiKey } : {}),
+        };
+    }
     return {
         ...provider.headers,
         accept: "application/json",

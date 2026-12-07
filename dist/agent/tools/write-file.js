@@ -8,7 +8,7 @@
  *   the old mode), then `rename`. A symlink at the target is refused (`lstat`). After `mkdir -p` the
  *   parent is re-`realpath`ed (§4.4).
  * - **Permissions** (§5.1, §15.4 file rows): plan mode refuses; a sandbox session edits its copy
- *   without asking; auto-edit does not ask; ask mode asks with the diff.
+ *   without asking; auto-edit, auto and full do not ask; ask mode asks with the diff.
  */
 import { randomBytes } from "node:crypto";
 import { chmod, lstat, mkdir, open, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
@@ -33,7 +33,7 @@ export function writeDecision(context, denyRoot) {
         return "refuse";
     if (context.executor.kind === "sandbox")
         return context.executor.root === context.root && denyRoot === context.root ? "auto" : "ask";
-    return context.mode === "auto-edit" ? "auto" : "ask";
+    return context.mode === "ask" ? "ask" : "auto";
 }
 const codeOf = (error) => typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : undefined;
 async function writeNew(real, bytes) {
@@ -311,7 +311,7 @@ export const WRITE_FILE_DEF = {
     type: "function",
     function: {
         name: "write_file",
-        description: "Create a file, or replace a whole file you have read in this session. Good for new or small files. If the content is long, write it in parts with append=true.",
+        description: "Create a file or replace one you have read. For long content write in parts with append=true.",
         parameters: {
             type: "object",
             properties: {

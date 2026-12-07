@@ -10,6 +10,7 @@ import { truncateCells, wrapExact, wrapText } from "../src/tui/wrap.js";
 import { createTerminal } from "../src/tui/terminal.js";
 import { FUZZ_SEED, NONE, forbidden, hostileString, prng } from "./helpers/terminal-fuzz.js";
 import { createFakeTty, createHeadlessScreen, stripSgr } from "./helpers/fake-tty.js";
+import { HEAVY_TEST_TIMEOUT_MS } from "./helpers/timing.js";
 
 const theme = createTheme({ color: true, ascii: false });
 const s = (text: string) => stripTerminal(text);
@@ -159,6 +160,22 @@ describe("select list rendering", () => {
     expect(commandRows(box.slice(1, -1), columns - 5, command.length)).toBe(command);
   });
 
+  it.each([40, 80])("a prose body (bodyWrap words) breaks only at spaces at %i columns, a command body stays exact (review R2-5)", (columns) => {
+    const text = "Sin preguntar, el agente lee archivos, usa git status, diff, log, add y commit, ejecuta cualquier script del proyecto y cambia archivos dentro del proyecto.";
+    const words = new Set(text.split(" "));
+    const prose = { ...prompt, body: [s(text)], bodyWrap: "words" as const, hint: undefined };
+    const inside = renderSelect(prose, openSelect(prose, 0), { width: columns - 1, theme: plainTheme }).slice(1, -1);
+    const bodyRows = inside.slice(0, inside.findIndex((row) => row.slice(1, -1).trim() === ""));
+    expect(bodyRows.length).toBeGreaterThan(1);
+    for (const row of bodyRows) {
+      expect(textWidth(row)).toBe(columns - 1);
+      for (const word of row.slice(1, -1).trim().split(" ")) expect(words.has(word)).toBe(true);
+    }
+    const exact = { ...prose, bodyWrap: undefined };
+    const exactRows = renderSelect(exact, openSelect(exact, 0), { width: columns - 1, theme: plainTheme }).slice(1, -1);
+    expect(exactRows.some((row) => row.slice(1, -1).trim().split(" ").some((word) => !words.has(word)))).toBe(true);
+  });
+
   it("wraps an option label that quotes the command without losing a space", () => {
     const quoted = s(`Sí, y no volver a preguntar por «git push origin ${"b".repeat(23)} --force» en esta sesión`);
     const quoting = { ...prompt, body: [], hint: undefined, options: [{ label: s("Sí"), value: "yes" as const }, { label: quoted, value: "always" as const }] };
@@ -187,9 +204,9 @@ describe("select list rendering", () => {
     screen.dispose();
   });
 
-  it("moves the marker with the selection and draws danger prompts in red", () => {
-    const danger = renderSelect({ ...prompt, tone: "danger" }, { index: 1, openedAt: 0 }, { width: 60, theme });
-    expect(danger[0]).toContain("\x1b[31m");
+  it("moves the marker with the selection and draws danger prompts in the danger colour", () => {
+    const danger = renderSelect({ ...prompt, tone: "danger" }, { index: 1, openedAt: 0, armed: true }, { width: 60, theme });
+    expect(danger[0]).toContain("\x1b[38;5;203m");
     expect(danger.map(stripSgr).some((line) => line.includes("› 2. Sí, y no volver"))).toBe(true);
   });
 
@@ -201,7 +218,8 @@ describe("select list rendering", () => {
   });
 });
 
-describe("draw path fuzz (S1 hostile corpus)", () => {
+// A seeded fuzz corpus: no wall-clock assertion, so a loaded machine gets more time (helpers/timing.ts).
+describe("draw path fuzz (S1 hostile corpus)", { timeout: HEAVY_TEST_TIMEOUT_MS }, () => {
   it("wraps, cuts and boxes hostile text without throwing, never wider than asked", () => {
     const random = prng(FUZZ_SEED ^ 0xbeef);
     for (let round = 0; round < 200; round += 1) {

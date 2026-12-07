@@ -331,7 +331,7 @@ describe("bundled quota data, every field (review: a changed number must fail a 
 
   it("checks liveUsage for every bundled provider", () => {
     expect(bundled.providers.map((p) => p.id).sort()).toEqual(
-      ["cloudflare", "cohere", "gemini", "groq", "kilo", "nvidia", "ollama", "openrouter", "requesty", "zai"],
+      ["anthropic", "cloudflare", "cohere", "deepseek", "gemini", "groq", "kilo", "mistral", "nvidia", "ollama", "openai", "openrouter", "requesty", "xai", "zai"],
     );
   });
 

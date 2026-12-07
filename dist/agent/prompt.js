@@ -26,19 +26,23 @@ export const SANDBOX_PROMPT_RESERVE = 350;
  */
 export const SYSTEM_PROMPT_MAX_CHARS = 1_742;
 export const TOOL_SCHEMAS_MAX_CHARS = PROMPT_MAX_CHARS - SYSTEM_PROMPT_MAX_CHARS;
+/** What the standard profile's extra rules may add on top of the full profile, in characters. */
+export const STANDARD_RULES_RESERVE = 900;
+/** The standard profile (W ≥ 32k, context.ts isStandardProfile): system prompt plus tool schemas. */
+export const STANDARD_PROMPT_MAX_CHARS = PROMPT_MAX_CHARS + STANDARD_RULES_RESERVE;
 /** Caps for the untrusted environment values, in characters. */
 export const ENV_CAPS = Object.freeze({ folder: 32, os: 24, shell: 24, node: 10, packageManager: 8, date: 10 });
-const HEADER = [
-    "You are freevibe's coding agent, working in the user's project folder through tools.",
-    "Free AI models answer you and every request uses free limits: work in few steps.",
-];
+const INTRO = "You are freevibe's coding agent, working in the user's project folder through tools.";
+/** Only for free (or unknown) models on a small or unknown window: paid and large-window models never hear it. */
+const FREE_LIMITS_LINE = "Free AI models answer you and every request uses free limits: work in few steps.";
 const LANGUAGE_LINE = {
-    es: "Write every reply in Spanish (Spain). If the user writes in another language, use it.",
-    en: "Write every reply in English. If the user writes in another language, use it.",
+    es: "Reply in the language of the user's latest message; when unclear, in Spanish (Spain).",
+    en: "Reply in the language of the user's latest message; when unclear, in English.",
 };
 const BEGINNER = "The user may be a beginner: explain what you did in 1–3 plain sentences, without jargon.";
 const HOST_COMMANDS_RULE = "Commands run on the user's real computer and may need approval. Use non-interactive flags. Never start servers or watchers: tell the user the exact command to run instead.";
 const HOST_COMMANDS_RULE_COMPACT = "Commands run on the user's real computer and may need approval; use non-interactive flags; never start servers.";
+const FINAL_ANSWER_RULE = "When done, reply without tools: what changed (file paths) and how to try it, at most 6 lines. If you need information only the user has, ask one short question and stop.";
 /** §6.1 rules; `null` marks where the commands rule goes. */
 const FULL_RULES = [
     "Look first (list_files, grep, read_file). Read a file before changing it.",
@@ -48,8 +52,20 @@ const FULL_RULES = [
     "If a tool fails, read the error and change approach; do not repeat the same call.",
     "Protected files (.env, keys) cannot be read: tell the user what to put in them. Never ask for or print secrets.",
     "If the user denies an action, do not retry it; propose an alternative.",
-    "When done, reply without tools: what changed (file paths) and how to try it, at most 6 lines. If you need information only the user has, ask one short question and stop.",
+    FINAL_ANSWER_RULE,
     "Do not invent file contents, test results or command output.",
+];
+/**
+ * The standard profile (W ≥ 32k): the full rules with FINAL_ANSWER_RULE replaced by these. Tool names
+ * that may be missing (web tools are not always offered) are named as options only.
+ */
+const STANDARD_RULES = [
+    "For multi-step work, start with a short plan in your reply and follow it; never write plan or TODO files into the project.",
+    "Never guess package, library or CLI names: check them first (web_search/web_fetch when offered, `npm view <name>`, or --help) before installing or running them.",
+    "After changing code, run the project's build or tests and fix what fails until they pass.",
+    "Never present a command or result as working unless you saw it succeed; say what you could not verify.",
+    "Keep going until the task is done. Ask only when blocked on something only the user has (a key, a decision): one short question, then stop.",
+    "When done, reply without tools: a short summary of what changed (file paths), how you checked it, and how to try it.",
 ];
 /** The compact profile (§6.1): six one-line rules; grep is not offered (§4.1). */
 const COMPACT_RULES = [
@@ -63,6 +79,8 @@ const COMPACT_RULES = [
 const MODE_LINE = {
     ask: "Ask: the user approves each change and command",
     "auto-edit": "Edit without asking: commands may need approval",
+    auto: "Auto: edit files and run the project's tests and builds; after you write a file, the user approves the next test or build; every other command needs approval",
+    full: "Full: edit files; git commands need approval; reading files, any package.json script or Makefile target (npm test -- <paths>, bun test, pytest, go test, cargo test) and file changes inside the project run without asking only when written plainly (no redirects, variables, cd, npx, globs, ~ or .., no other script arguments; quote paths with non-ASCII letters); in PowerShell every command needs approval; with a shell other than bash or /bin/sh set in /settings (zsh, fish…) only look-ups such as ls or pwd run without approval; every other command needs approval",
     plan: "Plan: you cannot change files or run commands",
 };
 /** A sandbox executor with a blank note (a bug): no claim about where commands run, never the host line. */
@@ -136,16 +154,26 @@ export function environmentBlock(environment, mode) {
     ].join("\n");
 }
 /** Builds the whole system message. */
+function profileRules(input) {
+    if (input.compact)
+        return COMPACT_RULES;
+    if (input.standard !== true)
+        return FULL_RULES;
+    return [...FULL_RULES.filter((line) => line !== FINAL_ANSWER_RULE), ...STANDARD_RULES];
+}
 export function buildSystemPrompt(input) {
     const rule = commandsRule(input.executor, input.compact);
-    const rules = (input.compact ? COMPACT_RULES : FULL_RULES).map((line) => `- ${line ?? rule}`);
+    const rules = profileRules(input).map((line) => `- ${line ?? rule}`);
+    const freeLimits = input.freeModel !== false && (input.compact || input.standard !== true);
     const parts = [
-        ...HEADER,
+        INTRO,
+        ...(freeLimits ? [FREE_LIMITS_LINE] : []),
         LANGUAGE_LINE[input.lang],
         BEGINNER,
         "<rules>",
         ...rules,
         "</rules>",
+        ...(input.orchestrationNote ? [input.orchestrationNote] : []),
         environmentBlock(input.environment, input.mode),
     ];
     const instructions = input.instructions ?? "";

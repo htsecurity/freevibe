@@ -2,6 +2,8 @@ import { totalmem } from "node:os";
 import { entryChars, estimateTokens } from "../../agent/context.js";
 import { showOllamaModel } from "../../agent/gateway/ollama-live.js";
 import { deriveAgentRoutes, isLocalOllamaModel } from "../../agent/gateway/agent-routes.js";
+import { formatUsd, formatUsdPrecise } from "../../agent/orchestrator/pricing.js";
+import { consultAdvisor } from "../../agent/tools/advisor.js";
 import { configureCommand } from "../../commands/configure.js";
 import { doctorCommand } from "../../commands/doctor.js";
 import { probeGateway, startCommand, stopCommand } from "../../commands/gateway.js";
@@ -13,33 +15,37 @@ import { groupItems, TOOL_GROUPS } from "../../commands/tools.js";
 import { updateCommand } from "../../commands/update.js";
 import { findTarget } from "../../configure/registry.js";
 import { updateConfig } from "../../lib/config.js";
-import { setLang } from "../../lib/lang.js";
+import { getLang, setLang } from "../../lib/lang.js";
+import { isGoalClear, parseMaxcostArg, parseObjective } from "../../lib/objective.js";
 import { stripTerminal } from "../../lib/sanitize.js";
-import { ui, uiFormat } from "../../lib/safe-text.js";
+import { EMPTY_SAFE, joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { openUrl } from "../../lib/term.js";
 import { listOllamaModels, OLLAMA_ORIGIN, recommendLocalModel } from "../../providers/ollama.js";
-import { hasKey, readyProviders } from "../../providers/readiness.js";
+import { securityPanelLines } from "../views/security-panel.js";
 import { keyInfoReading, OpenRouterKeyPoller } from "../../usage/openrouter-key.js";
-import { privacyOf } from "../../usage/view.js";
 import { modeFor, PERMISSION_MODES, updateAppState } from "../app-state.js";
+import { gatewayPrivacyInput } from "../../agent/model-privacy.js";
+import { helperModelFor } from "../helper-models.js";
 import { appUsageRows } from "../usage.js";
-import { label as safeLabel } from "../views/format.js";
+import { label as safeLabel, shortModel } from "../views/format.js";
 import { modeLabel } from "../views/footer.js";
-import { helpDetailLines, helpLines } from "../views/help.js";
+import { helpFor } from "../views/help.js";
+import { connectApi } from "./connect.js";
+import { confirm, select } from "./dialogs.js";
+import { chooseModel } from "./model-select.js";
+import { sessionModeCommand } from "./mode.js";
+import { usagePlanCommand } from "./plan-usage.js";
+import { privacyCommand } from "./privacy.js";
+import { rolesCommand } from "./roles.js";
+import { sandboxCommand } from "./sandbox.js";
+import { STEP_COST_LABEL, stepCostSetting } from "./step-cost.js";
 import { keyDetailPrompt, keysPanelPrompt } from "../views/keys-panel.js";
-import { isAgentRoute, modelPickerPrompt } from "../views/model-picker.js";
 import { fullDiffLines } from "../views/permission-prompt.js";
+import { statsPanelLines, styledEffort } from "../views/stats-panel.js";
 import { statusPanelLines } from "../views/status-panel.js";
 import { toolGroupsPrompt, toolsPrompt } from "../views/tools-panel.js";
 import { usageDetailLines, usagePanelPrompt } from "../views/usage-panel.js";
-async function select(app, title, choices, body = []) {
-    const back = { label: ui({ en: "Cancel", es: "Cancelar" }), value: undefined };
-    return app.screen.choose({ title, body, options: [...choices, back], initialIndex: choices.length, cancelValue: undefined, tone: "normal" });
-}
 const back = ui({ en: "Back", es: "Volver" });
-async function confirm(app, title, body = []) {
-    return (await select(app, title, [{ label: ui({ en: "Yes", es: "Sí" }), value: true }], body)) === true;
-}
 async function save(app, change) {
     app.state = await updateAppState((state) => ({ ...state, ...change }));
 }
@@ -73,24 +79,6 @@ async function launchKeys(app, arg) {
         if (detail === "open")
             await openUrl(provider.urls.signup);
     }
-}
-async function chooseModel(app, arg) {
-    const runtime = app.gateway.runtime();
-    const models = readyProviders(runtime).flatMap((provider) => {
-        const local = provider.kind === "local";
-        const model = runtime.config.localModel;
-        const privacy = privacyOf(provider, model);
-        if (local)
-            return model ? [{ provider: provider.id, model, privacy, tools: app.gateway.localInfo()?.capabilities.includes("tools") === true, keyState: "local" }] : [];
-        return provider.models.map((model) => ({ provider: provider.id, model: model.id, privacy, tools: model.tags.includes("tools"), keyState: hasKey(provider, runtime) ? "key" : "keyless" }));
-    });
-    if (arg && !isAgentRoute(arg) && !models.some(({ provider, model }) => `${provider}/${model}` === arg)) {
-        app.commit(ui({ en: "Choose a currently available model with /model.", es: "Elige un modelo disponible con /modelo." }));
-        return;
-    }
-    const model = arg || await app.screen.choose(modelPickerPrompt({ current: app.session.model(), models }, app.view()));
-    if (model)
-        await app.chooseModel(model);
 }
 async function local(app, arg) {
     const ctx = /^(?:contexto|context)\s+(\d+)$/i.exec(arg);
@@ -198,7 +186,7 @@ async function permissions(app) {
 async function pickMode(app, arg) {
     const mode = arg ? modeFor(arg) : await select(app, ui({ en: "Permission mode", es: "Modo de permisos" }), PERMISSION_MODES.map((value) => ({ label: modeLabel(value), value })));
     if (arg && !mode)
-        app.commit(ui({ en: "Use ask, edit, or plan.", es: "Usa preguntar, editar o plan." }));
+        app.commit(ui({ en: "Use ask, edit, auto, or plan.", es: "Usa preguntar, editar, auto o plan." }));
     return mode;
 }
 async function language(app, arg) {
@@ -215,6 +203,7 @@ async function settings(app, argument) {
     const key = field || await select(app, ui({ en: "Settings", es: "Ajustes" }), [
         { label: ui({ en: "Default mode", es: "Modo por defecto" }), value: "mode" },
         { label: ui({ en: "Step limit", es: "Límite de pasos" }), value: "steps" },
+        { label: STEP_COST_LABEL, value: "cost" },
         { label: ui({ en: "Local context", es: "Contexto local" }), value: "context" },
         { label: ui({ en: "Local thinking", es: "Pensamiento local" }), value: "thinking" },
         { label: ui({ en: "Interface", es: "Interfaz" }), value: "ui" },
@@ -226,7 +215,7 @@ async function settings(app, argument) {
         const mode = await pickMode(app, arg);
         if (mode) {
             await save(app, { mode });
-            app.session.setMode(mode);
+            app.setSessionMode(mode);
         }
     }
     else if (key === "steps" || key === "context") {
@@ -239,6 +228,8 @@ async function settings(app, argument) {
         await save(app, key === "steps" ? { stepCap: value } : { localNumCtx: value });
         await app.restartGateway();
     }
+    else if (key === "cost" || key === "coste")
+        await stepCostSetting(app, arg);
     else if (key === "thinking")
         await think(app, arg);
     else if (key === "lang")
@@ -303,13 +294,274 @@ async function diff(app) {
     if (item)
         app.commit(...fullDiffLines(item, app.view()));
 }
+/** Why /advisor brought no advice, in the user's language (the consult's own `advice` text is for the model). */
+function advisorFailure(failure) {
+    if (failure === "empty")
+        return ui({ en: "No guidance: the answer was empty.", es: "Sin recomendación: la respuesta llegó vacía." });
+    return uiFormat({ en: "unavailable ({r}).", es: "no disponible ({r})." }, { r: safeLabel(failure ?? "error", 24) });
+}
+async function advisorCmd(app, arg) {
+    const trimmed = arg.trim();
+    if (trimmed === "on" || trimmed === "off") {
+        const enabled = trimmed === "on";
+        await save(app, { autoAdvisor: enabled });
+        await app.open(app.session.history(), app.writer, true);
+        app.commit(enabled ? ui({ en: "Advisor enabled.", es: "Asesor activado." }) : ui({ en: "Advisor disabled.", es: "Asesor desactivado." }));
+        return;
+    }
+    if (trimmed === "auto") {
+        await save(app, { autoAdvisor: true, roleModels: { ...app.state.roleModels, advisor: undefined } });
+        await app.open(app.session.history(), app.writer, true);
+        app.commit(uiFormat({ en: "Advisor set to auto ({m}).", es: "Asesor en automático ({m})." }, { m: safeLabel(app.resolveRole("advisor") ?? "none", 50) }));
+        return;
+    }
+    if (trimmed && !trimmed.includes(" ") && trimmed.includes("/")) {
+        await save(app, { autoAdvisor: true, roleModels: { ...app.state.roleModels, advisor: trimmed } });
+        await app.open(app.session.history(), app.writer, true);
+        app.commit(uiFormat({ en: "Advisor model set to {m}.", es: "Modelo del asesor cambiado a {m}." }, { m: safeLabel(trimmed, 60) }));
+        return;
+    }
+    if (trimmed) {
+        // A local-only or private session keeps the question there too (helper-models.ts).
+        const model = helperModelFor(app.session.model(), app.resolveRole("advisor"), app.gateway.runtime(), {
+            privacyOf: gatewayPrivacyInput(app.gateway).privacyOf, localInfo: app.gateway.localInfo(),
+        });
+        if (!model) {
+            app.commit(ui({ en: "No advisor model ready. Connect an API with /apis.", es: "No hay ningún modelo de asesor listo. Conecta una API con /apis." }));
+            return;
+        }
+        // Billed through the app's meter like ask_advisor: it counts towards /maxcost and the $5 checkpoint, and
+        // whatever it billed is an /estadisticas row (role advisor), so the rows add up to the meter.
+        const onRequestDone = (event) => app.stats.recordRequestDone(event, "advisor");
+        const res = await app.activity((signal) => consultAdvisor({ transport: app.gateway.transport, model, question: trimmed, signal, billing: app.billing(), onRequestDone }));
+        if (res.failure === "budget") {
+            app.commit(ui({ en: "Advisor skipped: the session cost cap (/maxcost) is reached.", es: "Asesor omitido: se alcanzó el tope de gasto de la sesión (/maxcost)." }));
+            return;
+        }
+        // Counted in /estadisticas like an ask_advisor consult (only when it answered); recorded directly, since
+        // emitting the event would also print an "advisor" line above this command's own output.
+        if (res.ok)
+            app.stats.observeEvent({ type: "advisor", model: res.model, reason: "/advisor", advice: res.advice });
+        app.commit(uiFormat({ en: "Advisor ({m}):", es: "Asesor ({m}):" }, { m: safeLabel(res.model, 50) }), res.ok ? safeLabel(res.advice, 2_000) : advisorFailure(res.failure));
+        return;
+    }
+    const current = app.resolveRole("advisor") ?? "none";
+    app.commit(uiFormat({ en: "Advisor: {s} · model: {m}", es: "Asesor: {s} · modelo: {m}" }, {
+        s: app.state.autoAdvisor ? ui({ en: "on", es: "activo" }) : ui({ en: "off", es: "inactivo" }),
+        m: safeLabel(current, 60),
+    }), ui({ en: "Usage: /advisor <question> · /advisor <provider/model> · /advisor auto · /advisor on|off", es: "Uso: /advisor <pregunta> · /advisor <proveedor/modelo> · /advisor auto · /advisor on|off" }));
+}
+function parseEffort(raw) {
+    switch (raw.trim().toLowerCase()) {
+        case "low":
+        case "bajo":
+        case "min": return "low";
+        case "medium":
+        case "medio":
+        case "med":
+        case "normal": return "medium";
+        case "high":
+        case "alto": return "high";
+        case "max":
+        case "máx":
+        case "xhigh":
+        case "maximo":
+        case "máximo": return "max";
+        default: return undefined;
+    }
+}
+async function effortCmd(app, arg) {
+    const direct = arg.trim() ? parseEffort(arg) : undefined;
+    if (arg.trim() && !direct) {
+        app.commit(ui({ en: "Use: /effort low | medium | high | max", es: "Usa: /esfuerzo bajo | medio | alto | max" }));
+        return;
+    }
+    const picked = direct ?? await select(app, ui({ en: "Reasoning effort level", es: "Nivel de esfuerzo y razonamiento" }), [
+        { label: ui({ en: "Low · fastest & lowest cost", es: "Bajo · más rápido y mínimo coste" }), value: "low" },
+        { label: ui({ en: "Medium · balanced daily coding (default)", es: "Medio · equilibrado para programar (defecto)" }), value: "medium" },
+        { label: ui({ en: "High · deeper reasoning & extended thinking", es: "Alto · razonamiento profundo y extended thinking" }), value: "high" },
+        { label: ui({ en: "Max · maximum depth for hard bugs & architecture", es: "Máx · máxima profundidad para bugs duros y arquitectura" }), value: "max" },
+    ]);
+    if (!picked)
+        return;
+    await app.setEffort(picked);
+    app.commit(joinSafe([ui({ en: "✓ Effort set to ", es: "✓ Esfuerzo cambiado a " }), styledEffort(picked, app.view())]));
+}
+async function securityCmd(app) {
+    const sandbox = app.sandboxSession;
+    const model = sandbox
+        ? { kind: "sandbox", tier: sandbox.executor.lease?.tier ?? "unknown", grade: sandbox.executor.lease?.grade ?? "attended", network: sandbox.networkMode() }
+        : { kind: "host" };
+    app.commit(EMPTY_SAFE, ...securityPanelLines(model, app.view()), EMPTY_SAFE);
+}
+async function thoughtCmd(app, arg) {
+    const n = Number.parseInt(arg.trim(), 10);
+    app.showThought(Number.isFinite(n) && n > 0 ? n : 1);
+}
+async function statsCmd(app) {
+    const snap = app.stats.snapshot({ effort: app.state.effort, budgetUsd: app.state.budgetUsd });
+    app.commit(EMPTY_SAFE, ...statsPanelLines(snap, app.view(), (ref) => app.modelFacts(ref)), EMPTY_SAFE);
+}
+const GOAL_USAGE = { en: "Use: /goal <what to do> /maxcost 20 · or /maxcost 20 · or /goal <what to do> · /goal borrar", es: "Usa: /goal <qué hacer> /maxcost 20 · o /maxcost 20 · o /goal <qué hacer> · /goal borrar" };
+const BUDGET_ERROR = { en: "The budget must be a number up to 10000, or off to remove it.", es: "El presupuesto debe ser un número hasta 10000, u off para quitarlo." };
+const CAP_REMOVED = { en: "Cost cap removed: no spending limit.", es: "Tope eliminado: sin límite de gasto." };
+const FREE_ONLY = {
+    en: "● Free models only: paid requests stop, free models never do. Remove it with /maxcost off",
+    es: "● Solo modelos gratis: las peticiones de pago se detienen y las gratis nunca. Quítalo con /maxcost off",
+};
+/** The current ceiling and spend; `withHint` adds how to remove it. */
+function capStatusLine(app, withHint) {
+    const current = app.spend.limit();
+    if (current === undefined)
+        return ui({ en: "No session cost limit. Set one with /maxcost 20", es: "Sin tope de gasto. Pon uno con /maxcost 20" });
+    if (current === 0)
+        return withHint ? ui(FREE_ONLY) : ui({ en: "Free models only (/maxcost 0)", es: "Solo modelos gratis (/maxcost 0)" });
+    const values = { b: safeLabel(formatUsd(current), 14), s: safeLabel(formatUsd(app.session.spentUsd()), 14) };
+    return withHint
+        ? uiFormat({ en: "Session cost limit: {b} (spent ~{s}). Remove it with /maxcost off", es: "Tope de gasto de la sesión: {b} (gastado ~{s}). Quítalo con /maxcost off" }, values)
+        : uiFormat({ en: "Session cost limit: {b} (spent ~{s})", es: "Tope de gasto de la sesión: {b} (gastado ~{s})" }, values);
+}
+/** `/maxcost [n|0|off]`: shows, sets or removes the ceiling (0: free models only; off removes it; free models never stop at it). */
+export async function maxcostCmd(app, arg) {
+    const parsed = parseMaxcostArg(arg);
+    switch (parsed.kind) {
+        case "show":
+            app.commit(capStatusLine(app, true));
+            return;
+        case "error":
+            app.commit(ui(BUDGET_ERROR), ui(GOAL_USAGE));
+            return;
+        case "clear":
+            await app.setBudget(undefined);
+            app.commit(ui(CAP_REMOVED));
+            return;
+        case "set":
+            await app.setBudget(parsed.usd);
+            if (parsed.usd === 0) {
+                app.commit(ui(FREE_ONLY));
+                return;
+            }
+            app.commit(uiFormat({ en: "● Cost ceiling: {b} per session (spent ~{s}).", es: "● Tope de gasto: {b} por sesión (gastado ~{s})." }, {
+                b: safeLabel(formatUsdPrecise(parsed.usd), 16),
+                s: safeLabel(formatUsdPrecise(app.session.spentUsd()), 16),
+            }));
+    }
+}
+/** `/goal <text> [/maxcost n]`: saves the goal (and ceiling) and starts it; `/goal borrar|off` clears it. */
+export async function goalCmd(app, arg) {
+    if (isGoalClear(arg)) {
+        await app.setGoal(undefined);
+        app.commit(ui({ en: "Goal cleared.", es: "Objetivo borrado." }));
+        return;
+    }
+    const { objective, error } = parseObjective(arg);
+    if (error === "budget") {
+        app.commit(ui(BUDGET_ERROR), ui(GOAL_USAGE));
+        return;
+    }
+    if (objective.goal === undefined && objective.budgetUsd === undefined) {
+        app.commit(uiFormat({ en: "Goal: {g}", es: "Objetivo: {g}" }, { g: safeLabel(app.state.goal ?? (getLang() === "es" ? "ninguno" : "none"), 160) }), capStatusLine(app, false), ui(GOAL_USAGE));
+        return;
+    }
+    // `/goal X /maxcost 0` means free models only, as `/maxcost 0` does.
+    if (objective.budgetUsd !== undefined)
+        await app.setBudget(objective.budgetUsd);
+    if (objective.goal !== undefined)
+        await app.setGoal(objective.goal);
+    app.commit(...goalSummary(app, objective.goal));
+    if (objective.goal !== undefined) {
+        app.commit(ui({ en: "Working on it. I will stop before the ceiling.", es: "Manos a la obra. Me detendré antes del tope." }));
+        await app.turn(objective.goal);
+    }
+}
+function goalSummary(app, goal) {
+    const limit = app.spend.limit();
+    const ceiling = limit === 0 ? ui({ en: "free models only", es: "solo modelos gratis" }) : safeLabel(formatUsd(limit ?? 0), 14);
+    return [
+        ...(goal !== undefined ? [uiFormat({ en: "● Goal: {g}", es: "● Objetivo: {g}" }, { g: safeLabel(goal, 200) })] : []),
+        ...(limit !== undefined
+            ? [uiFormat({ en: "● Cost ceiling: {b} · effort {e} · roles {r}", es: "● Tope de gasto: {b} · esfuerzo {e} · roles {r}" }, {
+                    b: ceiling,
+                    e: styledEffort(app.state.effort, app.view()),
+                    r: safeLabel(shortModel(app.resolveRole("coder") ?? "auto", 24), 26),
+                })]
+            : []),
+    ];
+}
+async function subtasksCmd(app, arg) {
+    const trimmed = arg.trim().toLowerCase();
+    if (trimmed === "on" || trimmed === "off") {
+        const enabled = trimmed === "on";
+        await save(app, { autoSubtasks: enabled });
+        await app.open(app.session.history(), app.writer, true);
+        app.commit(enabled ? ui({ en: "Subtask delegation enabled.", es: "Delegación de subtareas activada." }) : ui({ en: "Subtask delegation disabled.", es: "Delegación de subtareas desactivada." }));
+        return;
+    }
+    const worker = app.resolveRole("worker") ?? "none";
+    app.commit(uiFormat({ en: "Subtasks: {s} · worker model: {m}", es: "Subtareas: {s} · modelo de subtareas: {m}" }, {
+        s: app.state.autoSubtasks ? ui({ en: "on", es: "activas" }) : ui({ en: "off", es: "inactivas" }),
+        m: safeLabel(worker, 60),
+    }), ui({ en: "Change worker model in /roles or toggle with /subtareas on|off.", es: "Cambia el modelo de subtareas en /roles o activa/desactiva con /subtareas on|off." }));
+}
+async function loopsCmd(app) {
+    const advisor = app.resolveRole("advisor") ?? "none";
+    app.commit(ui({ en: "Loop Detector: active (exact-repeat · A↔B oscillation · error-thrash · no-progress · text-repeat)", es: "Detector de bucles: activo (repetición exacta · oscilación A↔B · bucle de error · sin progreso · texto repetido)" }), uiFormat({ en: "Automatic Advisor loop-break: {s} ({m})", es: "Recuperación automática con Asesor: {s} ({m})" }, {
+        s: app.state.autoAdvisor ? ui({ en: "enabled", es: "activada" }) : ui({ en: "disabled", es: "desactivada" }),
+        m: safeLabel(advisor, 60),
+    }));
+}
 export async function runSlash(app, name, arg) {
     switch (name) {
         case "/ayuda":
-            app.commit(...(arg ? helpDetailLines(arg, app.view()) : helpLines(app.view())));
+            app.commit(...helpFor(arg, app.view()));
             break;
         case "/setup":
             await app.classic(setupCommand, [], true);
+            break;
+        case "/apis":
+            await connectApi(app, arg, { onLocal: () => local(app, "") });
+            break;
+        case "/roles":
+            await rolesCommand(app, arg);
+            break;
+        case "/advisor":
+            await advisorCmd(app, arg);
+            break;
+        case "/plan-uso":
+            await usagePlanCommand(app, arg);
+            break;
+        case "/goal":
+            await goalCmd(app, arg);
+            break;
+        case "/maxcost":
+            await maxcostCmd(app, arg);
+            break;
+        case "/esfuerzo":
+            await effortCmd(app, arg);
+            break;
+        case "/estadisticas":
+            await statsCmd(app);
+            break;
+        case "/pensamiento":
+            await thoughtCmd(app, arg);
+            break;
+        case "/seguridad":
+            if (/^(?:privacidad|privacy|datos|data)$/iu.test(arg.trim()))
+                await privacyCommand(app, { onLocal: () => local(app, "") });
+            else
+                await securityCmd(app);
+            break;
+        case "/privacidad":
+            await privacyCommand(app, { onLocal: () => local(app, "") });
+            break;
+        case "/subtareas":
+            await subtasksCmd(app, arg);
+            break;
+        case "/sandbox":
+            await sandboxCommand(app, arg, { saveNetwork: (sandboxNetwork) => save(app, { sandboxNetwork }) });
+            break;
+        case "/loops":
+            await loopsCmd(app);
             break;
         case "/claves":
             await launchKeys(app, arg);
@@ -319,7 +571,7 @@ export async function runSlash(app, name, arg) {
             break;
         case "/privado":
             await app.chooseModel("freevibe/agent-private");
-            app.commit(ui({ en: "In private mode only your local model works with tools. Cloudflare’s free tier policies say it does not train. It may answer in chat-only mode if there is no local model.", es: "En modo privado solo tu modelo local trabaja con herramientas. La política del plan gratis de Cloudflare dice que no entrena. Puede responder en modo solo chat cuando no tienes modelo local." }));
+            app.commit(ui({ en: "Private mode: your local model and providers that don't train on your data (such as Cloudflare, by its free-tier policy). It may answer in chat-only mode if there is no local model.", es: "Modo privado: tu modelo local y proveedores que no entrenan con tus datos (como Cloudflare, según la política de su plan gratis). Puede responder en modo solo chat cuando no tienes modelo local." }));
             if (!app.gateway.localInfo()?.capabilities.includes("tools") && await confirm(app, ui({ en: "Set up a local model?", es: "¿Configurar un modelo local?" })))
                 await local(app, "");
             break;
@@ -352,12 +604,9 @@ export async function runSlash(app, name, arg) {
             else
                 await status(app);
             break;
-        case "/modo": {
-            const mode = await pickMode(app, arg);
-            if (mode)
-                app.session.setMode(mode);
+        case "/modo":
+            await sessionModeCommand(app, arg);
             break;
-        }
         case "/permisos":
             await permissions(app);
             break;
@@ -389,6 +638,10 @@ export async function runSlash(app, name, arg) {
             break;
         case "/reanudar":
             await resume(app);
+            break;
+        case "/continuar":
+            if (!app.chatOnly && !await app.continueLatest())
+                app.commit(ui({ en: "No earlier session in this project.", es: "No hay una sesión anterior en este proyecto." }));
             break;
         case "/deshacer":
             await undo(app);

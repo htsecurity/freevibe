@@ -6,8 +6,9 @@ import { createTheme, expandTabs, safeSlice, spaces, themeOptions } from "../src
 import { codePointWidth, escapeLength, textWidth } from "../src/tui/width.js";
 import { splitLines } from "../src/tui/wrap.js";
 import { FUZZ_SEED, prng } from "./helpers/terminal-fuzz.js";
+import { fastestRun } from "./helpers/timing.js";
 
-const SPEC_GLYPHS = ["✓", "✗", "!", "›", "●", "○", "↪", "│", "─", "╭", "╮", "╰", "╯"];
+const SPEC_GLYPHS = ["✓", "✗", "!", "›", "●", "○", "↪", "│", "─", "╭", "╮", "╰", "╯", "✻", "⎿", "█", "░", "→", "⇧", "⏵"];
 
 describe("glyphs (§7.1)", () => {
   it("uses only the spec's glyphs, each one cell wide, plus Braille spinner frames", () => {
@@ -50,6 +51,37 @@ describe("theme", () => {
     expect(createTheme({ color: false, ascii: false }).style.cursor(text)).toBe("\x1b[7mhola\x1b[27m");
   });
 
+  it("has one accent and semantic tokens on the 256-colour palette; old colour names are aliases", () => {
+    const { style } = createTheme({ color: true, ascii: false });
+    const t = stripTerminal("x");
+    expect(style.accent(t)).toBe("\x1b[38;5;135mx\x1b[39m");
+    expect(style.text(t)).toBe("x");
+    expect(style.textMuted(t)).toBe("\x1b[38;5;245mx\x1b[39m");
+    expect(style.textFaint(t)).toBe("\x1b[38;5;240mx\x1b[39m");
+    expect(style.success(t)).toBe("\x1b[38;5;114mx\x1b[39m");
+    expect(style.warning(t)).toBe("\x1b[38;5;179mx\x1b[39m");
+    expect(style.danger(t)).toBe("\x1b[38;5;203mx\x1b[39m");
+    expect(style.info(t)).toBe("\x1b[38;5;75mx\x1b[39m");
+    expect(style.code(t)).toBe("\x1b[38;5;152mx\x1b[39m");
+    expect(style.diffAddBg(t)).toBe("\x1b[48;5;22mx\x1b[49m");
+    expect(style.diffDelBg(t)).toBe("\x1b[48;5;52mx\x1b[49m");
+    expect(style.green).toBe(style.success);
+    expect(style.red).toBe(style.danger);
+    expect(style.yellow).toBe(style.warning);
+    expect(style.dim).toBe(style.textMuted);
+    expect(style.border).toBe(style.textFaint);
+    expect(style.cyan).toBe(style.info);
+  });
+
+  it("re-opens the outer style after an inner close, so nested colours never leak or drop", () => {
+    const { style } = createTheme({ color: true, ascii: false });
+    const nested = style.textMuted(joinSafe([stripTerminal("a "), style.accent(stripTerminal("b")), stripTerminal(" c")]));
+    expect(nested).toBe("\x1b[38;5;245ma \x1b[38;5;135mb\x1b[39m\x1b[38;5;245m c\x1b[39m");
+    const intensity = style.bold(joinSafe([stripTerminal("a"), style.bold(stripTerminal("b")), stripTerminal("c")]));
+    expect(intensity.endsWith("b\x1b[22m\x1b[1mc\x1b[22m")).toBe(true);
+    expect(createTheme({ color: false, ascii: false }).style.textMuted(nested)).toBe(nested);
+  });
+
   it("exposes glyphs and spinner frames as SafeText for the chosen set", () => {
     expect(createTheme({ color: false, ascii: false }).glyph.ok).toBe("✓");
     expect(createTheme({ color: false, ascii: true }).glyph.ok).toBe(ASCII_GLYPHS.ok);
@@ -58,14 +90,14 @@ describe("theme", () => {
 });
 
 describe("safe text operations (the only SafeText minting in src/tui)", () => {
-  const styled = createTheme({ color: true, ascii: false }).style.cyan(stripTerminal("abc"));
+  const styled = createTheme({ color: true, ascii: false }).style.info(stripTerminal("abc"));
 
   it("slices only on boundaries outside escape sequences and surrogate pairs", () => {
-    expect(safeSlice(styled, 0, 5)).toBe("\x1b[36m");
-    expect(safeSlice(styled, 5, 8)).toBe("abc");
-    expect(() => safeSlice(styled, 2, 6)).toThrow(RangeError);
+    expect(safeSlice(styled, 0, 10)).toBe("\x1b[38;5;75m");
+    expect(safeSlice(styled, 10, 13)).toBe("abc");
+    expect(() => safeSlice(styled, 2, 11)).toThrow(RangeError);
     expect(() => safeSlice(stripTerminal("😀"), 0, 1)).toThrow(RangeError);
-    expect(() => safeSlice(styled, 4, 99)).toThrow(RangeError);
+    expect(() => safeSlice(styled, 9, 99)).toThrow(RangeError);
   });
 
   it("expands tabs and builds padding", () => {
@@ -126,11 +158,11 @@ describe("safeSlice is linear and agrees with the original cut rule", () => {
     ["plain", stripTerminal("una línea normal de texto con palabras\n".repeat(52_000))],
     ["styled at the start", joinSafe([theme.style.bold(stripTerminal("x")), stripTerminal("línea\n".repeat(350_000))])],
     ["densely styled", joinSafe(Array.from({ length: 40_000 }, () => theme.style.cyan(stripTerminal("código y\nmás texto aquí ok\n"))))],
-  ])("splits 2 MB of %s text into lines quickly", (_name, text) => {
+  ])("splits 2 MB of %s text into lines quickly", async (_name, text) => {
     expect(text.length).toBeGreaterThan(1_000_000);
-    const started = performance.now();
-    const lines = splitLines(text);
-    expect(performance.now() - started).toBeLessThan(250);
-    expect(lines.length).toBeGreaterThan(40_000);
+    // CPU time, the fastest of up to three runs: a busy machine's queue is not quadratic time (helpers/timing.ts).
+    const timed = await fastestRun(() => splitLines(text), 250);
+    expect(timed.ms).toBeLessThan(250);
+    expect(timed.result.length).toBeGreaterThan(40_000);
   });
 });

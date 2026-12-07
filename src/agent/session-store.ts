@@ -5,6 +5,8 @@
  *   line 1        {"type":"meta","v":1,"id","projectRoot","rootHash","createdAt"}
  *   then          {"type":"entry","entry":<HistoryEntry>}   one per history entry (§6.5)
  *                 {"type":"turn","at","requests","byProvider","stoppedBy"?}   one per finished turn
+ *                 {"type":"handoff","at","objective","files","failing"?,"ended"}   written by the app at each
+ *                 turn end; the last one is what a resume shows (older builds skip it as an unknown line)
  *
  * - Every string of a record (keys too) goes through the global secret set (`Redactor.redact`, §4.6)
  *   before JSON.stringify, so multi-line secrets such as PEM blocks are caught before escaping. The
@@ -91,6 +93,7 @@ export const historyEntrySchema = z.discriminatedUnion("role", [
     })
     .readonly(),
   z.object({ role: z.literal("tool"), callId: z.string(), name: z.string(), content: z.string() }).readonly(),
+  z.object({ role: z.literal("note"), kind: z.literal("loop"), loopKind: z.string(), summary: z.string(), text: z.string() }).readonly(),
 ]);
 
 /** Compile-time proof that the schema and the frozen HistoryEntry contract (S0) describe the same shape. */
@@ -111,8 +114,17 @@ const metaSchema = z.object({
   createdAt: z.number(),
 });
 const count = z.number().int().nonnegative();
+const handoffSchema = z.object({
+  type: z.literal("handoff"),
+  at: z.number(),
+  objective: z.string(),
+  files: z.array(z.string()).readonly(),
+  failing: z.object({ command: z.string(), error: z.string() }).readonly().optional(),
+  ended: z.string(),
+});
 const recordSchema = z.discriminatedUnion("type", [
   metaSchema,
+  handoffSchema,
   z.object({ type: z.literal("entry"), entry: historyEntrySchema }),
   z.object({
     type: z.literal("turn"),
@@ -139,6 +151,24 @@ export interface SessionStoreOptions {
 /** What the picker and `-c` need from a finished turn. */
 export type TurnRecord = Pick<TurnSummary, "requests" | "byProvider" | "stoppedBy">;
 
+/**
+ * Where a session stands at the end of a turn, built deterministically by the app (no model call):
+ * what it is for, which files it touched, the last command that failed and how the turn ended.
+ */
+export interface SessionHandoff {
+  /** The session's first user message on one line. */
+  readonly objective: string;
+  /** Files changed so far (most recent last). */
+  readonly files: readonly string[];
+  /** The last command that failed and the first line of its error. */
+  readonly failing?: { readonly command: string; readonly error: string };
+  /** How the turn ended: a TurnSummary `stoppedBy` value ("done", "user", "error", …). */
+  readonly ended: string;
+}
+
+/** A stored handoff with its write time. */
+export type StoredHandoff = SessionHandoff & { readonly at: number };
+
 export interface SessionWriter {
   readonly id: string;
   readonly projectRoot: string;
@@ -146,6 +176,8 @@ export interface SessionWriter {
   append(entry: HistoryEntry): Promise<void>;
   /** Appends the turn's request count (the /reanudar picker sums them). */
   recordTurn(turn: TurnRecord): Promise<void>;
+  /** Appends the turn-end handoff block (a resume shows the last one). */
+  recordHandoff(handoff: SessionHandoff): Promise<void>;
   /** Resolves when every record queued so far has been written or has failed. */
   flush(): Promise<void>;
 }
@@ -167,6 +199,8 @@ export interface LoadedSession {
   readonly skippedLines: number;
   /** The file ended in an unterminated line (dropped). */
   readonly truncatedTail: boolean;
+  /** The last handoff record, when the app wrote one. */
+  readonly handoff?: StoredHandoff;
 }
 
 export interface SessionSummary {
@@ -471,6 +505,14 @@ interface Body {
   readonly entries: readonly HistoryEntry[];
   readonly requests: number;
   readonly skippedLines: number;
+  readonly handoff?: StoredHandoff;
+}
+
+function storedHandoff(record: z.infer<typeof handoffSchema>): StoredHandoff {
+  return {
+    at: record.at, objective: record.objective, files: record.files, ended: record.ended,
+    ...(record.failing ? { failing: record.failing } : {}),
+  };
 }
 
 /**
@@ -482,6 +524,7 @@ function parseBody(bytes: Buffer, cleanLength: number): Body {
   let requests = 0;
   let skippedLines = 0;
   let lineCount = 0;
+  let handoff: StoredHandoff | undefined;
   for (const line of linesBefore(bytes, cleanLength)) {
     lineCount += 1;
     if (lineCount > MAX_SESSION_LINES) throw new Error(`the session file has more than ${MAX_SESSION_LINES} lines`);
@@ -489,16 +532,17 @@ function parseBody(bytes: Buffer, cleanLength: number): Body {
     const record = parseRecord(line);
     if (record?.type === "entry") entries.push(record.entry);
     else if (record?.type === "turn") requests += record.requests;
+    else if (record?.type === "handoff") handoff = storedHandoff(record);
     else skippedLines += 1;
   }
-  return { entries, requests, skippedLines };
+  return { entries, requests, skippedLines, ...(handoff ? { handoff } : {}) };
 }
 
 function parseSession(id: string, bytes: Buffer): ParsedFile | undefined {
   const meta = parseMeta(id, bytes);
   if (meta === undefined) return undefined;
   const cleanLength = bytes.lastIndexOf(NEWLINE) + 1;
-  const { entries, requests, skippedLines } = parseBody(bytes, cleanLength);
+  const { entries, requests, skippedLines, handoff } = parseBody(bytes, cleanLength);
   const paired = pairCalls(entries);
   const session = {
     id,
@@ -509,6 +553,7 @@ function parseSession(id: string, bytes: Buffer): ParsedFile | undefined {
     unansweredCallIds: paired.unanswered,
     skippedLines,
     truncatedTail: cleanLength < bytes.length,
+    ...(handoff ? { handoff } : {}),
   };
   return { meta, session };
 }
@@ -597,6 +642,11 @@ function createWriter(setup: WriterSetup): SessionWriter {
     append: (entry) => enqueue({ type: "entry", entry }),
     recordTurn: (turn) =>
       enqueue({ type: "turn", at: setup.now(), requests: turn.requests, byProvider: { ...turn.byProvider }, ...(turn.stoppedBy ? { stoppedBy: turn.stoppedBy } : {}) }),
+    recordHandoff: (handoff) =>
+      enqueue({
+        type: "handoff", at: setup.now(), objective: handoff.objective, files: [...handoff.files], ended: handoff.ended,
+        ...(handoff.failing ? { failing: { command: handoff.failing.command, error: handoff.failing.error } } : {}),
+      }),
     flush: () => chain,
   };
 }

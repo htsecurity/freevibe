@@ -122,7 +122,10 @@ export function createGatewayServer(options) {
     const cooldowns = new Cooldowns(clock);
     const usage = new UsageStore(options.usagePath, clock);
     const log = options.log ?? ((line) => console.log(`[${new Date(clock()).toLocaleTimeString()}] ${line}`));
-    const ctx = { catalog: options.catalog, config: options.config, keys: options.keys, aliasesOnly: options.aliasesOnly ?? false };
+    const ctx = {
+        catalog: options.catalog, config: options.config, keys: options.keys, aliasesOnly: options.aliasesOnly ?? false,
+        ...(options.sessionRoutes ? { sessionRoutes: options.sessionRoutes } : {}),
+    };
     const deps = {
         ctx,
         cooldowns,
@@ -132,6 +135,8 @@ export function createGatewayServer(options) {
         log,
         ...(options.headersTimeoutMs ? { headersTimeoutMs: options.headersTimeoutMs } : {}),
         ...(options.firstDataTimeoutMs ? { firstDataTimeoutMs: options.firstDataTimeoutMs } : {}),
+        ...(options.reasoningEfforts ? { reasoningEfforts: options.reasoningEfforts } : {}),
+        ...(options.anthropicCapabilities ? { anthropicCapabilities: options.anthropicCapabilities } : {}),
     };
     const handleResponses = createResponsesHandler(deps);
     let dashboardTemplate = options.dashboardHtml;

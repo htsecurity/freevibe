@@ -107,6 +107,13 @@ function readWord(text, start, scan) {
     }
     return { token: { kind: "word", raw: text.slice(start, i), value, start, end: i }, next: i };
 }
+/** Index of the next line break (`\n` or `\r`) from `from`, or the end of the text. */
+function endOfLine(text, from) {
+    let i = from;
+    while (i < text.length && text.charAt(i) !== "\n" && text.charAt(i) !== "\r")
+        i += 1;
+    return i;
+}
 function scanTokens(command) {
     const scan = { tokens: [], operators: [] };
     let i = 0;
@@ -124,9 +131,11 @@ function scanTokens(command) {
             continue;
         }
         if (char === "#") {
+            // A comment runs to the end of the line; bash runs the next line, so it is read too.
             scan.tokens.push({ kind: "op", op: "#", start: i });
             scan.operators.push("#");
-            break;
+            i = endOfLine(command, i);
+            continue;
         }
         const word = readWord(command, i, scan);
         scan.tokens.push(word.token);

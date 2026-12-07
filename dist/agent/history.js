@@ -37,6 +37,7 @@ const wireCall = (call) => ({ id: call.id, type: "function", function: { name: c
 export function toWireMessage(entry) {
     switch (entry.role) {
         case "user":
+        case "note":
             return { role: "user", content: entry.text };
         case "tool":
             return { role: "tool", tool_call_id: entry.callId, content: entry.content };
@@ -50,6 +51,19 @@ export function toWireMessage(entry) {
                 ...(entry.vendor?.extra_content !== undefined ? { extra_content: entry.vendor.extra_content } : {}),
             };
     }
+}
+const LEGACY_LOOP_NOTE = /^\[Loop Detector: ([\w-]+)\] ([^\n]*)/;
+/**
+ * The loop notice a stored entry stands for: a `note` entry, or a loop note saved as a user message by
+ * an older version ("[Loop Detector: kind] summary…"). Undefined for anything else.
+ */
+export function loopNoticeOf(entry) {
+    if (entry.role === "note")
+        return { loopKind: entry.loopKind, summary: entry.summary };
+    if (entry.role !== "user")
+        return undefined;
+    const legacy = LEGACY_LOOP_NOTE.exec(entry.text);
+    return legacy?.[1] === undefined ? undefined : { loopKind: legacy[1], summary: legacy[2] ?? "" };
 }
 export function toWireMessages(history) {
     return history.map(toWireMessage);

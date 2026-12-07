@@ -208,18 +208,18 @@ describe("a block taller than the terminal is never cut silently (§7.4 permissi
   };
   const box = (columns: number): SafeText[] => renderSelect(longPrompt, openSelect(longPrompt, 0), { width: columns - 1, theme });
 
-  it("draws a 35-row box on 80×24 with a marker on top that counts the hidden rows", async () => {
+  it("draws a 36-row box on 80×24 with a marker on top that counts the hidden rows", async () => {
     const { region, tty } = rig(80, 24);
     const lines = box(80);
-    expect(lines).toHaveLength(35);
+    expect(lines).toHaveLength(36);
     region.update(lines);
     region.flush();
     await tty.screen.flush();
     const viewport = used(tty.screen.viewport());
     expect(viewport).toHaveLength(23);
     expect(viewport[0]).toMatch(MARKER);
-    expect(Number(MARKER.exec(viewport[0] ?? "")?.[1])).toBe(13);
-    expect(region.rowsDropped()).toBe(13);
+    expect(Number(MARKER.exec(viewport[0] ?? "")?.[1])).toBe(14);
+    expect(region.rowsDropped()).toBe(14);
     expect(viewport.slice(1).join("\n")).not.toContain("curl");
     expect(viewport.at(-1)).toMatch(/^╰─+╯$/);
   });
@@ -237,7 +237,7 @@ describe("a block taller than the terminal is never cut silently (§7.4 permissi
     region.resize();
     await tty.screen.flush();
     expect(used(tty.screen.viewport())[0]).toMatch(MARKER);
-    expect(region.rowsDropped()).toBe(13);
+    expect(region.rowsDropped()).toBe(14);
     tty.screen.resize(80, 40);
     tty.output.resize(80, 40);
     region.resize();

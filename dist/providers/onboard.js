@@ -2,9 +2,17 @@ import { providerAvailability, providerEnvNames } from "../gateway/targets.js";
 import { readStoredKeys, setStoredKey, writeStoredKeys } from "../lib/keys.js";
 import { tr } from "../lib/lang.js";
 import { ask, askSecret, c, confirm, openUrl, out } from "../lib/term.js";
-import { probeProvider, probeVerdict, resolveModelsUrl } from "./probe.js";
+import { verifyProviderKey } from "./key-check.js";
+import { resolveModelsUrl } from "./probe.js";
+import { isPaidOnly } from "./readiness.js";
 export const terminalPrompter = { ask, askSecret, confirm, openUrl };
 const MAX_KEY_ATTEMPTS = 3;
+/** Shorter than any provider's real key. */
+const MIN_KEY_LENGTH = 8;
+/** False for text that cannot be a key: a typed command, words with spaces, or too short. */
+export function plausibleKey(value) {
+    return value.length >= MIN_KEY_LENGTH && !value.startsWith("/") && !/\s/u.test(value);
+}
 /** True when the key looks right, or when the catalog has no (valid) pattern to compare with. */
 export function keyPatternMatches(provider, key) {
     if (!provider.keyPattern)
@@ -69,7 +77,8 @@ export function signupNeeds(provider) {
 export function printProviderIntro(provider) {
     out.line(`  ${c.bold(c.lime(provider.name))}  ${c.gray(provider.urls.signup)}`);
     out.line(`    ${tr(provider.summary)}`);
-    out.line(`    ${c.gray(tr({ en: "Free tier:", es: "Plan gratis:" }))} ${tr(provider.limits)}`);
+    const plan = isPaidOnly(provider) ? { en: "Paid plan:", es: "Plan de pago:" } : { en: "Free tier:", es: "Plan gratis:" };
+    out.line(`    ${c.gray(tr(plan))} ${tr(provider.limits)}`);
     out.line(`    ${signupNeeds(provider)}`);
     if (provider.keyOptional) {
         out.line(`    ${c.green(tr({ en: "Works without a key (shared, lower limits).", es: "Funciona sin clave (compartido, con límites más bajos)." }))}`);
@@ -87,7 +96,7 @@ async function readKey(provider, prompter) {
         ? tr({ en: `Paste your ${provider.name} API key (Enter to keep using it without one):`, es: `Pega tu API key de ${provider.name} (Enter para seguir usándolo sin clave):` })
         : tr({ en: `Paste your ${provider.name} API key (Enter to skip):`, es: `Pega tu API key de ${provider.name} (Enter para saltar):` });
     const first = (await prompter.askSecret(question)).trim();
-    if (first.length === 0 || keyPatternMatches(provider, first))
+    if (first.length === 0 || (plausibleKey(first) && keyPatternMatches(provider, first)))
         return first;
     out.warn(tr({ en: "That does not look like a key from this provider. Check you copied all of it.", es: "Eso no parece una clave de este proveedor. Comprueba que la has copiado entera." }));
     return (await prompter.askSecret(question)).trim();
@@ -104,6 +113,14 @@ async function readExtras(provider, prompter) {
     return values;
 }
 function reportUnverified(provider, result) {
+    if (result.verdict === "ok") {
+        out.warn(tr({
+            en: `Saved. ${provider.name} lists its models without a key, so I cannot prove this key works without spending a request.`,
+            es: `Guardada. ${provider.name} lista sus modelos sin clave, así que no puedo comprobar esta clave sin gastar una petición.`,
+        }));
+        out.hint(tr({ en: `Check it with: freevibe test ${provider.id}`, es: `Compruébala con: freevibe test ${provider.id}` }));
+        return;
+    }
     const reason = result.error ?? (result.status !== undefined ? `HTTP ${result.status}` : "");
     out.warn(tr({
         en: `Saved, but I could not check it right now (${reason}).`,
@@ -119,7 +136,9 @@ export async function onboardProvider(provider, deps) {
     const prompter = deps.prompter ?? terminalPrompter;
     if (!provider.keyEnv)
         return "skipped";
-    out.info(tr({ en: `Create a free key here: ${c.bold(provider.urls.keys)}`, es: `Crea una clave gratis aquí: ${c.bold(provider.urls.keys)}` }));
+    out.info(isPaidOnly(provider)
+        ? tr({ en: `Get your API key here: ${c.bold(provider.urls.keys)}`, es: `Consigue tu clave de API aquí: ${c.bold(provider.urls.keys)}` })
+        : tr({ en: `Create a free key here: ${c.bold(provider.urls.keys)}`, es: `Crea una clave gratis aquí: ${c.bold(provider.urls.keys)}` }));
     if (await prompter.openUrl(provider.urls.keys))
         out.hint(tr({ en: "(opened in your browser)", es: "(abierta en tu navegador)" }));
     for (let attempt = 1; attempt <= MAX_KEY_ATTEMPTS; attempt += 1) {
@@ -135,12 +154,12 @@ export async function onboardProvider(provider, deps) {
             return "skipped";
         const secretExtras = provider.extraEnv.filter((extra) => extra.secret).map((extra) => extras[extra.name] ?? "");
         out.hint(tr({ en: "Checking the key…", es: "Comprobando la clave…" }));
-        const result = await probeProvider(provider, access, {
+        const result = await verifyProviderKey(provider, access, {
             secrets: secretExtras,
             ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
         });
-        const verdict = probeVerdict(result);
-        if (verdict === "ok") {
+        const verdict = result.verdict;
+        if (verdict === "ok" && result.proven) {
             await saveProviderValues(provider, values);
             out.ok(tr({ en: `${provider.name}: the key works and is saved.`, es: `${provider.name}: la clave funciona y está guardada.` }));
             return "saved";

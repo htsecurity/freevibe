@@ -13,13 +13,16 @@
  * `executor.quiescent()` is true, checked before `prepare` (which reads the file for a diff) and again
  * before `execute`. Otherwise the call returns SANDBOX_NOT_IDLE and touches nothing.
  */
+import type { Localized } from "../../catalog/schema.js";
 import type { ShellSpec } from "../exec/shell.js";
 import {
   argsAreObjects,
-  bump,
   callSignature,
+  changesState,
+  commandText,
   DECLINED_RESULT,
   declinedWithNote,
+  firstErrorLine,
   INTERRUPTED_RESULT,
   MALFORMED_LIMIT,
   mergeFile,
@@ -28,16 +31,20 @@ import {
   notRun,
   REPEAT_LIMIT,
   repeatedWithNote,
+  resultFingerprint,
+  sameResultNote,
   SKIPPED_RESULT,
   unknownToolResult,
   type Counts,
   type FileChange,
 } from "../guards.js";
+import type { ChangeTracker } from "../permissions/changes.js";
 import type { GrantStore } from "../permissions/grants.js";
 import type { SandboxCommandAutoApproval } from "../sandbox/types.js";
 import type {
   AgentEvent,
   AnswerOrigin,
+  EscalationSignal,
   Executor,
   HistoryEntry,
   LoopAnswer,
@@ -59,6 +66,7 @@ import { coerceToolName } from "./coerce.js";
 import { createEditFileTool } from "./edit-file.js";
 import { createGrepTool } from "./grep.js";
 import { createListFilesTool } from "./list-files.js";
+import { createProjectMapTool } from "./repo-map.js";
 import { createReadFileTool } from "./read-file.js";
 import { createRunCommandTool } from "./run-command.js";
 import { createWriteFileTool, type WriteToolDeps } from "./write-file.js";
@@ -70,11 +78,15 @@ export const SANDBOX_NOT_IDLE = "The sandbox is not idle; nothing was read or wr
 export interface ToolRegistryDeps extends WriteToolDeps {
   readonly grants: Pick<GrantStore, "has">;
   /** The shell run_command is described and classified for (a sandbox passes its own bash label). */
-  readonly shell: Pick<ShellSpec, "kind" | "label">;
+  readonly shell: Pick<ShellSpec, "kind" | "label"> & Partial<Pick<ShellSpec, "path">>;
   /** Sandbox sessions only (createSandboxCommandAutoApproval). */
   readonly autoApproval?: SandboxCommandAutoApproval;
   /** grep's worker deadline (tests shorten it). */
   readonly grepTimeoutMs?: number;
+  /** Additional orchestration/web tools enabled by the app session. */
+  readonly extraTools?: readonly Tool<unknown>[];
+  /** What the AI changed this run (changes.ts): file writes and commands note it, Auto reads it. */
+  readonly changes?: ChangeTracker;
 }
 
 export interface ToolRegistry {
@@ -93,6 +105,12 @@ export function compactDef(def: ToolDef): ToolDef {
   return { type: def.type, function: { name: def.function.name, description, parameters: def.function.parameters } };
 }
 
+/** A write tool that notes the change before it writes: a write that fails half way may still have written. */
+function notingWrites<A>(tool: Tool<A>, changes: ChangeTracker | undefined): Tool<A> {
+  if (tool.kind !== "write" || changes === undefined) return tool;
+  return { ...tool, execute: (args, context, info) => { changes.note(); return tool.execute(args, context, info); } };
+}
+
 export function createToolRegistry(deps: ToolRegistryDeps): ToolRegistry {
   const files = { deny: deps.deny, ledger: deps.ledger, ...(deps.undo ? { undo: deps.undo } : {}) };
   const tools: readonly Tool<unknown>[] = [
@@ -101,15 +119,17 @@ export function createToolRegistry(deps: ToolRegistryDeps): ToolRegistry {
     createEditFileTool(files),
     createListFilesTool(files),
     createGrepTool({ ...files, ...(deps.grepTimeoutMs === undefined ? {} : { timeoutMs: deps.grepTimeoutMs }) }),
-    createRunCommandTool({ grants: deps.grants, shell: deps.shell, ...(deps.autoApproval ? { autoApproval: deps.autoApproval } : {}) }),
-  ];
+    createRunCommandTool({ grants: deps.grants, shell: deps.shell, ...(deps.autoApproval ? { autoApproval: deps.autoApproval } : {}), ...(deps.changes ? { changes: deps.changes } : {}) }),
+    createProjectMapTool(),
+    ...(deps.extraTools ?? []),
+  ].map((tool) => notingWrites(tool, deps.changes));
   const offered = (compact: boolean): readonly Tool<unknown>[] => (compact ? tools.filter((tool) => tool.name !== "grep") : tools);
   return {
     tools,
     defs: (compact) => offered(compact).map((tool) => (compact ? compactDef(tool.def) : tool.def)),
     find: (rawName, compact = false) => {
-      const name = coerceToolName(rawName);
-      return offered(compact).find((tool) => tool.name === name);
+      const coerced = coerceToolName(rawName) ?? rawName.trim().toLowerCase().replace(/^functions\./, "");
+      return offered(compact).find((tool) => tool.name === coerced);
     },
   };
 }
@@ -195,11 +215,11 @@ export type CallOutcome =
   /** The turn's signal aborted before the call ran. */
   | { readonly kind: "interrupted"; readonly name: string };
 
-const refused = (name: ToolName, toolKind: ToolKind, content: string, declined = false): CallOutcome => ({
+const refused = (name: ToolName, toolKind: ToolKind, content: string, declined = false, reason?: Localized): CallOutcome => ({
   kind: "done",
   name,
   toolKind,
-  result: { content, ok: false, summary: declined ? { es: "rechazado", en: "declined" } : { es: "no se ejecutó", en: "not run" } },
+  result: { content, ok: false, summary: declined ? { es: "rechazado", en: "declined" } : { es: "no se ejecutó", en: "not run" }, ...(reason ? { reason } : {}) },
   ran: false,
   declined,
 });
@@ -222,14 +242,14 @@ async function decide(env: CallEnv, tool: Tool<unknown>, request: PermissionRequ
 async function prepareAndRun(tool: Tool<unknown>, args: unknown, env: CallEnv): Promise<CallOutcome> {
   const { context } = env;
   const prepared = await tool.prepare(args, context, env.origin);
-  if (prepared.refusal !== undefined) return refused(tool.name, tool.kind, prepared.refusal);
+  if (prepared.refusal !== undefined) return refused(tool.name, tool.kind, prepared.refusal, false, prepared.refusalReason);
   if (prepared.permission !== undefined) {
     const stop = await decide(env, tool, prepared.permission);
     if (stop !== undefined) return stop;
   }
   if (context.signal.aborted) return { kind: "interrupted", name: tool.name };
   if (notIdle(context, tool.kind)) return refused(tool.name, tool.kind, SANDBOX_NOT_IDLE);
-  const result = await tool.execute(prepared.args, context);
+  const result = await tool.execute(prepared.args, context, { answered: prepared.permission !== undefined });
   return { kind: "done", name: tool.name, toolKind: tool.kind, result, ran: true, declined: false };
 }
 
@@ -258,12 +278,22 @@ export async function runToolCall(call: ToolCall, env: CallEnv): Promise<CallOut
 
 /* ───────────────────────── An answer's calls, in order ───────────────────────── */
 
+/** The last result of one call signature and how many times in a row it came back the same. */
+export interface RepeatEntry {
+  readonly fingerprint: string;
+  readonly times: number;
+  readonly firstLine: string;
+}
+
+/** By call signature; emptied by any file change or state-changing command. */
+export type RepeatCounts = ReadonlyMap<string, RepeatEntry>;
+
 /** The turn's per-call counters (§6.4), replaced after every call. */
 export interface CallTally {
   /** Unknown tools or invalid arguments in a row. */
   readonly malformed: number;
-  /** Identical calls (tool + sorted-key args) this turn. */
-  readonly repeats: Counts;
+  /** Identical calls with identical results since the project last changed. */
+  readonly repeats: RepeatCounts;
   /** The same call failing with the same error. */
   readonly failures: Counts;
   readonly files: readonly FileChange[];
@@ -272,13 +302,28 @@ export interface CallTally {
   readonly toolsRan: boolean;
 }
 
-export const EMPTY_TALLY: CallTally = { malformed: 0, repeats: NO_COUNTS, failures: NO_COUNTS, files: [], commandsRun: 0, toolsRan: false };
+const NO_REPEATS: RepeatCounts = new Map();
+
+export const EMPTY_TALLY: CallTally = { malformed: 0, repeats: NO_REPEATS, failures: NO_COUNTS, files: [], commandsRun: 0, toolsRan: false };
+
+/** A finished call as the loop detector sees it: the raw result (before any guard note). */
+export interface ObservedCall {
+  readonly call: ToolCall;
+  readonly result: ToolResult;
+  /** The repeat guard handled it (same call, same result, nothing changed): not the detector's loop. */
+  readonly repeated: boolean;
+}
 
 /** What running an answer's calls needs from the loop. */
 export interface CallRunner {
   readonly env: CallEnv;
   /** How a «Parar» answer ends the turn: "stuck" for an unattended host (§15.10.3), else "user". */
   readonly stopReason: "user" | "stuck";
+  /** Nobody answers questions (headless, unattended): a repeat never stops the turn, it escalates. */
+  readonly autonomous: boolean;
+  escalate(signal: EscalationSignal): void;
+  /** Every call that got a result and did not end the turn. */
+  observe?(observed: ObservedCall): void;
   emit(event: AgentEvent): void;
   ask(question: LoopQuestion): Promise<LoopAnswer>;
   /** Stores one entry in the history and the session file. */
@@ -315,15 +360,41 @@ async function record(runner: CallRunner, call: ToolCall, result: ToolResult, de
 
 type RepeatVerdict = { readonly kind: "run" } | { readonly kind: "note"; readonly note: string } | { readonly kind: "stop" };
 
-/** §6.4: the REPEAT_LIMIT-th identical call pauses. Unparsable calls are left to the malformed guard. */
-async function checkRepeat(runner: CallRunner, call: ToolCall, tally: CallTally): Promise<{ readonly tally: CallTally; readonly verdict: RepeatVerdict }> {
-  if (!argsAreObjects([call])) return { tally, verdict: { kind: "run" } };
-  const { counts, times } = bump(tally.repeats, callSignature(call));
-  const next = { ...tally, repeats: counts };
-  if (times < REPEAT_LIMIT) return { tally: next, verdict: { kind: "run" } };
-  const answer = await runner.ask({ kind: "repeating", tool: toolName(call), times });
-  if (answer.kind === "stop") return { tally: next, verdict: { kind: "stop" } };
-  return { tally: next, verdict: answer.kind === "tell" ? { kind: "note", note: answer.note } : { kind: "run" } };
+/**
+ * §6.4, before a call runs: its last REPEAT_LIMIT results were the same and nothing changed, and the
+ * model already had the note. An interactive user is asked; a host nobody answers runs it (the note and
+ * the escalation come after the run). Unparsable calls are left to the malformed guard.
+ */
+async function checkRepeat(runner: CallRunner, call: ToolCall, tally: CallTally): Promise<RepeatVerdict> {
+  if (runner.autonomous || !argsAreObjects([call])) return { kind: "run" };
+  const entry = tally.repeats.get(callSignature(call));
+  if (entry === undefined || entry.times < REPEAT_LIMIT) return { kind: "run" };
+  const answer = await runner.ask({ kind: "repeating", tool: toolName(call), times: entry.times + 1 });
+  if (answer.kind === "stop") return { kind: "stop" };
+  return answer.kind === "tell" ? { kind: "note", note: answer.note } : { kind: "run" };
+}
+
+/** Whether a finished call changed the project: a file diff, or a successful install/build. */
+const changedProject = (call: ToolCall, outcome: Extract<CallOutcome, { kind: "done" }>): boolean =>
+  outcome.result.diff !== undefined || (outcome.toolKind === "command" && outcome.result.ok && changesState(commandText(call)));
+
+/** After a call: its run of identical results, and the note for the model once it reaches REPEAT_LIMIT. */
+function trackRepeat(repeats: RepeatCounts, call: ToolCall, outcome: Extract<CallOutcome, { kind: "done" }>): { readonly repeats: RepeatCounts; readonly entry?: RepeatEntry } {
+  if (changedProject(call, outcome)) return { repeats: NO_REPEATS };
+  if (!argsAreObjects([call])) return { repeats };
+  const signature = callSignature(call);
+  const fingerprint = resultFingerprint(outcome.result.content);
+  const previous = repeats.get(signature);
+  const times = previous?.fingerprint === fingerprint ? previous.times + 1 : 1;
+  const entry: RepeatEntry = { fingerprint, times, firstLine: firstErrorLine(outcome.result.content) };
+  return { repeats: new Map([...repeats, [signature, entry]]), entry };
+}
+
+/** The same result REPEAT_LIMIT times: the note; once more where nobody answers: the escalation too. */
+function repeatNote(runner: CallRunner, call: ToolCall, result: ToolResult, entry: RepeatEntry | undefined): ToolResult {
+  if (entry === undefined || entry.times < REPEAT_LIMIT) return result;
+  if (runner.autonomous && entry.times > REPEAT_LIMIT) runner.escalate({ reason: "repeat", tool: toolName(call), times: entry.times, detail: entry.firstLine });
+  return { ...result, content: `${result.content}\n${sameResultNote(entry.firstLine)}` };
 }
 
 function afterDone(tally: CallTally, outcome: Extract<CallOutcome, { kind: "done" }>): CallTally {
@@ -356,6 +427,7 @@ async function applyOutcome(runner: CallRunner, call: ToolCall, outcome: CallOut
     case "invalid": {
       const failed = noted(notRun(outcome.content));
       await record(runner, call, failed.result);
+      runner.observe?.({ call, result: notRun(outcome.content), repeated: false });
       return strikeMalformed(failed.tally, runner.env.origin);
     }
     case "interrupted":
@@ -365,9 +437,11 @@ async function applyOutcome(runner: CallRunner, call: ToolCall, outcome: CallOut
       await record(runner, call, notRun(DECLINED_RESULT), true);
       return { tally, stop: { stoppedBy: "user", rest: SKIPPED_RESULT } };
     case "done": {
+      const repeat = trackRepeat(tally.repeats, call, outcome);
       const done = noted(outcome.result);
-      await record(runner, call, done.result, outcome.declined);
-      const next = afterDone(done.tally, outcome);
+      await record(runner, call, repeatNote(runner, call, done.result, repeat.entry), outcome.declined);
+      runner.observe?.({ call, result: outcome.result, repeated: (repeat.entry?.times ?? 0) >= REPEAT_LIMIT });
+      const next = afterDone({ ...done.tally, repeats: repeat.repeats }, outcome);
       if (runner.env.context.signal.aborted) return { tally: next, stop: { stoppedBy: "user", rest: INTERRUPTED_RESULT } };
       const lost = sandboxLost(runner, outcome);
       return lost === undefined ? { tally: next } : { tally: next, stop: lost };
@@ -377,18 +451,20 @@ async function applyOutcome(runner: CallRunner, call: ToolCall, outcome: CallOut
 
 async function runOne(runner: CallRunner, call: ToolCall, tally: CallTally): Promise<CallsDone> {
   runner.emit({ type: "tool-start", call, name: toolName(call) });
-  const repeat = await checkRepeat(runner, call, tally);
-  if (repeat.verdict.kind === "stop") {
+  const verdict = await checkRepeat(runner, call, tally);
+  if (verdict.kind === "stop") {
     await record(runner, call, notRun(SKIPPED_RESULT));
-    return { tally: repeat.tally, stop: { stoppedBy: runner.stopReason, rest: SKIPPED_RESULT } };
+    return { tally, stop: { stoppedBy: runner.stopReason, rest: SKIPPED_RESULT } };
   }
-  if (repeat.verdict.kind === "note") {
-    await record(runner, call, notRun(repeatedWithNote(repeat.verdict.note)));
-    return { tally: repeat.tally };
+  if (verdict.kind === "note") {
+    const result = notRun(repeatedWithNote(verdict.note));
+    await record(runner, call, result);
+    runner.observe?.({ call, result, repeated: true });
+    return { tally };
   }
   runner.setSink((line) => runner.emit({ type: "tool-output", callId: call.id, line }));
   try {
-    return await applyOutcome(runner, call, await runToolCall(call, runner.env), repeat.tally);
+    return await applyOutcome(runner, call, await runToolCall(call, runner.env), tally);
   } finally {
     runner.setSink(undefined);
   }

@@ -3,11 +3,20 @@ import { repeatGlyph, spaces } from "./theme.js";
 import { textWidth } from "./width.js";
 import { padCells, truncateCells, wrapExact, wrapText } from "./wrap.js";
 const MAX_DIGIT = 9;
-export function openSelect(prompt, now) {
+export function openSelect(prompt, now, options = {}) {
+    if (options.unarmed === true)
+        return { index: -1, openedAt: now, armed: false };
     const last = Math.max(0, prompt.options.length - 1);
     const index = Number.isInteger(prompt.initialIndex) ? Math.min(Math.max(prompt.initialIndex, 0), last) : 0;
-    return { index, openedAt: now };
+    return { index, openedAt: now, armed: true };
 }
+/** The first arrow key on an unarmed prompt only shows the highlight: on the cancel option ("No") when there is one. */
+function arm(prompt, state) {
+    const cancel = prompt.options.findIndex((option) => option.value === prompt.cancelValue);
+    return { ...state, armed: true, index: cancel >= 0 ? cancel : 0 };
+}
+const isCancelKey = (event) => event.type === "key" && (event.name === "escape" || (event.ctrl && event.name === "c"));
+const isArrowKey = (event) => event.type === "key" && (event.name === "up" || event.name === "down" || (event.ctrl && (event.name === "p" || event.name === "n")));
 function chooseChar(prompt, char) {
     const digit = Number.parseInt(char, 10);
     if (/^[1-9]$/.test(char) && digit <= Math.min(MAX_DIGIT, prompt.options.length)) {
@@ -18,20 +27,36 @@ function chooseChar(prompt, char) {
     const extra = prompt.extraKeys?.[char];
     return extra === undefined ? undefined : { value: extra };
 }
+/**
+ * Typed text. A guarded prompt (keyGuardMs set: permission prompts) takes only a lone answer key; any
+ * other text means the user is typing a message, so the prompt goes unarmed and Enter or a digit later
+ * in that message can't answer it. Other prompts answer with the first answer key in the text.
+ */
+function textKey(prompt, state, text) {
+    if (prompt.keyGuardMs !== undefined) {
+        const chosen = [...text].length === 1 ? chooseChar(prompt, text) : undefined;
+        return chosen ? { state, chosen } : { state: { ...state, armed: false, index: -1 } };
+    }
+    for (const char of text) {
+        const chosen = chooseChar(prompt, char);
+        if (chosen)
+            return { state, chosen };
+    }
+    return { state };
+}
 /** Applies one decoded key; `now` in ms. */
 export function selectKey(prompt, state, event, now) {
+    // Unarmed, Esc cancels even inside the guard: "No" is the safe answer, and Esc is how a typing user stops.
+    if (!state.armed && isCancelKey(event))
+        return { state, chosen: { value: prompt.cancelValue } };
     if (now < state.openedAt + (prompt.keyGuardMs ?? 0))
         return { state };
     if (event.type === "paste")
         return { state };
-    if (event.type === "text") {
-        for (const char of event.text) {
-            const chosen = chooseChar(prompt, char);
-            if (chosen)
-                return { state, chosen };
-        }
-        return { state };
-    }
+    if (!state.armed)
+        return isArrowKey(event) ? { state: arm(prompt, state) } : { state };
+    if (event.type === "text")
+        return textKey(prompt, state, event.text);
     const last = Math.max(0, prompt.options.length - 1);
     const cancel = { state, chosen: { value: prompt.cancelValue } };
     if (event.name === "escape" || (event.ctrl && event.name === "c"))
@@ -73,36 +98,46 @@ export function drawBox(options) {
     const g = theme.glyph;
     const width = Math.max(5, Math.floor(options.width));
     const inner = width - 4;
-    const border = options.tone === "danger" ? theme.style.red : (text) => text;
+    const border = options.tone === "danger" ? theme.style.danger : theme.style.textFaint;
     const title = options.title === undefined ? undefined : truncateCells(options.title, width - 6, theme);
     const titleWidth = title === undefined ? 0 : textWidth(title) + 2;
-    const top = title === undefined
+    const titleStyled = title === undefined ? undefined : options.tone === "danger" ? theme.style.danger(theme.style.bold(title)) : theme.style.bold(title);
+    const top = titleStyled === undefined
         ? border(joinSafe([g.topLeft, repeatGlyph(g.horizontal, width - 2), g.topRight]))
         : joinSafe([
             border(joinSafe([g.topLeft, g.horizontal, SPACE])),
-            theme.style.bold(title),
+            titleStyled,
             border(joinSafe([SPACE, repeatGlyph(g.horizontal, width - 3 - titleWidth), g.topRight])),
         ]);
     const body = options.lines
-        .flatMap((line) => wrapExact(line, inner, theme.style.dim(g.gap)))
+        .flatMap((line) => wrapExact(line, inner, theme.style.textFaint(g.gap)))
         .map((row) => joinSafe([border(g.vertical), SPACE, padCells(row, inner), SPACE, border(g.vertical)]));
     const bottom = border(joinSafe([g.bottomLeft, repeatGlyph(g.horizontal, width - 2), g.bottomRight]));
     return [top, ...body, bottom];
 }
 /** `› 1. label` (or `  1. label`) with a hanging indent, and the dim detail line under it. */
 function optionRows(label, detail, number, selected, inner, theme) {
-    const marker = selected ? theme.glyph.prompt : SPACE;
-    const prefix = joinSafe([marker, SPACE, uiFormat({ en: "{n}. ", es: "{n}. " }, { n: number })]);
+    const marker = selected ? theme.style.accent(theme.glyph.prompt) : SPACE;
+    const num = uiFormat({ en: "{n}. ", es: "{n}. " }, { n: number });
+    const prefix = joinSafe([marker, SPACE, selected ? theme.style.accent(num) : theme.style.textMuted(num)]);
     const indent = spaces(textWidth(prefix));
     const shown = selected ? theme.style.bold(label) : label;
-    const labelRows = wrapExact(shown, Math.max(1, inner - textWidth(prefix)), theme.style.dim(theme.glyph.gap)).map((row, i) => joinSafe([i === 0 ? prefix : indent, row]));
-    const detailRows = detail === undefined ? [] : wrapText(theme.style.dim(detail), Math.max(1, inner - textWidth(indent))).map((row) => joinSafe([indent, row]));
+    const labelRows = wrapExact(shown, Math.max(1, inner - textWidth(prefix)), theme.style.textFaint(theme.glyph.gap)).map((row, i) => joinSafe([i === 0 ? prefix : indent, row]));
+    const detailRows = detail === undefined ? [] : wrapText(theme.style.textMuted(detail), Math.max(1, inner - textWidth(indent))).map((row) => joinSafe([indent, row]));
     return [...labelRows, ...detailRows];
 }
+const BLANK = ui({ en: "", es: "" });
 export function renderSelect(prompt, state, options) {
     const { theme } = options;
     const inner = Math.max(1, Math.floor(options.width) - 4);
     const rows = prompt.options.flatMap((option, index) => optionRows(option.label, option.detail, index + 1, index === state.index, inner, theme));
-    const hint = prompt.hint === undefined ? [] : wrapText(theme.style.dim(prompt.hint), inner);
-    return drawBox({ title: prompt.title, lines: [...prompt.body, ...rows, ...hint], width: options.width, tone: prompt.tone, theme });
+    const hint = prompt.hint === undefined ? [] : wrapText(theme.style.textMuted(prompt.hint), inner);
+    const body = prompt.bodyWrap === "words" ? prompt.body.flatMap((line) => wrapText(line, inner)) : prompt.body;
+    const sections = [
+        ...body,
+        ...(body.length > 0 && rows.length > 0 ? [BLANK] : []),
+        ...rows,
+        ...(hint.length > 0 ? [BLANK, ...hint] : []),
+    ];
+    return drawBox({ title: prompt.title, lines: sections, width: options.width, tone: prompt.tone, theme });
 }

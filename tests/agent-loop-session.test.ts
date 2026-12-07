@@ -111,7 +111,7 @@ describe("request shape", () => {
     const transport = scriptedTransport([textAnswer("ollama", "hi")]);
     const session = await hostSession(project.root, transport, recordingHost(), { window: () => 8_192 });
     await session.runTurn("hello", signal());
-    expect(transport.requests()[0]?.tools?.map((tool) => tool.function.name)).toEqual(["read_file", "write_file", "edit_file", "list_files", "run_command"]);
+    expect(transport.requests()[0]?.tools?.map((tool) => tool.function.name)).toEqual(["read_file", "write_file", "edit_file", "list_files", "run_command", "project_map"]);
   });
 
   it("uses the session's model alias and stream: true", async () => {
@@ -173,7 +173,9 @@ describe("failures inside the turn keep the history valid", () => {
 
   it("a host question that throws still answers every call and emits turn-end before rethrowing", async () => {
     const same = toolAnswer("alpha", [{ name: "list_files", args: {} }, { name: "read_file", args: { path: "src/a.ts" } }]);
-    const transport = scriptedTransport([toolAnswer("alpha", [{ name: "list_files", args: {} }]), toolAnswer("alpha", [{ name: "list_files", args: {} }]), same]);
+    const list = toolAnswer("alpha", [{ name: "list_files", args: {} }]);
+    // The repeat guard asks on the 4th identical call with an identical result.
+    const transport = scriptedTransport([list, list, list, same]);
     const host = recordingHost({
       answer: () => {
         throw new Error("screen gone");
@@ -199,7 +201,7 @@ describe("summary and landing note", () => {
     });
     const session = await hostSession(project.root, transport, host, { window: () => 16_384 });
     await session.runTurn("x".repeat(32_000), signal());
-    expect(transport.requests()[0]?.tools).toBeUndefined();
+    expect(transport.requests()[0]?.tools).toEqual(transport.requests()[1]?.tools);
     const second = transport.requests()[1]?.messages ?? [];
     expect(second).toContainEqual({ role: "user", content: LANDING_NOTE });
     expect(second[1]).toMatchObject({ role: "user", content: expect.stringContaining("[Summary of the earlier conversation]") });

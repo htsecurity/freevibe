@@ -50,7 +50,7 @@ export function toolsPrompt(group, items, ctx) {
         return option ? [option] : [];
     });
     const listed = items.filter((item) => itemOption(item) === undefined).map((item) => label(item.name));
-    const body = listed.length > 0 ? [joinSafe([ctx.theme.style.dim(ui({ en: "Also: ", es: "También: " })), joinSafe(listed, ui({ en: ", ", es: ", " }))])] : [];
+    const body = listed.length > 0 ? [joinSafe([ctx.theme.style.textMuted(ui({ en: "Also: ", es: "También: " })), joinSafe(listed, ui({ en: ", ", es: ", " }))])] : [];
     return {
         title: groupName(group),
         body,

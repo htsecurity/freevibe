@@ -1,3 +1,4 @@
+import { isLocalOllamaModel } from "../agent/gateway/agent-routes.js";
 import type { Provider } from "../catalog/schema.js";
 import { modelKey, providerKey, type CooldownEntry } from "../gateway/cooldown.js";
 import type { Availability } from "../gateway/targets.js";
@@ -76,9 +77,9 @@ function modelsOf(input: ProviderUsageInput, from: number): string[] {
   return [...new Set([...seen, ...cooled])].filter((model) => model.length > 0);
 }
 
-/** Ollama `:cloud` models leave the machine (§7.9). */
+/** Ollama `:cloud` models leave the machine (§7.9; the same rule as the agent routes, isLocalOllamaModel). */
 export function privacyOf(provider: Pick<Provider, "kind" | "privacy">, localModel?: string): PrivacyClass {
-  if (provider.kind === "local") return localModel && /[:-]cloud$/.test(localModel) ? "leaves-machine" : "local";
+  if (provider.kind === "local") return localModel && !isLocalOllamaModel(localModel) ? "leaves-machine" : "local";
   return provider.privacy.trainsOnFreeTier;
 }
 

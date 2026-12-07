@@ -46,6 +46,7 @@ const wireCall = (call: ToolCall): WireToolCall => ({ id: call.id, type: "functi
 export function toWireMessage(entry: HistoryEntry): WireMessage {
   switch (entry.role) {
     case "user":
+    case "note":
       return { role: "user", content: entry.text };
     case "tool":
       return { role: "tool", tool_call_id: entry.callId, content: entry.content };
@@ -61,6 +62,19 @@ export function toWireMessage(entry: HistoryEntry): WireMessage {
   }
 }
 
+const LEGACY_LOOP_NOTE = /^\[Loop Detector: ([\w-]+)\] ([^\n]*)/;
+
+/**
+ * The loop notice a stored entry stands for: a `note` entry, or a loop note saved as a user message by
+ * an older version ("[Loop Detector: kind] summary…"). Undefined for anything else.
+ */
+export function loopNoticeOf(entry: HistoryEntry): { readonly loopKind: string; readonly summary: string } | undefined {
+  if (entry.role === "note") return { loopKind: entry.loopKind, summary: entry.summary };
+  if (entry.role !== "user") return undefined;
+  const legacy = LEGACY_LOOP_NOTE.exec(entry.text);
+  return legacy?.[1] === undefined ? undefined : { loopKind: legacy[1], summary: legacy[2] ?? "" };
+}
+
 export function toWireMessages(history: readonly HistoryEntry[]): readonly WireMessage[] {
   return history.map(toWireMessage);
 }
@@ -70,7 +84,7 @@ export interface RequestInput {
   readonly model: string;
   readonly system: string;
   readonly history: readonly HistoryEntry[];
-  /** Omitted (chat-only mode, summaries) or empty ⇒ no `tools` field. */
+  /** Omitted (chat-only mode, a fork's last no-tools fallback) or empty ⇒ no `tools` field. */
   readonly tools?: readonly ToolDef[];
 }
 

@@ -2,6 +2,7 @@ import type { Provider } from "../catalog/schema.js";
 import { fetchModelList, type ProbeOptions, type ProviderAccess } from "./probe.js";
 import type { ModelEntry } from "./model-list.js";
 import { isOllamaBaseUrl, listOllamaModels, ollamaOriginOf } from "./ollama.js";
+import { isPaidOnly } from "./readiness.js";
 import { tr } from "../lib/lang.js";
 
 export type DiscoveryResult =
@@ -21,7 +22,8 @@ export function isOpenRouterFree(entry: ModelEntry): boolean {
 }
 
 /** Keeps the models a provider gives away for free, according to its catalog `freeFilter`. */
-export function applyFreeFilter(entries: readonly ModelEntry[], provider: Pick<Provider, "freeFilter" | "models">): string[] {
+export function applyFreeFilter(entries: readonly ModelEntry[], provider: Pick<Provider, "freeFilter" | "models"> & Partial<Pick<Provider, "tier">>): string[] {
+  if (provider.tier !== undefined && isPaidOnly({ tier: provider.tier })) return [];
   switch (provider.freeFilter) {
     case "all":
       return entries.map((entry) => entry.id);
@@ -48,6 +50,8 @@ async function discoverOllama(provider: Provider, access: ProviderAccess, option
 
 /** The free models a provider offers right now, from its live model list. */
 export async function discoverModels(provider: Provider, access: ProviderAccess, options: ProbeOptions = {}): Promise<DiscoveryResult> {
+  // A paid-only provider gives nothing away; its priced models are listed by the live catalog.
+  if (isPaidOnly(provider)) return { ok: true, models: [], latencyMs: 0 };
   if (provider.kind === "local" && isOllamaBaseUrl(access.baseUrl)) return discoverOllama(provider, access, options);
   const result = await fetchModelList(provider, access, options);
   if (!result.ok) {

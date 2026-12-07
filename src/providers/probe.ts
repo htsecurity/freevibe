@@ -62,7 +62,15 @@ export function modelsUrl(provider: Pick<Provider, "modelsPath">, access: Pick<P
   return access.modelsUrl ?? `${access.baseUrl.replace(/\/+$/, "")}${provider.modelsPath}`;
 }
 
-function requestHeaders(provider: Pick<Provider, "headers">, apiKey: string | undefined): Record<string, string> {
+function requestHeaders(provider: Pick<Provider, "headers" | "protocol">, apiKey: string | undefined): Record<string, string> {
+  if (provider.protocol === "anthropic") {
+    return {
+      ...provider.headers,
+      accept: "application/json",
+      "anthropic-version": "2023-06-01",
+      ...(apiKey ? { "x-api-key": apiKey } : {}),
+    };
+  }
   return {
     ...provider.headers,
     accept: "application/json",

@@ -160,7 +160,7 @@ export const LIST_FILES_DEF: ToolDef = {
   function: {
     name: "list_files",
     description:
-      "List files and folders in the project (folders end with '/'). pattern is a glob like 'src/**/*.ts'. Skips .git, node_modules and .gitignore'd files.",
+      "List files and folders (folders end with '/'). pattern is a glob like 'src/**/*.ts'. Skips .git, node_modules, ignored files.",
     parameters: {
       type: "object",
       properties: {

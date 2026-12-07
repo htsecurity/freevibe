@@ -25,7 +25,7 @@ function hostContext(mode: PermissionMode): HostToolContext {
 }
 
 function decide(command: string, mode: PermissionMode, grants: GrantStore = createGrantStore()): string {
-  const classification = classifyCommand(command, { shell: "bash", root: ROOT });
+  const classification = classifyCommand(command, { shell: "bash", root: ROOT, fullGrammar: mode === "full" });
   return commandDecision({ context: hostContext(mode), command, classification, grants }).kind;
 }
 
@@ -151,7 +151,7 @@ describe("session grants (§5.2)", () => {
 });
 
 describe("the host policy re-checks what classify.ts promises", () => {
-  const base: CommandClassification = { level: "auto", compound: false, reasons: [], runsProjectCode: false, invisible: false, grantable: true };
+  const base: CommandClassification = { level: "auto", compound: false, reasons: [], runsProjectCode: false, invisible: false, grantable: true, network: false, runsHiddenCommand: false, projectTask: false };
   const decideWith = (classification: CommandClassification, mode: PermissionMode = "ask"): string =>
     commandDecision({ context: hostContext(mode), command: "pwd", classification, grants: createGrantStore() }).kind;
 
@@ -169,5 +169,30 @@ describe("the host policy re-checks what classify.ts promises", () => {
     for (const classification of [{ ...other, invisible: true }, { ...other, compound: true }]) {
       expect(commandDecision({ context: hostContext("ask"), command: "pwd", classification, grants }).kind).toBe("ask");
     }
+  });
+});
+
+describe("Full on the host is a conjunction: the closed grammar AND a classifier that raises nothing", () => {
+  const known: CommandClassification = {
+    level: "other", compound: false, reasons: [], runsProjectCode: false, invisible: false, grantable: true, network: false,
+    runsHiddenCommand: false, projectTask: false, knownLocal: true, fullGrammar: true,
+  };
+  const full = (classification: CommandClassification): string =>
+    commandDecision({ context: hostContext("full"), command: "ls -la src", classification, grants: createGrantStore() }).kind;
+
+  it("runs only when both halves hold", () => {
+    expect(full(known)).toBe("run");
+  });
+
+  it.each([
+    ["the grammar rejects it", { fullGrammar: false }],
+    ["the grammar was not consulted", { fullGrammar: undefined }],
+    ["the old list does not know it", { knownLocal: false }],
+    ["it hides code", { runsHiddenCommand: true }],
+    ["it reaches the network", { network: true }],
+    ["it is red", { level: "red" as const }],
+    ["it has invisible characters", { invisible: true }],
+  ])("asks when %s", (_why, change) => {
+    expect(full({ ...known, ...change })).toBe("ask");
   });
 });

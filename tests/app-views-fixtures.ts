@@ -69,7 +69,7 @@ export function renderPrompt<T>(prompt: ChoicePrompt<T>, ctx: ViewContext): Safe
 export const ORIGIN = { provider: "kilo", model: "kilo-auto/free", served: "reflection/beam-contributor" } as const;
 
 export function classification(overrides: Partial<CommandClassification> = {}): CommandClassification {
-  return { level: "other", compound: false, reasons: [], runsProjectCode: false, invisible: false, grantable: true, ...overrides };
+  return { level: "other", compound: false, reasons: [], runsProjectCode: false, invisible: false, grantable: true, network: false, runsHiddenCommand: false, projectTask: false, ...overrides };
 }
 
 export function commandRequest(command: string, overrides: Partial<CommandClassification> = {}, why?: string): PermissionRequest {

@@ -84,7 +84,7 @@ export function quotaCardPrompt(model: QuotaCardModel, ctx: ViewContext): Choice
       ...[
         waitLine(model, ctx),
         ui({ en: "Your task is saved: nothing is lost.", es: "Tu tarea está guardada: no se pierde nada." }),
-        ctx.theme.style.dim(ui({ en: "* counts only what goes through freevibe.", es: "* solo cuenta lo que pasa por freevibe." })),
+        ctx.theme.style.textMuted(ui({ en: "* counts only what goes through freevibe.", es: "* solo cuenta lo que pasa por freevibe." })),
       ].flatMap((text) => prose(text, ctx)),
     ],
     options: options(model, ctx),

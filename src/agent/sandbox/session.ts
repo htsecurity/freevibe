@@ -6,10 +6,10 @@ import { z } from "zod";
 import { isNotFound, writeFileAtomic } from "../../lib/fsx.js";
 import { freevibeHome, freevibePaths, freevibeWorkRoot } from "../../lib/paths.js";
 import { acquireCommandSlot } from "./command-slot.js";
-import { createColima, type Colima } from "./engine/colima.js";
+import { createColima, ensureColimaHome, type Colima } from "./engine/colima.js";
 import { detectEngine } from "./engine/detect.js";
 import { createDockerCli, localEngineSocket, type DockerCli } from "./engine/docker-cli.js";
-import { checkPinnedImage, loadTarball, pullPinnedImage, saveTarball } from "./engine/image.js";
+import { checkPinnedImage, loadTarball, pullPinnedImage, saveTarball, type ImageResult } from "./engine/image.js";
 import { createSandboxExecutor, sweepOrphanContainers } from "./executor.js";
 import { UNATTENDED_GATE_PASSED } from "./gate.js";
 import { createHostSpawner } from "./host-spawn.js";
@@ -34,6 +34,8 @@ export interface OpenSandboxOptions {
   readonly resume?: boolean;
   readonly unattended?: boolean;
   readonly prepareImage?: boolean;
+  readonly keepVmAlive?: boolean;
+  readonly network?: "none" | "bridge";
   readonly emit?: (event: SandboxEvent) => void;
 }
 
@@ -44,12 +46,15 @@ export type OpenSandboxResult =
       readonly executor: SandboxExecutor;
       readonly paths: WorkspacePaths;
       readonly manifest: WorkspaceManifest;
+      networkMode(): "none" | "bridge";
+      setNetwork(mode: "none" | "bridge"): Promise<boolean>;
       recheck(): Promise<boolean>;
       close(): Promise<void>;
     };
 
 interface Reservation {
   readonly docker: DockerCli;
+  readonly colima?: Colima;
   readonly ownsDedicatedVm: boolean;
   close(): Promise<void>;
 }
@@ -83,6 +88,22 @@ async function listVmUsers(directory: string, colima: Colima): Promise<string[]>
   return live;
 }
 
+/** The part of the dedicated VM that applies the egress firewall. */
+export interface SandboxFirewall {
+  setFirewall(mode: "online" | "full"): Promise<{ readonly ok: boolean }>;
+}
+
+/**
+ * Applies a network mode. "bridge" (internet) is allowed only through the dedicated VM's
+ * firewall, which keeps private networks and the host unreachable; any other engine has no such
+ * filter, so it stays offline. Returns false when the mode could not be applied.
+ */
+export async function applySandboxNetwork(mode: "none" | "bridge", firewall: SandboxFirewall | undefined): Promise<boolean> {
+  if (!firewall) return mode === "none";
+  const result = await firewall.setFirewall(mode === "bridge" ? "online" : "full").catch(() => ({ ok: false }));
+  return result.ok;
+}
+
 async function imageArchive(): Promise<string | undefined> {
   const directory = join(freevibePaths().sandboxes, "image");
   const files = await readdir(directory).catch((error: unknown) => {
@@ -98,6 +119,17 @@ async function imageArchive(): Promise<string | undefined> {
     if (info.isFile() && info.nlink === 1 && info.uid === process.getuid?.() && (info.mode & 0o077) === 0) return file;
   }
   return undefined;
+}
+
+/**
+ * prepareImage keeps one archive of the pinned image for a later offline load. `docker save` and the
+ * sha256 of the whole image run only when no archive is kept yet; a kept one is checked by name,
+ * owner and mode here (imageArchive) and re-hashed by loadTarball before it is ever loaded.
+ */
+export async function keepImageArchive(docker: DockerCli): Promise<ImageResult<string>> {
+  const kept = await imageArchive();
+  if (kept !== undefined) return { ok: true, value: kept };
+  return saveTarball(docker, join(freevibePaths().sandboxes, "image"));
 }
 
 async function reserveVm(options: OpenSandboxOptions, root: string, signal: AbortSignal): Promise<ReserveResult> {
@@ -140,6 +172,7 @@ async function reserveVm(options: OpenSandboxOptions, root: string, signal: Abor
     const previous = await optionalRecord(engineFile, engineSchema);
     const archive = await imageArchive();
     if (options.unattended && !archive) return rejected({ kind: "image-missing" });
+    await ensureColimaHome(colima.paths);
     const status = await colima.status();
     if (!status.ok) return rejected({ kind: "engine-stopped", engine: "colima-freevibe" });
     const before = status.value === "running" ? await docker.info({ signal }) : undefined;
@@ -156,8 +189,12 @@ async function reserveVm(options: OpenSandboxOptions, root: string, signal: Abor
       if (running.value.Containers !== 0 || running.value.Images !== 0 || running.value.ID === (before?.ok ? before.value.ID : previous?.engineId)) {
         return rejected({ kind: "lost", reason: "engine-changed" });
       }
-    } else if (previous && running.value.ID !== previous.engineId && !options.prepareImage) {
+    } else if (previous && running.value.ID !== previous.engineId && !options.prepareImage && !options.keepVmAlive) {
       return rejected({ kind: "lost", reason: "engine-changed" });
+    }
+    if (options.keepVmAlive && status.value === "running") {
+      // Ensure baseline full rules are active during probeSandbox before switching to online mode.
+      await colima.setFirewall("full").catch(() => undefined);
     }
     const pinned = await checkPinnedImage(docker);
     if (!pinned.ok) {
@@ -174,6 +211,7 @@ async function reserveVm(options: OpenSandboxOptions, root: string, signal: Abor
     let released = false;
     return { ok: true, reservation: {
       docker,
+      colima,
       ownsDedicatedVm: true,
       async close() {
         if (released) return;
@@ -182,7 +220,11 @@ async function reserveVm(options: OpenSandboxOptions, root: string, signal: Abor
           if (released) return;
           await unlink(holder);
           released = true;
-          if (!(await listVmUsers(usersDir, colima)).length && !(await colima.stop()).ok) throw new Error("The Freevibe VM did not stop.");
+          if (options.keepVmAlive) {
+            await colima.setFirewall("full").catch(() => undefined);
+          } else if (!(await listVmUsers(usersDir, colima)).length && !(await colima.stop()).ok) {
+            throw new Error("The Freevibe VM did not stop.");
+          }
         } finally {
           await done?.();
         }
@@ -223,7 +265,7 @@ export async function openSandboxSession(options: OpenSandboxOptions): Promise<O
     });
     if (!probe.ok) return rejected(probe.failure);
     if (options.unattended && probe.lease.grade !== "auto") return rejected({ kind: "unattended-unavailable", why: "gate-closed" });
-    if (options.prepareImage && reservation.ownsDedicatedVm && !(await saveTarball(reservation.docker, join(freevibePaths().sandboxes, "image"))).ok) {
+    if (options.prepareImage && reservation.ownsDedicatedVm && !(await keepImageArchive(reservation.docker)).ok) {
       return rejected({ kind: "image-mismatch" });
     }
     let manifest: WorkspaceManifest;
@@ -238,10 +280,26 @@ export async function openSandboxSession(options: OpenSandboxOptions): Promise<O
     }
     exposed = true;
     await prepareSandboxNonce(paths);
-    const executor = await createSandboxExecutor({ id: options.id, projectRoot: root, lease: probe.lease, maxCommandMs: options.maxCommandMs, emit: options.emit });
+    let currentNetwork: "none" | "bridge" = options.network ?? "none";
+    if (currentNetwork === "bridge" && !(await applySandboxNetwork("bridge", reservation.colima))) currentNetwork = "none";
+    const executor = await createSandboxExecutor({
+      id: options.id,
+      projectRoot: root,
+      lease: probe.lease,
+      maxCommandMs: options.maxCommandMs,
+      network: currentNetwork,
+      getNetwork: () => currentNetwork,
+      emit: options.emit,
+    });
     done = true;
     return {
       ok: true, executor, paths, manifest,
+      networkMode: () => currentNetwork,
+      async setNetwork(mode) {
+        if (!(await applySandboxNetwork(mode, reservation.colima))) return false;
+        currentNetwork = mode;
+        return true;
+      },
       async recheck() {
         if (!executor.quiescent()) return false;
         const updated = await probeSandbox({ projectRoot: root, gatewayPort: options.gatewayPort, expectedEngineId: probe.lease.engineId, signal });

@@ -316,6 +316,8 @@ async function tryTarget(target, body, attemptNo, res, clientSignal, deps, shape
             clientSignal,
             fetchImpl: deps.fetchImpl,
             ...(deps.headersTimeoutMs ? { headersTimeoutMs: deps.headersTimeoutMs } : {}),
+            ...(deps.reasoningEfforts ? { reasoningEfforts: deps.reasoningEfforts } : {}),
+            ...(deps.anthropicCapabilities ? { anthropicCapabilities: deps.anthropicCapabilities } : {}),
         });
     }
     catch (error) {

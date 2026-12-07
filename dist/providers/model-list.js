@@ -5,6 +5,9 @@ const priceSchema = z.union([z.string(), z.number()]);
 export const modelEntrySchema = z
     .object({
     id: z.string().min(1).max(300).refine(hasNoControl, "control characters in model id"),
+    name: z.string().max(300).optional(),
+    context_length: z.number().int().positive().optional(),
+    supported_parameters: z.array(z.string()).optional(),
     pricing: z
         .object({ prompt: priceSchema.optional(), completion: priceSchema.optional() })
         .passthrough()

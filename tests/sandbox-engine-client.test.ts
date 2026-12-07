@@ -16,6 +16,7 @@ import { createHostSpawnerForTests, type HostSpawner } from "../src/agent/sandbo
 import {
   colimaPaths,
   createColima,
+  FW_ONLINE_RULES,
   FW_PULL_RULES,
   FW_RULES,
   isUsablePid,
@@ -362,6 +363,7 @@ describe.skipIf(isWin)("colima (A15.1 A-HOME)", () => {
     expect(provision.map((entry) => entry.mode)).toEqual(["boot", "dependency", "system"]);
     expect(provision[0]?.script).toContain(FW_RULES);
     expect(provision[0]?.script).toContain(FW_PULL_RULES);
+    expect(provision[0]?.script).toContain(FW_ONLINE_RULES);
     expect(parseYaml(await readFile(paths.override, "utf8"))).toEqual({
       portForwards: [
         { guestIP: "127.0.0.1", guestPortRange: [1, 65535], proto: "any", ignore: true },
@@ -384,7 +386,11 @@ describe.skipIf(isWin)("colima (A15.1 A-HOME)", () => {
     const diskImage = join(s17Home, "Library", "Caches", "colima", "caches", "b0992ab88f5a3c0c436bbb3065c01466f20dc1dd0eb0a60299d410176f21a1c3");
     await writeVmConfig(ours, { workRoot: join(s17Home, ".freevibe-work"), diskImage });
     const text = await readFile(ours.colimaYaml, "utf8");
-    expect(parseYaml(text)).toEqual(parseYaml(await readFile(s17Paths.colimaYaml, "utf8")));
+    // The provision script now also writes fw-online.nft, which S17's snapshot predates; every other
+    // key stays byte-identical. The rule files themselves are asserted in the start test above.
+    const withoutProvision = (value: unknown): Record<string, unknown> =>
+      Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([key]) => key !== "provision"));
+    expect(withoutProvision(parseYaml(text))).toEqual(withoutProvision(parseYaml(await readFile(s17Paths.colimaYaml, "utf8"))));
     expect(text).toContain("    script: |\n");
     expect(parseYaml(await readFile(ours.override, "utf8"))).toEqual(parseYaml(await readFile(s17Paths.override, "utf8")));
   });
@@ -412,13 +418,18 @@ describe.skipIf(isWin)("colima (A15.1 A-HOME)", () => {
     const colima = createColima({ ...spawner, run: (request) => (kinds.push(request.kind), spawner.run(request)) });
     await colima.setFirewall("pull");
     await colima.setFirewall("full");
+    await colima.setFirewall("online");
     await colima.ssh(["sudo", "find", "/"], { search: true });
     expect(await colima.readVmIdentity()).toEqual({ hostagentPid: 15412, hostagentStartedAt: "Fri Dec 4 17:08:03 2026", bootId: "6f95d7bf-fe56-4fb5-a431-21119e2dba94" });
     expect(await colima.muxPids()).toEqual({ ok: true, value: [101] });
     const calls = await fake.calls();
     expect(calls[0]?.argv).toEqual(["ssh", "-p", "freevibe", "--", "sudo", "nft", "-f", "/etc/freevibe/fw-pull.nft"]);
     expect(calls[1]?.argv).toEqual(["ssh", "-p", "freevibe", "--", "sudo", "nft", "-f", "/etc/freevibe/fw.nft"]);
-    expect(kinds).toEqual(["colima-ssh", "colima-ssh", "colima-ssh-search", "ps", "colima-ssh", "ps"]);
+    // Online rules are written and applied in one call, so an older VM gets the file too.
+    const online = calls.find((call) => call.argv.join(" ").includes("fw-online.nft"));
+    expect(online?.argv.slice(0, 6)).toEqual(["ssh", "-p", "freevibe", "--", "sudo", "sh"]);
+    expect(String(online?.argv.at(-1))).toContain("nft -f /etc/freevibe/fw-online.nft");
+    expect(kinds).toEqual(["colima-ssh", "colima-ssh", "colima-ssh", "colima-ssh-search", "ps", "colima-ssh", "ps"]);
   });
 
   it("a missing or garbled ha.pid gives no VM identity", async () => {
@@ -682,4 +693,19 @@ describe.skipIf(isWin)("image (§15.6 Image, the pull window)", () => {
     expect(treeHashMatches(IMAGE_PIN.rootfsTreeSha256)).toBe(true);
     expect(treeHashMatches("0".repeat(64))).toBe(false);
   });
+});
+
+it("online rules let containers reach the internet without the invalid overlapping CIDR", async () => {
+  // The private-range set once repeated 192.168.0.0/24 inside 192.168.0.0/16, which `nft` rejects
+  // ("conflicting intervals"), so no pull or online rule file ever loaded.
+  const { FW_ONLINE_RULES, FW_PULL_RULES } = await import("../src/agent/sandbox/engine/colima.js");
+  for (const rules of [FW_PULL_RULES, FW_ONLINE_RULES]) {
+    expect(rules).not.toContain("192.168.0.0/24");
+    expect(rules).toContain("192.168.0.0/16");
+  }
+  // Containers leave through FORWARD, which used to drop everything.
+  const forward = /chain forward \{[\s\S]*?\n {2}\}/u.exec(FW_ONLINE_RULES)?.[0] ?? "";
+  expect(forward).toContain("ct state established,related accept");
+  expect(forward).toContain("tcp dport 443 accept");
+  expect(forward).toContain("ip daddr @nonpublic4 drop");
 });

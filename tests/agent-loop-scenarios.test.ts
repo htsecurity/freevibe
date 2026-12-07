@@ -2,12 +2,13 @@
  * §12.2 scenarios 1–8 against a mock transport (S11 "Done when"), plus the §6.4 / §6.6 / A15.6 paths
  * the scenarios touch: cancel, deny, and a `[DONE]` with no finish_reason.
  */
-import { readFile, stat } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { OMITTED_TOOL_RESULT } from "../src/agent/context.js";
+import { OMIT_MIN_CHARS, OMITTED_TOOL_RESULT } from "../src/agent/context.js";
 import { INTERRUPTED_RESULT, LENGTH_CUT_RESULT, REPEATED_FAILURE_NOTE, UNKNOWN_FINISH_RESULT } from "../src/agent/guards.js";
 import { CALL_ID_PATTERN } from "../src/agent/history.js";
-import type { AgentEvent, AnswerOrigin, WireMessage } from "../src/agent/types.js";
+import type { AgentEvent, AnswerOrigin, ChatRequest, WireMessage } from "../src/agent/types.js";
 import {
   errorAnswer,
   hostSession,
@@ -177,7 +178,7 @@ describe("§12.2 scenario 5: finish_reason length with a cut-off write_file", ()
   });
 });
 
-describe("§12.2 scenario 6: malformed ×3 stops; identical ×3 pauses", () => {
+describe("§12.2 scenario 6: malformed ×3 stops; identical ×3 gets a note, ×4 pauses", () => {
   it("three malformed answers in a row stop the turn naming the provider and model", async () => {
     const broken = toolAnswer("alpha", [{ name: "write_file", args: '{"path": "x.txt", "content": "unterminated' }]);
     const transport = scriptedTransport([broken, broken, broken, textAnswer("alpha", "never")]);
@@ -190,26 +191,27 @@ describe("§12.2 scenario 6: malformed ×3 stops; identical ×3 pauses", () => {
     expect(toolResults(session).every((content) => content.startsWith("Invalid arguments for write_file"))).toBe(true);
   });
 
-  it("the same call 3 times pauses with a question; Parar stops", async () => {
+  it("the same call with the same result 3 times gets a note; the 4th pauses with a question; Parar stops", async () => {
     const same = toolAnswer("alpha", [{ name: "read_file", args: { path: "src/a.ts", offset: 1 } }]);
     const reordered = toolAnswer("alpha", [{ name: "read_file", args: { offset: 1, path: "src/a.ts" } }]);
-    const transport = scriptedTransport([same, reordered, same, textAnswer("alpha", "never")]);
+    const transport = scriptedTransport([same, reordered, same, reordered, textAnswer("alpha", "never")]);
     const host = recordingHost({ answer: () => ({ kind: "stop" }) });
     const session = await hostSession(project.root, transport, host);
     const summary = await session.runTurn("go", signal());
-    expect(host.questions()).toEqual([{ kind: "repeating", tool: "read_file", times: 3 }]);
+    expect(host.questions()).toEqual([{ kind: "repeating", tool: "read_file", times: 4 }]);
     expect(summary.stoppedBy).toBe("user");
-    expect(transport.sends()).toBe(3);
-    expect(toolResults(session)).toHaveLength(3);
+    expect(transport.sends()).toBe(4);
+    expect(toolResults(session)).toHaveLength(4);
+    expect(toolResults(session)[2]).toContain("Same call, same result");
   });
 
   it("«Decirle algo» answers the repeated call with the note and continues", async () => {
     const same = toolAnswer("alpha", [{ name: "list_files", args: {} }]);
-    const transport = scriptedTransport([same, same, same, textAnswer("alpha", "ok")]);
+    const transport = scriptedTransport([same, same, same, same, textAnswer("alpha", "ok")]);
     const host = recordingHost({ answer: () => ({ kind: "tell", note: "look in src instead" }) });
     const session = await hostSession(project.root, transport, host);
     const summary = await session.runTurn("go", signal());
-    expect(toolResults(session)[2]).toContain("look in src instead");
+    expect(toolResults(session)[3]).toContain("look in src instead");
     expect(summary.stoppedBy).toBe("done");
   });
 
@@ -224,8 +226,71 @@ describe("§12.2 scenario 6: malformed ×3 stops; identical ×3 pauses", () => {
   });
 });
 
+describe("repeated compiler diagnostics (loop detector, kept across continuations)", () => {
+  const build = (command: string) => toolAnswer("alpha", [{ name: "run_command", args: { command } }]);
+  const lastUser = (request: ChatRequest | undefined): string => {
+    const users = (request?.messages ?? []).filter((message) => message.role === "user");
+    return String(users.at(-1)?.content ?? "");
+  };
+  const compilerErrors = (host: ReturnType<typeof recordingHost>) =>
+    host.notices().filter((notice) => notice.kind === "loop-detected" && notice.loopKind === "compiler-error");
+
+  function compilerRunner() {
+    let runs = 0;
+    return {
+      calls: () => [],
+      run: async () => {
+        runs += 1;
+        const output = `[vite:esbuild] Transform failed with 1 error:\n/project/src/scene-${runs}.tsx:5:0: ERROR: Decorators are not valid here\n`;
+        const timedOut = runs === 3;
+        return { exitCode: timedOut ? null : 1, timedOut, interrupted: false, output, droppedBytes: 0, ms: runs * 160 };
+      },
+    };
+  }
+
+  it("flags a build loop despite different commands and locations and tells the model to change approach", async () => {
+    const transport = scriptedTransport([build("npm run build"), build("npx vite build"), build("npm exec vite build"), textAnswer("alpha", "Fixed the decorator.")]);
+    const host = recordingHost();
+    const session = await hostSession(project.root, transport, host, { runner: compilerRunner() });
+    expect(await session.runTurn("Compile it", signal())).toMatchObject({ stoppedBy: "done", requests: 4 });
+    expect(compilerErrors(host)).toEqual([expect.objectContaining({ summary: expect.stringContaining("Decorators are not valid here") })]);
+    expect(lastUser(transport.requests()[3])).toContain("Change the approach");
+    const notes = session.history().filter((entry) => entry.role === "note");
+    expect(notes).toEqual([expect.objectContaining({ role: "note", kind: "loop", loopKind: "compiler-error" })]);
+    expect(session.history().some((entry) => entry.role === "user" && entry.text.includes("Loop Detector"))).toBe(false);
+  });
+
+  it("keeps the diagnostic across a reopened session's continuation but resets for a new task", async () => {
+    const runner = compilerRunner();
+    // stepCap 3: two builds, then the wrap-up request (no tools) ends the turn with a status report.
+    const initial = await hostSession(project.root, scriptedTransport([build("npm run build"), build("npx vite build"), textAnswer("alpha", "Paused: both builds failed.")]), recordingHost(), { runner, stepCap: 3 });
+    expect(await initial.runTurn("Render the video", signal())).toMatchObject({ stoppedBy: "step-cap" });
+    const transport = scriptedTransport([build("npm exec vite build"), textAnswer("alpha", "Rewrote the decorator."), textAnswer("alpha", "Different task")]);
+    const host = recordingHost();
+    const next = await hostSession(project.root, transport, host, { runner, history: initial.history() });
+    expect(await next.runTurn("Continúa.", signal())).toMatchObject({ stoppedBy: "done", requests: 2 });
+    expect(compilerErrors(host)).toHaveLength(1);
+    expect(lastUser(transport.requests()[1])).toContain("Change the approach");
+    expect(await next.runTurn("Try a new component", signal())).toMatchObject({ stoppedBy: "done", requests: 1 });
+    expect(compilerErrors(host)).toHaveLength(1);
+  });
+
+  it("keeps the detector across «sigue» in the same session", async () => {
+    const transport = scriptedTransport([build("npm run build"), build("npx vite build"), textAnswer("alpha", "Paused."), build("npm exec vite build"), textAnswer("alpha", "ok")]);
+    const host = recordingHost();
+    const session = await hostSession(project.root, transport, host, { runner: compilerRunner(), stepCap: 3 });
+    expect(await session.runTurn("Render the video", signal())).toMatchObject({ stoppedBy: "step-cap" });
+    expect(compilerErrors(host)).toHaveLength(0);
+    expect(await session.runTurn("sigue", signal())).toMatchObject({ stoppedBy: "done" });
+    expect(compilerErrors(host)).toHaveLength(1);
+  });
+});
+
 describe("§12.2 scenario 7: context 400 on every target", () => {
   it("prunes hard and retries once, then reports the error", async () => {
+    // Read results above OMIT_MIN_CHARS: shorter ones are never omitted (premium cost F1).
+    const lines = (name: string): string => Array.from({ length: 6 }, (_, n) => `export const ${name}${n} = "${"x".repeat(OMIT_MIN_CHARS)}";\n`).join("");
+    for (const name of ["a", "b"]) await writeFile(join(project.root, `src/${name}.ts`), lines(name));
     const reads = ["src/a.ts", "src/b.ts", "src/a.ts", "src/b.ts"].map((path, i) => toolAnswer("alpha", [{ name: "read_file", args: { path, offset: i + 1 } }]));
     const overflow = errorAnswer({ kind: "http", status: 400, message: "This model's maximum context length is 8192 tokens" });
     const transport = scriptedTransport([...reads, textAnswer("alpha", "read"), overflow, overflow]);

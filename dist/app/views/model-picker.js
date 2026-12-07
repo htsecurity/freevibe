@@ -39,7 +39,7 @@ function routeDetail(route) {
         case "freevibe/agent-reasoning":
             return ui({ en: "models that reason more (slower)", es: "modelos que razonan más (más lentos)" });
         case "freevibe/agent-private":
-            return ui({ en: "only your local model with tools; nothing leaves your computer", es: "solo tu modelo local con herramientas; no sale nada de tu ordenador" });
+            return ui({ en: "your local model and providers that don't train on your data", es: "tu modelo local y proveedores que no entrenan con tus datos" });
         case "freevibe/agent-local":
             return ui({ en: "only Ollama on this computer", es: "solo Ollama en este ordenador" });
         default:

@@ -1,3 +1,4 @@
+import { isLocalOllamaModel } from "../agent/gateway/agent-routes.js";
 import { modelKey, providerKey } from "../gateway/cooldown.js";
 import { isHeaderParser } from "./live-parsers.js";
 import { buildMeters, isLiveFresh, sumTallies, tallyByModel } from "./meters.js";
@@ -49,10 +50,10 @@ function modelsOf(input, from) {
     const cooled = input.cooldowns.filter((entry) => entry.key.startsWith(prefix)).map((entry) => entry.key.slice(prefix.length));
     return [...new Set([...seen, ...cooled])].filter((model) => model.length > 0);
 }
-/** Ollama `:cloud` models leave the machine (§7.9). */
+/** Ollama `:cloud` models leave the machine (§7.9; the same rule as the agent routes, isLocalOllamaModel). */
 export function privacyOf(provider, localModel) {
     if (provider.kind === "local")
-        return localModel && /[:-]cloud$/.test(localModel) ? "leaves-machine" : "local";
+        return localModel && !isLocalOllamaModel(localModel) ? "leaves-machine" : "local";
     return provider.privacy.trainsOnFreeTier;
 }
 /**

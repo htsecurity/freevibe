@@ -204,15 +204,15 @@ describe("answer accumulation", () => {
     expect(finishOf(fold([delta({ content: "x" })])).reason).toBe("unknown");
   });
 
-  it("counts reasoning without storing it and merges reasoning_details by index", () => {
+  it("carries reasoning text for the UI and merges reasoning_details by index", () => {
     const folded = fold([
       delta({ reasoning: "The", reasoning_details: [{ type: "reasoning.text", text: "The", format: "unknown", index: 0 }] }),
       delta({ reasoning_content: " plan", reasoning_details: [{ type: "reasoning.text", text: " plan", format: "unknown", index: 0 }] }),
       delta({ content: "ok" }, "stop"),
     ]);
     expect(folded.events.filter((event) => event.type === "reasoning")).toEqual([
-      { type: "reasoning", chars: 3 },
-      { type: "reasoning", chars: 5 },
+      { type: "reasoning", chars: 3, text: "The" },
+      { type: "reasoning", chars: 5, text: " plan" },
     ]);
     const finish = finishOf(folded);
     expect(finish.text).toBe("ok");
@@ -279,5 +279,49 @@ describe("non-streaming completion", () => {
   it("returns undefined for a body that is not a completion", () => {
     expect(completionToChunk({ error: { message: "x" } })).toBeUndefined();
     expect(completionToChunk("x")).toBeUndefined();
+  });
+});
+
+describe("tool-call progress (live write status)", () => {
+  type Progress = Extract<ChatEvent, { type: "tool-progress" }>;
+  const progress = (folded: Folded): readonly Progress[] => folded.events.filter((event): event is Progress => event.type === "tool-progress");
+  const argsDelta = (args: string): unknown => delta({ tool_calls: [{ index: 0, function: { arguments: args } }] });
+  const opening = (name: string, args: string): unknown => delta({ tool_calls: [{ index: 0, id: "c1", function: { name, arguments: args } }] });
+
+  it("names the path as soon as its string closes, even when it arrives in pieces", () => {
+    const folded = fold([opening("write_file", '{"pa'), argsDelta('th":"src/a'), argsDelta('pp.ts","content":"'), argsDelta("x")]);
+    const events = progress(folded);
+    expect(events[0]).toEqual({ type: "tool-progress", index: 0, name: "write_file", chars: 4 });
+    expect(events.find((event) => event.path !== undefined)).toEqual({ type: "tool-progress", index: 0, name: "write_file", chars: 32, path: "src/app.ts" });
+    expect(events.filter((event) => event.chars <= 20).every((event) => event.path === undefined)).toBe(true);
+  });
+
+  it("decodes JSON escapes in the path and accepts the coerce aliases (file_path, filename, file)", () => {
+    expect(progress(fold([opening("write_file", '{"file_path":"src/\\u00e1rbol \\"x\\".ts","content":""}')])).at(-1)?.path).toBe('src/árbol "x".ts');
+    expect(progress(fold([opening("edit_file", '{"filename":"b.ts"}')])).at(-1)?.path).toBe("b.ts");
+    expect(progress(fold([opening("write_file", '{ "file" : "c.ts" }')])).at(-1)?.path).toBe("c.ts");
+  });
+
+  it("finds a path sent after the content, and never takes \"path\" text inside the content", () => {
+    const content = `${'{\\"path\\":\\"wrong.ts\\"} '.repeat(10)}${"y".repeat(3_000)}`;
+    const folded = fold([opening("write_file", '{"content":"'), argsDelta(content), argsDelta('","path":"right.ts"}')]);
+    const paths = progress(folded).flatMap((event) => (event.path ? [event.path] : []));
+    expect(paths).toContain("right.ts");
+    expect(paths).not.toContain("wrong.ts");
+  });
+
+  it("reports at most one event per 100 characters of arguments, plus one when the path is known", () => {
+    const pieces = Array.from({ length: 200 }, () => argsDelta("z"));
+    const folded = fold([opening("write_file", '{"path":"a.ts","content":"'), ...pieces]);
+    const events = progress(folded);
+    expect(events.length).toBeLessThanOrEqual(4);
+    expect(events.at(-1)?.chars).toBeGreaterThanOrEqual(200);
+    expect(events.every((event) => event.path === "a.ts")).toBe(true);
+  });
+
+  it("keeps the finished call unchanged (progress never leaks into the tool call)", () => {
+    const folded = fold([opening("write_file", '{"path":"a.ts",'), argsDelta('"content":"hi"}'), delta({}, "tool_calls")]);
+    const finish = folded.events.at(-1);
+    expect(finish).toMatchObject({ type: "finish", toolCalls: [{ id: "c1", name: "write_file", args: '{"path":"a.ts","content":"hi"}' }] });
   });
 });

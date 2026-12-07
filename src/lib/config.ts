@@ -2,10 +2,27 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { freevibePaths } from "./paths.js";
 import { ensureDir, readTextIfExists, writeFileAtomic } from "./fsx.js";
-import { routeCandidateSchema } from "../catalog/schema.js";
+import { modelTagSchema, routeCandidateSchema } from "../catalog/schema.js";
 
 export const DEFAULT_PORT = 4141;
 export const DEFAULT_HOST = "127.0.0.1";
+
+export const customModelSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1).optional(),
+  tags: z.array(modelTagSchema).default(["coder", "tools"]),
+});
+
+export const customProviderSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  name: z.string().min(1),
+  protocol: z.enum(["openai", "anthropic"]).default("openai"),
+  baseUrl: z.string().regex(/^https?:\/\/\S+$/),
+  keyEnv: z.string().regex(/^[A-Z][A-Z0-9_]*$/).optional(),
+  tier: z.enum(["free", "paid", "hybrid", "local"]).default("paid"),
+  models: z.array(customModelSchema).min(1),
+});
+export type CustomProviderConfig = z.infer<typeof customProviderSchema>;
 
 export const userConfigSchema = z.object({
   port: z.number().int().min(1024).max(65535).default(DEFAULT_PORT),
@@ -18,6 +35,8 @@ export const userConfigSchema = z.object({
   /** Per-alias candidate lists that replace the catalog defaults. */
   routes: z.record(z.string(), z.array(routeCandidateSchema).min(1)).default({}),
   disabledProviders: z.array(z.string()).default([]),
+  /** User-connected custom OpenAI/Anthropic compatible APIs. */
+  customProviders: z.array(customProviderSchema).default([]),
   /** Ollama model used for `@local` route candidates. Detected by `freevibe setup`. */
   localModel: z.string().min(1).optional(),
   maxAttempts: z.number().int().min(1).max(10).default(5),

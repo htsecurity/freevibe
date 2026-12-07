@@ -9,12 +9,14 @@ import type { Catalog, Provider } from "./schema.js";
  */
 type PinnedFields = Pick<
   Provider,
-  "kind" | "billing" | "freeFilter" | "baseUrl" | "modelsUrl" | "modelsPath" | "keyEnv" | "keyOptional" | "keyPattern" | "extraEnv" | "headers" | "urls" | "liveUsage"
+  "kind" | "protocol" | "tier" | "billing" | "freeFilter" | "baseUrl" | "modelsUrl" | "modelsPath" | "keyEnv" | "keyOptional" | "keyPattern" | "extraEnv" | "headers" | "urls" | "liveUsage"
 >;
 
 function pinnedFrom(provider: Provider): PinnedFields {
   return {
     kind: provider.kind,
+    protocol: provider.protocol,
+    tier: provider.tier,
     billing: provider.billing,
     freeFilter: provider.freeFilter,
     baseUrl: provider.baseUrl,

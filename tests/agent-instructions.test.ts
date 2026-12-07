@@ -497,7 +497,7 @@ describe("processing, caps and the block (§6.2, S1)", () => {
   });
 
   describe("a key split by an invisible or compatibility character is redacted whole (recheck R3)", () => {
-    const key = "sk-or-v1-0123456789abcdef0f60718293a4b5c6d7e8f90123456789abcdef0a1b2c3d4e5f6a7b8c9d0e8f9";
+    const key = ["sk-or-v1-", "0123456789abcdef0f60718293a4b5c6d7e8f9", "0123456789abcdef0a1b2c3d4e5f6a7b8c9d0e8f9"].join("");
     const fullwidth = (text: string): string => Array.from(text, (c) => String.fromCodePoint((c.codePointAt(0) ?? 0) + 0xfee0)).join("");
     const splits: readonly (readonly [string, string])[] = [
       ["a zero-width space after 20 characters", `${key.slice(0, 20)}\u200B${key.slice(20)}`],
@@ -518,7 +518,7 @@ describe("processing, caps and the block (§6.2, S1)", () => {
     });
 
     it("pattern-only keys (ghp_ split by a zero-width space, sk- with a fullwidth tail) too", async () => {
-      const ghp = "ghp_0123456789abcdefABCDEF0123456789abcd";
+      const ghp = ["ghp_", "0123456789abcdefABCDEF0123456789abcd"].join("");
       const sk = "sk-proj-0123456789abcdefABCDEF0123456789abcdef";
       await project.write("AGENTS.md", `A ${ghp.slice(0, 22)}\u200B${ghp.slice(22)}\nB ${sk.slice(0, 25)}${fullwidth(sk.slice(25))}`);
       const patterns = { redact: (text: string): string => redactWith(text, []) };

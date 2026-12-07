@@ -34,6 +34,43 @@ const views: Readonly<Record<string, View>> = {
       },
       ctx,
     ),
+  "welcome-last-session": (ctx) =>
+    welcomeLines(
+      {
+        version: "0.1.0",
+        folder: "~/proyectos/panaderia",
+        git: true,
+        branch: "main",
+        mode: "ask",
+        model: "freevibe/agent",
+        ready: [{ name: "Kilo", keyless: true }],
+        instructions: [],
+        lastSession: { ageMs: 55 * 60_000, firstPrompt: "Haz un video de 30 segundos con el logo de la panadería y música suave" },
+      },
+      ctx,
+    ),
+  "welcome-paid": (ctx) =>
+    welcomeLines(
+      {
+        version: "0.1.0",
+        folder: "/Users/ana/proyectos/app",
+        git: true,
+        branch: "main",
+        mode: "ask",
+        model: "openrouter/anthropic/claude-sonnet-5.5",
+        facts: { name: "Anthropic: Claude Sonnet 5.5", isFree: false, inputPer1M: 2, outputPer1M: 10 },
+        ready: [{ name: "OpenRouter", keyless: false }, { name: "Kilo", keyless: true }],
+        instructions: [],
+        roles: { architect: "google/gemini-4-hydrogen", advisor: "anthropic/claude-haiku-5.5" },
+        roleFacts: {
+          "google/gemini-4-hydrogen": { name: "Google: Gemini 4 Hydrogen", isFree: false, inputPer1M: 1.5, outputPer1M: 7.5 },
+          "anthropic/claude-haiku-5.5": { name: "Anthropic: Claude Haiku 5.5", isFree: false, inputPer1M: 0.1, outputPer1M: 0.5 },
+        },
+        effort: "medium",
+        isolated: false,
+      },
+      ctx,
+    ),
   "first-run": (ctx) =>
     renderPrompt(
       firstRunPrompt({ folder: "~/proyectos/panaderia", keyless: { name: "Kilo", hourlyLimit: 200, sharedNetwork: true, mayTrain: true }, localSuggestion: "qwen3.5" }, ctx),
@@ -56,6 +93,25 @@ const views: Readonly<Record<string, View>> = {
       ctx,
     );
   },
+  "footer-full": (ctx) =>
+    footerLines(
+      {
+        last: { origin: { provider: "openrouter", model: "nvidia/nemotron-3-ultra-550b-a55b:free", served: "nvidia/nemotron-3-ultra-550b-a55b:free" }, privacy: "no" },
+        facts: { name: "NVIDIA: Nemotron 3 Ultra", isFree: true, inputPer1M: 0, outputPer1M: 0, contextLength: 1_000_000 },
+        model: "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+        context: { estimate: 12_000, limit: 1_000_000 },
+        turnRequests: 0,
+        meters: [],
+        mode: "ask",
+        chatOnly: false,
+        effort: "medium",
+        sessionCostUsd: 1.2,
+        budgetUsd: 20,
+        running: false,
+        notice: { kind: "loop-detected", loopKind: "repeat", summary: "same edit" },
+      },
+      ctx,
+    ),
   "permission-file": (ctx) => renderPrompt(permissionPrompt(fileRequest(), ctx), ctx),
   "permission-command": (ctx) =>
     renderPrompt(permissionPrompt(commandRequest("npm test", { runsProjectCode: true }, "ejecuto los tests para comprobar el cambio"), ctx, { firstCommand: true }), ctx),

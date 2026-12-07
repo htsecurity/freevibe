@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { tr } from "./lang.js";
+import { PALETTE } from "../tui/theme.js";
 /* Terminal output helpers. No dependencies; honours NO_COLOR and FORCE_COLOR. */
 const useColor = () => {
     if (process.env.NO_COLOR !== undefined)
@@ -11,6 +12,8 @@ const useColor = () => {
     return Boolean(stdout.isTTY);
 };
 const paint = (open, close) => (text) => useColor() ? `\u001b[${open}m${text}\u001b[${close}m` : text;
+/** The brand accent, the same one the rich interface uses (theme.ts PALETTE). */
+const accent = (text) => (useColor() ? `\u001b[${PALETTE.accent}m${text}\u001b[39m` : text);
 export const c = {
     bold: paint(1, 22),
     dim: paint(2, 22),
@@ -22,14 +25,16 @@ export const c = {
     magenta: paint(35, 39),
     cyan: paint(36, 39),
     gray: paint(90, 39),
-    lime: (text) => (useColor() ? `\u001b[38;5;155m${text}\u001b[39m` : text),
+    accent,
+    /** Older name of `accent`, kept for the classic commands that still call it. */
+    lime: accent,
 };
 export const out = {
     line: (text = "") => {
         stdout.write(`${text}\n`);
     },
     title: (text) => {
-        stdout.write(`\n${c.bold(c.lime("▍"))} ${c.bold(text)}\n\n`);
+        stdout.write(`\n${c.bold(c.accent("▍"))} ${c.bold(text)}\n\n`);
     },
     ok: (text) => {
         stdout.write(`  ${c.green("✓")} ${text}\n`);

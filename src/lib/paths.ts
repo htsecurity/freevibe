@@ -23,6 +23,8 @@ export interface FreevibePaths {
   inputHistory: string;
   /** Sandbox state: manifests, base snapshots, run files, runner.lock, docker-config (spec §15.5). Never visible to any VM. */
   sandboxes: string;
+  /** Re-downloadable data such as the public model market list. */
+  cache: string;
 }
 
 /**
@@ -53,6 +55,7 @@ export function freevibePaths(): FreevibePaths {
     undo: join(home, "undo"),
     inputHistory: join(home, "history"),
     sandboxes: join(home, "sandboxes"),
+    cache: join(home, "cache"),
   };
 }
 

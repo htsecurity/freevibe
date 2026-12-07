@@ -1,0 +1,72 @@
+/**
+ * Wrappers that run the next word as a command (`env`, `xargs`, `exec`, `time`, `nice`…) and the
+ * grammar of their own options (review 2026-12-07 C1). A value option read as a plain flag turns its
+ * value into "the command" (`exec -a ls rm -rf ~` would look like `ls`), so each wrapper's options are
+ * read the way getopt reads them: short clusters (`-0r`, `-cla NAME`), attached values (`-oL`,
+ * `-I{}`, `-n1`), `--long=value`, and `--` ending the options. Fail closed: an option a wrapper is not
+ * known to take makes the command uncertain (hidden), since what really runs can't be told.
+ */
+import { optionWidth } from "./option-grammar.js";
+export const WRAPPERS = new Set([
+    "sudo", "doas", "env", "command", "builtin", "exec", "nohup", "time", "nice", "xargs", "timeout", "stdbuf", "busybox",
+]);
+const GRAMMARS = {
+    sudo: {
+        plain: "AbBEeHiKklnPSsVv", valued: "CDghpRrTtUu",
+        longPlain: ["--askpass", "--background", "--bell", "--preserve-env", "--edit", "--set-home", "--login", "--remove-timestamp", "--reset-timestamp", "--list", "--non-interactive", "--preserve-groups", "--stdin", "--shell", "--validate"],
+        longValued: ["--user", "--group", "--chdir", "--host", "--prompt", "--role", "--type", "--other-user", "--close-from", "--chroot", "--command-timeout"],
+    },
+    doas: { plain: "nsL", valued: "uC" },
+    env: {
+        plain: "i0v", valued: "uCSP",
+        longPlain: ["--ignore-environment", "--null", "--debug"], longValued: ["--unset", "--chdir", "--split-string"],
+    },
+    command: { plain: "pvV", valued: "" },
+    builtin: { plain: "", valued: "" },
+    exec: { plain: "cl", valued: "a" },
+    nohup: { plain: "", valued: "" },
+    time: { plain: "pvqalh", valued: "of", longPlain: ["--portability", "--verbose", "--quiet", "--append"], longValued: ["--output", "--format"] },
+    nice: { plain: "", valued: "n", longValued: ["--adjustment"], numericFlag: true },
+    xargs: {
+        plain: "0rtpxo", valued: "ILnPdEsaJRS", attachedOnly: "iel",
+        longPlain: ["--null", "--no-run-if-empty", "--verbose", "--interactive", "--exit", "--open-tty", "--replace"],
+        longValued: ["--max-lines", "--max-args", "--max-procs", "--delimiter", "--arg-file", "--eof", "--max-chars", "--process-slot-var"],
+    },
+    timeout: { plain: "vfp", valued: "sk", longPlain: ["--preserve-status", "--foreground", "--verbose"], longValued: ["--signal", "--kill-after"] },
+    stdbuf: { plain: "", valued: "ioe", longValued: ["--input", "--output", "--error"] },
+    busybox: { plain: "", valued: "" },
+};
+/** Numbers and durations a wrapper takes as operands (`timeout 1.5`, `timeout 10s`). */
+const NUMERIC = /^\d+(\.\d+)?[a-z]?$/u;
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/u;
+/** How many words one option word takes, or undefined when the wrapper does not know it. */
+function wrapperOptionWidth(name, grammar, word) {
+    if (name === "env" && word === "-")
+        return 1;
+    if (grammar.numericFlag === true && /^-\d+$/u.test(word))
+        return 1;
+    return optionWidth(grammar, word);
+}
+/** Past a wrapper's own options (and their values), assignments and numbers, from index `from`. */
+export function wrapperOptions(name, words, from) {
+    const grammar = GRAMMARS[name] ?? { plain: "", valued: "" };
+    let unknown = false;
+    let runsNothing = false;
+    let i = from;
+    while (i < words.length) {
+        const word = words[i] ?? "";
+        if (word === "--")
+            return { next: i + 1, unknown, runsNothing };
+        if (!word.startsWith("-")) {
+            if (!ASSIGNMENT.test(word) && !NUMERIC.test(word))
+                break;
+            i += 1;
+            continue;
+        }
+        const width = wrapperOptionWidth(name, grammar, word);
+        unknown ||= width === undefined;
+        runsNothing ||= name === "command" && /^-[pvV]*[vV]/u.test(word);
+        i += width ?? 1;
+    }
+    return { next: i, unknown, runsNothing };
+}

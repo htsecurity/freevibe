@@ -7,6 +7,7 @@ import {
   ASSUMED_WINDOW,
   EMPTY_CALIBRATION,
   KEEP_TOOL_RESULTS,
+  OMIT_MIN_CHARS,
   OMITTED_TOOL_RESULT,
   SUMMARY_INSTRUCTION,
   budgetFor,
@@ -335,7 +336,8 @@ describe("pruning (§6.3)", () => {
   });
 
   it("helpers: groups and omission count", () => {
-    const history = longTask(10);
+    // Results above OMIT_MIN_CHARS: shorter ones are never omitted (premium cost F1).
+    const history = longTask(OMIT_MIN_CHARS + 1);
     expect(groupHistory(history)).toHaveLength(7);
     expect(omitOldToolResults(history, KEEP_TOOL_RESULTS).omitted).toBe(3);
     expect(omitOldToolResults(omitOldToolResults(history, KEEP_TOOL_RESULTS).history, KEEP_TOOL_RESULTS).omitted).toBe(0);

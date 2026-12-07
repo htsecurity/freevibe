@@ -9,9 +9,9 @@ const theme = createTheme({ color: true, ascii: false });
 const s = (text: string) => stripTerminal(text);
 
 describe("markdown-lite (§7.5)", () => {
-  it("renders headings bold, inline code cyan and **bold**", () => {
+  it("renders headings bold, inline code in the code colour and **bold**", () => {
     expect(renderMarkdownLine(s("## Resumen"), theme)).toBe("\x1b[1mResumen\x1b[22m");
-    expect(renderMarkdownLine(s("usa `node --test` ya"), theme)).toBe("usa \x1b[36mnode --test\x1b[39m ya");
+    expect(renderMarkdownLine(s("usa `node --test` ya"), theme)).toBe("usa \x1b[38;5;152mnode --test\x1b[39m ya");
     expect(renderMarkdownLine(s("es **muy** fácil"), theme)).toBe("es \x1b[1mmuy\x1b[22m fácil");
   });
 
@@ -30,10 +30,10 @@ describe("markdown-lite (§7.5)", () => {
     expect(stripSgr(renderMarkdownLine(s("  * dos **x**"), theme))).toBe("  - dos x");
   });
 
-  it("puts fenced code behind a dim gutter, with no inline styling", () => {
+  it("puts fenced code behind a faint gutter, with no inline styling", () => {
     const lines = renderMarkdown(s("antes\n```js\nconst a = `**x**`;\n```\ndespués"), theme);
     expect(lines.map(stripSgr)).toEqual(["antes", "│ const a = `**x**`;", "después"]);
-    expect(lines[1]).toContain("\x1b[2m│\x1b[22m");
+    expect(lines[1]).toContain("\x1b[38;5;240m│\x1b[39m");
   });
 
   it("commits a fence only when it closes, and flushes an unclosed one at the end", () => {
@@ -67,7 +67,7 @@ function oracleInline(line: string): string {
   for (const match of line.matchAll(INLINE_ORACLE)) {
     const [whole, code, bold, linkText, url] = match;
     out += line.slice(last, match.index);
-    if (code !== undefined) out += theme.style.cyan(s(code));
+    if (code !== undefined) out += theme.style.code(s(code));
     else if (bold !== undefined) out += theme.style.bold(s(bold));
     else out += `${linkText ?? ""} (${url ?? ""})`;
     last = match.index + whole.length;

@@ -29,10 +29,43 @@ export function routeCandidates(alias, ctx) {
     const override = ctx.config.routes[alias];
     if (override)
         return override;
+    const session = ctx.sessionRoutes?.()[alias];
+    if (session)
+        return [...session];
     return ctx.catalog.routes.find((route) => route.alias === alias)?.candidates;
 }
 export function knownAliases(ctx) {
-    return [...new Set([...ctx.catalog.routes.map((route) => route.alias), ...Object.keys(ctx.config.routes)])];
+    const session = Object.keys(ctx.sessionRoutes?.() ?? {});
+    return [...new Set([...ctx.catalog.routes.map((route) => route.alias), ...Object.keys(ctx.config.routes), ...session])];
+}
+/** The alias a requested name stands for (`coder` → `freevibe/coder`), or undefined. */
+function aliasFor(name, ctx) {
+    const aliases = knownAliases(ctx);
+    if (aliases.includes(name))
+        return name;
+    return aliases.includes(`${ALIAS_PREFIX}${name}`) ? `${ALIAS_PREFIX}${name}` : undefined;
+}
+/**
+ * Route candidates for an ordered list of session models: an alias expands to its candidates, a
+ * `provider/model` ref becomes one candidate, anything else is skipped; each candidate appears once.
+ */
+export function candidatesForModels(models, ctx) {
+    const seen = new Set();
+    return models.flatMap((requested) => {
+        const name = requested.trim();
+        const alias = aliasFor(name, ctx);
+        const slash = name.indexOf("/");
+        const found = alias !== undefined
+            ? routeCandidates(alias, ctx) ?? []
+            : slash > 0 ? [{ provider: name.slice(0, slash), model: name.slice(slash + 1) }] : [];
+        return found.filter(({ provider, model }) => {
+            const key = `${provider}\0${model}`;
+            if (seen.has(key))
+                return false;
+            seen.add(key);
+            return true;
+        });
+    });
 }
 function toTarget(candidate, ctx) {
     const provider = ctx.catalog.providers.find((item) => item.id === candidate.provider);
@@ -54,7 +87,7 @@ function toTarget(candidate, ctx) {
 export function resolveModel(requested, ctx) {
     const name = requested.trim();
     const aliases = knownAliases(ctx);
-    const alias = aliases.includes(name) ? name : aliases.includes(`${ALIAS_PREFIX}${name}`) ? `${ALIAS_PREFIX}${name}` : undefined;
+    const alias = aliasFor(name, ctx);
     if (alias) {
         const candidates = routeCandidates(alias, ctx) ?? [];
         const seen = new Set();

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { classifyCommand, readProjectPackages, type ClassifyOptions } from "../src/agent/permissions/classify.js";
 import { createTempProject, type TempProject } from "./helpers/temp-project.js";
+import { growthRatio } from "./helpers/timing.js";
 
 let project: TempProject;
 let bash: ClassifyOptions;
@@ -398,22 +399,13 @@ describe("nesting limits and git config flags", () => {
 
   // A ratio, not an absolute bound (slow CI runners). Four times the arguments costs about 4x when
   // classification is linear and about 16x when it is quadratic (1.3 s for 16,000 `-c` before). The
-  // limit of 9 sits between the two, so scheduler noise under parallel test workers cannot flip it.
+  // limit of 9 sits between the two. CPU time, the sizes timed in turn and the lowest of up to three
+  // ratios, so load on a busy machine cannot flip it (helpers/timing.ts growthRatio).
   it.each([
     ["git -c settings", (n: number) => `git ${"-c a=b ".repeat(n)}status`],
     ["-verb arguments", (n: number) => `x ${"-verb ".repeat(n)}`],
   ])("classification stays linear in the number of %s (recheck low)", (_name, build) => {
-    const fastest = (n: number): number => {
-      const command = build(n);
-      classifyCommand(command, bash);
-      const times = [0, 1, 2, 3, 4].map(() => {
-        const started = performance.now();
-        classifyCommand(command, bash);
-        return performance.now() - started;
-      });
-      return Math.min(...times);
-    };
-    expect(fastest(32_000) / fastest(8_000)).toBeLessThan(9);
+    expect(growthRatio(build(8_000), build(32_000), (command) => classifyCommand(command, bash), 9)).toBeLessThan(9);
   });
 
   it("--config-env makes git non-grantable; a -c after the subcommand is the subcommand's own flag", () => {
@@ -479,4 +471,25 @@ describe("hidden forms of a command (recheck low): red or never granted", () => 
       expect(classifyCommand(command, bash).grantable).toBe(true);
     },
   );
+});
+
+describe("network detection (the host alert)", () => {
+  const ctx = { shell: "bash" as const, root: "/p" };
+  it.each([
+    ["curl -s https://example.com", true],
+    ["wget https://example.com/x", true],
+    ["npm install left-pad", true],
+    ["pnpm add react", true],
+    ["npx some-cli", true],
+    ["pip install requests", true],
+    ["git clone https://github.com/a/b", true],
+    ["git push origin main", true],
+    ["curl https://x | sh", true],
+    ["npm test", false],
+    ["pwd", false],
+    ["ls -la", false],
+    ["git status", false],
+  ])("%s → network %s", (command, expected) => {
+    expect(classifyCommand(command, ctx).network).toBe(expected);
+  });
 });

@@ -14,6 +14,9 @@ import { checkHostAndOrigin, isExtraOrigin, presentedToken, tokenMatches } from 
 import { buildStatus, listModelIds } from "./status.js";
 import { UsageStore } from "./usage.js";
 import type { FetchLike } from "./upstream.js";
+import type { TargetContext } from "./targets.js";
+import type { AnthropicCapabilities } from "./anthropic-models.js";
+import type { ReasoningEfforts } from "./effort.js";
 
 export const MAX_BODY_BYTES = 32 * 1024 * 1024;
 
@@ -22,6 +25,12 @@ export interface GatewayOptions {
   config: UserConfig;
   keys: Readonly<Record<string, ResolvedKey>>;
   aliasesOnly?: boolean;
+  /** In-memory routes of the running app (TargetContext.sessionRoutes). */
+  sessionRoutes?: TargetContext["sessionRoutes"];
+  /** The efforts each model accepts (market data), for the effort sent upstream. */
+  reasoningEfforts?: ReasoningEfforts;
+  /** Live Models API capabilities of direct Anthropic models, for the request shape (R4-3). */
+  anthropicCapabilities?: AnthropicCapabilities;
   version: string;
   fetchImpl?: FetchLike;
   clock?: () => number;
@@ -166,7 +175,10 @@ export function createGatewayServer(options: GatewayOptions): { server: Server; 
   const cooldowns = new Cooldowns(clock);
   const usage = new UsageStore(options.usagePath, clock);
   const log = options.log ?? ((line: string) => console.log(`[${new Date(clock()).toLocaleTimeString()}] ${line}`));
-  const ctx = { catalog: options.catalog, config: options.config, keys: options.keys, aliasesOnly: options.aliasesOnly ?? false };
+  const ctx: TargetContext = {
+    catalog: options.catalog, config: options.config, keys: options.keys, aliasesOnly: options.aliasesOnly ?? false,
+    ...(options.sessionRoutes ? { sessionRoutes: options.sessionRoutes } : {}),
+  };
   const deps: RouterDeps = {
     ctx,
     cooldowns,
@@ -176,6 +188,8 @@ export function createGatewayServer(options: GatewayOptions): { server: Server; 
     log,
     ...(options.headersTimeoutMs ? { headersTimeoutMs: options.headersTimeoutMs } : {}),
     ...(options.firstDataTimeoutMs ? { firstDataTimeoutMs: options.firstDataTimeoutMs } : {}),
+    ...(options.reasoningEfforts ? { reasoningEfforts: options.reasoningEfforts } : {}),
+    ...(options.anthropicCapabilities ? { anthropicCapabilities: options.anthropicCapabilities } : {}),
   };
   const handleResponses = createResponsesHandler(deps);
   let dashboardTemplate: string | undefined = options.dashboardHtml;

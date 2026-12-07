@@ -103,6 +103,10 @@ export const providerSchema = z.object({
     id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
     name: label,
     kind: z.enum(["cloud", "local"]),
+    /** Wire protocol: standard OpenAI chat/completions or native Anthropic /v1/messages. */
+    protocol: z.enum(["openai", "anthropic"]).default("openai"),
+    /** Pricing/tier category for planning & advisor selection. */
+    tier: z.enum(["free", "paid", "hybrid", "local"]).default("free"),
     /** Older downloaded catalogs omit billing. Missing information never permits an unattended request. */
     billing: z.enum(["never", "possible", "unknown"]).default("unknown"),
     /** OpenAI-compatible base URL. May contain {ENV_NAME} placeholders filled from extraEnv. */

@@ -5,6 +5,8 @@ import { modelKey, providerKey } from "./cooldown.js";
 import { classifyStatus, cooldownFor, type FailureKind } from "./retry.js";
 import { completionFailure } from "./responses-output.js";
 import { firstDataLineEnded, firstFrame, firstFrameFailure, relayTranslated, type RelayOutcome, type ResponseShaper, type ShapedFailure } from "./responses-relay.js";
+import type { AnthropicCapabilities } from "./anthropic-models.js";
+import type { ReasoningEfforts } from "./effort.js";
 import { resolveModel, type Target, type TargetContext } from "./targets.js";
 import { sendChat, UpstreamError, type FetchLike } from "./upstream.js";
 import type { UsageStore } from "./usage.js";
@@ -30,6 +32,10 @@ export interface RouterDeps {
   log: (line: string) => void;
   headersTimeoutMs?: number;
   firstDataTimeoutMs?: number;
+  /** The efforts each model accepts (market data), for the effort sent upstream. */
+  reasoningEfforts?: ReasoningEfforts;
+  /** Live Models API capabilities of direct Anthropic models, for the request shape (R4-3). */
+  anthropicCapabilities?: AnthropicCapabilities;
 }
 
 export interface Attempt {
@@ -364,6 +370,8 @@ async function tryTarget(
       clientSignal,
       fetchImpl: deps.fetchImpl,
       ...(deps.headersTimeoutMs ? { headersTimeoutMs: deps.headersTimeoutMs } : {}),
+      ...(deps.reasoningEfforts ? { reasoningEfforts: deps.reasoningEfforts } : {}),
+      ...(deps.anthropicCapabilities ? { anthropicCapabilities: deps.anthropicCapabilities } : {}),
     });
   } catch (error: unknown) {
     if (error instanceof UpstreamError) {

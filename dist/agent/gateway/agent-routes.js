@@ -4,6 +4,8 @@ const BASE_ROUTES = {
     "freevibe/agent-fast": "freevibe/fast",
     "freevibe/agent-reasoning": "freevibe/reasoning",
 };
+/** The agent routes built from the catalog's free routes (the picker's Automático, rápido, razonamiento). */
+export const FREE_AGENT_ROUTES = Object.keys(BASE_ROUTES);
 export const AGENT_LOCAL_ROUTE = "freevibe/agent-local";
 export const AGENT_PRIVATE_ROUTE = "freevibe/agent-private";
 export function isLocalOllamaModel(model) {

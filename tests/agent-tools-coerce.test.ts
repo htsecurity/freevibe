@@ -29,6 +29,8 @@ describe("coerceToolName (§4.2 table)", () => {
     ["list_directory", "list_files"],
     ["search", "grep"],
     ["grep_search", "grep"],
+    ["map", "project_map"],
+    ["repo_map", "project_map"],
     ["bash", "run_command"],
     ["shell", "run_command"],
     ["exec", "run_command"],

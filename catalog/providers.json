@@ -1090,7 +1090,358 @@
     "confidence": "high"
   },
   {
+    "id": "anthropic",
+    "protocol": "anthropic",
+    "tier": "paid",
+    "billing": "possible",
+    "name": "Anthropic (Claude)",
+    "kind": "cloud",
+    "baseUrl": "https://api.anthropic.com/v1",
+    "keyEnv": "ANTHROPIC_API_KEY",
+    "keyPattern": "^sk-ant-",
+    "urls": {
+      "signup": "https://console.anthropic.com",
+      "keys": "https://console.anthropic.com/settings/keys",
+      "docs": "https://docs.anthropic.com/en/api/messages",
+      "limits": "https://docs.anthropic.com/en/api/rate-limits"
+    },
+    "rateLimitScope": "provider",
+    "models": [
+      {
+        "id": "claude-sonnet-4-6",
+        "label": "Claude Sonnet 4.6",
+        "tags": [
+          "coder",
+          "reasoning",
+          "tools",
+          "long-context"
+        ]
+      },
+      {
+        "id": "claude-opus-4-6",
+        "label": "Claude Opus 4.6",
+        "tags": [
+          "coder",
+          "reasoning",
+          "tools",
+          "long-context"
+        ]
+      },
+      {
+        "id": "claude-haiku-4-5",
+        "label": "Claude Haiku 4.5",
+        "tags": [
+          "fast",
+          "coder",
+          "tools",
+          "long-context"
+        ]
+      }
+    ],
+    "quotas": [],
+    "liveUsage": {},
+    "summary": {
+      "en": "Claude Opus, Sonnet and Haiku directly via Anthropic API. Ideal for top-tier coding and Haiku as fast advisor.",
+      "es": "Claude Opus, Sonnet y Haiku directo con la API de Anthropic. Ideal para programar al máximo nivel y Haiku como advisor rápido."
+    },
+    "limits": {
+      "en": "Pay-as-you-go API credits. Haiku is ultra-fast and low-cost for advisors and subtasks; Sonnet and Opus handle complex engineering.",
+      "es": "Créditos API de pago por uso. Haiku es ultrarrápido y barato para advisors y subtareas; Sonnet y Opus para ingeniería compleja."
+    },
+    "requiresCard": "yes",
+    "requiresPhone": "no",
+    "privacy": {
+      "trainsOnFreeTier": "no",
+      "note": {
+        "en": "Commercial API terms: Anthropic does not train on API prompts or code by default.",
+        "es": "Condiciones de API comercial: Anthropic no entrena con tus prompts ni código por defecto."
+      }
+    },
+    "rank": 10,
+    "sources": [
+      "https://docs.anthropic.com/en/api/messages",
+      "https://docs.anthropic.com/en/docs/about-claude/models"
+    ],
+    "verifiedAt": "2026-12-06",
+    "confidence": "high"
+  },
+  {
+    "id": "openai",
+    "protocol": "openai",
+    "tier": "paid",
+    "billing": "possible",
+    "name": "OpenAI",
+    "kind": "cloud",
+    "baseUrl": "https://api.openai.com/v1",
+    "keyEnv": "OPENAI_API_KEY",
+    "keyPattern": "^sk-",
+    "urls": {
+      "signup": "https://platform.openai.com",
+      "keys": "https://platform.openai.com/api-keys",
+      "docs": "https://platform.openai.com/docs/api-reference",
+      "limits": "https://platform.openai.com/docs/guides/rate-limits"
+    },
+    "rateLimitScope": "provider",
+    "models": [
+      {
+        "id": "gpt-5.2",
+        "label": "GPT-5.2",
+        "tags": [
+          "coder",
+          "reasoning",
+          "tools",
+          "long-context"
+        ]
+      },
+      {
+        "id": "gpt-5-mini",
+        "label": "GPT-5 Mini",
+        "tags": [
+          "fast",
+          "coder",
+          "tools"
+        ]
+      },
+      {
+        "id": "o4-mini",
+        "label": "o4-mini",
+        "tags": [
+          "reasoning",
+          "coder",
+          "tools"
+        ]
+      },
+      {
+        "id": "o3",
+        "label": "o3",
+        "tags": [
+          "reasoning",
+          "coder",
+          "tools"
+        ]
+      }
+    ],
+    "quotas": [],
+    "liveUsage": {},
+    "summary": {
+      "en": "OpenAI GPT-5.2, GPT-5 Mini and o-series reasoning models.",
+      "es": "Modelos GPT-5.2, GPT-5 Mini y serie o de razonamiento de OpenAI."
+    },
+    "limits": {
+      "en": "Pay-as-you-go API credits. GPT-5 Mini works great for subtasks and advisors.",
+      "es": "Créditos API de pago por uso. GPT-5 Mini funciona genial para subtareas y advisors."
+    },
+    "requiresCard": "yes",
+    "requiresPhone": "unknown",
+    "privacy": {
+      "trainsOnFreeTier": "no",
+      "note": {
+        "en": "OpenAI API does not train on API traffic by default.",
+        "es": "La API de OpenAI no entrena con el tráfico API por defecto."
+      }
+    },
+    "rank": 11,
+    "sources": [
+      "https://platform.openai.com/docs/models",
+      "https://platform.openai.com/docs/api-reference"
+    ],
+    "verifiedAt": "2026-12-06",
+    "confidence": "high"
+  },
+  {
+    "id": "deepseek",
+    "protocol": "openai",
+    "tier": "paid",
+    "billing": "possible",
+    "name": "DeepSeek",
+    "kind": "cloud",
+    "baseUrl": "https://api.deepseek.com/v1",
+    "keyEnv": "DEEPSEEK_API_KEY",
+    "keyPattern": "^sk-",
+    "urls": {
+      "signup": "https://platform.deepseek.com",
+      "keys": "https://platform.deepseek.com/api_keys",
+      "docs": "https://api-docs.deepseek.com"
+    },
+    "rateLimitScope": "provider",
+    "models": [
+      {
+        "id": "deepseek-chat",
+        "label": "DeepSeek V3",
+        "tags": [
+          "coder",
+          "tools",
+          "fast"
+        ]
+      },
+      {
+        "id": "deepseek-reasoner",
+        "label": "DeepSeek R1",
+        "tags": [
+          "reasoning",
+          "coder"
+        ]
+      }
+    ],
+    "quotas": [],
+    "liveUsage": {},
+    "summary": {
+      "en": "DeepSeek V3 and R1 direct API: ultra-low-cost coding and reasoning.",
+      "es": "API directa de DeepSeek V3 y R1: programación y razonamiento a coste mínimo."
+    },
+    "limits": {
+      "en": "Very inexpensive pay-as-you-go API credits.",
+      "es": "Créditos API de pago por uso muy económicos."
+    },
+    "requiresCard": "yes",
+    "requiresPhone": "unknown",
+    "privacy": {
+      "trainsOnFreeTier": "unknown",
+      "note": {
+        "en": "Check DeepSeek's API privacy policy before sending sensitive code.",
+        "es": "Revisa la política de privacidad de DeepSeek antes de enviar código sensible."
+      }
+    },
+    "rank": 12,
+    "sources": [
+      "https://api-docs.deepseek.com"
+    ],
+    "verifiedAt": "2026-12-06",
+    "confidence": "high"
+  },
+  {
+    "id": "xai",
+    "protocol": "openai",
+    "tier": "paid",
+    "billing": "possible",
+    "name": "xAI (Grok)",
+    "kind": "cloud",
+    "baseUrl": "https://api.x.ai/v1",
+    "keyEnv": "XAI_API_KEY",
+    "keyPattern": "^xai-",
+    "urls": {
+      "signup": "https://console.x.ai",
+      "keys": "https://console.x.ai",
+      "docs": "https://docs.x.ai/docs"
+    },
+    "rateLimitScope": "provider",
+    "models": [
+      {
+        "id": "grok-4",
+        "label": "Grok 4",
+        "tags": [
+          "coder",
+          "reasoning",
+          "tools"
+        ]
+      },
+      {
+        "id": "grok-3-mini",
+        "label": "Grok 3 Mini",
+        "tags": [
+          "fast",
+          "reasoning",
+          "tools"
+        ]
+      }
+    ],
+    "quotas": [],
+    "liveUsage": {},
+    "summary": {
+      "en": "xAI Grok 4 and Grok 3 Mini for fast coding and reasoning.",
+      "es": "Grok 4 y Grok 3 Mini de xAI para código rápido y razonamiento."
+    },
+    "limits": {
+      "en": "Pay-as-you-go API credits on console.x.ai.",
+      "es": "Créditos API de pago por uso en console.x.ai."
+    },
+    "requiresCard": "yes",
+    "requiresPhone": "unknown",
+    "privacy": {
+      "trainsOnFreeTier": "no",
+      "note": {
+        "en": "Commercial API tier.",
+        "es": "Plan API comercial."
+      }
+    },
+    "rank": 13,
+    "sources": [
+      "https://docs.x.ai/docs"
+    ],
+    "verifiedAt": "2026-12-06",
+    "confidence": "high"
+  },
+  {
+    "id": "mistral",
+    "protocol": "openai",
+    "tier": "hybrid",
+    "billing": "possible",
+    "name": "Mistral",
+    "kind": "cloud",
+    "baseUrl": "https://api.mistral.ai/v1",
+    "keyEnv": "MISTRAL_API_KEY",
+    "urls": {
+      "signup": "https://console.mistral.ai",
+      "keys": "https://console.mistral.ai/api-keys",
+      "docs": "https://docs.mistral.ai"
+    },
+    "rateLimitScope": "provider",
+    "models": [
+      {
+        "id": "devstral-medium-latest",
+        "label": "Devstral Medium",
+        "tags": [
+          "coder",
+          "tools"
+        ]
+      },
+      {
+        "id": "mistral-large-latest",
+        "label": "Mistral Large",
+        "tags": [
+          "coder",
+          "reasoning",
+          "tools"
+        ]
+      },
+      {
+        "id": "codestral-latest",
+        "label": "Codestral",
+        "tags": [
+          "coder",
+          "fast"
+        ]
+      }
+    ],
+    "quotas": [],
+    "liveUsage": {},
+    "summary": {
+      "en": "Devstral, Mistral Large and Codestral from Mistral AI.",
+      "es": "Devstral, Mistral Large y Codestral de Mistral AI."
+    },
+    "limits": {
+      "en": "Free Experiment tier (phone verification) or paid API.",
+      "es": "Plan Experiment gratuito (con teléfono) o API de pago."
+    },
+    "requiresCard": "no",
+    "requiresPhone": "yes",
+    "privacy": {
+      "trainsOnFreeTier": "opt-out",
+      "note": {
+        "en": "Free Experiment tier logs prompts unless you upgrade.",
+        "es": "El plan Experiment registra prompts salvo que subas de plan."
+      }
+    },
+    "rank": 14,
+    "sources": [
+      "https://docs.mistral.ai"
+    ],
+    "verifiedAt": "2026-12-06",
+    "confidence": "high"
+  },
+  {
     "id": "ollama",
+    "tier": "local",
     "billing": "never",
     "name": "Ollama (local)",
     "kind": "local",

@@ -34,6 +34,14 @@ describe("terminal agent entry", () => {
     expect(deps.app).toHaveBeenLastCalledWith({ args: [], flags: { prompt: "task", "allow-command": "git diff" }, allowCommands: ["git status", "git diff"] });
   });
 
+  it("documents --allow-tests in --help, in English and Spanish", async () => {
+    await expect(main(["--help", "--lang", "en"])).resolves.toBe(0);
+    expect(deps.line).toHaveBeenCalledWith(expect.stringContaining("--allow-tests: let -p run the project's tests and builds on your computer; they run the code the AI just wrote, with your account"));
+    await expect(main(["--help", "--lang", "es"])).resolves.toBe(0);
+    expect(deps.line).toHaveBeenCalledWith(expect.stringContaining("--allow-tests: deja que -p ejecute los tests y builds del proyecto en tu ordenador; ejecutan el código que la IA acaba de escribir, con tu cuenta"));
+    expect(parseArgs(["-p", "hola", "--allow-tests"]).flags["allow-tests"]).toBe(true);
+  });
+
   it("recognizes short aliases and refuses a missing prompt", async () => {
     expect(parseArgs(["-c", "--mode=plan"]).flags).toEqual({ continue: true, mode: "plan" });
     await expect(main(["-p"])).resolves.toBe(2);

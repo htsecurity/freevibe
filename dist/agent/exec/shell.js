@@ -130,6 +130,17 @@ export function shellInvocation(shell, command) {
             return { file: shell.path, args: ["-c", command], env: {} };
     }
 }
+/** The one sh-kind shell Full's closed grammar reads like bash: bash in POSIX mode on macOS, dash on Linux. */
+const PLAIN_SH = "/bin/sh";
+/**
+ * Whether Full mode's closed grammar (permissions/full-grammar.ts) models this shell: bash, Git Bash,
+ * or /bin/sh. Every other override is labelled "sh" and gets bash's classification rules, but zsh
+ * expands a leading `=` to a program's path, and fish, nu or a renamed PowerShell read words their own
+ * way, so Full asks for everything there (review C-BYP-1). Without a path, an sh-kind shell is not.
+ */
+export function grammarShell(shell) {
+    return shell.kind === "bash" || shell.kind === "git-bash" || (shell.kind === "sh" && shell.path === PLAIN_SH);
+}
 /** Which classification rules apply: bash rules for every bash-like shell, PowerShell rules otherwise. */
 export function classifierShellFor(kind) {
     return kind === "pwsh" || kind === "powershell" ? "powershell" : "bash";

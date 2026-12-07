@@ -1,4 +1,6 @@
 import type { SafeText } from "../lib/safe-text.js";
+import type { KeyEvent } from "./keys.js";
+import type { SearchChoicePrompt } from "./search-select.js";
 
 /**
  * The terminal, as the app sees it (spec §7.1). Two implementations exist: rich mode (raw
@@ -19,8 +21,17 @@ export interface Screen {
   setLive(state: LiveState): void;
   /** Opens the input editor and resolves when the user sends, interrupts or exits. */
   readInput(options: InputOptions): Promise<InputResult>;
+  /**
+   * Type-ahead while a turn runs (rich only): a composer under the status line. Enter hands the text
+   * to `onSubmit` and clears the composer; Esc and Ctrl+C still interrupt the turn; any modal prompt
+   * takes the keys first. The returned function closes it and keeps an unsent draft for the next
+   * `readInput`.
+   */
+  startQueuedInput?(options: InputOptions, onSubmit: (text: string) => void): () => void;
   /** A numbered choice: permission prompts, the quota card, pickers, panels. */
   choose<T>(prompt: ChoicePrompt<T>): Promise<T>;
+  /** Interactive type-to-search scrollable picker (e.g. /model across 300+ live models). */
+  searchChoose?<T>(prompt: SearchChoicePrompt<T>): Promise<T>;
   /** One line of text (a note, a folder name). `undefined` when the user cancels with Esc. */
   readLine(prompt: SafeText, options?: { readonly secret?: boolean }): Promise<string | undefined>;
   /** Hands the terminal to a classic CLI flow (wizards): live region cleared, listeners off, paste off, raw off. */
@@ -29,7 +40,7 @@ export interface Screen {
   resume(): void;
   /**
    * Called on Esc (a lone `\x1b`) or Ctrl+C while a turn runs, i.e. while no `readInput`,
-   * `choose` or `readLine` is open. Returns an unsubscribe function.
+   * `choose` or `readLine` is open (the type-ahead composer passes them on). Returns an unsubscribe function.
    */
   onInterrupt(handler: () => void): () => void;
   /** Called when the terminal is resized (after the screen has redrawn). Returns an unsubscribe function. */
@@ -45,6 +56,8 @@ export interface LiveState {
   readonly spinning: boolean;
   /** Up to 8 rows under the status line (tool output tail, completion list). */
   readonly popup: readonly SafeText[];
+  /** Messages typed during the turn, in the order they will be sent (shown faint as "› en cola: …"). */
+  readonly queue?: readonly SafeText[];
   /** The footer, normally 2 lines (§7.9). Already cut to the width by the view. */
   readonly footer: readonly SafeText[];
 }
@@ -55,7 +68,17 @@ export interface Completion {
   /** Text to replace, as [start, end) offsets into the current input. */
   readonly start: number;
   readonly end: number;
-  readonly candidates: readonly { readonly insert: string; readonly label: SafeText }[];
+  readonly candidates: readonly CompletionCandidate[];
+  /** Slash palette: Enter runs what was typed unless the user moved the highlight (or `autoPick` applies). */
+  readonly kind?: "slash";
+}
+
+export interface CompletionCandidate {
+  readonly insert: string;
+  readonly label: SafeText;
+  readonly detail?: SafeText;
+  /** Safe for Enter to run when it is the only candidate for a typed prefix. */
+  readonly autoPick?: boolean;
 }
 
 export interface InputOptions {
@@ -66,6 +89,10 @@ export interface InputOptions {
   readonly complete?: (text: string, cursor: number) => Completion | undefined;
   /** Shift+Tab: the app cycles the permission mode and updates the footer. */
   readonly onShiftTab?: () => void;
+  /** Return true to consume a key before the editor sees it (e.g. Ctrl+T for the last thought). */
+  readonly onKey?: (key: KeyEvent) => boolean;
+  /** Text the input box opens with, before any unsent type-ahead draft (queued messages held back after Esc). */
+  readonly initialText?: string;
 }
 
 export type InputResult =
@@ -84,6 +111,11 @@ export interface ChoicePrompt<T> {
   readonly title: SafeText;
   /** Lines shown above the options (diff, command, warnings). */
   readonly body: readonly SafeText[];
+  /**
+   * How body lines wrap in the box: "exact" (default) keeps every space and breaks anywhere, so a
+   * command reads back exactly; "words" breaks prose at spaces (the Full confirmation, review R2-5).
+   */
+  readonly bodyWrap?: "exact" | "words";
   /** Options are numbered 1..N; a digit chooses and confirms at once. */
   readonly options: readonly ChoiceOption<T>[];
   readonly initialIndex: number;

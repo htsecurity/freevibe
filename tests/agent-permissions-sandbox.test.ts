@@ -43,7 +43,7 @@ const autoApproval: SandboxCommandAutoApproval = createSandboxCommandAutoApprova
 
 function decide(sandbox: FakeSandbox, command: string, mode: PermissionMode = "ask", grants: GrantStore = createGrantStore()) {
   const context = sandboxContext(sandbox, mode);
-  const classification = classifyCommand(command, { shell: "bash", root: context.root });
+  const classification = classifyCommand(command, { shell: "bash", root: context.root, fullGrammar: mode === "full" });
   return commandDecision({ context, command, classification, grants, autoApproval });
 }
 

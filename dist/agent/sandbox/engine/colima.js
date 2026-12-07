@@ -42,6 +42,41 @@ table inet freevibe {
   }
 }
 `;
+/**
+ * Online rules ("persistent sandbox, internet on"): the pull rules plus the forward accepts a
+ * container needs. Docker containers leave through the FORWARD chain, which the full and pull
+ * tables drop outright, so package installs hung with no error until this chain accepted them.
+ * Only DNS to the fixed resolvers and public IPv4 TCP 443 leave; private ranges stay dropped.
+ */
+export const FW_ONLINE_RULES = `table inet freevibe
+delete table inet freevibe
+table inet freevibe {
+  set resolvers4 {
+    type ipv4_addr
+    elements = { ${VM_RESOLVERS.join(", ")} }
+  }
+  set nonpublic4 {
+    type ipv4_addr
+    flags interval
+    elements = { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.2.0/24, 192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/3 }
+  }
+  chain output {
+    type filter hook output priority filter - 10; policy drop;
+    oifname "lo" accept
+    ct direction reply ct state established,related accept
+    ip daddr @nonpublic4 drop
+    ip daddr @resolvers4 meta l4proto { tcp, udp } th dport 53 accept
+    meta nfproto ipv4 tcp dport 443 accept
+  }
+  chain forward {
+    type filter hook forward priority filter - 10; policy drop;
+    ct state established,related accept
+    ip daddr @nonpublic4 drop
+    ip daddr @resolvers4 meta l4proto { tcp, udp } th dport 53 accept
+    meta nfproto ipv4 tcp dport 443 accept
+  }
+}
+`;
 /** Pull rules (C8 only): the full rules plus DNS to the fixed resolvers and public IPv4 TCP 443. */
 export const FW_PULL_RULES = `table inet freevibe
 delete table inet freevibe
@@ -109,6 +144,8 @@ cat >/etc/freevibe/fw.nft <<'EOF'
 ${FW_RULES}EOF
 cat >/etc/freevibe/fw-pull.nft <<'EOF'
 ${FW_PULL_RULES}EOF
+cat >/etc/freevibe/fw-online.nft <<'EOF'
+${FW_ONLINE_RULES}EOF
 nft -f /etc/freevibe/fw.nft
 cat >/etc/systemd/system/freevibe-fw.service <<'EOF'
 ${FW_SERVICE}EOF
@@ -379,7 +416,13 @@ export function createColima(spawner, paths = colimaPaths(spawner.colimaHome)) {
             return result.ok ? { ok: true, value: profileStatus(result.value) } : result;
         },
         ssh,
-        setFirewall: (mode) => ssh(["sudo", "nft", "-f", mode === "pull" ? "/etc/freevibe/fw-pull.nft" : "/etc/freevibe/fw.nft"]),
+        setFirewall: (mode) => {
+            if (mode !== "online")
+                return ssh(["sudo", "nft", "-f", mode === "pull" ? "/etc/freevibe/fw-pull.nft" : "/etc/freevibe/fw.nft"]);
+            // Written and applied in one call so a VM created by an older release also gets the rule file.
+            const encoded = Buffer.from(FW_ONLINE_RULES, "utf8").toString("base64");
+            return ssh(["sudo", "sh", "-c", `mkdir -p /etc/freevibe && echo ${encoded} | base64 -d > /etc/freevibe/fw-online.nft && nft -f /etc/freevibe/fw-online.nft`]);
+        },
         readHostAgentPid,
         readUsernetPid: () => readPidFile(paths.usernetPid),
         processStartedAt: (pid) => processStartedAt(call, pid),

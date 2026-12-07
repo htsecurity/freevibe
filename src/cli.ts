@@ -2,7 +2,7 @@
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { VERSION } from "./version.js";
-import { detectLang, setLang, tr } from "./lib/lang.js";
+import { detectLangSource, setLang, tr } from "./lib/lang.js";
 import { c, ignoreBrokenPipe, isInteractive, out } from "./lib/term.js";
 import type { Command, Flags } from "./commands/types.js";
 import { serveCommand, startCommand, stopCommand, statusCommand, tokenCommand } from "./commands/gateway.js";
@@ -15,12 +15,14 @@ import { ideCommand } from "./commands/ide.js";
 import { toolsCommand } from "./commands/tools.js";
 import { doctorCommand } from "./commands/doctor.js";
 import { updateCommand } from "./commands/update.js";
+import { connectCommand } from "./commands/connect.js";
 import { homeCommand } from "./commands/home.js";
 import { readTextIfExists } from "./lib/fsx.js";
 import { freevibePaths } from "./lib/paths.js";
 
 export const COMMANDS: readonly Command[] = [
   setupCommand,
+  connectCommand,
   startCommand,
   stopCommand,
   statusCommand,
@@ -36,14 +38,16 @@ export const COMMANDS: readonly Command[] = [
   updateCommand,
 ];
 
-/** Flags that take the next word as their value (`--port 4141`); every other flag is a switch. */
-const VALUE_FLAGS: readonly string[] = ["lang", "port", "editor", "model", "extension", "provider", "shell", "prompt", "allow-command", "mode"];
+/** Flags that take the next word as their value (`--port 4141`); every other flag is a switch. `--allow-web` takes a host list only when the next word is not a flag. */
+const VALUE_FLAGS: readonly string[] = ["lang", "port", "editor", "model", "extension", "provider", "shell", "prompt", "allow-command", "mode", "sandbox-net", "max-time", "max-requests", "allow-web"];
 
 export interface ParsedArgs {
   command: string | undefined;
   args: string[];
   flags: Flags;
   allowCommands?: readonly string[];
+  /** Every --allow-web occurrence, in order (a bare one is `true`); the app merges them. */
+  allowWeb?: readonly (string | true)[];
 }
 
 /** Minimal, predictable parser: `--name value`, `--name=value`, `--flag`, `-h`, `-v`. */
@@ -51,6 +55,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   const positional: string[] = [];
   const flags: Record<string, string | boolean> = {};
   const allowCommands: string[] = [];
+  const allowWeb: (string | true)[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index] ?? "";
     if (arg === "--") {
@@ -75,15 +80,36 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
       }
       const value = flags[name];
       if (name === "allow-command" && typeof value === "string") allowCommands.push(value);
+      if (name === "allow-web" && value !== undefined && value !== false) allowWeb.push(value);
     } else positional.push(arg);
   }
   const [command, ...args] = positional;
-  return { command, args, flags, ...(allowCommands.length > 0 ? { allowCommands } : {}) };
+  return { command, args, flags, ...(allowCommands.length > 0 ? { allowCommands } : {}), ...(allowWeb.length > 0 ? { allowWeb } : {}) };
 }
 
 export function findCommand(name: string): Command | undefined {
   return COMMANDS.find((command) => command.name === name || command.aliases?.includes(name));
 }
+
+/** The -p web rules (tools/web-hosts.ts, agent/headless.ts). */
+const WEB_HELP = [
+  {
+    en: "--allow-web: without it, -p fetches only documentation sites (MDN, Python, Node, npm, PyPI, docs.rs, crates.io, Go, TypeScript, React, Next.js…); web search stays on",
+    es: "--allow-web: sin él, -p solo descarga webs de documentación (MDN, Python, Node, npm, PyPI, docs.rs, crates.io, Go, TypeScript, React, Next.js…); la búsqueda web sigue activa",
+  },
+  {
+    en: "  --allow-web: any public site (prints a warning: a page the AI reads can make it send project data there) · --allow-web=a.com,b.org: those exact sites too (repeated, the lists add up). Same rules with --sandbox",
+    es: "  --allow-web: cualquier web pública (muestra un aviso: una página que lea la IA puede hacer que envíe allí datos del proyecto) · --allow-web=a.com,b.org: también esas webs exactas (si lo repites, las listas se suman). Las mismas reglas con --sandbox",
+  },
+  {
+    en: "  Unless --allow-web is given bare, a fetch from a site that is neither a documentation site nor listed in --allow-web=HOSTS is refused and the run exits 3, like a refused command",
+    es: "  Salvo con --allow-web a secas, una descarga de una web que no sea de documentación ni esté en --allow-web=WEBS se rechaza y la ejecución sale con código 3, como un comando rechazado",
+  },
+  {
+    en: "  A fetch of a local or private address (localhost, 10.x, 169.254.x…) or of a URL that is not http(s) is always refused, bare --allow-web included, and the run exits 3 too",
+    es: "  Una descarga de una dirección local o privada (localhost, 10.x, 169.254.x…) o de una URL que no sea http(s) se rechaza siempre, también con --allow-web a secas, y la ejecución también sale con código 3",
+  },
+] as const;
 
 function printHelp(): void {
   out.line(`${c.bold(c.lime("freevibe"))} ${c.gray(VERSION)} — ${tr({ en: "free AI for vibecoding, in one place", es: "IA gratis para vibecodear, todo en uno" })}`);
@@ -96,7 +122,10 @@ function printHelp(): void {
     out.line(`  ${c.cyan(command.name.padEnd(width))}  ${tr(command.summary)}`);
   }
   out.line();
-  out.line(`  ${c.gray('freevibe [-c | -p "task"] [--plain] [--model NAME] [--mode MODE] [--lang es|en]')}`);
+  out.line(`  ${c.gray('freevibe [-c | -p "task"] [--sandbox] [--sandbox-net online|offline] [--plain] [--model NAME] [--mode MODE] [--lang es|en]')}`);
+  out.line(`  ${c.gray(`freevibe -p "task" [--max-requests 10-1000] [--max-time 15m-12h] [--allow-web[=${tr({ en: "HOSTS", es: "WEBS" })}]] [--allow-tests]`)}`);
+  for (const line of WEB_HELP) out.line(`  ${c.gray(tr(line))}`);
+  out.line(`  ${c.gray(tr({ en: "--allow-tests: let -p run the project's tests and builds on your computer; they run the code the AI just wrote, with your account (not needed with --sandbox)", es: "--allow-tests: deja que -p ejecute los tests y builds del proyecto en tu ordenador; ejecutan el código que la IA acaba de escribir, con tu cuenta (no hace falta con --sandbox)" }))}`);
   out.line(`  ${c.gray("--help   --version")}`);
   out.line(`  ${c.gray("https://github.com/htsecurity/freevibe")}`);
 }
@@ -116,7 +145,8 @@ export async function main(argv: readonly string[]): Promise<number> {
   const parsed = parseArgs(argv);
   const flagLang = typeof parsed.flags.lang === "string" ? parsed.flags.lang : undefined;
   const saved = await savedLang();
-  setLang(detectLang({ ...(flagLang ? { flag: flagLang } : {}), ...(saved ? { saved } : {}) }));
+  const detected = detectLangSource({ ...(flagLang ? { flag: flagLang } : {}), ...(saved ? { saved } : {}) });
+  setLang(detected.lang, detected.explicit);
 
   if (parsed.flags.version === true) {
     out.line(VERSION);
@@ -137,7 +167,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     }
     if (isInteractive() || parsed.flags.prompt !== undefined) {
       const { runAppCommand } = await import("./commands/app.js");
-      return runAppCommand({ args: parsed.args, flags: parsed.flags, ...(parsed.allowCommands ? { allowCommands: parsed.allowCommands } : {}) });
+      return runAppCommand({ args: parsed.args, flags: parsed.flags, ...(parsed.allowCommands ? { allowCommands: parsed.allowCommands } : {}), ...(parsed.allowWeb ? { allowWeb: parsed.allowWeb } : {}) });
     }
     const code = await homeCommand.run({ args: [], flags: parsed.flags });
     out.line(tr({ en: 'Open a terminal to use the app (or use: freevibe -p "task")', es: 'Abre una terminal para usar la app (o usa: freevibe -p "tarea")' }));
@@ -148,6 +178,10 @@ export async function main(argv: readonly string[]): Promise<number> {
   if (!command) {
     out.error(tr({ en: `unknown command "${parsed.command}"`, es: `comando desconocido "${parsed.command}"` }));
     printHelp();
+    return 2;
+  }
+  if (parsed.flags.sandbox !== undefined) {
+    out.error(tr({ en: `--sandbox only works with the app (freevibe or freevibe -p "task"), not with "${command.name}".`, es: `--sandbox solo funciona con la app (freevibe o freevibe -p "tarea"), no con "${command.name}".` }));
     return 2;
   }
   if (parsed.flags.help === true) {

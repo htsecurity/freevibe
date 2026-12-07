@@ -5,7 +5,8 @@ import { LANDING_NOTE } from "../src/agent/guards.js";
 import type { ProgressEvent, RequestGate, RouteSnapshot } from "../src/agent/sandbox/types.js";
 import { createUnattendedBudget } from "../src/agent/unattended/budget.js";
 import { createUnattendedHost, type UnattendedHostOptions } from "../src/agent/unattended/host.js";
-import { errorAnswer, fakeClock, scriptedTransport } from "./helpers/agent-fixtures.js";
+import { errorAnswer, fakeClock, scriptedTransport, textAnswer, toolAnswer } from "./helpers/agent-fixtures.js";
+import type { EscalationSignal } from "../src/agent/types.js";
 import { fakeSandboxExecutor } from "./helpers/fake-sandbox-executor.js";
 import { createTempProject, type TempProject } from "./helpers/temp-project.js";
 import { mkdir, truncate, writeFile } from "node:fs/promises";
@@ -46,6 +47,26 @@ describe("unattended budgets", () => {
       expect((await session.runTurn("Update the documentation.", new AbortController().signal)).stoppedBy).toBe("requests");
       expect(transport.attempts()).toBe(15);
       expect(transport.requests().filter(({ messages }) => messages.some(({ content }) => content === LANDING_NOTE))).toHaveLength(1);
+    } finally {
+      session.close();
+    }
+  });
+
+  it("forwards a repeat's escalation signal and never stops the run on a repeat", async () => {
+    const root = join(project.root, "copy");
+    await mkdir(join(root, "src"), { recursive: true });
+    await writeFile(join(root, "src/file.txt"), "sample");
+    const executor = fakeSandboxExecutor({ root, projectRoot: project.root }).executor;
+    let escalations: readonly EscalationSignal[] = [];
+    const host = hostFor({ executor, onEscalate: (signal) => { escalations = [...escalations, signal]; } });
+    const read = toolAnswer("kilo", [{ name: "read_file", args: { path: "src/file.txt" } }]);
+    const transport = scriptedTransport([read, read, read, read, textAnswer("kilo", "Done.")]);
+    const session = await createAgentSession({
+      host, executor, transport, upstream: transport.feed, clock: fakeClock(start), stepCap: 11, lang: "en", globalSecrets: [],
+    });
+    try {
+      expect((await session.runTurn("Read the file.", new AbortController().signal)).stoppedBy).toBe("done");
+      expect(escalations).toEqual([expect.objectContaining({ reason: "repeat", tool: "read_file", times: 4 })]);
     } finally {
       session.close();
     }

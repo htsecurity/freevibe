@@ -6,7 +6,7 @@ import { z } from "zod";
 import { isNotFound, writeFileAtomic } from "../../lib/fsx.js";
 import { freevibeHome, freevibePaths, freevibeWorkRoot } from "../../lib/paths.js";
 import { acquireCommandSlot } from "./command-slot.js";
-import { createColima } from "./engine/colima.js";
+import { createColima, ensureColimaHome } from "./engine/colima.js";
 import { detectEngine } from "./engine/detect.js";
 import { createDockerCli, localEngineSocket } from "./engine/docker-cli.js";
 import { checkPinnedImage, loadTarball, pullPinnedImage, saveTarball } from "./engine/image.js";
@@ -51,6 +51,17 @@ async function listVmUsers(directory, colima) {
     }
     return live;
 }
+/**
+ * Applies a network mode. "bridge" (internet) is allowed only through the dedicated VM's
+ * firewall, which keeps private networks and the host unreachable; any other engine has no such
+ * filter, so it stays offline. Returns false when the mode could not be applied.
+ */
+export async function applySandboxNetwork(mode, firewall) {
+    if (!firewall)
+        return mode === "none";
+    const result = await firewall.setFirewall(mode === "bridge" ? "online" : "full").catch(() => ({ ok: false }));
+    return result.ok;
+}
 async function imageArchive() {
     const directory = join(freevibePaths().sandboxes, "image");
     const files = await readdir(directory).catch((error) => {
@@ -70,6 +81,17 @@ async function imageArchive() {
             return file;
     }
     return undefined;
+}
+/**
+ * prepareImage keeps one archive of the pinned image for a later offline load. `docker save` and the
+ * sha256 of the whole image run only when no archive is kept yet; a kept one is checked by name,
+ * owner and mode here (imageArchive) and re-hashed by loadTarball before it is ever loaded.
+ */
+export async function keepImageArchive(docker) {
+    const kept = await imageArchive();
+    if (kept !== undefined)
+        return { ok: true, value: kept };
+    return saveTarball(docker, join(freevibePaths().sandboxes, "image"));
 }
 async function reserveVm(options, root, signal) {
     const { sandboxes } = freevibePaths();
@@ -119,6 +141,7 @@ async function reserveVm(options, root, signal) {
         const archive = await imageArchive();
         if (options.unattended && !archive)
             return rejected({ kind: "image-missing" });
+        await ensureColimaHome(colima.paths);
         const status = await colima.status();
         if (!status.ok)
             return rejected({ kind: "engine-stopped", engine: "colima-freevibe" });
@@ -140,8 +163,12 @@ async function reserveVm(options, root, signal) {
                 return rejected({ kind: "lost", reason: "engine-changed" });
             }
         }
-        else if (previous && running.value.ID !== previous.engineId && !options.prepareImage) {
+        else if (previous && running.value.ID !== previous.engineId && !options.prepareImage && !options.keepVmAlive) {
             return rejected({ kind: "lost", reason: "engine-changed" });
+        }
+        if (options.keepVmAlive && status.value === "running") {
+            // Ensure baseline full rules are active during probeSandbox before switching to online mode.
+            await colima.setFirewall("full").catch(() => undefined);
         }
         const pinned = await checkPinnedImage(docker);
         if (!pinned.ok) {
@@ -160,6 +187,7 @@ async function reserveVm(options, root, signal) {
         let released = false;
         return { ok: true, reservation: {
                 docker,
+                colima,
                 ownsDedicatedVm: true,
                 async close() {
                     if (released)
@@ -170,8 +198,12 @@ async function reserveVm(options, root, signal) {
                             return;
                         await unlink(holder);
                         released = true;
-                        if (!(await listVmUsers(usersDir, colima)).length && !(await colima.stop()).ok)
+                        if (options.keepVmAlive) {
+                            await colima.setFirewall("full").catch(() => undefined);
+                        }
+                        else if (!(await listVmUsers(usersDir, colima)).length && !(await colima.stop()).ok) {
                             throw new Error("The Freevibe VM did not stop.");
+                        }
                     }
                     finally {
                         await done?.();
@@ -221,7 +253,7 @@ export async function openSandboxSession(options) {
             return rejected(probe.failure);
         if (options.unattended && probe.lease.grade !== "auto")
             return rejected({ kind: "unattended-unavailable", why: "gate-closed" });
-        if (options.prepareImage && reservation.ownsDedicatedVm && !(await saveTarball(reservation.docker, join(freevibePaths().sandboxes, "image"))).ok) {
+        if (options.prepareImage && reservation.ownsDedicatedVm && !(await keepImageArchive(reservation.docker)).ok) {
             return rejected({ kind: "image-mismatch" });
         }
         let manifest;
@@ -239,10 +271,28 @@ export async function openSandboxSession(options) {
         }
         exposed = true;
         await prepareSandboxNonce(paths);
-        const executor = await createSandboxExecutor({ id: options.id, projectRoot: root, lease: probe.lease, maxCommandMs: options.maxCommandMs, emit: options.emit });
+        let currentNetwork = options.network ?? "none";
+        if (currentNetwork === "bridge" && !(await applySandboxNetwork("bridge", reservation.colima)))
+            currentNetwork = "none";
+        const executor = await createSandboxExecutor({
+            id: options.id,
+            projectRoot: root,
+            lease: probe.lease,
+            maxCommandMs: options.maxCommandMs,
+            network: currentNetwork,
+            getNetwork: () => currentNetwork,
+            emit: options.emit,
+        });
         done = true;
         return {
             ok: true, executor, paths, manifest,
+            networkMode: () => currentNetwork,
+            async setNetwork(mode) {
+                if (!(await applySandboxNetwork(mode, reservation.colima)))
+                    return false;
+                currentNetwork = mode;
+                return true;
+            },
             async recheck() {
                 if (!executor.quiescent())
                     return false;

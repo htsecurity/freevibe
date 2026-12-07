@@ -27,6 +27,7 @@ export function freevibePaths() {
         undo: join(home, "undo"),
         inputHistory: join(home, "history"),
         sandboxes: join(home, "sandboxes"),
+        cache: join(home, "cache"),
     };
 }
 /**

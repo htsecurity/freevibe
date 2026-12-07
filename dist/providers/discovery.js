@@ -1,5 +1,6 @@
 import { fetchModelList } from "./probe.js";
 import { isOllamaBaseUrl, listOllamaModels, ollamaOriginOf } from "./ollama.js";
+import { isPaidOnly } from "./readiness.js";
 import { tr } from "../lib/lang.js";
 function isZeroPrice(value) {
     if (value === undefined)
@@ -16,6 +17,8 @@ export function isOpenRouterFree(entry) {
 }
 /** Keeps the models a provider gives away for free, according to its catalog `freeFilter`. */
 export function applyFreeFilter(entries, provider) {
+    if (provider.tier !== undefined && isPaidOnly({ tier: provider.tier }))
+        return [];
     switch (provider.freeFilter) {
         case "all":
             return entries.map((entry) => entry.id);
@@ -41,6 +44,9 @@ async function discoverOllama(provider, access, options) {
 }
 /** The free models a provider offers right now, from its live model list. */
 export async function discoverModels(provider, access, options = {}) {
+    // A paid-only provider gives nothing away; its priced models are listed by the live catalog.
+    if (isPaidOnly(provider))
+        return { ok: true, models: [], latencyMs: 0 };
     if (provider.kind === "local" && isOllamaBaseUrl(access.baseUrl))
         return discoverOllama(provider, access, options);
     const result = await fetchModelList(provider, access, options);

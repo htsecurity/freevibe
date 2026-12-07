@@ -2,8 +2,8 @@ import { joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { hasInvisible, revealInvisible } from "../../lib/sanitize.js";
 import { spaces } from "../../tui/theme.js";
 import { textWidth } from "../../tui/width.js";
-import { wrapExact } from "../../tui/wrap.js";
-import { boxInner, count, dotted, label, localized, originLabel, prose, proseLabel, SPACE, unreachable } from "./format.js";
+import { padCells, truncateCells, wrapExact } from "../../tui/wrap.js";
+import { boxInner, count, dotted, label, localized, MAX_MODEL, modelName, prose, proseLabel, SPACE, unreachable } from "./format.js";
 /** §5.2: pending type-ahead is discarded and keys are ignored this long. */
 export const PERMISSION_KEY_GUARD_MS = 250;
 /** A diff line hides something when it holds an invisible character other than a tab (code indentation). */
@@ -21,6 +21,8 @@ export function isDangerous(request) {
                 (request.why !== undefined && hasInvisible(request.why)));
         case "file":
             return hasInvisible(request.diff.path) || request.diff.lines.some(lineHides);
+        case "web":
+            return hasInvisible(request.url) || hasInvisible(request.host) || (request.redirectFrom !== undefined && hasInvisible(request.redirectFrom));
         default:
             return unreachable(request);
     }
@@ -29,12 +31,22 @@ export function isDangerous(request) {
 export function offersSessionGrant(request) {
     if (isDangerous(request))
         return false;
-    if (request.kind === "file")
+    if (request.kind === "file" || request.kind === "web")
         return true;
     const { classification } = request;
     return classification.grantable && !classification.compound && (classification.level === "other" || classification.level === "auto");
 }
 const quoted = (text) => uiFormat({ en: "“{t}”", es: "«{t}»" }, { t: text });
+/**
+ * `lo pide: kilo › Beam Contributor`: the provider and the model's display name (modelName, as the status
+ * line shows it: the live catalog's name, else a tidy id), `(pedido)` while no model has answered yet.
+ */
+function askedBy(origin, ctx, facts) {
+    const { theme } = ctx;
+    const name = modelName(origin.served ?? origin.model, facts, MAX_MODEL);
+    const model = origin.served !== undefined ? name : joinSafe([name, SPACE(), theme.style.textMuted(ui({ en: "(requested)", es: "(pedido)" }))]);
+    return uiFormat({ en: "asked by: {o}", es: "lo pide: {o}" }, { o: joinSafe([label(origin.provider), SPACE(), theme.glyph.prompt, SPACE(), model]) });
+}
 function hintFor(request, options) {
     const keys = uiFormat({ en: "1-{n} or ↑↓ Enter · Esc = No", es: "1-{n} o ↑↓ Enter · Esc = No" }, { n: options });
     return request.kind === "file" ? joinSafe([keys, ui({ en: " · d = see the whole change", es: " · d = ver el cambio completo" })]) : keys;
@@ -80,10 +92,10 @@ function warningLines(request, ctx) {
     const { classification } = request;
     const red = classification.level === "red";
     const mark = red ? theme.glyph.fail : theme.glyph.warn;
-    const paint = red ? theme.style.red : theme.style.yellow;
+    const paint = red ? theme.style.danger : theme.style.warning;
     const reasons = classification.reasons.map((reason) => paint(joinSafe([mark, SPACE(), localized(reason)])));
     const hidden = isDangerous(request) && !red
-        ? [theme.style.red(joinSafe([theme.glyph.fail, SPACE(), ui({ en: "It has invisible, control or line-break characters, shown as ⟨U+…⟩.", es: "Tiene caracteres invisibles, de control o saltos de línea, mostrados como ⟨U+…⟩." })]))]
+        ? [theme.style.danger(joinSafe([theme.glyph.fail, SPACE(), ui({ en: "It has invisible, control or line-break characters, shown as ⟨U+…⟩.", es: "Tiene caracteres invisibles, de control o saltos de línea, mostrados como ⟨U+…⟩." })]))]
         : [];
     const project = classification.runsProjectCode ? [ui({ en: "Runs project code, which the model can change.", es: "Ejecuta código del proyecto, que el modelo puede cambiar." })] : [];
     const noGrant = offersSessionGrant(request) ? [] : [ui({ en: "This command can't be allowed for the whole session.", es: "Esta orden no se puede permitir para toda la sesión." })];
@@ -125,45 +137,104 @@ function sessionLabel(request, ctx) {
 function whyLine(why) {
     return uiFormat({ en: "The model says: “{w}”", es: "El modelo dice: «{w}»" }, { w: revealInvisible(why) });
 }
+/** The dirty card (Auto on the host, after the AI wrote something): No first, then once, then the session. */
+export const isAfterChanges = (request) => request.afterChanges === true && !isDangerous(request);
+const AFTER_CHANGES_TITLE = { en: "Run the code the AI just wrote?", es: "¿Ejecutar el código que acaba de escribir la IA?" };
+const AFTER_CHANGES_BODY = {
+    en: "This test or build runs the code the AI wrote in this session, on this computer, with your account's access. Review the changes first, or use /sandbox to run it isolated.",
+    es: "Este test o build ejecuta el código que la IA ha escrito en esta sesión, en este ordenador y con el acceso de tu cuenta. Revisa antes los cambios, o usa /sandbox para ejecutarlo aislado.",
+};
+function afterChangesOptions(ctx) {
+    return [
+        { label: ui({ en: "No", es: "No" }), value: "deny" },
+        { label: ui({ en: "Yes, this time only", es: "Sí, solo esta vez" }), value: "allow" },
+        { label: proseLabel(ui({ en: "Yes for this session, I understand the risk", es: "Sí durante esta sesión, entiendo el riesgo" }), ctx), value: "allow-session" },
+    ];
+}
 function commandPrompt(request, ctx, options) {
     const layout = options.layout ?? "full";
     const head = layout === "full"
         ? [ctx.theme.style.bold(revealInvisible(request.command)), ...whereLines(request, ctx), ...(request.why !== undefined ? [whyLine(request.why)] : [])]
-        : [...prose(ctx.theme.style.yellow(ui({ en: "long command: review it above", es: "comando largo: revísalo arriba" })), ctx), ...whereLines(request, ctx)];
-    const requested = prose(ctx.theme.style.dim(uiFormat({ en: "asked by: {o}", es: "lo pide: {o}" }, { o: originLabel(request.requestedBy, ctx.theme) })), ctx);
-    const first = options.firstCommand ? prose(ctx.theme.style.dim(ui(FIRST_COMMAND)), ctx) : [];
+        : [...prose(ctx.theme.style.warning(ui({ en: "long command: review it above", es: "comando largo: revísalo arriba" })), ctx), ...whereLines(request, ctx)];
+    const requested = prose(ctx.theme.style.textMuted(askedBy(request.requestedBy, ctx, options.requesterFacts)), ctx);
+    if (isAfterChanges(request)) {
+        const warning = prose(ctx.theme.style.warning(joinSafe([ctx.theme.glyph.warn, SPACE(), ui(AFTER_CHANGES_BODY)])), ctx);
+        return prompt(request, ui(AFTER_CHANGES_TITLE), [...head, ...requested, ...warning], afterChangesOptions(ctx));
+    }
+    const first = options.firstCommand ? prose(ctx.theme.style.textMuted(ui(FIRST_COMMAND)), ctx) : [];
     return prompt(request, commandTitle(request, ctx), [...head, ...requested, ...warningLines(request, ctx), ...first], commandOptions(request, layout, ctx));
 }
-/* ───────────────────────── File changes ───────────────────────── */
-/** `12   text`, `13 − text`, `13 + text`: number right-aligned, text through revealInvisible. */
-function diffRow(line, numberWidth, ctx) {
+/* ───────────────────────── Web addresses (web_fetch) ───────────────────────── */
+const WEB_TITLE = { en: "Open this web address?", es: "¿Abrir esta dirección web?" };
+const WEB_RISK = {
+    en: "The address itself can carry data from the project out of this computer, to whoever runs that site. Allow it only if you trust it.",
+    es: "La propia dirección puede llevar datos del proyecto fuera de tu ordenador, a quien gestione esa web. Permítelo solo si confías en ella.",
+};
+function webOptions(request, ctx) {
+    const no = { label: ui({ en: "No", es: "No" }), value: "deny" };
+    const once = { label: ui({ en: "Yes, this time only", es: "Sí, solo esta vez" }), value: "allow" };
+    if (!offersSessionGrant(request))
+        return [no, once];
+    const host = revealInvisible(request.host);
+    const session = proseLabel(uiFormat({ en: "Yes for {h} this session", es: "Sí para {h} durante esta sesión" }, { h: host }), ctx);
+    return [no, once, { label: session, value: "allow-session" }];
+}
+function redirectLine(from) {
+    return uiFormat({ en: "A page sent it here: {f}", es: "Una página la ha redirigido aquí: {f}" }, { f: revealInvisible(from) });
+}
+/** No first and on Esc (cancel-first); the whole URL as it will be fetched, never cut. */
+function webPrompt(request, ctx, options) {
+    const { theme } = ctx;
+    const address = (options.layout ?? "full") === "full"
+        ? [theme.style.bold(revealInvisible(request.url))]
+        : prose(theme.style.warning(ui({ en: "long address: review it above", es: "dirección larga: revísala arriba" })), ctx);
+    const host = uiFormat({ en: "site: {h}", es: "web: {h}" }, { h: revealInvisible(request.host) });
+    const from = request.redirectFrom !== undefined ? prose(redirectLine(request.redirectFrom), ctx) : [];
+    const requested = prose(theme.style.textMuted(askedBy(request.requestedBy, ctx, options.requesterFacts)), ctx);
+    const risk = prose(theme.style.warning(joinSafe([theme.glyph.warn, SPACE(), ui(WEB_RISK)])), ctx);
+    const hidden = isDangerous(request)
+        ? prose(theme.style.danger(joinSafe([theme.glyph.fail, SPACE(), ui({ en: "It has invisible or control characters, shown as ⟨U+…⟩.", es: "Tiene caracteres invisibles o de control, mostrados como ⟨U+…⟩." })])), ctx)
+        : [];
+    return prompt(request, ui(WEB_TITLE), [...address, host, ...from, ...requested, ...risk, ...hidden], webOptions(request, ctx));
+}
+/**
+ * `12   text`, `13 − text`, `13 + text`: faint right-aligned number, coloured sign, text through
+ * revealInvisible in the terminal's own colour. Added and removed rows carry the diff background
+ * up to `fill.width` when colour is on and the row fits (a longer prompt row wraps as it is).
+ */
+function diffRow(line, numberWidth, ctx, fill) {
     const { style } = ctx.theme;
-    const number = uiFormat({ en: "{n}", es: "{n}" }, { n: line.line });
-    const pad = spaces(Math.max(0, numberWidth - String(line.line).length));
+    const number = style.textFaint(joinSafe([spaces(Math.max(0, numberWidth - String(line.line).length)), uiFormat({ en: "{n}", es: "{n}" }, { n: line.line })]));
     const text = revealInvisible(line.text);
+    const sign = line.kind === "add" ? style.success(ui({ en: "+", es: "+" })) : line.kind === "remove" ? style.danger(ui({ en: "−", es: "−" })) : SPACE();
+    const whole = joinSafe([number, SPACE(), sign, SPACE(), text]);
+    const row = fill.truncate ? truncateCells(whole, fill.width, ctx.theme) : whole;
     switch (line.kind) {
         case "context":
-            return joinSafe([pad, style.dim(number), ui({ en: "   ", es: "   " }), text]);
+            return row;
         case "add":
-            return style.green(joinSafe([pad, number, ui({ en: " + ", es: " + " }), text]));
-        case "remove":
-            return style.red(joinSafe([pad, number, ui({ en: " − ", es: " − " }), text]));
+        case "remove": {
+            const background = line.kind === "add" ? style.diffAddBg : style.diffDelBg;
+            const padded = ctx.theme.options.color && textWidth(row) <= fill.width ? padCells(row, fill.width) : row;
+            return background(padded);
+        }
         default:
             return unreachable(line.kind);
     }
 }
 /** Diff rows with a dim `…` where a hunk ends and the next begins. */
-export function diffRows(diff, ctx) {
+export function diffRows(diff, ctx, fill = { width: ctx.width }) {
     const numberWidth = Math.max(1, ...diff.lines.map((line) => String(line.line).length));
-    const gap = ctx.theme.style.dim(ctx.theme.glyph.ellipsis);
+    const gap = ctx.theme.style.textMuted(ctx.theme.glyph.ellipsis);
     return diff.lines.flatMap((line, index) => {
         const before = diff.lines[index - 1];
         const jump = before !== undefined && line.kind !== "remove" && before.kind !== "remove" && line.line > before.line + 1;
-        return jump ? [gap, diffRow(line, numberWidth, ctx)] : [diffRow(line, numberWidth, ctx)];
+        const row = diffRow(line, numberWidth, ctx, fill);
+        return jump ? [gap, row] : [row];
     });
 }
 function changeCounts(diff, ctx) {
-    return joinSafe([ctx.theme.style.green(uiFormat({ en: "+{n}", es: "+{n}" }, { n: count(diff.added) })), SPACE(), ctx.theme.style.red(uiFormat({ en: "−{n}", es: "−{n}" }, { n: count(diff.removed) }))]);
+    return joinSafe([ctx.theme.style.success(uiFormat({ en: "+{n}", es: "+{n}" }, { n: count(diff.added) })), SPACE(), ctx.theme.style.danger(uiFormat({ en: "−{n}", es: "−{n}" }, { n: count(diff.removed) }))]);
 }
 function fileOptions(request, ctx) {
     const yes = { label: ui({ en: "Yes", es: "Sí" }), value: "allow" };
@@ -178,10 +249,10 @@ function filePrompt(request, ctx, options) {
     const danger = isDangerous(request);
     const base = diff.isNewFile ? ui({ en: "Create file", es: "Crear archivo" }) : ui({ en: "Change file", es: "Cambiar archivo" });
     const title = danger ? joinSafe([base, ui({ en: " · ", es: " · " }), theme.glyph.fail, ui({ en: " INVISIBLE CHARACTERS", es: " CARACTERES INVISIBLES" })]) : base;
-    const head = dotted([theme.style.bold(revealInvisible(diff.path)), changeCounts(diff, ctx), theme.style.dim(uiFormat({ en: "asked by: {o}", es: "lo pide: {o}" }, { o: originLabel(request.requestedBy, theme) }))]);
-    const body = (options.layout ?? "full") === "full" ? diffRows(diff, ctx) : prose(theme.style.yellow(ui({ en: "long change: review it above", es: "cambio largo: revísalo arriba" })), ctx);
+    const head = dotted([theme.style.bold(revealInvisible(diff.path)), changeCounts(diff, ctx), theme.style.textMuted(askedBy(request.requestedBy, ctx, options.requesterFacts))]);
+    const body = (options.layout ?? "full") === "full" ? diffRows(diff, ctx, { width: boxInner(ctx) }) : prose(theme.style.warning(ui({ en: "long change: review it above", es: "cambio largo: revísalo arriba" })), ctx);
     const warning = danger
-        ? prose(theme.style.red(joinSafe([theme.glyph.fail, SPACE(), ui({ en: "It has invisible or control characters, shown as ⟨U+…⟩.", es: "Tiene caracteres invisibles o de control, mostrados como ⟨U+…⟩." })])), ctx)
+        ? prose(theme.style.danger(joinSafe([theme.glyph.fail, SPACE(), ui({ en: "It has invisible or control characters, shown as ⟨U+…⟩.", es: "Tiene caracteres invisibles o de control, mostrados como ⟨U+…⟩." })])), ctx)
         : [];
     const question = diff.isNewFile ? ui({ en: "Create this file?", es: "¿Crear este archivo?" }) : ui({ en: "Apply this change?", es: "¿Aplicar este cambio?" });
     return prompt(request, title, [head, ...body, ...warning, question], fileOptions(request, ctx));
@@ -193,21 +264,28 @@ export function permissionPrompt(request, ctx, options = {}) {
             return commandPrompt(request, ctx, options);
         case "file":
             return filePrompt(request, ctx, options);
+        case "web":
+            return webPrompt(request, ctx, options);
         default:
             return unreachable(request);
     }
 }
 /** The whole diff for the scrollback (`d`, and before a compact file prompt). Rows wrap losslessly. */
 export function fullDiffLines(diff, ctx) {
-    const gap = ctx.theme.style.dim(ctx.theme.glyph.gap);
+    const gap = ctx.theme.style.textFaint(ctx.theme.glyph.gap);
     const head = dotted([ctx.theme.style.bold(revealInvisible(diff.path)), changeCounts(diff, ctx)]);
     return [head, ...diffRows(diff, ctx)].flatMap((row) => wrapExact(row, ctx.width, gap));
 }
-/** What S15 commits before a compact prompt: the whole command and why, or the whole diff (A16.4). */
+/** What S15 commits before a compact prompt: the whole command and why, the whole URL, or the whole diff (A16.4). */
 export function permissionScrollback(request, ctx) {
     if (request.kind === "file")
         return fullDiffLines(request.diff, ctx);
-    const gap = ctx.theme.style.dim(ctx.theme.glyph.gap);
+    const gap = ctx.theme.style.textFaint(ctx.theme.glyph.gap);
+    if (request.kind === "web") {
+        const title = ctx.theme.style.bold(ui({ en: "Web address to approve (in full):", es: "Dirección web que se pide abrir (completa):" }));
+        const lines = [title, revealInvisible(request.url), ...(request.redirectFrom !== undefined ? [redirectLine(request.redirectFrom)] : [])];
+        return lines.flatMap((line) => wrapExact(line, ctx.width, gap));
+    }
     const title = ctx.theme.style.bold(ui({ en: "Command to approve (in full):", es: "Comando que se pide aprobar (completo):" }));
     const lines = [title, revealInvisible(request.command), ...(request.why !== undefined ? [whyLine(request.why)] : [])];
     return lines.flatMap((line) => wrapExact(line, ctx.width, gap));

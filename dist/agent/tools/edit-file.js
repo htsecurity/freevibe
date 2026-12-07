@@ -30,7 +30,7 @@ export const EDIT_FILE_DEF = {
     type: "function",
     function: {
         name: "edit_file",
-        description: "Replace exact text in a file you have read. old_string must match the file exactly (indentation included, no 'N: ' prefixes) and appear once, unless replace_all is true. To create a file use write_file.",
+        description: "Replace exact text in a file you have read. old_string must match exactly and appear once (or set replace_all). New file: write_file.",
         parameters: {
             type: "object",
             properties: {

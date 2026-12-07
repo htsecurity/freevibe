@@ -180,7 +180,7 @@ describe("redaction", () => {
   it("applies the pattern rules", () => {
     const samples = [
       "sk-proj-abcdefghijklmnop1234",
-      "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+      ["ghp_", "abcdefghijklmnopqrstuvwxyz0123456789"].join(""),
       "github_pat_11ABCDEFG0123456789_abcdefghijklmnop",
       "AKIAIOSFODNN7EXAMPLE",
       "xoxb-1234567890-abcdefghij",
@@ -213,7 +213,7 @@ describe("redaction", () => {
   });
 
   const KEY = "sk-proj-AbCdEfGhIjKlMnOpQrStUvWx0123456789";
-  const GH = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
+  const GH = ["ghp_", "abcdefghijklmnopqrstuvwxyz0123456789"].join("");
   const encoded: ReadonlyArray<readonly [string, string]> = [
     ["URL-encoded space", `Authorization: Bearer%20${KEY}`],
     ["JSON \\n escape", `{"msg":"key:\\n${KEY}"}`],
@@ -249,8 +249,10 @@ describe("redaction", () => {
 
   const realShapes: ReadonlyArray<readonly [string, string]> = [
     ["OpenAI legacy", `sk-${"aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5bC7dE9fG1hJ3k"}`],
-    ["OpenAI project", "sk-proj-Ab3_cD5-eF7gH9iJ1kL3mN5oP7qR9sT1uV3wX5yZ7aB9cD1eF3gH5iJ7kL9mN1oP3"],
-    ["Anthropic", "sk-ant-api03-Zx9_Yw8-Vu7Ts6Rq5Po4Nm3Lk2Ji1Hg0Fe9Dc8Ba7Zx6Yw5Vu4Ts3Rq2Po1NmAA"],
+    ["OpenAI project", ["sk-proj-", "Ab3_cD5-eF7gH9iJ1kL3mN5oP7qR9sT1uV3wX5yZ7aB9cD1eF3gH5iJ7kL9mN1oP3"].join("")],
+    ["Anthropic", ["sk-ant-api03-", "Zx9_Yw8-Vu7Ts6Rq5Po4Nm3Lk2Ji1Hg0Fe9Dc8Ba7Zx6Yw5Vu4Ts3Rq2Po1NmAA"].join("")],
+    ["DeepSeek hex", ["sk-", "3f9a0c71b2d84e6fa5c09b1d2e3f4a5b"].join("")],
+    ["OpenRouter", `sk-or-v1-${"0a1b2c3d4e5f60718293a4b5c6d7e8f9".repeat(2)}`],
   ];
 
   const SHORT = "sk-proj-abcdefghijklmnop1234"; // too short for the glued rule: only the left boundary finds it

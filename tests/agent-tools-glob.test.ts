@@ -13,6 +13,7 @@ import { IGNORE_MAX_BYTES, IGNORE_SKIPPED_NOTE, createListFilesTool } from "../s
 import type { AnswerOrigin, HostToolContext, Tool } from "../src/agent/types.js";
 import type { HostExecutor } from "../src/agent/sandbox/types.js";
 import { createTempProject, type TempProject } from "./helpers/temp-project.js";
+import { fastestRun, HEAVY_TEST_TIMEOUT_MS } from "./helpers/timing.js";
 
 const ORIGIN: AnswerOrigin = { provider: "mock", model: "m" };
 const HOSTILE = "*a*a*a*a*a*a*a*a*b";
@@ -143,15 +144,14 @@ describe("list_files and grep with hostile patterns", () => {
     await project.write(".gitignore", big);
     await project.write("many/.gitignore", big);
     await project.write("many/deeper/.gitignore", big);
-    // Each call has its own 1 s bound: a backtracking matcher took 13 s or more per entry here.
-    const started = performance.now();
-    const out = await run(createListFilesTool({ deny, ledger }), {});
-    const listed = performance.now();
-    const grep = await run(createGrepTool({ deny, ledger }), { pattern: "^hit$", include: "*.ts" });
-    expect({ list: listed - started < 1_000, grep: performance.now() - listed < 1_000 }).toEqual({ list: true, grep: true });
-    expect(out.content.split("\n")).toContain("src/z-a.ts");
-    expect(grep.content).toBe(`src/z-a.ts:1: hit\n${IGNORE_SKIPPED_NOTE}`);
-  });
+    // Each call has its own 1 s bound: a backtracking matcher took 13 s or more per entry here. CPU time,
+    // the fastest of up to three runs, so a busy machine's queue for a core is not a failure (helpers/timing.ts).
+    const list = await fastestRun(() => run(createListFilesTool({ deny, ledger }), {}), 1_000);
+    const grep = await fastestRun(() => run(createGrepTool({ deny, ledger }), { pattern: "^hit$", include: "*.ts" }), 1_000);
+    expect({ list: list.ms < 1_000, grep: grep.ms < 1_000 }).toEqual({ list: true, grep: true });
+    expect(list.result.content.split("\n")).toContain("src/z-a.ts");
+    expect(grep.result.content).toBe(`src/z-a.ts:1: hit\n${IGNORE_SKIPPED_NOTE}`);
+  }, HEAVY_TEST_TIMEOUT_MS);
 
   it("say so when .gitignore rules were skipped, so a padded file cannot switch off later rules silently", async () => {
     const padded = [...Array.from({ length: MAX_IGNORE_WILDCARDS + 1 }, (_, i) => `*x${i}`), "*.secret"].join("\n");

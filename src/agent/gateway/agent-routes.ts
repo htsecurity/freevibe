@@ -8,6 +8,9 @@ const BASE_ROUTES = {
   "freevibe/agent-reasoning": "freevibe/reasoning",
 } as const;
 
+/** The agent routes built from the catalog's free routes (the picker's Automático, rápido, razonamiento). */
+export const FREE_AGENT_ROUTES: readonly string[] = Object.keys(BASE_ROUTES);
+
 export const AGENT_LOCAL_ROUTE = "freevibe/agent-local";
 export const AGENT_PRIVATE_ROUTE = "freevibe/agent-private";
 

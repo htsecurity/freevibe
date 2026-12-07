@@ -1,3 +1,4 @@
+import { formatModelPrice } from "../../agent/orchestrator/pricing.js";
 import { tr } from "../../lib/lang.js";
 import { joinSafe, safeNumber, ui, uiFormat } from "../../lib/safe-text.js";
 import { safeLabel } from "../../lib/sanitize.js";
@@ -17,6 +18,147 @@ export const INDENT = () => ui({ en: "   ", es: "   " });
 /** One bounded line of untrusted text. */
 export function label(text, max = MAX_NAME) {
     return safeLabel(text, max);
+}
+const KNOWN_SHORT_MODELS = {
+    "claude-opus-4-6": "Opus 4.6",
+    "claude-sonnet-4-6": "Sonnet 4.6",
+    "claude-haiku-4-5": "Haiku 4.5",
+    "gpt-5.2": "GPT-5.2",
+    "gpt-5-mini": "GPT-5 Mini",
+    "o4-mini": "o4-mini",
+    "o3": "o3",
+    "gemini-4-hydrogen": "Gemini 4 Hydrogen",
+    "gemini-3.8-flash": "Gemini 3.8 Flash",
+    "gemini-3.6-flash": "Gemini 3.6 Flash",
+    "gemini-3.5-flash-lite": "Gemini 3.5 Lite",
+    "gemini-3.1-flash-lite": "Gemini 3.1 Lite",
+    "gemma-4-31b-it": "Gemma 4 31B",
+    "gemma-4-26b-a4b-it": "Gemma 4 26B",
+    "kimi-k3.1-pro": "Kimi K3.1 Pro",
+    "glm-5.3-flash": "GLM 5.3 Flash",
+    "glm-4.7-flash": "GLM 4.7 Flash",
+    "nemotron-3-ultra-550b-a55b": "Nemotron 3 Ultra",
+    "gpt-oss-120b": "GPT-OSS 120B",
+    "gpt-oss-20b": "GPT-OSS 20B",
+    "qwen3.8-27b": "Qwen 3.8 27B",
+    "deepseek-chat": "DeepSeek V3",
+    "deepseek-reasoner": "DeepSeek R1",
+    "grok-4": "Grok 4",
+    "grok-3-mini": "Grok 3 Mini",
+    "devstral-medium-latest": "Devstral Medium",
+    "mistral-large-latest": "Mistral Large",
+    "codestral-latest": "Codestral",
+    "north-mini-code-1.0": "North Mini Code",
+    "kilo-auto/free": "Kilo Auto",
+    "ernie-5.5-flash-preview": "Ernie 5.5 Flash",
+    "flint-v1.1": "Flint v1.1",
+};
+/** Turns a raw provider/org/model:free slug into a crisp human name (e.g. "Haiku 4.5", "Nemotron 3 Ultra"). */
+export function shortModelText(raw) {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith("freevibe/"))
+        return trimmed;
+    const noFree = trimmed.replace(/:free$/i, "");
+    const parts = noFree.split("/");
+    const last = (parts[parts.length - 1] ?? noFree).replace(/[-_](?:\d{4}|\d{6}|\d{8})$/u, "");
+    const twoPart = parts.slice(-2).join("/");
+    if (KNOWN_SHORT_MODELS[noFree])
+        return KNOWN_SHORT_MODELS[noFree];
+    if (KNOWN_SHORT_MODELS[twoPart])
+        return KNOWN_SHORT_MODELS[twoPart];
+    if (KNOWN_SHORT_MODELS[last])
+        return KNOWN_SHORT_MODELS[last];
+    // Live marketplace ids (OpenRouter): DeepSeek V3.1, Qwen3 Coder Plus, Kimi K2, GLM 4.7...
+    const tidy = (text) => text
+        .replace(/\b(\d+(?:\.\d+)?)([bmk])\b/giu, (_all, n, u) => `${n}${u.toUpperCase()}`)
+        .replace(/\bm(\d+)\b/giu, (_all, n) => `M${n}`)
+        .replace(/\boss\b/giu, "OSS")
+        .replace(/\bgpt\b/giu, "GPT")
+        .replace(/(^|[\s-])([a-z])/gu, (_all, sep, ch) => `${sep}${ch.toUpperCase()}`)
+        .replace(/-/gu, " ")
+        .replace(/\s+/gu, " ")
+        .trim();
+    const family = (prefix, rest) => tidy(`${prefix} ${rest}`);
+    const titled = last
+        .replace(/[-_.]+/gu, " ")
+        .replace(/\b(gpt|glm|qwen|kimi|glm)\b/giu, (m) => m.toUpperCase())
+        .replace(/\b(\d+(?:\.\d+)?[a-z]?)\b/giu, (m) => m)
+        .replace(/\s+/gu, " ")
+        .trim();
+    if (/^deepseek-chat/i.test(last))
+        return family("DeepSeek", last.replace(/^deepseek-chat-?/i, "").replace(/^v/i, "V") || "V3");
+    if (/^deepseek-r1/i.test(last))
+        return family("DeepSeek R1", last.replace(/^deepseek-r1-?/i, ""));
+    if (/^deepseek/i.test(last))
+        return family("DeepSeek", last.replace(/^deepseek-?/i, ""));
+    if (/qwen/i.test(last))
+        return family("Qwen", last.replace(/^qwen-?/i, ""));
+    if (/^kimi/i.test(last))
+        return family("Kimi", last.replace(/^kimi-?/i, "").replace(/^k/i, "K"));
+    if (/^glm/i.test(last))
+        return family("GLM", last.replace(/^glm-?/i, ""));
+    if (/minimax/i.test(last))
+        return family("MiniMax", last.replace(/^minimax-?/i, ""));
+    if (/^claude/i.test(last))
+        return titleCase(firstWords(last.replace(/^claude-?/i, "")));
+    if (/^gemini/i.test(last))
+        return family("Gemini", last.replace(/^gemini-?/i, ""));
+    if (/^gpt/i.test(last))
+        return last.toUpperCase().startsWith("GPT") ? last : family("GPT", last.replace(/^gpt-?/i, ""));
+    if (/^grok/i.test(last))
+        return family("Grok", last.replace(/^grok-?/i, ""));
+    return titled === titled.toLowerCase() ? titleCase(titled) : titled || last;
+}
+function firstWords(text) {
+    const pieces = text.split(/[-_]/u).filter(Boolean);
+    return pieces.length > 2 ? pieces.slice(-2).join(" ") : pieces.join(" ");
+}
+function titleCase(text) {
+    return text.replace(/\b\w/gu, (c) => c.toUpperCase()).replace(/(\d)-(\d)/gu, "$1.$2");
+}
+/** Crisp model badge, optionally with provider tag (`Nemotron 3 Ultra`). */
+export function shortModel(raw, max = 28) {
+    return safeLabel(shortModelText(raw), max);
+}
+/** Alias routes pick the model themselves, so the requested name is not the model that answered. */
+export function isAliasModel(model) {
+    const id = model.toLowerCase();
+    return id.startsWith("freevibe/") || id === "kilo-auto/free" || id.endsWith("/kilo-auto/free") || id === "openrouter/free" || id === "openrouter/auto" || id === "free" || id === "auto";
+}
+/** The name a person sees: the API's display name (no `Org: ` prefix) when known, else a tidy id. */
+export function modelName(raw, facts, max = 32) {
+    // "Org: " and a trailing "(free)" are noise next to the price badge.
+    const name = facts?.name?.replace(/^[^:]{1,40}:\s+/u, "").replace(/\s*\(free\)\s*$/iu, "").trim();
+    return name ? safeLabel(name, max) : shortModel(raw, max);
+}
+/** Price tone (spec palette): free success, output ≤ $2.5 plain, ≤ $16 warning, above danger. */
+export function priceBadge(facts, theme) {
+    const lang = tr({ en: "en", es: "es" }) === "en" ? "en" : "es";
+    const free = facts.isFree || (facts.inputPer1M <= 0 && facts.outputPer1M <= 0);
+    const text = safeLabel(`${facts.priceGuessed && !free ? "~" : ""}${formatModelPrice(facts, lang)}`, 24);
+    if (free)
+        return theme.style.success(text);
+    if (facts.outputPer1M <= 2.5)
+        return theme.style.text(text);
+    if (facts.outputPer1M <= 16)
+        return theme.style.warning(text);
+    return theme.style.danger(text);
+}
+/** `$0.27/$1.1/1M`, or just `gratis`: a free model has no per-million rate to show. */
+export function pricePerMillion(facts) {
+    const lang = tr({ en: "en", es: "es" }) === "en" ? "en" : "es";
+    const free = facts.isFree || (facts.inputPer1M <= 0 && facts.outputPer1M <= 0);
+    return safeLabel(free ? formatModelPrice(facts, lang) : `${formatModelPrice(facts, lang)}/1M`, 24);
+}
+/** `Nemotron 3 Ultra gratis`: the name, then the price badge when the price is known. */
+export function modelBadge(raw, facts, theme, max = 32) {
+    const name = modelName(raw, facts, max);
+    return facts ? joinSafe([name, SPACE(), priceBadge(facts, theme)]) : name;
+}
+/** Shortens `/Users/name/foo` or `/home/name/foo` to `~/foo` for clean display. */
+export function shortFolder(folder, max = MAX_PATH) {
+    const shortened = folder.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/u, "~");
+    return safeLabel(shortened, max);
 }
 /** A runtime `{en, es}` pair (catalog text, classifier reasons, tool summaries): sanitized, never ui(). */
 export function localized(text, max = MAX_TEXT) {
@@ -76,6 +218,22 @@ export function span(ms) {
     const days = Math.floor(safe / DAY_MS);
     return hours > 0 ? uiFormat({ en: "{d} d {h} h", es: "{d} d {h} h" }, { d: days, h: hours }) : uiFormat({ en: "{d} d", es: "{d} d" }, { d: days });
 }
+/** "hace 55 min" / "hace 3 h" (en: "55 min ago"): minutes under an hour, then rounded hours. */
+export function ago(ms) {
+    const minutes = Math.max(0, Math.round(ms / MINUTE_MS));
+    return minutes < 60
+        ? uiFormat({ en: "{n} min ago", es: "hace {n} min" }, { n: count(minutes) })
+        : uiFormat({ en: "{n} h ago", es: "hace {n} h" }, { n: count(Math.round(minutes / 60)) });
+}
+/** "820 B", "4,1 kB", "1,2 MB" (SI units, one decimal from 1 kB). */
+export function byteSize(value) {
+    const safe = Math.max(0, Math.round(value));
+    if (safe < 1_000)
+        return uiFormat({ en: "{n} B", es: "{n} B" }, { n: count(safe) });
+    if (safe < 1_000_000)
+        return uiFormat({ en: "{n} kB", es: "{n} kB" }, { n: safeNumber(safe / 1_000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
+    return uiFormat({ en: "{n} MB", es: "{n} MB" }, { n: safeNumber(safe / 1_000_000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
+}
 /**
  * `provider › served model`. Rule 8: the served model is shown; when it is unknown the requested
  * model is shown with a dim "(pedido)", so an alias never reads as the model that answered.
@@ -85,23 +243,23 @@ export function originLabel(origin, theme) {
     const arrow = theme.glyph.prompt;
     if (origin.served !== undefined)
         return joinSafe([provider, SPACE(), arrow, SPACE(), label(origin.served, MAX_MODEL)]);
-    return joinSafe([provider, SPACE(), arrow, SPACE(), label(origin.model, MAX_MODEL), SPACE(), theme.style.dim(ui({ en: "(requested)", es: "(pedido)" }))]);
+    return joinSafe([provider, SPACE(), arrow, SPACE(), label(origin.model, MAX_MODEL), SPACE(), theme.style.textMuted(ui({ en: "(requested)", es: "(pedido)" }))]);
 }
 /** The privacy badge (§7.9 table). `long` is the answer tag's wording (§7.2). */
 export function privacyBadge(privacy, theme, long = false) {
     switch (privacy) {
         case "yes":
-            return theme.style.yellow(long ? ui({ en: "! may train on your data", es: "! puede entrenar con tus datos" }) : ui({ en: "! may train", es: "! puede entrenar" }));
+            return theme.style.warning(long ? ui({ en: "! may train on your data", es: "! puede entrenar con tus datos" }) : ui({ en: "! may train", es: "! puede entrenar" }));
         case "unknown":
-            return theme.style.yellow(ui({ en: "privacy unconfirmed", es: "privacidad sin confirmar" }));
+            return theme.style.warning(ui({ en: "privacy unconfirmed", es: "privacidad sin confirmar" }));
         case "opt-out":
-            return theme.style.yellow(ui({ en: "trains unless you opt out", es: "entrena salvo que lo desactives" }));
+            return theme.style.warning(ui({ en: "trains unless you opt out", es: "entrena salvo que lo desactives" }));
         case "no":
-            return theme.style.green(ui({ en: "doesn't train (per its policy)", es: "no entrena (según su política)" }));
+            return theme.style.success(ui({ en: "doesn't train (per its policy)", es: "no entrena (según su política)" }));
         case "local":
-            return theme.style.green(ui({ en: "local", es: "local" }));
+            return theme.style.success(ui({ en: "local", es: "local" }));
         case "leaves-machine":
-            return theme.style.yellow(ui({ en: "Ollama Cloud: leaves your computer", es: "Ollama Cloud: sale de tu ordenador" }));
+            return theme.style.warning(ui({ en: "Ollama Cloud: leaves your computer", es: "Ollama Cloud: sale de tu ordenador" }));
         default:
             return unreachable(privacy);
     }
@@ -288,21 +446,21 @@ export function stateText(state, ctx) {
     const { theme } = ctx;
     switch (state.kind) {
         case "ready":
-            return theme.style.green(ui({ en: "ready", es: "listo" }));
+            return theme.style.success(ui({ en: "ready", es: "listo" }));
         case "no-key":
-            return theme.style.dim(ui({ en: "no key", es: "sin clave" }));
+            return theme.style.textMuted(ui({ en: "no key", es: "sin clave" }));
         case "not-running":
-            return theme.style.yellow(ui({ en: "not running", es: "no está abierto" }));
+            return theme.style.warning(ui({ en: "not running", es: "no está abierto" }));
         case "disabled":
-            return theme.style.dim(ui({ en: "disabled", es: "desactivado" }));
+            return theme.style.textMuted(ui({ en: "disabled", es: "desactivado" }));
         case "no-local-model":
-            return theme.style.yellow(ui({ en: "no local model", es: "sin modelo local" }));
+            return theme.style.warning(ui({ en: "no local model", es: "sin modelo local" }));
         case "attention":
-            return theme.style.yellow(attentionText(state.reason));
+            return theme.style.warning(attentionText(state.reason));
         case "resting":
-            return theme.style.yellow(uiFormat({ en: "paused until {t} ({r})", es: "en pausa hasta {t} ({r})" }, { t: clock(state.until, ctx.timeZone), r: failureText(state.reason) }));
+            return theme.style.warning(uiFormat({ en: "paused until {t} ({r})", es: "en pausa hasta {t} ({r})" }, { t: clock(state.until, ctx.timeZone), r: failureText(state.reason) }));
         case "exhausted":
-            return theme.style.red(state.resetsAt !== undefined
+            return theme.style.danger(state.resetsAt !== undefined
                 ? uiFormat({ en: "used up, back at {t}", es: "agotado, vuelve a las {t}" }, { t: clock(state.resetsAt, ctx.timeZone) })
                 : ui({ en: "used up, return time not published", es: "agotado, sin hora de vuelta publicada" }));
         default:

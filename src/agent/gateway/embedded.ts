@@ -2,8 +2,11 @@ import { totalmem } from "node:os";
 import { modelKey, providerKey, type CooldownEntry, type Cooldowns } from "../../gateway/cooldown.js";
 import type { FailureKind } from "../../gateway/retry.js";
 import { startGateway, type RunningGateway } from "../../gateway/server.js";
-import { providerEnvNames, type TargetContext } from "../../gateway/targets.js";
+import type { RouteCandidate } from "../../catalog/schema.js";
+import { candidatesForModels, providerEnvNames, type TargetContext } from "../../gateway/targets.js";
 import type { FetchLike } from "../../gateway/upstream.js";
+import { marketReasoningEfforts } from "../../gateway/effort.js";
+import { lastMarketIndex, lastModelCapabilities } from "../../providers/live-catalog.js";
 import { setUsageSource, type UsageStore } from "../../gateway/usage.js";
 import { newToken } from "../../lib/config.js";
 import { freevibePaths } from "../../lib/paths.js";
@@ -46,6 +49,12 @@ export interface EmbeddedGateway {
   restart(local?: LocalSettings): Promise<void>;
   close(): Promise<void>;
   bench(target: BenchTarget, ms: number, reason: FailureKind): void;
+  /**
+   * Registers (or replaces) an in-memory route: `models` in order (aliases expand to their candidates).
+   * The router walks it like any alias, skipping benched targets. It survives restart(), never close().
+   */
+  setSessionRoute(alias: string, models: readonly string[]): void;
+  clearSessionRoute(alias: string): void;
 }
 
 interface GatewayState {
@@ -65,10 +74,13 @@ function credentialsChanged(key: string, before: Runtime, after: Runtime): boole
   return !provider || providerEnvNames(provider).some((name) => before.keys[name]?.value !== after.keys[name]?.value);
 }
 
-function keyFor(runtime: Runtime, target: BenchTarget): string {
-  return runtime.catalog.providers.find(({ id }) => id === target.provider)?.rateLimitScope === "provider"
-    ? providerKey(target.provider)
-    : modelKey(target.provider, target.model);
+/**
+ * Only a rate limit on a provider whose limits are shared benches the whole provider (as the router
+ * does): an empty or broken answer from one model says nothing about the provider's other models.
+ */
+function keyFor(runtime: Runtime, target: BenchTarget, reason: FailureKind): string {
+  const shared = runtime.catalog.providers.find(({ id }) => id === target.provider)?.rateLimitScope === "provider";
+  return shared && reason === "rate_limited" ? providerKey(target.provider) : modelKey(target.provider, target.model);
 }
 
 export async function startEmbeddedGateway(options: EmbeddedOptions = {}): Promise<EmbeddedGateway> {
@@ -86,6 +98,7 @@ export async function startEmbeddedGateway(options: EmbeddedOptions = {}): Promi
   let settings = options.local ?? {};
   let closed = false;
   let window: number | undefined;
+  let sessionRoutes: Readonly<Record<string, readonly RouteCandidate[]>> = {};
 
   const start = async (runtime: Runtime, localSettings: LocalSettings, carried?: { readonly entries: CooldownEntry[]; readonly previous: Runtime }): Promise<GatewayState> => {
     const provider = runtime.catalog.providers.find(({ kind, id }) => kind === "local" && !runtime.config.disabledProviders.includes(id));
@@ -97,12 +110,15 @@ export async function startEmbeddedGateway(options: EmbeddedOptions = {}): Promi
     const context: TargetContext = {
       ...runtime,
       config: { ...runtime.config, host: "127.0.0.1", port: 0, token, allowedOrigins: [], routes: { ...runtime.config.routes, ...routes } },
+      sessionRoutes: () => sessionRoutes,
     };
     const localProviders = new Set(runtime.catalog.providers.filter(({ kind }) => kind === "local").map(({ id }) => id));
     const usagePath = options.usagePath === false ? undefined : options.usagePath ?? freevibePaths().usage;
     setUsageSource("app");
     const gateway = await startGateway({
       ...context,
+      reasoningEfforts: marketReasoningEfforts(lastMarketIndex),
+      anthropicCapabilities: (target) => lastModelCapabilities(target.provider.id, target.model),
       version: VERSION,
       clock,
       fetchImpl: interceptor.fetch,
@@ -211,8 +227,14 @@ export async function startEmbeddedGateway(options: EmbeddedOptions = {}): Promi
         release?.();
       }
     },
+    setSessionRoute(alias, models) {
+      sessionRoutes = { ...sessionRoutes, [alias]: candidatesForModels(models, state.context) };
+    },
+    clearSessionRoute(alias) {
+      sessionRoutes = Object.fromEntries(Object.entries(sessionRoutes).filter(([name]) => name !== alias));
+    },
     bench(target, ms, reason) {
-      const key = keyFor(state.runtime, target);
+      const key = keyFor(state.runtime, target, reason);
       state.gateway.cooldowns.bench(key, ms, reason);
       if (ms < LONG_BENCH) return;
       const model = key.startsWith("m:") ? target.model : undefined;

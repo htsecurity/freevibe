@@ -8,7 +8,8 @@ import {
   fullDiffLines, isDangerous, offersSessionGrant, PERMISSION_KEY_GUARD_MS, permissionPrompt, permissionScrollback, placePermissionPrompt, type PermissionChoice,
 } from "../src/app/views/permission-prompt.js";
 import type { ViewContext } from "../src/app/views/format.js";
-import { commandRequest, fileRequest, LANGS, overflowing, plain, RED_REQUEST, renderPrompt, viewContext, WIDTHS } from "./app-views-fixtures.js";
+import type { PermissionRequest } from "../src/agent/types.js";
+import { commandRequest, fileRequest, LANGS, ORIGIN, overflowing, plain, RED_REQUEST, renderPrompt, viewContext, WIDTHS } from "./app-views-fixtures.js";
 
 /**
  * Spec §7.4 / T5 and A15.4, A16.4: the permission prompt hides nothing, fails closed, and never
@@ -165,5 +166,72 @@ describe("permission prompt", () => {
     expect(plain(placed.scrollback).join("\n")).toContain("LINE 59");
     expect(inside(renderPrompt(placed.prompt, ctx))).toContain("long change: review it above");
     expect(permissionScrollback(request, ctx).length).toBeGreaterThan(120);
+  });
+});
+
+describe("the dirty card (Auto on the host after the AI wrote something)", () => {
+  const dirty = (command: string, overrides: Parameters<typeof commandRequest>[1] = {}, why?: string): Parameters<typeof permissionPrompt>[0] => ({
+    ...(commandRequest(command, { projectTask: true, runsProjectCode: true, ...overrides }, why) as Extract<Parameters<typeof permissionPrompt>[0], { kind: "command" }>),
+    afterChanges: true,
+  });
+
+  /** The box's rows joined with spaces, so a sentence wrapped across rows reads back whole. */
+  const prose = (lines: readonly SafeText[]): string => plain(lines).slice(1, -1).map((row) => row.slice(2, -2).trim()).join(" ").replace(/\s+/gu, " ");
+
+  it("explains, in Spanish, that the test runs the AI's code on this computer, and starts on No", () => {
+    const ctx = viewContext(100, "es");
+    const prompt = permissionPrompt(dirty("npm test"), ctx);
+    expect(plain([prompt.title])).toEqual(["¿Ejecutar el código que acaba de escribir la IA?"]);
+    expect(values(prompt)).toEqual(["deny", "allow", "allow-session"]);
+    expect(prompt.initialIndex).toBe(0);
+    expect(prompt.cancelValue).toBe("deny");
+    expect(plain(prompt.options.map((option) => option.label))).toEqual(["No", "Sí, solo esta vez", "Sí durante esta sesión, entiendo el riesgo"]);
+    const text = prose(renderPrompt(prompt, ctx));
+    expect(text).toContain("npm test");
+    expect(text).toContain("ejecuta el código que la IA ha escrito en esta sesión, en este ordenador y con el acceso de tu cuenta");
+    expect(text).toContain("/sandbox");
+  });
+
+  it("says the same in English, in the compact layout too", () => {
+    const ctx = viewContext(80, "en");
+    for (const layout of ["full", "compact"] as const) {
+      const prompt = permissionPrompt(dirty("npm test"), ctx, { layout });
+      expect(plain([prompt.title])).toEqual(["Run the code the AI just wrote?"]);
+      expect(plain(prompt.options.map((option) => option.label))).toEqual(["No", "Yes, this time only", "Yes for this session, I understand the risk"]);
+      expect(prose(renderPrompt(prompt, ctx))).toContain("runs the code the AI wrote in this session, on this computer, with your account's access");
+    }
+  });
+
+  it("a dangerous request keeps the red card and no session option", () => {
+    const ctx = viewContext(100, "en");
+    const prompt = permissionPrompt(dirty("npm test", {}, "hidden‮text"), ctx);
+    expect(prompt.tone).toBe("danger");
+    expect(values(prompt)).not.toContain("allow-session");
+  });
+});
+
+describe("«lo pide:» names the model as the status line does", () => {
+  const lang = getLang();
+  afterAll(() => setLang(lang));
+  const facts = { name: "Reflection: Beam Contributor Pro", isFree: true, inputPer1M: 0, outputPer1M: 0 };
+  const web: PermissionRequest = { kind: "web", tool: "web_fetch", url: "https://example.com/a", host: "example.com", requestedBy: ORIGIN };
+  const requests: readonly PermissionRequest[] = [commandRequest("npm test"), fileRequest(), web];
+
+  it("its display name from the live catalog, never the raw id", () => {
+    const ctx = viewContext(120, "es");
+    for (const request of requests) {
+      const text = [...plain(renderPrompt(permissionPrompt(request, ctx, { requesterFacts: facts }), ctx)), ...plain(permissionScrollback(request, ctx))].join("\n");
+      expect(text, request.kind).toMatch(/lo pide: kilo › Beam Contributor Pro/u);
+      expect(text, request.kind).not.toContain("reflection/beam-contributor");
+    }
+  });
+
+  it("a tidy name when the catalog does not know it", () => {
+    const ctx = viewContext(120, "en");
+    for (const request of requests) {
+      const text = plain(renderPrompt(permissionPrompt(request, ctx), ctx)).join("\n");
+      expect(text, request.kind).toMatch(/asked by: kilo › Beam Contributor/u);
+      expect(text, request.kind).not.toContain("reflection/beam-contributor");
+    }
   });
 });

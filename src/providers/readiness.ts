@@ -24,12 +24,18 @@ export function isKeyless(provider: Provider): boolean {
   return provider.keyOptional && provider.keyEnv === undefined && provider.extraEnv.length === 0;
 }
 
+/** Sells credit only (catalog tier "paid"): no free models, and no place in the free-key wizard. */
+export function isPaidOnly(provider: Pick<Provider, "tier">): boolean {
+  return provider.tier === "paid";
+}
+
 /**
  * What the setup wizard should still offer: cloud providers that are not ready, plus
- * key-optional ones without a key (a key raises their limits).
+ * key-optional ones without a key (a key raises their limits). Paid-only providers are
+ * connected on purpose from /conectar, never pushed by the free setup.
  */
 export function needsSetup(provider: Provider, ctx: TargetContext): boolean {
-  if (provider.kind !== "cloud" || ctx.config.disabledProviders.includes(provider.id)) return false;
+  if (provider.kind !== "cloud" || isPaidOnly(provider) || ctx.config.disabledProviders.includes(provider.id)) return false;
   if (!isReady(provider, ctx)) return true;
   return provider.keyOptional && provider.keyEnv !== undefined && !hasKey(provider, ctx);
 }

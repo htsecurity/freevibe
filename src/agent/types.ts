@@ -43,6 +43,8 @@ export type WireMessage =
     }
   | { readonly role: "tool"; readonly tool_call_id: string; readonly content: string };
 
+export type EffortLevel = "low" | "medium" | "high" | "max";
+
 export interface ChatRequest {
   /** A route alias (freevibe/agent…) or provider/model. */
   readonly model: string;
@@ -50,6 +52,10 @@ export interface ChatRequest {
   /** Absent in chat-only mode. */
   readonly tools?: readonly ToolDef[];
   readonly stream: boolean;
+  /** Optional reasoning effort hint for providers that support it. */
+  readonly effort?: EffortLevel;
+  /** Stable per session; the gateway sends it to OpenRouter as `session_id` (sticky routing, its cache). */
+  readonly sessionId?: string;
 }
 
 /* ───────────────────────── Transport (§2.7 steps 4–6; slice S8) ───────────────────────── */
@@ -66,6 +72,12 @@ export type FinishReason = "stop" | "tool_calls" | "length" | "content_filter" |
 export interface TokenUsage {
   readonly prompt: number;
   readonly completion: number;
+  /** Prompt tokens served from the provider's prompt cache (billed cheaper or free). */
+  readonly cached?: number;
+  /** Prompt tokens written to the provider's prompt cache (billed above the input price). */
+  readonly cacheWrite?: number;
+  /** What the provider says it charged, in USD (OpenRouter `usage.cost`). */
+  readonly costUsd?: number;
 }
 
 /** One sanitized entry of the gateway's `attempts[]` on a failed request. */
@@ -93,12 +105,25 @@ export type TransportError =
   /** Could not reach our own embedded gateway. */
   | { readonly kind: "network"; readonly message: string };
 
+/** Live status while a model writes a tool call (`✎ escribiendo src/app.ts… 4,1 kB`). */
+export interface ToolProgressEvent {
+  readonly type: "tool-progress";
+  /** The call's index in the answer. */
+  readonly index: number;
+  readonly name: string;
+  /** Characters of arguments received so far. */
+  readonly chars: number;
+  /** The `path` argument (or a coerce alias), decoded, once its string has closed. */
+  readonly path?: string;
+}
+
 export type ChatEvent =
   /** From the response headers: which provider/model the router picked, and the attempt number. */
   | { readonly type: "served"; readonly provider: string; readonly model: string; readonly attempt?: number }
   | { readonly type: "text"; readonly text: string }
-  /** Reasoning arrived (never stored or shown, only counted). */
-  | { readonly type: "reasoning"; readonly chars: number }
+  | { readonly type: "reasoning"; readonly chars: number; readonly text?: string }
+  /** A tool call's arguments are still streaming: its size so far and, once complete, its `path`. */
+  | ToolProgressEvent
   | {
       readonly type: "finish";
       readonly reason: FinishReason;
@@ -149,7 +174,12 @@ export type HistoryEntry =
       readonly origin: AnswerOrigin;
       readonly vendor?: VendorFields;
     }
-  | { readonly role: "tool"; readonly callId: string; readonly name: string; readonly content: string };
+  | { readonly role: "tool"; readonly callId: string; readonly name: string; readonly content: string }
+  /**
+   * A note the agent adds for the model (the loop detector's guidance): sent as user content, shown
+   * as a system notice, never as something the user typed.
+   */
+  | { readonly role: "note"; readonly kind: "loop"; readonly loopKind: string; readonly summary: string; readonly text: string };
 
 /* ───────────────────────── Secrets (§4.6; slice S2) ───────────────────────── */
 
@@ -164,7 +194,7 @@ export interface Redactor {
 
 /* ───────────────────────── Permissions (§5; slice S4) ───────────────────────── */
 
-export type PermissionMode = "ask" | "auto-edit" | "plan";
+export type PermissionMode = "ask" | "auto-edit" | "auto" | "full" | "plan";
 
 export type CommandLevel = "auto" | "other" | "amber" | "red";
 
@@ -180,6 +210,16 @@ export interface CommandClassification {
   readonly invisible: boolean;
   /** Whether "Sí, y no volver a preguntar por «…» en esta sesión" may be offered. */
   readonly grantable: boolean;
+  /** The command reaches the network (fetch, install, clone, push): data can leave this computer. */
+  readonly network: boolean;
+  /** Runs code or a command written in an argument (`node -e`, `sh -c`, `git -c`, `find -exec`): Full mode still asks. */
+  readonly runsHiddenCommand: boolean;
+  /** A plain project test or build command (`npm test`, `npm run build`, `pytest`, `make`, `cargo test`): Auto mode runs it. */
+  readonly projectTask: boolean;
+  /** Every command in it is on Full mode's list of local commands (permissions/full-allowlist.ts); absent means not. */
+  readonly knownLocal?: boolean;
+  /** Full mode's closed grammar (permissions/full-grammar.ts) accepts the raw command; absent means not. Full needs both. */
+  readonly fullGrammar?: boolean;
 }
 
 export interface DiffLine {
@@ -210,6 +250,26 @@ export type PermissionRequest =
       readonly why?: string;
       readonly classification: CommandClassification;
       readonly requestedBy: AnswerOrigin;
+      /**
+       * Auto on the host would run this project task, but the AI wrote something since the user last let
+       * the project's code run (permissions/changes.ts): the dirty card. Allow lets it run once,
+       * allow-session accepts the risk for the session.
+       */
+      readonly afterChanges?: true;
+    }
+  /**
+   * web_fetch to a host outside the docs allowlist and the session's approved hosts (tools/web-hosts.ts):
+   * the address itself can carry project data out of this computer. allow-session approves `host` only.
+   */
+  | {
+      readonly kind: "web";
+      readonly tool: "web_fetch";
+      /** The whole address as parsed (what is fetched), never the model's raw text. */
+      readonly url: string;
+      readonly host: string;
+      /** Set when a page redirected here: the address that sent the redirect. */
+      readonly redirectFrom?: string;
+      readonly requestedBy: AnswerOrigin;
     };
 
 export type PermissionDecision =
@@ -221,7 +281,18 @@ export type PermissionDecision =
 
 /* ───────────────────────── Tools (§4; slices S3, S4, registry in S11) ───────────────────────── */
 
-export type ToolName = "read_file" | "write_file" | "edit_file" | "list_files" | "grep" | "run_command";
+export type ToolName =
+  | "read_file"
+  | "write_file"
+  | "edit_file"
+  | "list_files"
+  | "grep"
+  | "run_command"
+  | "project_map"
+  | "ask_advisor"
+  | "run_subtask"
+  | "web_search"
+  | "web_fetch";
 export type ToolKind = "read" | "write" | "command";
 
 export interface ToolResult {
@@ -234,6 +305,11 @@ export interface ToolResult {
    * ui() and uiFormat() take only literal or module-level const text (tests/safe-text.test.ts).
    */
   readonly summary: Localized;
+  /**
+   * A failed call's reason in the user's language: the tool card shows it instead of the first lines of
+   * `content`, which is written for the model (English). Same rules as `summary` (runtime text, safeLabel).
+   */
+  readonly reason?: Localized;
   readonly diff?: FileDiff;
   /** For /salida: the full (redacted) command output. */
   readonly fullOutput?: string;
@@ -282,6 +358,13 @@ export interface PreparedCall<A = unknown> {
   readonly permission?: PermissionRequest;
   /** Set when the call must not run at all (denied path, plan mode, redacted marker…): goes to the model as the tool result. */
   readonly refusal?: string;
+  /** `refusal` in the user's language, for the tool card (ToolResult.reason); the model still reads `refusal`. */
+  readonly refusalReason?: Localized;
+}
+
+/** How a call came to run: `answered` when the user allowed it on a prompt for this very call (not a stored grant). */
+export interface ExecuteInfo {
+  readonly answered: boolean;
 }
 
 export interface Tool<A = unknown> {
@@ -292,7 +375,7 @@ export interface Tool<A = unknown> {
   parse(raw: unknown): { readonly ok: true; readonly args: A } | { readonly ok: false; readonly error: string };
   /** Works out whether a prompt is needed and builds it (diffs come from the exact bytes to write). */
   prepare(args: A, context: ToolContext, requestedBy: AnswerOrigin): Promise<PreparedCall<A>>;
-  execute(args: A, context: ToolContext): Promise<ToolResult>;
+  execute(args: A, context: ToolContext, info?: ExecuteInfo): Promise<ToolResult>;
 }
 
 /* ───────────────────────── Loop ↔ app (§6, §7; slices S11, S15) ───────────────────────── */
@@ -317,7 +400,24 @@ export type Notice =
   /** §15.10: the 90 % landing note was added to the next request. */
   | { readonly kind: "landing" }
   /** §15.7: the sandbox lease turned lost; the turn stops, nothing runs on the host. */
-  | { readonly kind: "sandbox-lost"; readonly reason: LostReason };
+  | { readonly kind: "sandbox-lost"; readonly reason: LostReason }
+  /** Real-time loop detector triggered and injected recovery guidance. */
+  | { readonly kind: "loop-detected"; readonly loopKind: string; readonly summary: string; readonly advisorUsed?: string }
+  /**
+   * A3 item 5: the first request of a premium model past the paid cap, with its estimated input cost
+   * without cache and the step cost its window is sized for (/ajustes); once per session.
+   */
+  | { readonly kind: "premium-window"; readonly promptTokens: number; readonly costUsd: number; readonly stepCapUsd: number }
+  /** No advisor answered the loop (`reason`: `429`, an HTTP status, `empty`…); `fallback`: the main model reflected instead. */
+  | { readonly kind: "advisor-unavailable"; readonly reason: string; readonly fallback?: string }
+  /**
+   * R4-1: a summary or wrap-up (sent with the loop's tools, for the cache) came back with a tool call. Nothing
+   * ran. `text`: a wrap-up's text was used; `retry`: asked once more with a firmer note; `no-tools`: sent again without
+   * tools; `not-run`: no request left (a hard cap), the call is answered as not run.
+   */
+  | { readonly kind: "fork-tool-call"; readonly fork: "summary" | "wrap-up"; readonly action: "text" | "retry" | "no-tools" | "not-run" }
+  /** The turn went badly (repeat escalation, 2nd loop, 2 empty replies, 3 malformed answers): the stronger model takes the rest of it. */
+  | { readonly kind: "escalated"; readonly from: string; readonly to: string; readonly reason: "repeat" | "loop" | "empty" | "malformed" };
 
 export interface TurnSummary {
   readonly requests: number;
@@ -325,7 +425,7 @@ export interface TurnSummary {
   readonly filesChanged: readonly { readonly path: string; readonly added: number; readonly removed: number }[];
   readonly commandsRun: number;
   readonly ms: number;
-  readonly stoppedBy?: "done" | "step-cap" | "user" | "error" | "quota" | "requests" | "deadline" | "stuck" | "sandbox-lost";
+  readonly stoppedBy?: "done" | "step-cap" | "user" | "error" | "quota" | "requests" | "deadline" | "stuck" | "sandbox-lost" | "budget";
 }
 
 export type AgentEvent =
@@ -333,7 +433,8 @@ export type AgentEvent =
   | UpstreamEvent
   | { readonly type: "answer"; readonly origin: AnswerOrigin; readonly privacy: PrivacyClass }
   | { readonly type: "text"; readonly text: string }
-  | { readonly type: "reasoning"; readonly chars: number }
+  | { readonly type: "reasoning"; readonly chars: number; readonly text?: string }
+  | ToolProgressEvent
   | { readonly type: "tool-start"; readonly call: ToolCall; readonly name: ToolName | string }
   | { readonly type: "tool-output"; readonly callId: string; readonly line: string }
   | { readonly type: "tool-end"; readonly callId: string; readonly name?: string; readonly result: ToolResult; readonly declined: boolean }
@@ -342,6 +443,24 @@ export type AgentEvent =
   | { readonly type: "turn-end"; readonly summary: TurnSummary }
   /** §15: sandbox state for the header, footer badge and /trabajos. */
   | { readonly type: "sandbox"; readonly event: SandboxEvent }
+  | { readonly type: "advisor"; readonly model: string; readonly reason: string; readonly advice: string }
+  | { readonly type: "subtask-start"; readonly role: string; readonly model: string; readonly task: string }
+  | { readonly type: "subtask-end"; readonly role: string; readonly model: string; readonly ok: boolean; readonly summary: string }
+  | {
+      readonly type: "request-done";
+      readonly origin: AnswerOrigin;
+      readonly promptTokens: number;
+      readonly completionTokens: number;
+      readonly estimated: boolean;
+      readonly reasoningChars: number;
+      readonly latencyMs: number;
+      /** Prompt tokens served from the provider's cache. */
+      readonly cachedTokens: number;
+      /** Prompt tokens written to the provider's cache, when it said (billed with the write surcharge). */
+      readonly cacheWriteTokens?: number;
+      /** What the provider says it charged (OpenRouter `usage.cost`), when it said. */
+      readonly costUsd?: number;
+    }
   | { readonly type: "error"; readonly error: LoopError };
 
 /** Why a turn ended in error: a transport failure, or an answer the loop could not use. */
@@ -354,6 +473,8 @@ export type LoopError =
 /** Questions only the user can answer mid-turn. */
 export type LoopQuestion =
   | { readonly kind: "repeating"; readonly tool: string; readonly times: number }
+  /** Premium cost fix item 5: another `everyUsd` spent in a session without /maxcost; continue or stop. */
+  | { readonly kind: "spend-checkpoint"; readonly spentUsd: number; readonly everyUsd: number }
   | { readonly kind: "markup-leak"; readonly origin: AnswerOrigin }
   | {
       readonly kind: "quota";
@@ -371,11 +492,31 @@ export type LoopAnswer =
   | { readonly kind: "add-key" }
   | { readonly kind: "use-local" };
 
+/**
+ * The loop thinks a stronger model would help: the model keeps sending the same call and getting the
+ * same result, and nobody can be asked. The host may switch the session's model (setModel).
+ */
+export interface EscalationSignal {
+  readonly reason: "repeat";
+  readonly tool: string;
+  /** Identical results in a row, this one included. */
+  readonly times: number;
+  /** The first error line of the repeated result. */
+  readonly detail: string;
+}
+
 /** What the loop needs from the app. */
 export interface AgentHost {
   emit(event: AgentEvent): void;
   askPermission(request: PermissionRequest): Promise<PermissionDecision>;
   ask(question: LoopQuestion): Promise<LoopAnswer>;
+  /**
+   * Nobody answers questions mid-turn (headless runs). Like an unattended host, guards never stop the
+   * turn to ask: they add a note for the model and call `escalate`.
+   */
+  readonly autonomous?: boolean;
+  /** Hook for a stronger model: called when a guard escalates in a run nobody answers. */
+  escalate?(signal: EscalationSignal): void;
   /**
    * Called by the loop before every request it sends (S11). Absent in normal sessions. Required on
    * UnattendedHost (src/agent/sandbox/types.ts). allow → send; wait → emit a `waiting` notice and call

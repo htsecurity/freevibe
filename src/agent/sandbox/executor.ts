@@ -26,6 +26,8 @@ export interface SandboxExecutorOptions {
   readonly projectRoot: string;
   readonly lease: SandboxLease;
   readonly maxCommandMs?: number;
+  readonly network?: "none" | "bridge";
+  readonly getNetwork?: () => "none" | "bridge";
   readonly emit?: (event: SandboxEvent) => void;
 }
 
@@ -143,9 +145,10 @@ export async function createSandboxExecutor(options: SandboxExecutorOptions): Pr
     const requestedMs = Number.isFinite(request.timeoutMs) && request.timeoutMs > 0 ? request.timeoutMs : 120_000;
     const timeoutMs = Math.max(1, Math.min(600_000, requestedMs, options.maxCommandMs ?? 600_000));
     const name = `fv-${options.id}-${jobPrefix}-${++sequence}`;
+    const network = options.getNetwork?.() ?? options.network ?? "none";
     const args = containerArguments({
       id: options.id, name, imageId: lease.imageId, workspace: root, runDir: run,
-      relativeCwd: folder.split(sep).join("/"), command: request.command, timeoutMs,
+      relativeCwd: folder.split(sep).join("/"), command: request.command, timeoutMs, network,
     });
     const cancel = new AbortController();
     const attachedSignal = AbortSignal.any([signal, cancel.signal]);
@@ -181,8 +184,10 @@ export async function createSandboxExecutor(options: SandboxExecutorOptions): Pr
     root,
     projectRoot,
     lease,
-    shellLabel: "/bin/bash (isolated copy)",
-    promptNote: "Files and commands are confined to an isolated copy. The copy has no internet, credentials, or installed dependencies. Do not fetch or install packages. Review is required before changes reach the original project.",
+    shellLabel: options.network === "bridge" ? "/bin/bash (sandbox online)" : "/bin/bash (isolated copy)",
+    promptNote: options.network === "bridge"
+      ? "Commands run in a persistent isolated Linux sandbox (/work) with internet access enabled. You may install packages (npm, pip) and fetch docs automatically. .env and host credentials stay isolated."
+      : "Files and commands are confined to an isolated copy. The copy has no internet, credentials, or installed dependencies. Do not fetch or install packages. Review is required before changes reach the original project.",
     quiescent: () => idle && !disposed && lease.status() === "active",
     async run(request: ExecRequest): Promise<ExecOutcome> {
       const signal = AbortSignal.any([request.signal, lifetime.signal]);

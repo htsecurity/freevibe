@@ -18,10 +18,11 @@ function sgrGroup(code: number): string | undefined {
   if (code === 3 || code === 23) return "italic";
   if (code === 7 || code === 27) return "inverse";
   if ((code >= 30 && code <= 39) || (code >= 90 && code <= 97)) return "foreground";
+  if ((code >= 40 && code <= 49) || (code >= 100 && code <= 107)) return "background";
   return undefined;
 }
 
-const CLOSING = new Set([22, 23, 27, 39]);
+const CLOSING = new Set([22, 23, 27, 39, 49]);
 
 /** Splits on `\n` (each part is a safe slice). */
 export function splitLines(text: SafeText): SafeText[] {
@@ -90,7 +91,7 @@ function widthOf(tokens: readonly Segment[], start: number, end: number): number
 
 /**
  * Folds one token into the SGR styles in effect: a reset empties them, a closing code (22, 23, 27,
- * 39) drops the codes it ends, and any other SGR is added once. The list stays as short as the
+ * 39, 49) drops the codes it ends, and any other SGR is added once. The list stays as short as the
  * styles actually open, however many styled spans a line holds.
  */
 function applyStyle(active: readonly Segment[], token: Segment): readonly Segment[] {

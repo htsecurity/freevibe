@@ -25,12 +25,13 @@ import path from "node:path";
 import { z } from "zod";
 import type { Localized } from "../../catalog/schema.js";
 import { hasInvisible, stripTerminal } from "../../lib/sanitize.js";
-import { classifierShellFor, isNotStarted, type ShellSpec } from "../exec/shell.js";
+import { classifierShellFor, grammarShell, isNotStarted, type ShellSpec } from "../exec/shell.js";
 import { classifyCommand, readProjectPackages, type ClassifiedCommand, type ClassifierShell } from "../permissions/classify.js";
+import type { ChangeTracker } from "../permissions/changes.js";
 import type { GrantStore } from "../permissions/grants.js";
-import { commandDecision } from "../permissions/policy.js";
+import { commandDecision, isPlainProjectTask } from "../permissions/policy.js";
 import type { ExecResult, SandboxCommandAutoApproval, SandboxFailure } from "../sandbox/types.js";
-import type { AnswerOrigin, PreparedCall, Tool, ToolContext, ToolDef, ToolResult } from "../types.js";
+import type { AnswerOrigin, ExecuteInfo, PreparedCall, Tool, ToolContext, ToolDef, ToolResult } from "../types.js";
 
 export const DEFAULT_TIMEOUT_SECONDS = 120;
 export const MAX_TIMEOUT_SECONDS = 600;
@@ -45,14 +46,19 @@ export interface RunCommandArgs {
 export interface RunCommandOptions {
   /** The session's grants (§5.2); the loop records option 2 with policy.grantFromDecision. */
   readonly grants: Pick<GrantStore, "has">;
-  /** The host shell: its label goes into the description, its kind picks bash or PowerShell rules. */
-  readonly shell: Pick<ShellSpec, "kind" | "label">;
+  /**
+   * The host shell: its label goes into the description, its kind picks bash or PowerShell rules, and
+   * kind and path say whether Full's closed grammar models it (exec/shell.ts grammarShell).
+   */
+  readonly shell: Pick<ShellSpec, "kind" | "label"> & Partial<Pick<ShellSpec, "path">>;
   /** Sandbox sessions only: built by createSandboxCommandAutoApproval from the minters' checks. */
   readonly autoApproval?: SandboxCommandAutoApproval;
+  /** What the AI changed this run (changes.ts): read by Auto on the host, noted by every command that may write. */
+  readonly changes?: ChangeTracker;
 }
 
 const DESCRIPTION =
-  "Run one command in the project folder on the user's computer (shell: {SHELL_NAME}; use its syntax). The user may have to approve it. Nothing can be typed into it: interactive prompts fail. Never start servers or watchers; tell the user the command instead.";
+  "Run one command in the project (shell: {SHELL_NAME}). May need approval. No interactive input. No servers or watchers: give the user the command instead.";
 
 export function runCommandDef(shellName: string): ToolDef {
   return {
@@ -240,23 +246,57 @@ const withoutTrust = (classification: ClassifiedCommand): ClassifiedCommand => (
   level: classification.level === "auto" ? "other" : classification.level,
   grantable: false,
   parts: [],
+  knownLocal: false,
+  fullGrammar: false,
 });
 
 /** The prompt shows `why` and the folder too: invisible characters there make it red and remove option 2. */
 const forPrompt = (classification: ClassifiedCommand, shown: readonly string[]): ClassifiedCommand =>
   shown.some(hasInvisible) ? { ...classification, invisible: true, grantable: false } : classification;
 
+/**
+ * Every command may change the project except the read-only auto-run list and the plain project tasks
+ * (which run the project's own code as it is). Noted before it runs, sandbox included: a sandbox's
+ * changes can be applied to the real project later.
+ */
+const mayChangeProject = (classification: ClassifiedCommand): boolean =>
+  !(classification.level === "auto" && !classification.compound && !classification.invisible) && !plainTask(classification);
+
+/** The same project tasks Auto would run (policy.ts), and never a chain. */
+const plainTask = (classification: ClassifiedCommand): boolean => isPlainProjectTask(classification) && !classification.compound;
+
+/**
+ * Before a command runs: one that may write marks the project changed. A plain project task on the host
+ * makes it clean again only when the user approved this very run: they answered its prompt (an ordinary
+ * card, the dirty card, `-p --allow-tests`) or Full mode runs it. A stored session grant runs the task
+ * but approves nothing: it was given before the write, for the code as it was then (review R1). A clean
+ * Auto run changes nothing either way. A sandbox task never clears it: nobody approved that code for
+ * this computer.
+ */
+function noteCommand(changes: ChangeTracker | undefined, classification: ClassifiedCommand, context: ToolContext, info: ExecuteInfo | undefined): void {
+  if (changes === undefined) return;
+  if (mayChangeProject(classification)) changes.note();
+  else if (plainTask(classification) && context.executor.kind === "host" && (info?.answered === true || context.mode === "full")) changes.approved();
+}
+
 export function createRunCommandTool(options: RunCommandOptions): Tool<RunCommandArgs> {
   const hostShell: ClassifierShell = classifierShellFor(options.shell.kind);
+  const hostGrammar = grammarShell(options.shell);
   const classify = (command: string, context: ToolContext): ClassifiedCommand => {
-    const shell: ClassifierShell = context.executor.kind === "sandbox" ? "bash" : hostShell;
-    const classified = classifyCommand(command, { shell, root: context.root, projectPackages: readProjectPackages(context.root) });
+    const sandbox = context.executor.kind === "sandbox";
+    const shell: ClassifierShell = sandbox ? "bash" : hostShell;
+    const fullGrammar = context.mode === "full" && (sandbox || hostGrammar);
+    const classified = classifyCommand(command, { shell, root: context.root, projectPackages: readProjectPackages(context.root), fullGrammar });
     const shellMismatch = context.executor.kind === "host" && context.executor.shellLabel !== options.shell.label;
     return shellMismatch ? withoutTrust(classified) : classified;
   };
   const prepare = async (args: RunCommandArgs, context: ToolContext, requestedBy: AnswerOrigin): Promise<PreparedCall<RunCommandArgs>> => {
     const classification = classify(args.command, context);
-    const decision = commandDecision({ context, command: args.command, classification, grants: options.grants, autoApproval: options.autoApproval });
+    const projectChanged = options.changes?.changed();
+    const decision = commandDecision({
+      context, command: args.command, classification, grants: options.grants, autoApproval: options.autoApproval,
+      ...(projectChanged === undefined ? {} : { projectChanged }),
+    });
     if (decision.kind === "refuse") return { name: "run_command", args, refusal: decision.reason };
     if (decision.kind === "run") return { name: "run_command", args };
     const cwd = displayFolder(context);
@@ -269,10 +309,12 @@ export function createRunCommandTool(options: RunCommandOptions): Tool<RunComman
       ...(args.why !== undefined ? { why: args.why } : {}),
       classification: forPrompt(classification, [args.why ?? "", cwd]),
       requestedBy,
+      ...(decision.afterChanges === true ? { afterChanges: true as const } : {}),
     };
     return { name: "run_command", args, permission };
   };
-  const execute = async (args: RunCommandArgs, context: ToolContext): Promise<ToolResult> => {
+  const execute = async (args: RunCommandArgs, context: ToolContext, info?: ExecuteInfo): Promise<ToolResult> => {
+    noteCommand(options.changes, classify(args.command, context), context, info);
     const limit = timeoutSeconds(args);
     const onOutputLine = liveLines(context);
     const outcome = await context.executor.run({
@@ -283,8 +325,9 @@ export function createRunCommandTool(options: RunCommandOptions): Tool<RunComman
       ...(onOutputLine ? { onOutputLine } : {}),
     });
     if (outcome.kind === "refused") return refusedResult(outcome.failure);
+    // The redacted command and how it ended, on the host too: /estadisticas counts it and the handoff
+    // block keeps the last failing one (review R5).
     const result = ranResult(outcome.result, context, limit);
-    if (context.executor.kind !== "sandbox") return result;
     const { exitCode, ms, diskGuard } = outcome.result;
     const text = stripTerminal(context.redactor.redactCommandOutput(args.command));
     return { ...result, command: { text, exitCode, ms, ...(diskGuard === true ? { diskGuard } : {}) } };

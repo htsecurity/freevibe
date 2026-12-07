@@ -1,30 +1,44 @@
+import { formatUsd } from "../../agent/orchestrator/pricing.js";
 import { joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
+import { repeatGlyph } from "../../tui/theme.js";
 import { textWidth } from "../../tui/width.js";
 import { truncateCells } from "../../tui/wrap.js";
-import { clock, compact, count, label, MAX_MODEL, meterText, originLabel, privacyBadge, SEP, SPACE, unreachable } from "./format.js";
-const MAX_METERS = 3;
+import { clock, compact, count, isAliasModel, label, meterText, modelBadge, SEP, SPACE, unreachable } from "./format.js";
+import { isAgentRoute, routeName } from "./model-picker.js";
+import { styledEffort } from "./stats-panel.js";
+const MAX_METERS = 2;
 export function modeLabel(mode) {
     switch (mode) {
         case "ask":
             return ui({ en: "Ask", es: "Preguntar" });
         case "auto-edit":
-            return ui({ en: "Auto-edit", es: "Editar sin preguntar" });
+            return ui({ en: "Auto-edit", es: "Auto-editar" });
+        case "auto":
+            return ui({ en: "Auto", es: "Auto" });
+        case "full":
+            return ui({ en: "Full permissions", es: "Permisos completos" });
         case "plan":
-            return ui({ en: "Plan only", es: "Solo plan" });
+            return ui({ en: "Plan", es: "Solo plan" });
         default:
             return unreachable(mode);
     }
 }
-/** A13.11: the footer's short status for the three sandbox-era notices; other notices are committed lines only. */
 export function footerNotice(notice, ctx) {
     const { style } = ctx.theme;
     switch (notice.kind) {
         case "waiting":
-            return style.yellow(uiFormat({ en: "paused until {t}", es: "en pausa hasta {t}" }, { t: clock(notice.until, ctx.timeZone) }));
+            return style.warning(uiFormat({ en: "paused until {t}", es: "en pausa hasta {t}" }, { t: clock(notice.until, ctx.timeZone) }));
         case "landing":
-            return style.yellow(ui({ en: "finishing (near the limit)", es: "terminando (cerca del límite)" }));
+            return style.warning(ui({ en: "finishing (near the limit)", es: "terminando (cerca del límite)" }));
         case "sandbox-lost":
-            return style.red(joinSafe([ctx.theme.glyph.fail, SPACE(), ui({ en: "sandbox lost", es: "copia aislada perdida" })]));
+            return style.danger(joinSafe([ctx.theme.glyph.fail, SPACE(), ui({ en: "sandbox lost", es: "copia aislada perdida" })]));
+        case "loop-detected":
+            return style.warning(ui({ en: "loop broken", es: "bucle corregido" }));
+        case "escalated":
+            return style.warning(ui({ en: "stronger model", es: "modelo más potente" }));
+        case "advisor-unavailable":
+            return style.warning(uiFormat({ en: "advisor unavailable ({r})", es: "asesor no disponible ({r})" }, { r: label(notice.reason, 12) }));
+        case "premium-window":
         case "no-tools-used":
         case "suggest-model-switch":
         case "pruned":
@@ -35,12 +49,12 @@ export function footerNotice(notice, ctx) {
         case "length-cut":
         case "retrying":
         case "context-full":
+        case "fork-tool-call":
             return undefined;
         default:
             return unreachable(notice);
     }
 }
-/** A13.11: how the last turn ended, in a few words (nothing for a normal finish). */
 export function footerStop(stoppedBy, ctx) {
     const { style } = ctx.theme;
     switch (stoppedBy) {
@@ -48,96 +62,175 @@ export function footerStop(stoppedBy, ctx) {
         case "done":
             return undefined;
         case "step-cap":
-            return style.yellow(ui({ en: "stopped: step limit", es: "parado: límite de pasos" }));
+            return style.warning(ui({ en: "step limit", es: "límite de pasos" }));
         case "user":
-            return style.dim(ui({ en: "stopped by you", es: "parado por ti" }));
+            return style.textMuted(ui({ en: "stopped", es: "parado" }));
         case "error":
-            return style.red(ui({ en: "stopped: error", es: "parado: error" }));
+            return style.danger(ui({ en: "error", es: "error" }));
         case "quota":
-            return style.yellow(ui({ en: "stopped: no free AI", es: "parado: sin IA gratis" }));
+            return style.warning(ui({ en: "quota reached", es: "sin cupo" }));
         case "requests":
-            return style.yellow(ui({ en: "stopped: request limit", es: "parado: límite de peticiones" }));
+            return style.warning(ui({ en: "request limit", es: "límite de pet." }));
         case "deadline":
-            return style.yellow(ui({ en: "stopped: time limit", es: "parado: hora límite" }));
+            return style.warning(ui({ en: "time limit", es: "hora límite" }));
         case "stuck":
-            return style.yellow(ui({ en: "stopped: no progress", es: "parado: no avanzaba" }));
+            return style.warning(ui({ en: "loop stopped", es: "bucle detenido" }));
         case "sandbox-lost":
-            return style.red(ui({ en: "stopped: sandbox lost", es: "parado: copia aislada perdida" }));
+            return style.danger(ui({ en: "sandbox lost", es: "sandbox perdido" }));
+        case "budget":
+            return style.warning(ui({ en: "cost limit reached", es: "tope de gasto alcanzado" }));
         default:
             return unreachable(stoppedBy);
     }
 }
 function contextText(context) {
-    const est = joinSafe([ui({ en: "~", es: "~" }), compact(context.estimate)]);
     if (context.limit === undefined || context.limit <= 0)
-        return uiFormat({ en: "ctx ? ({e})", es: "ctx ? ({e})" }, { e: est });
+        return uiFormat({ en: "ctx ~{e}", es: "ctx ~{e}" }, { e: compact(context.estimate) });
     const percent = Math.min(999, Math.round((context.estimate / context.limit) * 100));
-    return uiFormat({ en: "ctx ~{p}% of {l}", es: "ctx ~{p}% de {l}" }, { p: percent, l: compact(context.limit) });
+    return uiFormat({ en: "ctx {p}% of {l}", es: "ctx {p}% de {l}" }, { p: percent, l: compact(context.limit) });
 }
-/** Line 1's answer part, with the model name shortened (never the badge) when the line is too narrow. */
-function answerPart(model, ctx, room) {
+/** The status line's privacy token: short, shown while the model that answered may keep prompts. */
+export function privacyToken(privacy, ctx) {
+    const { style, glyph } = ctx.theme;
+    const short = (() => {
+        switch (privacy) {
+            case "yes":
+            case "opt-out":
+                return ui({ en: "may train", es: "entrena" });
+            case "unknown":
+                return ui({ en: "privacy unclear", es: "privacidad dudosa" });
+            case "leaves-machine":
+                return ui({ en: "Ollama Cloud: leaves your computer", es: "Ollama Cloud: sale de tu ordenador" });
+            case "no":
+            case "local":
+                return undefined;
+            default:
+                return unreachable(privacy);
+        }
+    })();
+    return short === undefined ? undefined : style.warning(joinSafe([glyph.warn, SPACE(), short]));
+}
+function modeSegment(mode, ctx) {
+    const { style, glyph } = ctx.theme;
+    const text = modeLabel(mode);
+    const shown = mode === "full"
+        ? style.warning(text)
+        : mode === "auto-edit" || mode === "auto"
+            ? style.success(text)
+            : mode === "plan" ? style.info(text) : style.text(text);
+    return joinSafe([style.accent(glyph.mode), SPACE(), shown]);
+}
+/** The model the status line names: the one that answered last, else the session's choice. */
+function modelSegment(model, ctx) {
     const { theme } = ctx;
-    if (!model.last)
-        return truncateCells(uiFormat({ en: "model: {m}", es: "modelo: {m}" }, { m: label(model.model, MAX_MODEL) }), room, theme);
-    const { origin, privacy } = model.last;
-    const provider = joinSafe([label(origin.provider), SPACE(), theme.glyph.prompt, SPACE()]);
-    const badge = joinSafe([SEP(), privacyBadge(privacy, theme)]);
-    const name = origin.served !== undefined ? label(origin.served, MAX_MODEL) : joinSafe([label(origin.model, MAX_MODEL), SPACE(), theme.style.dim(ui({ en: "(requested)", es: "(pedido)" }))]);
-    const nameRoom = Math.max(1, room - textWidth(provider) - textWidth(badge));
-    return joinSafe([provider, truncateCells(name, nameRoom, theme), badge]);
+    const origin = model.last?.origin;
+    if (!origin) {
+        if (isAgentRoute(model.model))
+            return theme.style.bold(routeName(model.model));
+        return modelBadge(model.model, model.facts, theme, 28);
+    }
+    const raw = origin.served ?? origin.model;
+    const badge = modelBadge(raw, model.facts, theme, 28);
+    return origin.served === undefined && isAliasModel(origin.model)
+        ? joinSafe([badge, SPACE(), theme.style.textMuted(ui({ en: "(requested)", es: "(pedido)" }))])
+        : badge;
 }
-/** Drops the segment with the highest drop rank until the line fits (rank 0 stays). */
+const BUDGET_BAR = 4;
+/** Reverses spill order: a segment that left line one late is kept long on line two. */
+const SPILL_RANK = 10;
+function budgetBar(ratio, ctx) {
+    const { style, glyph } = ctx.theme;
+    const filled = Math.round(Math.max(0, Math.min(1, ratio)) * BUDGET_BAR);
+    const bar = joinSafe([repeatGlyph(glyph.barFull, filled), style.textFaint(repeatGlyph(glyph.barEmpty, BUDGET_BAR - filled))]);
+    return ratio >= 0.9 ? style.danger(bar) : ratio >= 0.7 ? style.warning(bar) : style.accent(bar);
+}
+function costSegment(model, ctx) {
+    const { style } = ctx.theme;
+    const spent = model.sessionCostUsd ?? 0;
+    // /maxcost 0: free models only, paid requests stop (the welcome card and /maxcost say the same).
+    if (model.budgetUsd === 0)
+        return { text: style.success(ui({ en: "free only", es: "solo gratis" })), drop: 3 };
+    if (model.budgetUsd !== undefined && model.budgetUsd > 0) {
+        const ratio = spent / model.budgetUsd;
+        const text = label(`${formatUsd(spent)}/${formatUsd(model.budgetUsd)}`, 22);
+        return { text: joinSafe([ratio >= 0.9 ? style.danger(text) : style.text(text), SPACE(), budgetBar(ratio, ctx)]), drop: 3 };
+    }
+    return spent >= 0.005 ? { text: style.textMuted(label(`~${formatUsd(spent)}`, 14)), drop: 5 } : undefined;
+}
+/** A provider meter earns a place only near its limit (≥ 70 %); the rest live in /uso. */
+const METER_SHOWN_AT = 0.7;
+function meterSegments(model, ctx) {
+    const { style } = ctx.theme;
+    return model.meters
+        .filter((item) => item.meter.limit !== undefined && item.meter.limit > 0 && item.meter.used / item.meter.limit >= METER_SHOWN_AT)
+        .slice(0, MAX_METERS)
+        .map((item, index) => ({ text: style.warning(joinSafe([label(item.provider), SPACE(), meterText(item.meter, ctx, item.quota, false)])), drop: 7 + index }));
+}
+function hintSegment(model, ctx) {
+    const { style, glyph } = ctx.theme;
+    const text = model.running
+        ? ui({ en: "Esc stop", es: "Esc parar" })
+        : joinSafe([glyph.shift, ui({ en: "Tab mode", es: "Tab modo" })]);
+    // While a turn runs this is the one Esc hint on screen (F5), so it outlasts the other facts on a narrow line.
+    return { text: style.textMuted(text), drop: model.running ? 2 : 9 };
+}
+function sandboxSegment(sandbox, ctx) {
+    const text = sandbox === "online" ? ui({ en: "sandbox online", es: "sandbox con red" }) : ui({ en: "sandbox offline", es: "sandbox sin red" });
+    return { text: ctx.theme.style.info(text), drop: 4 };
+}
+function statusSegments(model, ctx) {
+    const { style } = ctx.theme;
+    const showCtx = model.context !== undefined && model.context.estimate > 0;
+    const privacy = model.last ? privacyToken(model.last.privacy, ctx) : undefined;
+    const cost = costSegment(model, ctx);
+    return [
+        { text: modeSegment(model.mode, ctx), drop: 0 },
+        { text: modelSegment(model, ctx), drop: 1 },
+        ...(privacy ? [{ text: privacy, drop: 6, spill: true }] : []),
+        ...(model.chatOnly ? [{ text: style.warning(ui({ en: "chat only", es: "solo chat" })), drop: 3, spill: true }] : []),
+        ...(model.effort ? [{ text: joinSafe([style.textMuted(ui({ en: "effort ", es: "esf. " })), styledEffort(model.effort, ctx)]), drop: 4 }] : []),
+        ...(showCtx && model.context ? [{ text: style.textMuted(contextText(model.context)), drop: 5 }] : []),
+        ...(cost ? [cost] : []),
+        ...(model.sandbox ? [sandboxSegment(model.sandbox, ctx)] : []),
+        ...(model.running && model.turnRequests > 0 ? [{ text: style.textMuted(uiFormat({ en: "{n} req.", es: "{n} pet." }, { n: count(model.turnRequests) })), drop: 8 }] : []),
+        ...meterSegments(model, ctx),
+        hintSegment(model, ctx),
+    ];
+}
+const widthOf = (items) => textWidth(joinSafe(items.map((item) => item.text), SEP()));
+/** Drops the most droppable segment until the line fits; a `spill` segment moves to line two instead. */
 function fitSegments(segments, width) {
     let kept = [...segments];
-    const widthOf = (items) => textWidth(joinSafe(items.map((item) => item.text), SEP()));
+    let spilled = [];
     while (widthOf(kept) > width) {
         const worst = kept.reduce((top, item) => (item.drop > 0 && (!top || item.drop >= top.drop) ? item : top), undefined);
         if (!worst)
             break;
         kept = kept.filter((item) => item !== worst);
+        if (worst.spill)
+            spilled = [...spilled, worst];
     }
-    return kept;
+    return { kept, spilled: [...spilled].sort((a, b) => b.drop - a.drop) };
 }
 function joinLine(segments, ctx) {
-    const line = joinSafe([SPACE(), SPACE(), joinSafe(segments.map((item) => item.text), SEP())]);
+    const line = joinSafe([SPACE(), joinSafe(segments.map((item) => item.text), SEP())]);
     return textWidth(line) <= ctx.width ? line : truncateCells(line, ctx.width, ctx.theme);
 }
-/** The badge never goes: when the provider and badge alone overflow, the badge gets a row of its own. */
-function lineOne(model, ctx) {
-    const width = ctx.width - 2;
-    const last = model.last;
-    if (last && textWidth(joinSafe([label(last.origin.provider), SPACE(), ctx.theme.glyph.prompt, SPACE(), ctx.theme.glyph.ellipsis, SEP(), privacyBadge(last.privacy, ctx.theme)])) > width) {
-        return [joinLine([{ text: originLabel(last.origin, ctx.theme), drop: 0 }], ctx), joinLine([{ text: privacyBadge(last.privacy, ctx.theme), drop: 0 }], ctx)];
-    }
-    const extras = [
-        ...(model.context ? [{ text: contextText(model.context), drop: 4 }] : []),
-        { text: uiFormat({ en: "turn: {n} req.", es: "turno: {n} pet." }, { n: count(model.turnRequests) }), drop: 2 },
-    ];
-    const kept = fitSegments([{ text: answerPart(model, ctx, Number.POSITIVE_INFINITY), drop: 0 }, ...extras], width);
-    const extrasKept = kept.slice(1);
-    const room = width - textWidth(joinSafe(extrasKept.map((item) => item.text), SEP())) - (extrasKept.length > 0 ? textWidth(SEP()) : 0);
-    return [joinLine([{ text: answerPart(model, ctx, room), drop: 0 }, ...extrasKept], ctx)];
-}
-function lineTwo(model, ctx) {
-    const { style } = ctx.theme;
-    const meters = model.meters.slice(0, MAX_METERS).map((item, index) => ({
-        text: joinSafe([label(item.provider), SPACE(), meterText(item.meter, ctx, item.quota, false)]),
-        drop: index === 0 ? 2 : 5,
-    }));
+/**
+ * The status line (spec §6): `⏵ Preguntar · Nemotron 3 Ultra gratis · esf. medio · ctx 1% de 1M ·
+ * $0.00/$20 ████ · ⇧Tab modo`. A second line appears only for a notice, a stop reason, or a privacy
+ * warning that did not fit.
+ */
+export function footerLines(model, ctx) {
+    const width = ctx.width - 1;
+    const { kept, spilled } = fitSegments(statusSegments(model, ctx), width);
     const status = model.notice ? footerNotice(model.notice, ctx) : undefined;
     const stop = footerStop(model.stoppedBy, ctx);
-    const segments = [
-        ...meters,
-        { text: modeLabel(model.mode), drop: 0 },
-        ...(model.chatOnly ? [{ text: style.yellow(ui({ en: "chat only", es: "solo chat" })), drop: 1 }] : []),
+    // On the second line the privacy warning (spilled last on line one) is the one kept longest.
+    const second = [
+        ...spilled.map((item) => ({ ...item, drop: SPILL_RANK - item.drop })),
         ...(status ? [{ text: status, drop: 1 }] : []),
         ...(stop ? [{ text: stop, drop: 1 }] : []),
-        ...(model.running ? [{ text: style.dim(ui({ en: "Esc interrupts", es: "Esc interrumpe" })), drop: 3 }] : []),
-        { text: style.dim(ui({ en: "/usage", es: "/uso" })), drop: 3 },
-        { text: style.dim(ui({ en: "/help", es: "/ayuda" })), drop: 3 },
     ];
-    return joinLine(fitSegments(segments, ctx.width - 2), ctx);
-}
-export function footerLines(model, ctx) {
-    return [...lineOne(model, ctx), lineTwo(model, ctx)];
+    return [joinLine(kept, ctx), ...(second.length > 0 ? [joinLine(fitSegments(second, width).kept, ctx)] : [])];
 }

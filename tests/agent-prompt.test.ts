@@ -202,6 +202,16 @@ describe("profiles and language (§6.1)", () => {
     expect(system).toContain("grep");
   });
 
+  it("the Full line says what runs unasked, how plainly, and that PowerShell or another shell always asks (review R1-4, R2-1, R2-2, R2-4)", () => {
+    const system = buildSystemPrompt({ lang: "en", executor: host, mode: "full", environment: TYPICAL_ENV, compact: false });
+    const line = system.split("\n").find((text) => text.includes("Full:")) ?? "";
+    for (const part of ["git commands need approval", "npm test -- <paths>", "no redirects, variables, cd, npx, globs, ~ or ..",
+      "any package.json script or Makefile target", "quote paths with non-ASCII letters",
+      "in PowerShell every command needs approval; with a shell other than bash or /bin/sh set in /settings (zsh, fish…) only look-ups such as ls or pwd run without approval"]) {
+      expect(line).toContain(part);
+    }
+  });
+
   it("compact profile shrinks to 6 one-line rules and does not mention grep", () => {
     const full = buildSystemPrompt({ lang: "es", executor: host, mode: "ask", environment: TYPICAL_ENV, compact: false });
     const compact = buildSystemPrompt({ lang: "es", executor: host, mode: "ask", environment: TYPICAL_ENV, compact: true });
@@ -211,11 +221,11 @@ describe("profiles and language (§6.1)", () => {
     expect(compact.length).toBeLessThan(full.length);
   });
 
-  it("the language line follows the app language and is never inferred", () => {
+  it("the language line follows the user's latest message, with the app language as the default", () => {
     const es = buildSystemPrompt({ lang: "es", executor: host, mode: "ask", environment: TYPICAL_ENV, compact: false });
     const en = buildSystemPrompt({ lang: "en", executor: host, mode: "ask", environment: TYPICAL_ENV, compact: false });
-    expect(es).toContain("Write every reply in Spanish (Spain). If the user writes in another language, use it.");
-    expect(en).toContain("Write every reply in English. If the user writes in another language, use it.");
+    expect(es).toContain("Reply in the language of the user's latest message; when unclear, in Spanish (Spain).");
+    expect(en).toContain("Reply in the language of the user's latest message; when unclear, in English.");
   });
 
   it("appends the project instructions block after the environment", () => {

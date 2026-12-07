@@ -1,4 +1,4 @@
-export const TOOL_NAMES = ["read_file", "write_file", "edit_file", "list_files", "grep", "run_command"];
+export const TOOL_NAMES = ["read_file", "write_file", "edit_file", "list_files", "grep", "run_command", "project_map"];
 const NAME_ALIASES = {
     read: "read_file",
     write: "write_file",
@@ -9,7 +9,12 @@ const NAME_ALIASES = {
     glob: "list_files",
     list_directory: "list_files",
     search: "grep",
+    grep: "grep",
     grep_search: "grep",
+    map: "project_map",
+    repo_map: "project_map",
+    project_map: "project_map",
+    tree: "project_map",
     bash: "run_command",
     shell: "run_command",
     exec: "run_command",

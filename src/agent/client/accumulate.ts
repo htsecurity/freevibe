@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { inBandError } from "../../gateway/responses-relay.js";
-import type { ChatEvent, FinishReason, TokenUsage, ToolCall, VendorFields } from "../types.js";
+import type { ChatEvent, FinishReason, TokenUsage, ToolCall, ToolProgressEvent, VendorFields } from "../types.js";
 import { endThink, splitThink, THINK_START, type ThinkState } from "./think-split.js";
 
 /**
@@ -66,7 +66,17 @@ const choiceSchema = z.looseObject({
   finish_reason: optionalString,
 });
 
-const usageSchema = z.looseObject({ prompt_tokens: optionalCount, completion_tokens: optionalCount });
+const usageSchema = z.looseObject({
+  prompt_tokens: optionalCount,
+  completion_tokens: optionalCount,
+  cache_read_input_tokens: optionalCount,
+  cache_creation_input_tokens: optionalCount,
+  prompt_tokens_details: z.looseObject({ cached_tokens: optionalCount, cache_write_tokens: optionalCount }).nullish().catch(undefined),
+  /** OpenRouter: what it charged, in USD credits. */
+  cost: optionalCount,
+  is_byok: z.boolean().optional().catch(undefined),
+  cost_details: z.looseObject({ upstream_inference_cost: optionalCount }).nullish().catch(undefined),
+});
 
 const bodySchema = z.looseObject({
   choices: z.array(choiceSchema.nullable().catch(null)).optional().catch(undefined),
@@ -90,10 +100,32 @@ function firstChoice(body: Body): Choice | undefined {
   return choices.find((choice) => choice.index === undefined || choice.index === 0) ?? choices[0];
 }
 
+type Usage = z.infer<typeof usageSchema>;
+
+/**
+ * The charged USD: OpenRouter's fee, plus the provider's own bill when the key is the user's (BYOK).
+ * A BYOK answer without the provider's bill is undefined, so the price table bills it instead of $0.
+ */
+function chargedUsd(usage: Usage): number | undefined {
+  if (usage.cost === undefined) return undefined;
+  if (usage.is_byok !== true) return usage.cost;
+  const upstream = usage.cost_details?.upstream_inference_cost;
+  return upstream === undefined || upstream === null ? undefined : usage.cost + upstream;
+}
+
 function usageOf(body: Body): TokenUsage | undefined {
   const usage = body.usage;
   if (!usage || (usage.prompt_tokens === undefined && usage.completion_tokens === undefined)) return undefined;
-  return { prompt: usage.prompt_tokens ?? 0, completion: usage.completion_tokens ?? 0 };
+  const cached = usage.cache_read_input_tokens ?? usage.prompt_tokens_details?.cached_tokens;
+  const cacheWrite = usage.cache_creation_input_tokens ?? usage.prompt_tokens_details?.cache_write_tokens;
+  const costUsd = chargedUsd(usage);
+  return {
+    prompt: usage.prompt_tokens ?? 0,
+    completion: usage.completion_tokens ?? 0,
+    ...(cached !== undefined && cached > 0 ? { cached } : {}),
+    ...(cacheWrite !== undefined && cacheWrite > 0 ? { cacheWrite } : {}),
+    ...(costUsd === undefined ? {} : { costUsd }),
+  };
 }
 
 /**
@@ -173,6 +205,8 @@ interface CallDraft {
   readonly id?: string;
   readonly name: string;
   readonly args: string;
+  /** The decoded `path` argument once its string has closed (live progress only, never sent back). */
+  readonly path?: string;
 }
 
 export interface AnswerState {
@@ -285,35 +319,83 @@ function mergeDetail(details: readonly unknown[], piece: unknown): readonly unkn
 
 function contentStep(think: ThinkState, content: string | undefined, reasoning: string | undefined): { think: ThinkState; text: string; events: ChatEvent[] } {
   const split = content ? splitThink(think, content) : { state: think, text: "", reasoning: "" };
-  const chars = (reasoning?.length ?? 0) + split.reasoning.length;
+  const thought = `${reasoning ?? ""}${split.reasoning}`;
+  const chars = thought.length;
   const events: ChatEvent[] = [
-    ...(chars > 0 ? [{ type: "reasoning" as const, chars }] : []),
+    ...(chars > 0 ? [{ type: "reasoning" as const, chars, text: thought }] : []),
     ...(split.text ? [{ type: "text" as const, text: split.text }] : []),
   ];
   return { think: split.state, text: split.text, events };
 }
 
+/* ───────────────────────── Live tool-call progress ───────────────────────── */
+
+/** A progress event at most once per this many characters of arguments (and when the path closes). */
+export const PROGRESS_STEP_CHARS = 100;
+/** Characters scanned again before the new text, so a key split across chunks is still found. */
+const PATH_SCAN_OVERLAP = 1_024;
+/**
+ * A top-level `path` key (or a coerce.ts alias) with a closed string value. The quote before the key
+ * must follow `{` or `,`: inside a JSON string every quote is escaped, so "path" text in the content
+ * never matches.
+ */
+const PATH_KEY = /[{,]\s*"(?:path|file_path|filePath|filename|file)"\s*:\s*"((?:[^"\\]|\\.)*)"/u;
+
+function decodedPath(raw: string): string | undefined {
+  try {
+    const value: unknown = JSON.parse(`"${raw}"`);
+    return typeof value === "string" && value.length > 0 ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The draft with its path found in the text that arrived since `before` characters. */
+function withPath(call: CallDraft, before: number): CallDraft {
+  if (call.path !== undefined || call.args.length === before) return call;
+  const found = PATH_KEY.exec(call.args.slice(Math.max(0, before - PATH_SCAN_OVERLAP)));
+  const path = found?.[1] === undefined ? undefined : decodedPath(found[1]);
+  return path === undefined ? call : { ...call, path };
+}
+
+/** Progress events for calls whose arguments grew: on a new call, a closed path or a 100-char step. */
+function progressOf(previous: readonly CallDraft[], calls: readonly CallDraft[]): { calls: readonly CallDraft[]; events: readonly ToolProgressEvent[] } {
+  const located = calls.map((call, position) => withPath(call, previous[position]?.args.length ?? 0));
+  const events = located.flatMap((call, position): ToolProgressEvent[] => {
+    const before = previous[position];
+    const grew = call.args.length > (before?.args.length ?? 0);
+    if (!grew) return [];
+    const step = before === undefined || before.args.length === 0
+      || Math.floor(before.args.length / PROGRESS_STEP_CHARS) !== Math.floor(call.args.length / PROGRESS_STEP_CHARS)
+      || (before.path === undefined && call.path !== undefined);
+    if (!step) return [];
+    return [{ type: "tool-progress", index: call.index, name: call.name, chars: call.args.length, ...(call.path !== undefined ? { path: call.path } : {}) }];
+  });
+  return { calls: located, events };
+}
+
 /** Folds one chunk into the answer. Never mutates `state`. */
 export function applyChunk(state: AnswerState, chunk: StreamChunk): AnswerStep {
   const content = contentStep(state.think, chunk.content, chunk.reasoning);
+  const progress = chunk.toolCalls ? progressOf(state.calls, chunk.toolCalls.reduce(applyToolDelta, state.calls)) : { calls: state.calls, events: [] };
   const next: AnswerState = {
     ...state,
     text: state.text + content.text,
     think: content.think,
-    calls: (chunk.toolCalls ?? []).reduce(applyToolDelta, state.calls),
+    calls: progress.calls,
     reasoningDetails: (chunk.reasoningDetails ?? []).reduce(mergeDetail, state.reasoningDetails),
     ...(chunk.finishReason ? { finishReason: normalizeFinish(chunk.finishReason) } : {}),
     ...(chunk.usage ? { usage: chunk.usage } : {}),
     ...(chunk.extraContent !== undefined ? { extraContent: chunk.extraContent } : {}),
   };
-  return { state: next, events: content.events };
+  return { state: next, events: [...content.events, ...progress.events] };
 }
 
 /** Ends the content: releases text held back by the think splitter. */
 export function endAnswer(state: AnswerState): AnswerStep {
   const end = endThink(state.think);
   const events: ChatEvent[] = [
-    ...(end.reasoning ? [{ type: "reasoning" as const, chars: end.reasoning.length }] : []),
+    ...(end.reasoning ? [{ type: "reasoning" as const, chars: end.reasoning.length, text: end.reasoning }] : []),
     ...(end.text ? [{ type: "text" as const, text: end.text }] : []),
   ];
   return { state: { ...state, text: state.text + end.text, think: end.state }, events };

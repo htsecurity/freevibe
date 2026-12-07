@@ -57,3 +57,23 @@ node dist/cli.js stop
 ```bash
 npx github:htsecurity/freevibe
 ```
+
+## Quick manual test (playground)
+
+```bash
+cd ~/proyectosfuturo/freevibe-playground
+npm test                     # 4 tests, 2 fail (deliberate bug in src/math.js)
+freevibe                     # this folder is already trusted
+```
+
+Inside the app, in order:
+
+1. `/seguridad` — isolation card; on host it says "ninguno · modo host".
+2. `/goal arregla el bug de average y que pasen los tests /maxcost 1` — works and stops before $1.
+3. `/estadisticas` — cost, cache tokens, burn rate, per-model breakdown.
+4. Ctrl+T (or `/pensamiento`) — the last thought, expanded.
+5. `/model` — type `deepseek` or `gratis` to filter the live catalog with prices.
+6. `/sandbox` → enter, then `/sandbox net online`, run `npm install` inside, `/sandbox diff`, `/sandbox apply`.
+7. `/sandbox vm-stop` — stops the VM when done.
+
+Warnings: in host mode any install, `git clone/push`, `curl` or web tool prints a yellow "sin sandbox" line before it runs.
