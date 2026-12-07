@@ -5,7 +5,7 @@ import { textWidth } from "../src/tui/width.js";
 import { padCells, truncateCells, wrapExact, wrapText } from "../src/tui/wrap.js";
 import { joinSafe } from "../src/lib/safe-text.js";
 import { stripSgr } from "./helpers/fake-tty.js";
-import { fastestRun } from "./helpers/timing.js";
+import { growthRatio } from "./helpers/timing.js";
 
 const safe = (text: string) => stripTerminal(text);
 const color = createTheme({ color: true, ascii: false });
@@ -60,13 +60,13 @@ describe("wrapText", () => {
   });
 
   it("wraps long lines in linear time (200 KB plain, 185 KB in 5,000 styled spans)", async () => {
-    const plainLine = safe("palabra ".repeat(25_000));
-    const styledLine = joinSafe(Array.from({ length: 5_000 }, () => color.style.bold(safe("palabra uno dos tres cuatro "))));
-    for (const line of [plainLine, styledLine]) {
-      // CPU time, the fastest of up to three runs: a busy machine's queue is not quadratic time (helpers/timing.ts).
-      const timed = await fastestRun(() => wrapText(line, 79), 250);
-      expect(timed.ms).toBeLessThan(250);
-      expect(timed.result.length).toBeGreaterThan(1_500);
+    const plainLine = (words: number) => safe("palabra ".repeat(words));
+    const styledLine = (spans: number) => joinSafe(Array.from({ length: spans }, () => color.style.bold(safe("palabra uno dos tres cuatro "))));
+    for (const [small, large] of [[plainLine(6_250), plainLine(25_000)], [styledLine(1_250), styledLine(5_000)]] as const) {
+      // Linear time is a growth property: 4x the text takes about 4x the CPU time, quadratic about 16x. A ratio
+      // holds on a slow CI runner where a fixed 250 ms bound did not (Node 22 runners, helpers/timing.ts growthRatio).
+      expect(growthRatio(small, large, (line) => wrapText(line, 79), 9)).toBeLessThan(9);
+      expect(wrapText(large, 79).length).toBeGreaterThan(1_500);
     }
   });
 
@@ -119,10 +119,10 @@ describe("wrapExact (box bodies: a command must read back exactly, §7.4)", () =
   });
 
   it("wraps a 200 KB line in linear time and never exceeds the width", async () => {
-    // CPU time, the fastest of up to three runs (helpers/timing.ts).
-    const timed = await fastestRun(() => wrapExact(safe("palabra ".repeat(25_000)), 79, gap), 250);
-    const rows = timed.result;
-    expect(timed.ms).toBeLessThan(250);
+    // Linear time as a growth ratio, not a fixed bound (see the wrapText test above).
+    const line = (words: number) => safe("palabra ".repeat(words));
+    expect(growthRatio(line(6_250), line(25_000), (text) => wrapExact(text, 79, gap), 9)).toBeLessThan(9);
+    const rows = wrapExact(line(25_000), 79, gap);
     expect(rows.join("")).toBe("palabra ".repeat(25_000));
     for (const width of [2, 3, 7, 13]) {
       for (const row of wrapExact(safe("Lorem 日本語のテキスト 😀 x e\u0301"), width, gap)) expect(textWidth(row)).toBeLessThanOrEqual(width);

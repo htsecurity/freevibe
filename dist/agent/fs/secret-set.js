@@ -120,11 +120,35 @@ export function readEnvFile(file) {
             closeSync(fd);
     }
 }
+/**
+ * On Windows, Node 24's libuv (1.49+) answers stat and lstat by path from the copy of a folder's times kept
+ * in its parent's index, which NTFS updates late: a folder can keep its old mtime after a file is added,
+ * so a new .env* beside nothing known would never be noticed. A handle reads the item itself, as stat did
+ * before (libuv opens with backup semantics, so folders open, and shares read, write and delete, so the
+ * open never blocks the user's own commands). Only a regular file or a folder is opened (never a FIFO or
+ * a link); if the open fails, the by-path answer stands.
+ */
+export function exactStats(p, byPath, throughHandle = process.platform === "win32") {
+    if (!throughHandle || !(byPath.isDirectory() || byPath.isFile()))
+        return byPath;
+    let fd;
+    try {
+        fd = openSync(p, constants.O_RDONLY);
+        return fstatSync(fd, { bigint: true });
+    }
+    catch {
+        return byPath;
+    }
+    finally {
+        if (fd !== undefined)
+            closeSync(fd);
+    }
+}
 function fingerprint(paths) {
     return paths
         .map((p) => {
         try {
-            const info = statSync(p, { bigint: true });
+            const info = exactStats(p, statSync(p, { bigint: true }));
             return `${p}\0${info.mtimeNs}\0${info.size}\0${info.ino}`;
         }
         catch {
@@ -135,7 +159,7 @@ function fingerprint(paths) {
 }
 function stampOf(p) {
     try {
-        const info = lstatSync(p, { bigint: true });
+        const info = exactStats(p, lstatSync(p, { bigint: true }));
         const kind = info.isDirectory() ? "d" : info.isFile() ? "f" : "o";
         return `${kind}\0${info.mtimeNs}\0${info.size}\0${info.ino}`;
     }

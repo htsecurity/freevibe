@@ -57,13 +57,13 @@ try {
     const timer = setTimeout(() => { child.kill(); reject(new Error(`PTY stalled at step ${step}: ${visible.slice(-600)}`)); }, 15_000);
     child.stdout.on("data", (chunk) => {
       visible += String(chunk);
-      if (step === 0 && visible.includes("Shall we work in this folder?")) {
+      if (step === 0 && visible.includes("Yes, trust this folder and start")) {
         step += 1;
         child.stdin.write(plain ? "1\r" : "1");
-      } else if (step === 1 && visible.includes("or type /help")) {
+      } else if (step === 1 && visible.includes("/model · /help")) {
         step += 1;
         child.stdin.write("/help\r");
-      } else if (step === 2 && visible.includes("Auto-edit: changes files")) {
+      } else if (step === 2 && visible.includes("git and everything else still ask")) {
         step += 1;
         child.stdin.write("/quit\r");
       }

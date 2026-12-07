@@ -1,6 +1,6 @@
 import type * as Fs from "node:fs";
 import { execFileSync } from "node:child_process";
-import { constants, mkdirSync, openSync, renameSync, utimesSync, writeFileSync } from "node:fs";
+import { constants, lstatSync, mkdirSync, openSync, renameSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -10,6 +10,7 @@ import {
   REDACTED,
   REDACTED_MARKER_ERROR,
   createSecretSet,
+  exactStats,
   globalSecretsFrom,
   harvestEnvSecrets,
   keptSecrets,
@@ -539,6 +540,50 @@ describe("readEnvFile", () => {
     const started = Date.now();
     expect(readEnvFile(project.path("pipe.env"))).toBeUndefined();
     expect(Date.now() - started).toBeLessThan(1_000);
+  });
+});
+
+describe("exactStats (Windows reads stamps through a handle)", () => {
+  const openedPaths = (): readonly string[] => vi.mocked(openSync).mock.calls.map((call) => String(call[0]));
+  const byPath = (p: string): Fs.BigIntStats => lstatSync(p, { bigint: true });
+
+  it("asks an open handle for a folder and a regular file", async () => {
+    const folder = await project.mkdir("apps");
+    const file = project.path(".env.local");
+    for (const p of [folder, file]) {
+      const stats = exactStats(p, byPath(p), true);
+      expect(stats.ino).toBe(byPath(p).ino);
+      expect(stats.mtimeNs).toBe(byPath(p).mtimeNs);
+    }
+    expect(openedPaths()).toEqual([folder, file]);
+  });
+
+  it("never opens a link or a FIFO, and keeps the by-path answer", async () => {
+    const linked = await project.symlink(".env.local", "linked.env");
+    const targets = [linked];
+    if (!isWin) {
+      execFileSync("mkfifo", [project.path("pipe.env")]);
+      targets.push(project.path("pipe.env"));
+    }
+    for (const target of targets) {
+      const before = byPath(target);
+      expect(exactStats(target, before, true)).toBe(before);
+    }
+    expect(openedPaths()).toEqual([]);
+  });
+
+  it("keeps the by-path answer when the open fails, and opens nothing off Windows by default", async () => {
+    const locked = await project.mkdir("locked");
+    const before = byPath(locked);
+    vi.mocked(openSync).mockImplementationOnce(() => {
+      throw Object.assign(new Error("EACCES"), { code: "EACCES" });
+    });
+    expect(exactStats(locked, before, true)).toBe(before);
+    vi.mocked(openSync).mockClear();
+    if (!isWin) {
+      expect(exactStats(locked, before)).toBe(before);
+      expect(openedPaths()).toEqual([]);
+    }
   });
 });
 

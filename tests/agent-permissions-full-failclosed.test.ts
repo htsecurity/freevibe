@@ -18,6 +18,7 @@ import { commandDecision } from "../src/agent/permissions/policy.js";
 import type { HostExecutor } from "../src/agent/sandbox/types.js";
 import type { HostToolContext, PermissionMode, Redactor } from "../src/agent/types.js";
 import { createFullModeProject } from "./helpers/full-mode-project.js";
+import { HEAVY_TEST_TIMEOUT_MS, growthRatio } from "./helpers/timing.js";
 
 const ROOT = "/fake-project-root";
 const passthrough: Redactor = { redact: (text) => text, redactCommandOutput: (text) => text, longestSecret: 0 };
@@ -405,22 +406,15 @@ describe("PowerShell", () => {
 });
 
 describe("classification stays linear", () => {
-  const fastest = (command: string): number => {
-    classifyCommand(command, bash);
-    const times = [0, 1, 2, 3, 4].map(() => {
-      const started = performance.now();
-      classifyCommand(command, bash);
-      return performance.now() - started;
-    });
-    return Math.min(...times);
-  };
   it.each([
     ["sed commands", (n: number) => `sed '${"p;".repeat(n)}' f`],
     ["awk program", (n: number) => `awk '${"{print $1 \"|\" $2}".repeat(n)}' f`],
-  ])("in the number of %s", (_name, build) => {
-    // Four times the input costs about 4x when linear and 16x when quadratic, every time. Scheduler
-    // noise from parallel gates only ever raises one attempt, so the best of three is compared.
-    const ratios = [0, 1, 2].map(() => fastest(build(32_000)) / fastest(build(8_000)));
-    expect(Math.min(...ratios)).toBeLessThan(9);
-  });
+  ])(
+    "in the number of %s",
+    (_name, build) => {
+      // Four times the input costs about 4x when linear and 16x when quadratic (CPU time: see helpers/timing.ts).
+      expect(growthRatio(build(8_000), build(32_000), (command) => classifyCommand(command, bash), 9)).toBeLessThan(9);
+    },
+    HEAVY_TEST_TIMEOUT_MS,
+  );
 });
