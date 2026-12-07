@@ -15,12 +15,13 @@ import { execFileSync } from "node:child_process";
 import { rename, symlink, unlink } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDenyContext, type DenyContext } from "../src/agent/fs/deny.js";
+import { sameFileIdentity } from "../src/agent/fs/identity.js";
 import { createEditFileTool } from "../src/agent/tools/edit-file.js";
 import { createFileLedger, type FileLedger } from "../src/agent/tools/file-ledger.js";
 import { GREP_CANCELLED, GREP_MAX_FILE_BYTES, createGrepTool, runGrepWorker } from "../src/agent/tools/grep.js";
 import { GREP_WORKER_READ_SOURCE } from "../src/agent/tools/grep-worker.js";
 import { createListFilesTool } from "../src/agent/tools/list-files.js";
-import { BINARY_SNIFF_BYTES, createReadFileTool, readHardened } from "../src/agent/tools/read-file.js";
+import { BINARY_SNIFF_BYTES, createReadFileTool, hardenedReadMessage, readHardened } from "../src/agent/tools/read-file.js";
 import type { AnswerOrigin, HostToolContext, Tool } from "../src/agent/types.js";
 import type { HostExecutor } from "../src/agent/sandbox/types.js";
 import { createTempProject, type TempProject } from "./helpers/temp-project.js";
@@ -32,23 +33,49 @@ interface LstatHook {
   readonly skip?: number;
   readonly run: () => Promise<void>;
 }
-const fsHooks = vi.hoisted(() => ({ afterLstat: undefined as LstatHook | undefined }));
+const fsHooks = vi.hoisted(() => ({
+  afterLstat: undefined as LstatHook | undefined,
+  /**
+   * Stands in for a volume with no file ids (some network and virtual drives report ino 0):
+   * every lstat and every opened handle's stat says ino 0.
+   */
+  zeroIno: false,
+  /**
+   * With zeroIno: every stat also gives the same modification, change and creation times, as coarse FAT
+   * times (2 s) do for two files written in one tick. Size and times then match for a same-length swap.
+   */
+  sameTimes: false,
+  /** Whether a path ends in a `/`-written suffix: Windows paths end in `src\a.ts`. */
+  endsWithSuffix: (file: string, suffix: string): boolean => file.replaceAll("\\", "/").endsWith(suffix),
+  /** The same stats with ino 0, and the times fixed with `sameTimes` (the methods still work: they read `mode`). */
+  withZeroIno: <T extends object>(info: T, sameTimes = false): T => Object.assign(Object.create(Object.getPrototypeOf(info) as object) as T, info, {
+    ino: 0n,
+    ...(sameTimes ? { mtimeNs: 1_000_000_000n, ctimeNs: 1_000_000_000n, birthtimeNs: 1_000_000_000n } : {}),
+  }),
+}));
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>();
   const hooked = (async (...args: Parameters<typeof actual.lstat>) => {
     const info = await actual.lstat(...args);
     const hook = fsHooks.afterLstat;
-    if (hook !== undefined && String(args[0]).endsWith(hook.suffix)) {
+    if (hook !== undefined && fsHooks.endsWithSuffix(String(args[0]), hook.suffix)) {
       if ((hook.skip ?? 0) > 0) fsHooks.afterLstat = { ...hook, skip: (hook.skip ?? 0) - 1 };
       else {
         fsHooks.afterLstat = undefined;
         await hook.run();
       }
     }
-    return info;
+    return fsHooks.zeroIno && info !== undefined ? fsHooks.withZeroIno(info, fsHooks.sameTimes) : info;
   }) as typeof actual.lstat;
-  return { ...actual, lstat: hooked, default: { ...actual, lstat: hooked } };
+  const hookedOpen = (async (...args: Parameters<typeof actual.open>) => {
+    const handle = await actual.open(...args);
+    if (!fsHooks.zeroIno) return handle;
+    const stat = handle.stat.bind(handle);
+    handle.stat = (async (options?: { readonly bigint?: boolean }) => fsHooks.withZeroIno((await stat({ bigint: options?.bigint === true })) as object, fsHooks.sameTimes)) as typeof handle.stat;
+    return handle;
+  }) as typeof actual.open;
+  return { ...actual, lstat: hooked, open: hookedOpen, default: { ...actual, lstat: hooked, open: hookedOpen } };
 });
 
 const isWin = process.platform === "win32";
@@ -94,6 +121,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   fsHooks.afterLstat = undefined;
+  fsHooks.zeroIno = false;
+  fsHooks.sameTimes = false;
   await project.cleanup();
 });
 
@@ -203,6 +232,52 @@ describe("a file swapped between lstat and open", () => {
     const out = await run(createEditFileTool({ deny, ledger }), { path: "src/a.ts", old_string: "1", new_string: "2" });
     expect(out).toEqual({ ok: false, content: "src/a.ts changed while it was being read; nothing was read. Try again." });
     expect(fsHooks.afterLstat).toBeUndefined();
+  });
+});
+
+describe("the swap hook itself (Windows CI)", () => {
+  it("matches a Windows path that ends in the suffix written with /", () => {
+    expect(fsHooks.endsWithSuffix("C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\fv-x\\src\\a.ts", "src/a.ts")).toBe(true);
+    expect(fsHooks.endsWithSuffix("/tmp/fv-x/src/a.ts", "src/a.ts")).toBe(true);
+    expect(fsHooks.endsWithSuffix("C:\\tmp\\fv-x\\src\\b.ts", "src/a.ts")).toBe(false);
+  });
+});
+
+describe("a volume with no file ids (ino 0): nothing can show the file is the one checked, so nothing is read", () => {
+  it("does not read a file another one replaced after lstat", async () => {
+    fsHooks.zeroIno = true;
+    const target = project.path("src/a.ts");
+    await project.write("src/other.ts", "export const other = 2;\n");
+    fsHooks.afterLstat = {
+      suffix: "src/a.ts",
+      run: async () => {
+        await rename(project.path("src/other.ts"), target);
+      },
+    };
+    expect(await readHardened(target)).toEqual({ ok: false, error: "no-file-id" });
+  });
+
+  it("does not read a same-length file swapped in when size and every time match (coarse FAT times)", async () => {
+    fsHooks.zeroIno = true;
+    fsHooks.sameTimes = true;
+    const target = project.path("src/a.ts");
+    await project.write("src/other.ts", "export const b = 2;\n");
+    fsHooks.afterLstat = {
+      suffix: "src/a.ts",
+      run: async () => {
+        await rename(project.path("src/other.ts"), target);
+      },
+    };
+    expect(await readHardened(target)).toEqual({ ok: false, error: "no-file-id" });
+  });
+
+  it("refuses a file nobody touched too, and says why instead of asking to try again", async () => {
+    fsHooks.zeroIno = true;
+    expect(await readHardened(project.path("src/a.ts"))).toEqual({ ok: false, error: "no-file-id" });
+    const message = hardenedReadMessage("no-file-id", "src/a.ts");
+    expect(message).toContain("src/a.ts");
+    expect(message).toContain("not read");
+    expect(message).not.toContain("Try again");
   });
 });
 
@@ -344,6 +419,68 @@ describe("the grep worker's hardened read", () => {
     const staged = stagedWorkerRead();
     expect(staged.read(project.path("src/a.ts"), 4)).toBeNull();
     expect(staged.opened).toEqual([]);
+  });
+});
+
+/**
+ * A Windows-like node:fs for the worker's read: no O_NOFOLLOW, and every stat says ino 0 (a volume with no
+ * file ids). With `sameTimes`, every stat also gives the same times (coarse FAT times).
+ */
+function zeroInoWorkerRead(swap: () => void, sameTimes = false): WorkerRead {
+  let pending: (() => void) | undefined = swap;
+  const zero = <T extends object>(info: T): T => fsHooks.withZeroIno(info, sameTimes);
+  const windowsConstants = Object.fromEntries(Object.entries(fsSync.constants).filter(([name]) => name !== "O_NOFOLLOW" && name !== "O_NONBLOCK"));
+  const fs: Partial<typeof fsSync> = {
+    constants: windowsConstants as typeof fsSync.constants,
+    lstatSync: ((file: fsSync.PathLike) => {
+      const info = fsSync.lstatSync(file, { bigint: true });
+      const run = pending;
+      pending = undefined;
+      run?.();
+      return zero(info);
+    }) as typeof fsSync.lstatSync,
+    openSync: fsSync.openSync,
+    fstatSync: ((fd: number) => zero(fsSync.fstatSync(fd, { bigint: true }))) as typeof fsSync.fstatSync,
+    readSync: fsSync.readSync,
+    closeSync: fsSync.closeSync,
+  };
+  return makeWorkerRead(fs, "win32");
+}
+
+describe("the grep worker's hardened read on a volume with no file ids (simulated Windows, ino 0)", () => {
+  it("refuses a file replaced by another one after lstat", () => {
+    const target = project.path("src/a.ts");
+    fsSync.writeFileSync(project.path("src/other.ts"), "export const other = 2;\n");
+    const read = zeroInoWorkerRead(() => {
+      fsSync.renameSync(project.path("src/other.ts"), target);
+    });
+    expect(read(target, GREP_MAX_FILE_BYTES)).toBeNull();
+  });
+
+  it("refuses a same-length file swapped in when size and every time match (coarse FAT times)", () => {
+    const target = project.path("src/a.ts");
+    fsSync.writeFileSync(project.path("src/other.ts"), "export const b = 2;\n");
+    const read = zeroInoWorkerRead(() => {
+      fsSync.renameSync(project.path("src/other.ts"), target);
+    }, true);
+    expect(read(target, GREP_MAX_FILE_BYTES)).toBeNull();
+  });
+
+  it("refuses a file nobody touched too (skipped and counted, never read)", () => {
+    expect(zeroInoWorkerRead(() => undefined)(project.path("src/a.ts"), GREP_MAX_FILE_BYTES)).toBeNull();
+  });
+});
+
+describe("sameFileIdentity", () => {
+  const base = { dev: 7n, ino: 0n };
+  it("trusts dev/ino where the volume has file ids", () => {
+    expect(sameFileIdentity({ ...base, ino: 42n }, { ...base, ino: 42n })).toBe(true);
+    expect(sameFileIdentity({ ...base, ino: 42n }, { ...base, ino: 43n })).toBe(false);
+    expect(sameFileIdentity({ ...base, ino: 42n }, { ...base, ino: 42n, dev: 8n })).toBe(false);
+  });
+
+  it("never calls two ino-0 stats the same file, even identical ones (fail closed)", () => {
+    expect(sameFileIdentity(base, { ...base })).toBe(false);
   });
 });
 

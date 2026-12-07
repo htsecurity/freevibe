@@ -25,6 +25,7 @@ import { safeLabel, stripTerminal } from "../lib/sanitize.js";
 import { EMPTY_SAFE, joinSafe, safeNumber, ui, uiFormat, type SafeText } from "../lib/safe-text.js";
 import { confinePath, isInsideRoot, projectRoot as realProjectRoot } from "./fs/confine.js";
 import { checkDenied, createDenyContext, type DenyContext } from "./fs/deny.js";
+import { hasFileId, sameFileIdentity } from "./fs/identity.js";
 import { REDACTED } from "./fs/secret-set.js";
 import type { Redactor } from "./types.js";
 
@@ -82,7 +83,8 @@ export function instructionsCap(window: number | undefined): number {
 
 /* ───────────────────────── Loading ───────────────────────── */
 
-export type SkipReason = "denied" | "outside" | "not-a-file" | "too-large" | "unreadable" | "not-owned" | "hard-linked";
+/** `no-file-id`: the volume reports ino 0, so a file swapped after the check can't be told apart (identity.ts). */
+export type SkipReason = "denied" | "outside" | "not-a-file" | "no-file-id" | "too-large" | "unreadable" | "not-owned" | "hard-linked";
 
 export interface InstructionFile {
   /** Path relative to the boundary, `/`-separated (untrusted: render with safeLabel). */
@@ -167,6 +169,7 @@ async function readRegularFile(real: string, checks: ReadChecks): Promise<ReadOu
     return { ok: false, reason: "unreadable" };
   }
   if (!before.isFile()) return { ok: false, reason: "not-a-file" };
+  if (!hasFileId(before)) return { ok: false, reason: "no-file-id" };
   if (before.size > BigInt(INSTRUCTION_FILE_MAX_BYTES)) return { ok: false, reason: "too-large" };
   const foreign = foreignReason(before, checks);
   if (foreign !== undefined) return { ok: false, reason: foreign };
@@ -178,7 +181,7 @@ async function readRegularFile(real: string, checks: ReadChecks): Promise<ReadOu
   }
   try {
     const info = await handle.stat({ bigint: true });
-    if (!info.isFile() || info.dev !== before.dev || info.ino !== before.ino) return { ok: false, reason: "not-a-file" };
+    if (!info.isFile() || !sameFileIdentity(info, before)) return { ok: false, reason: "not-a-file" };
     if (info.size > BigInt(INSTRUCTION_FILE_MAX_BYTES)) return { ok: false, reason: "too-large" };
     const buffer = Buffer.alloc(Number(info.size));
     const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);

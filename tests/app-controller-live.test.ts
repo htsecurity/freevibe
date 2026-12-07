@@ -11,6 +11,7 @@ import { EMPTY_LIVE } from "../src/tui/screen.js";
 import { hostSession, scriptedTransport, servedEvent, textAnswer, type ScriptAnswer } from "./helpers/agent-fixtures.js";
 import { keysFor, testCatalog, testConfig } from "./helpers/fixtures.js";
 import { stripSgr } from "./helpers/fake-tty.js";
+import { lineGlyphs } from "./helpers/line-glyphs.js";
 import { createTempProject } from "./helpers/temp-project.js";
 
 /**
@@ -19,6 +20,8 @@ import { createTempProject } from "./helpers/temp-project.js";
  */
 
 const cleanup: Array<() => Promise<void>> = [];
+/** The controller's glyphs on this machine: ASCII in line mode on win32 (CI), Unicode elsewhere. */
+const G = lineGlyphs();
 afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
 });
@@ -120,8 +123,8 @@ describe("controller: turn-end handoff block", () => {
     screen.committed.length = 0;
     expect(await controller.continueLatest()).toBe(true);
     const text = screen.committed.join("\n");
-    expect(text).toContain("› Haz un video de 30 s con el logo");
-    expect(text).toContain(" ⎿ Retomas: «Haz un video de 30 s con el logo»");
+    expect(text).toContain(`${G.prompt} Haz un video de 30 s con el logo`);
+    expect(text).toContain(` ${G.result} Retomas: «Haz un video de 30 s con el logo»`);
     expect(text).toContain("   Final        completado");
     const sessions = await controller.store.list(root);
     expect(sessions[0]?.id).toBe(previousId);
@@ -132,10 +135,10 @@ describe("controller: live write progress", () => {
   it("shows «✎ escribiendo src/app.ts… 4,1 kB» while the call streams, then clears it", async () => {
     const { controller, screen } = await harness();
     controller.emit({ type: "tool-progress", index: 0, name: "write_file", chars: 40 });
-    expect(stripSgr(screen.live().status ?? "")).toBe("✎ escribiendo… 40 B");
+    expect(stripSgr(screen.live().status ?? "")).toBe(`${G.write} escribiendo… 40 B`);
     expect(screen.live().spinning).toBe(false);
     controller.emit({ type: "tool-progress", index: 0, name: "write_file", chars: 4_130, path: "src/app.ts" });
-    expect(stripSgr(screen.live().status ?? "")).toBe("✎ escribiendo src/app.ts… 4,1 kB");
+    expect(stripSgr(screen.live().status ?? "")).toBe(`${G.write} escribiendo src/app.ts… 4,1 kB`);
     controller.emit({ type: "tool-start", call: { id: "c1", name: "write_file", args: "{}" }, name: "write_file" });
     expect(screen.live().status).toBeUndefined();
   });
@@ -159,8 +162,8 @@ describe("controller: live write progress", () => {
     };
     const { controller, screen } = await harness([answer]);
     await controller.turn("Escribe src/app.ts");
-    expect(screen.statuses).toContain("✎ escribiendo… 12 B");
-    expect(screen.statuses).toContain("✎ escribiendo src/app.ts… 2,0 kB");
+    expect(screen.statuses).toContain(`${G.write} escribiendo… 12 B`);
+    expect(screen.statuses).toContain(`${G.write} escribiendo src/app.ts… 2,0 kB`);
     expect(screen.live().status).toBeUndefined();
   });
 

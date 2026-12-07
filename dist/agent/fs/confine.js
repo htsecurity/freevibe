@@ -11,6 +11,7 @@ import { realpath as realpathCallback } from "node:fs";
 import { lstat, stat } from "node:fs/promises";
 import path, {} from "node:path";
 import { promisify } from "node:util";
+import { sameFileIdentity } from "./identity.js";
 /** fs/promises has no realpath.native; the native one returns the on-disk case and resolves 8.3 names. */
 const realpathNative = promisify(realpathCallback.native);
 const OUTSIDE = "Paths must stay inside the project folder.";
@@ -109,32 +110,48 @@ export function isInsideRoot(root, target, platform = process.platform) {
     };
     return relativeInside(api, clean(root), clean(target));
 }
-/** Do two paths name the same file or folder (same dev/ino, symlinks followed)? False if either is missing. */
+/**
+ * Is `target` the root or inside it, spelled with exactly the same case? path.win32.relative ignores
+ * case, so this compares the normalized strings instead, a separator after the root (`C:\a\Proj` never
+ * holds `C:\a\Project`). Anything that needs case folding to match fails here, and insideOnDisk confirms
+ * it with dev/ino.
+ */
+function exactlyInside(api, platform, root, target) {
+    const clean = (p) => api.normalize(platform === "win32" ? stripLongPathPrefix(p) : p);
+    const base = clean(root);
+    const full = clean(target);
+    if (full === base)
+        return true;
+    return full.startsWith(base.endsWith(api.sep) ? base : `${base}${api.sep}`);
+}
+/** Do two paths name the same file or folder (sameFileIdentity, symlinks followed)? False if either is missing. */
 export async function sameFile(a, b) {
     try {
         const [sa, sb] = await Promise.all([stat(a, { bigint: true }), stat(b, { bigint: true })]);
-        return sa.dev === sb.dev && sa.ino === sb.ino;
+        return sameFileIdentity(sa, sb);
     }
     catch {
         return false;
     }
 }
 /**
- * File-system inside check for two realpaths. An exact match passes. A match that needs case folding
- * passes only if the ancestor at the root's depth is the root itself (same dev/ino), so a sibling that
- * differs only in case on a case-sensitive volume is never "inside". `isSameFile` is replaceable only
- * so tests can stand in for a case-sensitive volume.
+ * File-system inside check for two realpaths. An exact match (same case, on Windows too) passes. A match
+ * that needs case folding passes only if the ancestor at the root's depth is the root itself (same
+ * dev/ino), so a sibling that differs only in case on a case-sensitive volume (APFS, or an NTFS folder
+ * with case sensitivity on) is never "inside". `isSameFile` and `platform` are replaceable only so tests
+ * can stand in for a case-sensitive volume and for Windows paths.
  */
-export async function insideOnDisk(root, real, isSameFile = sameFile) {
-    if (relativeInside(path, root, real))
+export async function insideOnDisk(root, real, isSameFile = sameFile, platform = process.platform) {
+    const api = pathApiFor(platform);
+    if (exactlyInside(api, platform, root, real))
         return true;
-    if (!isInsideRoot(root, real))
+    if (!isInsideRoot(root, real, platform))
         return false;
     const depth = segmentsOf(root).length;
     const extra = segmentsOf(real).length - depth;
     let ancestor = real;
     for (let i = 0; i < extra; i += 1)
-        ancestor = path.dirname(ancestor);
+        ancestor = api.dirname(ancestor);
     return isSameFile(ancestor, root);
 }
 function segmentsOf(p) {

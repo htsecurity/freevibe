@@ -262,6 +262,29 @@ describe("insideOnDisk", () => {
     expect(await insideOnDisk(root, sibling, async () => true)).toBe(true);
   });
 
+  it("confirms a case-folded match with dev/ino on Windows too (simulated: a case-sensitive NTFS folder)", async () => {
+    const root = "C:\\work\\Proj";
+    const sibling = "C:\\work\\proj\\secret.txt";
+    const calls: string[][] = [];
+    const differs = async (a: string, b: string): Promise<boolean> => {
+      calls.push([a, b]);
+      return false;
+    };
+    expect(await insideOnDisk(root, sibling, differs, "win32")).toBe(false);
+    expect(calls).toEqual([["C:\\work\\proj", root]]);
+    expect(await insideOnDisk(root, sibling, async () => true, "win32")).toBe(true);
+  });
+
+  it("passes an exact match on Windows without asking the file system (simulated)", async () => {
+    const never = async (): Promise<boolean> => {
+      throw new Error("must not be called");
+    };
+    expect(await insideOnDisk("C:\\work\\Proj", "C:\\work\\Proj\\src\\a.ts", never, "win32")).toBe(true);
+    expect(await insideOnDisk("C:\\work\\Proj", "C:\\work\\Proj", never, "win32")).toBe(true);
+    expect(await insideOnDisk("C:\\", "C:\\work\\a.ts", never, "win32")).toBe(true);
+    expect(await insideOnDisk("C:\\work\\Proj", "C:\\work\\Project\\a.ts", never, "win32")).toBe(false);
+  });
+
   it("never asks the file system for a path that is outside even when folded", async () => {
     const never = async (): Promise<boolean> => {
       throw new Error("must not be called");

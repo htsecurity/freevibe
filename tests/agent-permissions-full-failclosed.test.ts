@@ -6,7 +6,11 @@
  * One row per audit probe case, plus the controls that must keep running unasked. Full now asks for
  * every git command (polish review F1-F3, 2026-12-07), so the former git controls ask.
  */
+import { existsSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { projectRoot } from "../src/agent/fs/confine.js";
 import { classifyCommand } from "../src/agent/permissions/classify.js";
 import { awkRunsCode, sedRunsCode } from "../src/agent/permissions/code-args.js";
 import { createGrantStore } from "../src/agent/permissions/grants.js";
@@ -350,6 +354,21 @@ describe("the auto-run list runs before Full's check, in every mode (unchanged, 
   it.each(["ls", "pwd", "node --version && ls", "cd src && ls"])("runs: %s", (command) => {
     expect(classifyCommand(command, inProject).level).toBe("auto");
     expect(decideInProject(command)).toBe("run");
+  });
+});
+
+describe("the project root the classifier gets (Windows CI: an 8.3 short-name root made `cd src && ls` ask)", () => {
+  it("the Full-mode test project's root is the native realpath, as projectRoot gives freevibe in production", async () => {
+    expect(await projectRoot(project.root)).toBe(project.root);
+  });
+
+  // A root spelled other than its native realpath (RUNNER~1 on Windows; /var for /private/var on macOS)
+  // never matches the realpaths the auto-run check reads, so the look-ups ask: fail closed.
+  const spelled = path.join(tmpdir(), path.basename(project.root));
+  it.skipIf(!existsSync(spelled) || realpathSync.native(spelled) === spelled)("a root spelled other than its native realpath makes `ls src` ask", () => {
+    const options = { ...inProject, root: spelled };
+    expect(classifyCommand("ls src", options).level).not.toBe("auto");
+    expect(classifyCommand("cd src && ls", options).level).not.toBe("auto");
   });
 });
 

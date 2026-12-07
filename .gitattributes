@@ -1,1 +1,6 @@
+# Text files are LF in the index and in every checkout, Windows included (core.autocrlf would turn them
+# into CRLF there, and tests compare files byte for byte with generated text).
+* text=auto eol=lf
+# A captured HTTP header block: its CRLF line ends are the fixture.
+tests/fixtures/kilo-stream.headers -text
 docs/media/** export-ignore

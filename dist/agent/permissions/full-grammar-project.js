@@ -104,6 +104,12 @@ function entryKindUnder(realRoot, relative) {
         return error instanceof Error && "code" in error && MISSING_CODES.has(String(error.code)) ? "missing" : "other";
     }
 }
+/**
+ * On Windows a `:` makes a drive path (`C:/x`, or `C:x`, relative to drive C's own current folder) or an
+ * NTFS stream (`a.txt:s`), and `\` is a separator the folder checks here do not split on: such a word
+ * has no project-relative realpath, so Full asks (Windows CI 2026-12-07, M5).
+ */
+const WIN32_UNREAD = /[:\\]/u;
 function memo(read) {
     let value;
     return () => (value ??= { read: read() }).read;
@@ -132,7 +138,9 @@ export function diskGrammarProject(root, platform = process.platform, env = proc
         hasMakeTarget: (name) => targets().has(name),
         realRelative: (relative) => {
             const base = realRoot();
-            return base === undefined ? undefined : realRelativeUnder(base, relative);
+            if (base === undefined || (platform === "win32" && WIN32_UNREAD.test(relative)))
+                return undefined;
+            return realRelativeUnder(base, relative);
         },
         hardLinked: (realRelative) => {
             const base = realRoot();

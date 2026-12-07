@@ -4,14 +4,16 @@
  *
  * Hardened read: `lstat` first (a FIFO, socket, device, folder or symlink is refused before any open),
  * then open with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK`, then `fstat` must be a regular file with the same
- * dev/ino as the `lstat`. On win32 (no O_NOFOLLOW / O_NONBLOCK) a second `lstat` after the open must
- * match instead. So a FIFO never hangs a tool, and a file swapped for a symlink or another file between
- * the check and the open is never read.
+ * dev/ino as the `lstat` (bigint stats: `sameFileIdentity`). A volume that reports ino 0 gives no way to
+ * tell a swapped file, so nothing on it is read ("no-file-id", fail closed). On win32 (no O_NOFOLLOW /
+ * O_NONBLOCK) a second `lstat` after the open must match as well. So a FIFO never hangs a tool, and a
+ * file swapped for a symlink or another file between the check and the open is never read.
  */
 import { constants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import { z } from "zod";
 import { confinePath } from "../fs/confine.js";
+import { hasFileId, sameFileIdentity } from "../fs/identity.js";
 import { PROTECTED_FILE_RESULT, checkDenied } from "../fs/deny.js";
 import { REDACTED } from "../fs/secret-set.js";
 import { parseToolArgs } from "./coerce.js";
@@ -44,7 +46,6 @@ const IS_WIN32 = process.platform === "win32";
 const codeOf = (error) => typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : undefined;
 const fail = (error) => ({ ok: false, error });
 const lstatBig = (file) => lstat(file, { bigint: true });
-const sameNode = (a, b) => a.dev === b.dev && a.ino === b.ino;
 function kindError(info) {
     if (info.isSymbolicLink())
         return "changed"; // tools read realpaths, so a link here was swapped in
@@ -64,6 +65,8 @@ export async function readHardened(file, maxBytes = READ_MAX_BYTES) {
     const kind = kindError(before);
     if (kind !== undefined)
         return fail(kind);
+    if (!hasFileId(before))
+        return fail("no-file-id");
     if (before.size > BigInt(maxBytes))
         return fail("too-large");
     let handle;
@@ -76,11 +79,11 @@ export async function readHardened(file, maxBytes = READ_MAX_BYTES) {
     }
     try {
         const info = await handle.stat({ bigint: true });
-        if (!info.isFile() || !sameNode(info, before))
+        if (!info.isFile() || !sameFileIdentity(info, before))
             return fail("changed");
         if (IS_WIN32) {
             const after = await lstatBig(file);
-            if (!after.isFile() || !sameNode(after, before))
+            if (!after.isFile() || !sameFileIdentity(after, before))
                 return fail("changed");
         }
         if (info.size > BigInt(maxBytes))
@@ -104,6 +107,7 @@ export function hardenedReadMessage(error, path) {
         directory: `${path} is a folder; use list_files.`,
         "not-a-file": `${path} is not a regular file (a pipe, socket or device); it was not read.`,
         changed: `${path} changed while it was being read; nothing was read. Try again.`,
+        "no-file-id": `${path} is on a drive that gives files no ID, so freevibe cannot check it is the file it was asked for; it was not read.`,
         "too-large": `${path} is larger than ${READ_MAX_BYTES / 1024 / 1024} MB; it was not read.`,
         unreadable: `${path} could not be read.`,
     };

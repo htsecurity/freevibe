@@ -44,7 +44,9 @@ const FILES: Readonly<Record<string, string>> = {
 };
 
 export function createFullModeProject(): FullModeProject {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "fv-full-")));
+  // The native realpath, as projectRoot gives freevibe's root: on Windows the plain one keeps the 8.3
+  // short name of the temp folder (RUNNER~1), which the classifier's realpath checks never match.
+  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "fv-full-")));
   for (const [relative, content] of Object.entries(FILES)) {
     mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
     writeFileSync(path.join(root, relative), content);

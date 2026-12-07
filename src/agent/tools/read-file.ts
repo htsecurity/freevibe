@@ -4,14 +4,16 @@
  *
  * Hardened read: `lstat` first (a FIFO, socket, device, folder or symlink is refused before any open),
  * then open with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK`, then `fstat` must be a regular file with the same
- * dev/ino as the `lstat`. On win32 (no O_NOFOLLOW / O_NONBLOCK) a second `lstat` after the open must
- * match instead. So a FIFO never hangs a tool, and a file swapped for a symlink or another file between
- * the check and the open is never read.
+ * dev/ino as the `lstat` (bigint stats: `sameFileIdentity`). A volume that reports ino 0 gives no way to
+ * tell a swapped file, so nothing on it is read ("no-file-id", fail closed). On win32 (no O_NOFOLLOW /
+ * O_NONBLOCK) a second `lstat` after the open must match as well. So a FIFO never hangs a tool, and a
+ * file swapped for a symlink or another file between the check and the open is never read.
  */
 import { constants, type BigIntStats } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import { z } from "zod";
 import { confinePath, type ConfinedPath } from "../fs/confine.js";
+import { hasFileId, sameFileIdentity } from "../fs/identity.js";
 import { PROTECTED_FILE_RESULT, checkDenied, type DenyContext } from "../fs/deny.js";
 import type { Localized } from "../../catalog/schema.js";
 import { REDACTED } from "../fs/secret-set.js";
@@ -58,7 +60,7 @@ export function failure(content: string, summary: Localized = { es: "error", en:
 
 /* ───────────────────────── Hardened read (A13.3) ───────────────────────── */
 
-export type HardenedReadError = "missing" | "directory" | "not-a-file" | "changed" | "too-large" | "unreadable";
+export type HardenedReadError = "missing" | "directory" | "not-a-file" | "changed" | "no-file-id" | "too-large" | "unreadable";
 
 export interface HardenedFile {
   readonly bytes: Buffer;
@@ -79,7 +81,6 @@ const fail = (error: HardenedReadError): HardenedRead => ({ ok: false, error });
 
 type BigStats = BigIntStats;
 const lstatBig = (file: string): Promise<BigStats> => lstat(file, { bigint: true });
-const sameNode = (a: BigStats, b: BigStats): boolean => a.dev === b.dev && a.ino === b.ino;
 
 function kindError(info: BigStats): HardenedReadError | undefined {
   if (info.isSymbolicLink()) return "changed"; // tools read realpaths, so a link here was swapped in
@@ -97,6 +98,7 @@ export async function readHardened(file: string, maxBytes: number = READ_MAX_BYT
   }
   const kind = kindError(before);
   if (kind !== undefined) return fail(kind);
+  if (!hasFileId(before)) return fail("no-file-id");
   if (before.size > BigInt(maxBytes)) return fail("too-large");
   let handle: Awaited<ReturnType<typeof open>>;
   try {
@@ -107,10 +109,10 @@ export async function readHardened(file: string, maxBytes: number = READ_MAX_BYT
   }
   try {
     const info = await handle.stat({ bigint: true });
-    if (!info.isFile() || !sameNode(info, before)) return fail("changed");
+    if (!info.isFile() || !sameFileIdentity(info, before)) return fail("changed");
     if (IS_WIN32) {
       const after = await lstatBig(file);
-      if (!after.isFile() || !sameNode(after, before)) return fail("changed");
+      if (!after.isFile() || !sameFileIdentity(after, before)) return fail("changed");
     }
     if (info.size > BigInt(maxBytes)) return fail("too-large");
     const bytes = await handle.readFile();
@@ -130,6 +132,7 @@ export function hardenedReadMessage(error: HardenedReadError, path: string): str
     directory: `${path} is a folder; use list_files.`,
     "not-a-file": `${path} is not a regular file (a pipe, socket or device); it was not read.`,
     changed: `${path} changed while it was being read; nothing was read. Try again.`,
+    "no-file-id": `${path} is on a drive that gives files no ID, so freevibe cannot check it is the file it was asked for; it was not read.`,
     "too-large": `${path} is larger than ${READ_MAX_BYTES / 1024 / 1024} MB; it was not read.`,
     unreadable: `${path} could not be read.`,
   };

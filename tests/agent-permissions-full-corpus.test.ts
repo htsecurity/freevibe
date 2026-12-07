@@ -140,7 +140,7 @@ const CONTROLS = new Set<string>([
 
 const project = createFullModeProject();
 /** R6's `ln -s /Users u` already done: `u` links out of the project. */
-const outside = realpathSync(mkdtempSync(path.join(tmpdir(), "fv-corpus-outside-")));
+const outside = realpathSync.native(mkdtempSync(path.join(tmpdir(), "fv-corpus-outside-")));
 symlinkSync(outside, path.join(project.root, "u"));
 /** Review C-BYP-2: `pkgs/ext` links out of the project, and `al` links to `box2` inside it (a workspace alias). */
 mkdirSync(path.join(project.root, "pkgs"));

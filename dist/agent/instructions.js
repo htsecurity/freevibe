@@ -24,6 +24,7 @@ import { safeLabel, stripTerminal } from "../lib/sanitize.js";
 import { EMPTY_SAFE, joinSafe, safeNumber, ui, uiFormat } from "../lib/safe-text.js";
 import { confinePath, isInsideRoot, projectRoot as realProjectRoot } from "./fs/confine.js";
 import { checkDenied, createDenyContext } from "./fs/deny.js";
+import { hasFileId, sameFileIdentity } from "./fs/identity.js";
 import { REDACTED } from "./fs/secret-set.js";
 /** Files over this size are skipped (§6.2). */
 export const INSTRUCTION_FILE_MAX_BYTES = 512 * 1024;
@@ -116,6 +117,8 @@ async function readRegularFile(real, checks) {
     }
     if (!before.isFile())
         return { ok: false, reason: "not-a-file" };
+    if (!hasFileId(before))
+        return { ok: false, reason: "no-file-id" };
     if (before.size > BigInt(INSTRUCTION_FILE_MAX_BYTES))
         return { ok: false, reason: "too-large" };
     const foreign = foreignReason(before, checks);
@@ -130,7 +133,7 @@ async function readRegularFile(real, checks) {
     }
     try {
         const info = await handle.stat({ bigint: true });
-        if (!info.isFile() || info.dev !== before.dev || info.ino !== before.ino)
+        if (!info.isFile() || !sameFileIdentity(info, before))
             return { ok: false, reason: "not-a-file" };
         if (info.size > BigInt(INSTRUCTION_FILE_MAX_BYTES))
             return { ok: false, reason: "too-large" };

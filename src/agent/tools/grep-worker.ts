@@ -5,8 +5,9 @@
  *
  * It reads each file with the hardened read (A13.3): `lstat` must show a regular file no larger than
  * `maxBytes`; open with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK`; `fstat` must be a regular file with the
- * same dev/ino (on win32, a second `lstat` must match). A FIFO, a socket, a symlink or a swapped file is
- * skipped and counted, never read. Binary files (a NUL in the first `sniffBytes`) are skipped too.
+ * same dev/ino, and ino 0 (a volume with no file ids) never matches; on win32 a second `lstat` must
+ * match too. A FIFO, a socket, a symlink, a swapped file or a file with no id is skipped and counted,
+ * never read. Binary files (a NUL in the first `sniffBytes`) are skipped too.
  *
  * The worker reports line numbers; the main thread shows lines from its own redacted re-read (grep.ts),
  * so the `text` in each item is never displayed.
@@ -45,7 +46,8 @@ function makeReadHardened(fs, platform) {
   const C = fs.constants;
   const READ_FLAGS = C.O_RDONLY | (C.O_NOFOLLOW || 0) | (C.O_NONBLOCK || 0);
   const WIN32 = platform === "win32";
-  const same = (a, b) => a.dev === b.dev && a.ino === b.ino;
+  // identity.ts sameFileIdentity: ino 0 (no file ids) is never the same file (fail closed).
+  const same = (a, b) => a.ino !== 0n && a.dev === b.dev && a.ino === b.ino;
   return function readHardened(file, maxBytes) {
     let before;
     try {

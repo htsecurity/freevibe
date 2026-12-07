@@ -788,7 +788,7 @@ No yolo mode. Plan mode blocks commands too, because weak models edit files thro
 
 **Passing the command:**
 - **bash:** `bash -c 'eval "$FREEVIBE_CMD"'`, with the command in the `FREEVIBE_CMD` environment variable. This avoids the roughly 8 KB argument cut. The variable is set only for that child.
-- **PowerShell:** `-NoProfile -NonInteractive -EncodedCommand <base64 UTF-16LE of "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + command>`. The execution policy is never bypassed.
+- **PowerShell:** `-NoProfile -NonInteractive -EncodedCommand <base64 UTF-16LE of "$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " + command>` (no progress records: with output redirected PowerShell prints them as `#< CLIXML`). The execution policy is never bypassed.
 
 **On PowerShell:**
 - Nothing auto-runs.

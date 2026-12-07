@@ -39,6 +39,15 @@ async function isSystemFolder(root) {
     const locations = await Promise.all(folders.map((name) => canonicalPath(path.join(drive, name))));
     return locations.some((folder) => isInsideRoot(folder, root));
 }
+/**
+ * The project is the home folder: the same native realpath, or the same file id. The realpath comes
+ * first because sameFile refuses on a volume with no file ids (ino 0), where the home prompt must
+ * still show (review W4, 2026-12-07).
+ */
+async function isHomeFolder(root) {
+    const home = await projectRoot(homedir()).catch(() => undefined);
+    return root === home || await sameFile(root, homedir());
+}
 export async function inspectFolder(cwd, unattended = false) {
     const root = await projectRoot(cwd);
     const refuse = (reason) => ({ root, kind: "refused", reason });
@@ -56,7 +65,7 @@ export async function inspectFolder(cwd, unattended = false) {
     if (await isSystemFolder(root))
         return refuse("system-folder");
     const subfolder = await nestedGit(root);
-    if (await sameFile(root, homedir()))
+    if (await isHomeFolder(root))
         return { root, kind: "home", subfolder };
     return { root, kind: "normal", subfolder };
 }

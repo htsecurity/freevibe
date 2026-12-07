@@ -16,7 +16,6 @@
  * tables can only add prompts there (slice C rebuild, 2026-12-07).
  */
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { hasInvisible } from "../../lib/sanitize.js";
@@ -405,7 +404,7 @@ function inspected(name) {
 /** `cd`/`pushd` to one folder inside the project (on disk too, so a symlink out does not count). */
 function cdStaysInside(args, root) {
     const [target] = args;
-    return args.length === 1 && target !== undefined && insideProjectPath(target) && !namesAutorunPath(target, root, homedir())
+    return args.length === 1 && target !== undefined && insideProjectPath(target) && !namesAutorunPath(target, root)
         && insideRootOnDisk(root, path.resolve(root, target));
 }
 /** Bare names after `export`/`declare` export a variable set earlier: judged like an assignment with an empty value. */
@@ -489,7 +488,7 @@ function commandFacts(command, scope) {
     const found = foundCommands(command.words);
     const own = found.length === 0 && command.words.length > 0 ? [assignmentOnlyFacts(command)] : found.map((each) => factsFor(each, command, scope));
     const name = commandName(found[0]?.words[0] ?? "");
-    const autorun = touchesAutorunPath(name, command.words, command.outputs ?? [], scope.root, homedir()) ? [OTHER] : [];
+    const autorun = touchesAutorunPath(name, command.words, command.outputs ?? [], scope.root) ? [OTHER] : [];
     const computed = command.computedRedirect === true ? [{ ...red(), runsHiddenCommand: true }] : [];
     return command.networkRedirect === true ? [...own, ...autorun, ...computed, netAmber(REASONS.network)] : [...own, ...autorun, ...computed];
 }
@@ -514,6 +513,12 @@ const AUTO_UNSAFE = /[*?[\]{}~$'"\\]/;
  * installs the project's `packageManager` version and yarn runs a `yarn-path` file (review blocker).
  */
 const VERSION_COMMANDS = new Set(["node", "npm", "python", "python3", "git"]);
+/**
+ * Windows under Git Bash (review W2): a `:` (drive path, `C:rel`, a stream) or a leading `/` (MSYS2's
+ * root and mounts) lands where Git Bash says, not where path.win32 resolves it, so such an argument is
+ * never "inside" for the list. Fail closed; a relative path still counts.
+ */
+const AUTO_UNSAFE_WIN32 = /:|^\//u;
 const PLAIN_NAME = /^[A-Za-z0-9._+-]+$/;
 /**
  * Inside the root, not denied, and (when it exists) its realpath is inside the root too, so a symlink
@@ -534,7 +539,7 @@ function autoRun(words, scope) {
     if (words.length === 0 || words.some((word) => AUTO_UNSAFE.test(word.raw)))
         return { auto: false };
     const [name = "", ...args] = words.map((word) => word.value);
-    const inside = (arg) => insideRootOnDisk(scope.root, path.resolve(scope.cwd, arg));
+    const inside = (arg) => !(process.platform === "win32" && AUTO_UNSAFE_WIN32.test(arg)) && insideRootOnDisk(scope.root, path.resolve(scope.cwd, arg));
     switch (name) {
         case "pwd":
             return { auto: args.length === 0 };

@@ -129,4 +129,11 @@ describe("Windows shell order (§5.5), resolved with path.win32 rules", () => {
     expect(encodePowerShellCommand("x")).toBe(Buffer.from(`${POWERSHELL_PREFIX}x`, "utf16le").toString("base64"));
     expect(classifierShellFor(shell.kind)).toBe("powershell");
   });
+
+  it("PowerShell's progress stream is off before the command runs, so no #< CLIXML progress record reaches the output (Windows CI)", () => {
+    const shell = resolveShell(probe("win32", [PWSH], ENV));
+    const decoded = Buffer.from(shellInvocation(shell, "Write-Output 'x'").args[3] ?? "", "base64").toString("utf16le");
+    expect(decoded.startsWith("$ProgressPreference='SilentlyContinue'; ")).toBe(true);
+    expect(decoded.endsWith("Write-Output 'x'")).toBe(true);
+  });
 });

@@ -15,6 +15,7 @@ import type { LiveModelInfo } from "../src/providers/live-catalog.js";
 import { createLineScreen } from "../src/tui/line-screen.js";
 import { commandRequest } from "./app-views-fixtures.js";
 import { chatJson, keysFor, replyJson, startMockUpstream, testCatalog, testConfig } from "./helpers/fixtures.js";
+import { escapeGlyph, lineGlyphs } from "./helpers/line-glyphs.js";
 import { createTempProject } from "./helpers/temp-project.js";
 
 const cleanup: Array<() => Promise<void>> = [];
@@ -64,7 +65,9 @@ describe("the permission card's «lo pide:» line", () => {
     input.end();
     await answer;
     const text = stripTerminal(written);
-    expect(text).toMatch(/lo pide: alpha › Coder Supreme/u);
-    expect(text).not.toMatch(/lo pide: alpha › alpha-coder/u);
+    // The glyph the controller picks here: `›`, or `>` in line mode on win32 (CI).
+    const prompt = escapeGlyph(lineGlyphs().prompt);
+    expect(text).toMatch(new RegExp(`lo pide: alpha ${prompt} Coder Supreme`, "u"));
+    expect(text).not.toMatch(new RegExp(`lo pide: alpha ${prompt} alpha-coder`, "u"));
   });
 });

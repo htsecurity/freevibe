@@ -15,8 +15,12 @@ const LABELS = {
     pwsh: "PowerShell 7",
     powershell: "Windows PowerShell 5.1",
 };
-/** Prepended to every PowerShell command so its output is UTF-8 (§5.5). */
-export const POWERSHELL_PREFIX = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; ";
+/**
+ * Prepended to every PowerShell command: no progress records (with output redirected, PowerShell writes
+ * them as `#< CLIXML` blobs, such as "Preparing modules for first use", into what the model reads; seen on
+ * Windows CI), and UTF-8 output (§5.5).
+ */
+export const POWERSHELL_PREFIX = "$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; ";
 /**
  * How every "the command never started" output begins (run.ts, host-executor.ts). It lives here
  * because those files and run-command.ts may not import each other.

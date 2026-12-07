@@ -103,13 +103,25 @@ describe.skipIf(isWindows)("a file that holds the token", () => {
 });
 
 describe("a file edited while the confirm prompt was open", () => {
-  it("is not overwritten: applyFiles stops with ConfigChangedError and writes no backup", async () => {
+  /**
+   * The opencode.json path exactly as the plan spells it. testCtx's platform is "linux", so the target
+   * joins with `/` after a native home: on Windows `C:\…\home\.config/opencode/opencode.json`, which a
+   * native join() does not match (Windows CI: the snapshot lookup missed and the write was refused).
+   */
+  const opencodeSetup = () => {
     const home = join(dir, "home");
     const ctx = testCtx({ home, env: { XDG_CONFIG_HOME: join(home, ".config") } });
-    const file = join(home, ".config", "opencode", "opencode.json");
+    const file = target("opencode").inputs(ctx).find((input) => input.endsWith("opencode.json")) ?? "";
+    return { home, ctx, file };
+  };
+  const plannedPaths = (plan: { readonly files: readonly { readonly path: string }[] }): string[] => plan.files.map((planned) => planned.path);
+
+  it("is not overwritten: applyFiles stops with ConfigChangedError and writes no backup", async () => {
+    const { home, ctx, file } = opencodeSetup();
     await mkdir(join(home, ".config", "opencode"), { recursive: true });
     await writeFile(file, '{"theme": "dark"}\n');
     const plan = planWith(target("opencode"), ctx, { [file]: '{"theme": "dark"}\n' });
+    expect(plannedPaths(plan)).toContain(file);
 
     const edited = '{"theme": "dark", "autoupdate": true}\n';
     await writeFile(file, edited);
@@ -120,10 +132,9 @@ describe("a file edited while the confirm prompt was open", () => {
   });
 
   it("a file created meanwhile also stops the write", async () => {
-    const home = join(dir, "home");
-    const ctx = testCtx({ home, env: { XDG_CONFIG_HOME: join(home, ".config") } });
-    const file = join(home, ".config", "opencode", "opencode.json");
+    const { home, ctx, file } = opencodeSetup();
     const plan = planWith(target("opencode"), ctx);
+    expect(plannedPaths(plan)).toContain(file);
     await mkdir(join(home, ".config", "opencode"), { recursive: true });
     await writeFile(file, '{"theme": "light"}\n');
 
@@ -132,12 +143,11 @@ describe("a file edited while the confirm prompt was open", () => {
   });
 
   it("an untouched file is written normally", async () => {
-    const home = join(dir, "home");
-    const ctx = testCtx({ home, env: { XDG_CONFIG_HOME: join(home, ".config") } });
-    const file = join(home, ".config", "opencode", "opencode.json");
+    const { home, ctx, file } = opencodeSetup();
     await mkdir(join(home, ".config", "opencode"), { recursive: true });
     await writeFile(file, '{"theme": "dark"}\n');
     const plan = planWith(target("opencode"), ctx, { [file]: '{"theme": "dark"}\n' });
+    expect(plannedPaths(plan)).toContain(file);
 
     const [outcome] = await applyFiles(plan.files);
     expect(outcome?.result).toBe("updated");

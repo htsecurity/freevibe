@@ -33,7 +33,8 @@ const GIT_COMMANDS = [
 
 const made: string[] = [];
 const tempDir = (prefix: string): string => {
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), prefix)));
+  // Native realpath: on Windows the plain one keeps 8.3 short names (RUNNER~1) that git never prints.
+  const dir = realpathSync.native(mkdtempSync(path.join(tmpdir(), prefix)));
   made.push(dir);
   return dir;
 };
@@ -45,6 +46,8 @@ afterAll(() => {
 const scratchHome = tempDir("fv-git-home-");
 const GIT_ENV = { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: scratchHome, GIT_CONFIG_NOSYSTEM: "1" };
 const git = (cwd: string, args: readonly string[]): string => execFileSync("git", args, { cwd, env: GIT_ENV, encoding: "utf8" }).trim();
+/** Where git works, as a native realpath: git for Windows prints `C:/Users/…` with forward slashes. */
+const toplevel = (cwd: string): string => realpathSync.native(git(cwd, ["rev-parse", "--show-toplevel"]));
 
 /** A parent repository holding the project folder `parent/project` (with src/a.ts), so a climb is visible. */
 function nestedProject(): string {
@@ -73,7 +76,7 @@ describe("the project's own repository counts as its own, and git still asks in 
   it("the hand-written layout of tests/helpers/git-repository.ts, which real git takes as the repository", () => {
     const root = nestedProject();
     writeGitRepository(root);
-    expect(git(root, ["rev-parse", "--show-toplevel"])).toBe(root);
+    expect(toplevel(root)).toBe(root);
     expect(owns(root)).toBe(true);
     expect(asksAll(root)).toBe(true);
   });
@@ -268,7 +271,7 @@ describe("differential: wherever the check says the project owns its repository,
     const root = nestedProject();
     plant(root);
     if (!owns(root)) return;
-    expect(git(root, ["rev-parse", "--show-toplevel"])).toBe(root);
+    expect(toplevel(root)).toBe(root);
     expect(readFileSync(dotGit(root, "HEAD"), "utf8")).toMatch(/^(?:ref: refs\/|[0-9a-f]{40})/u);
   });
 });
