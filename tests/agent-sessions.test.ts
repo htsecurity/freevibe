@@ -730,7 +730,8 @@ describe("damaged files", () => {
       cwd: process.cwd(),
       encoding: "utf8",
       timeout: 120_000,
-      env: { ...process.env, [HEAP_CHILD_ENV]: "1", NODE_OPTIONS: `--max-old-space-size=${HEAP_LIMIT_MB}` },
+      // NO_COLOR: CI forces colour, and escape codes inside "Tests  1 passed" would break the match below.
+      env: { ...process.env, NO_COLOR: "1", [HEAP_CHILD_ENV]: "1", NODE_OPTIONS: `--max-old-space-size=${HEAP_LIMIT_MB}` },
     });
     const output = `${child.stdout}\n${child.stderr}`;
     expect(output).not.toMatch(/heap out of memory/i);

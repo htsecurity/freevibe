@@ -275,7 +275,7 @@ Va a la IA que responde. Algunos planes gratis guardan y usan lo que envías (Ge
 
 <details><summary>¿Funciona en Windows y Linux?</summary>
 
-Sí. Cada cambio se prueba en macOS, Linux y Windows con Node 22 y 24. El sandbox necesita un Mac con Apple silicon y Colima.
+macOS y Linux: sí. Todos los tests se ejecutan en los dos con Node 22 y 24 en cada cambio. Windows: vista previa. Algunas comprobaciones de seguridad de archivos y del modo completo aún fallan sus tests ahí, así que usa el modo manual o editar (o WSL) hasta que pasen. El sandbox necesita un Mac con Apple silicon y Colima.
 
 </details>
 

@@ -275,7 +275,7 @@ It goes to the AI that answers. Some free tiers keep and use what you send (Gemi
 
 <details><summary>Does it work on Windows and Linux?</summary>
 
-Yes. Every change is tested on macOS, Linux and Windows with Node 22 and 24. The sandbox needs an Apple silicon Mac with Colima.
+macOS and Linux: yes. The full test suite runs on both with Node 22 and 24 on every change. Windows: preview only. Some file-safety and Full-mode checks still fail their tests there, so stay in manual or edit mode (or use WSL) until they pass. The sandbox needs an Apple silicon Mac with Colima.
 
 </details>
 
