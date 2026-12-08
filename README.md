@@ -18,7 +18,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
 </p>
 
-<p align="center"><a href="#quick-start">Quick start</a> | <a href="#whats-new-in-v02">What's new</a> | <a href="#see-it">Screenshots</a> | <a href="#faq">FAQ</a></p>
+<p align="center"><a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v02">What's new</a> | <a href="#see-it">Screenshots</a> | <a href="#faq">FAQ</a></p>
 
 ```bash
 npx github:htsecurity/freevibe
@@ -75,6 +75,12 @@ npx github:htsecurity/freevibe
 | Private code | Up to you | `/local` with Ollama |
 | Your editor | Configure each tool | `freevibe configure` |
 
+
+## Watch the tutorial
+
+https://github.com/user-attachments/assets/823e9dc4-e649-4e4f-8a15-68e099f1527d
+
+<sub>This clip runs 1:00, sound on. The full tutorial (3:58) covers install, your first app, choosing your AI, permission modes and the sandbox, cost, the local panel in your browser and your editor: download <code>freevibe-tutorial-en.mp4</code> from the <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.2.0">v0.2.0 release page</a>.</sub>
 
 ## Quick start
 
@@ -275,7 +281,7 @@ It goes to the AI that answers. Some free tiers keep and use what you send (Gemi
 
 <details><summary>Does it work on Windows and Linux?</summary>
 
-macOS, Linux and Windows: yes. The full test suite runs and passes on all three with Node 22 and 24 on every change. Windows support is the newest, so if something misbehaves there, please open an issue. The sandbox needs an Apple silicon Mac with Colima.
+macOS, Linux and Windows: yes. CI runs the full test suite on all three with Node 22 and 24 on every change, and current main passes. Windows support is the newest, so if something misbehaves there, please open an issue. The sandbox needs an Apple silicon Mac with Colima.
 
 </details>
 

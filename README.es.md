@@ -18,7 +18,7 @@
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
 </p>
 
-<p align="center"><a href="#empieza">Empieza</a> | <a href="#novedades-de-la-v02">Novedades</a> | <a href="#así-se-ve">Capturas</a> | <a href="#preguntas-frecuentes">Preguntas frecuentes</a></p>
+<p align="center"><a href="#empieza">Empieza</a> | <a href="#mira-el-tutorial">Vídeo</a> | <a href="#novedades-de-la-v02">Novedades</a> | <a href="#así-se-ve">Capturas</a> | <a href="#preguntas-frecuentes">Preguntas frecuentes</a></p>
 
 ```bash
 npx github:htsecurity/freevibe
@@ -75,6 +75,12 @@ npx github:htsecurity/freevibe
 | Código privado | Cosa tuya | `/local` con Ollama |
 | Tu editor | Configuras cada herramienta | `freevibe configure` |
 
+
+## Mira el tutorial
+
+https://github.com/user-attachments/assets/a9ae7003-71a5-4bbe-80d9-4bb693de321d
+
+<sub>Este fragmento dura 1:00, con sonido. El tutorial completo (3:58) cubre la instalación, tu primera app, cómo elegir la IA, los modos de permisos y el sandbox, el coste, el panel local en el navegador y tu editor: descarga <code>freevibe-tutorial-es.mp4</code> en la <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.2.0">página de la versión v0.2.0</a>.</sub>
 
 ## Empieza
 
@@ -275,7 +281,7 @@ Va a la IA que responde. Algunos planes gratis guardan y usan lo que envías (Ge
 
 <details><summary>¿Funciona en Windows y Linux?</summary>
 
-macOS, Linux y Windows: sí. Todos los tests se ejecutan y pasan en los tres con Node 22 y 24 en cada cambio. Windows es lo más reciente, así que si algo falla ahí, abre un issue. El sandbox necesita un Mac con Apple silicon y Colima.
+macOS, Linux y Windows: sí. La CI ejecuta todos los tests en los tres con Node 22 y 24 en cada cambio, y la rama main actual los pasa. Windows es lo más reciente, así que si algo falla ahí, abre un issue. El sandbox necesita un Mac con Apple silicon y Colima.
 
 </details>
 
