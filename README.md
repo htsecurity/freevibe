@@ -7,24 +7,33 @@
   </picture>
 </p>
 
-<h3 align="center">Every free AI for coding, in one program.</h3>
-<p align="center">A coding agent for your terminal, like Claude Code, that starts on free models and uses paid ones only when you&nbsp;say&nbsp;so.</p>
-<p align="center"><b>No account. No key. No card.</b> One command and you are coding with AI.</p>
+<h3 align="center">A terminal coding agent, like Claude Code, on free AI — no account, no key, no card.</h3>
 
 <p align="center">
-  <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
-  <img alt="Node.js 22 or newer" src="https://img.shields.io/badge/node-%E2%89%A5%2022-7a2fd1?style=flat-square&labelColor=3f0043">
-  <a href="https://github.com/htsecurity/freevibe"><img alt="GitHub stars" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
-  <br>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="https://github.com/htsecurity/freevibe"><img alt="GitHub stars" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="https://www.npmjs.com/package/freevibe"><img alt="npm version" src="https://img.shields.io/npm/v/freevibe?style=flat-square&label=npm&labelColor=3f0043&color=7a2fd1"></a>
+  <br>
+  <img alt="Node.js 22 or newer" src="https://img.shields.io/badge/node-%E2%89%A5%2022-7a2fd1?style=flat-square&labelColor=3f0043">
   <a href="https://youtu.be/KeApv_OvuEQ"><img alt="Video tutorial on YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
 </p>
 
-<p align="center"><a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v02">What's new</a> | <a href="#see-it">Screenshots</a> | <a href="#faq">FAQ</a></p>
+<p align="center"><a href="#what-you-get">What you get</a> · <a href="#quick-start">Quick start</a> · <a href="#watch-the-tutorial">Video</a> · <a href="#see-it">Screenshots</a> · <a href="#support-the-project">Support</a></p>
 
 ```bash
-npx github:htsecurity/freevibe
+npx freevibe
 ```
+
+Needs [Node.js 22 or newer](https://nodejs.org). That opens the terminal app in the current folder. For the latest commit on main, run `npx github:htsecurity/freevibe`.
+
+## What you get
+
+- A terminal coding agent that reads your project, edits files, and runs commands. Edits and commands wait for your OK unless you pick a faster mode: five modes, from plan-only to full permissions.
+- Free models first. Kilo answers with no key. When one free model hits its limit, the next one answers, and the reply says which.
+- Paid models only when you choose them. `/maxcost` is a hard cap. Free models do not count toward it.
+- One local address for your editor: `freevibe start`, then `freevibe configure`. `freevibe start --open` opens the local dashboard.
+- Model calls can stay on your computer with Ollama (`/local`). `/sandbox` runs the agent in a VM (Apple silicon Mac with Colima).
 
 <p align="center">
   <a href="docs/media/v0.2/demo-en.svg"><img src="docs/media/v0.2/demo-en.svg" width="100%" alt="Terminal recording: freevibe opens with its pixel capybara, is asked to fix a wrong invoice total, reads the code, runs the failing tests, asks before changing one line, and the tests pass, all on a free model"></a>
@@ -101,8 +110,9 @@ New to the terminal? The [4-minute tutorial](#watch-the-tutorial) shows each ste
 
 1. Open a terminal in your project folder and run:
    ```bash
-   npx github:htsecurity/freevibe
+   npx freevibe
    ```
+   For the latest commit on main, run `npx github:htsecurity/freevibe`.
 2. The first time, pick your language and let freevibe work in this folder.
 3. Type what you want in your own words, for example `add a contact form`.
 4. For more free AIs, type `/connect`. freevibe opens the key page, checks the key and saves it.
@@ -114,7 +124,7 @@ New to the terminal? The [4-minute tutorial](#watch-the-tutorial) shows each ste
 <summary>Install it once and type just <code>freevibe</code></summary>
 
 ```bash
-npm install -g github:htsecurity/freevibe
+npm install -g freevibe
 ```
 
 </details>
@@ -223,10 +233,6 @@ freevibe -p "Fix the build error and verify the result" --sandbox
 
 `/plan-uso all afternoon, best results, under $20` picks a model for each role and sets the cap when you apply it. `/maxcost 20` is a hard cap. `/stats` shows cost, tokens and speed per model.
 
-## Coming next
-
-v0.3 brings the full web app: the same agent in your browser, with folders, modes, the model picker, providers and the sandbox. Until then, `freevibe start --open` opens the local dashboard shown above.
-
 ## Commands
 
 <details><summary>Inside the app (Spanish and English names both work)</summary>
@@ -321,6 +327,14 @@ No. freevibe is independent. It uses each provider's official API with one key p
 `freevibe stop` stops the background gateway. `npm uninstall -g freevibe` removes a global install. Your settings and keys live in `~/.freevibe`.
 
 </details>
+
+## Support the project
+
+freevibe is free to run. If it helps you, [star the repo](https://github.com/htsecurity/freevibe) so other people can find it. Questions and ideas go in [Discussions](https://github.com/htsecurity/freevibe/discussions); I read them. I post updates on [X @htsecuritydev](https://x.com/htsecuritydev).
+
+### Coming in v0.3
+
+v0.3 brings the full web app: the same agent in your browser, with folders, modes, the model picker, providers and the sandbox. Until then, `freevibe start --open` opens the local dashboard shown above.
 
 ## More
 

@@ -7,24 +7,33 @@
   </picture>
 </p>
 
-<h3 align="center">Todas las IA gratis para programar, en un solo programa.</h3>
-<p align="center">Un agente de código para tu terminal, como Claude Code, que empieza con modelos gratis y solo usa los de pago cuando tú&nbsp;lo&nbsp;dices.</p>
-<p align="center"><b>Sin cuenta. Sin clave. Sin tarjeta.</b> Un comando y ya programas con IA.</p>
+<h3 align="center">Un agente de código para tu terminal, como Claude Code, con IA gratis — sin cuenta, sin clave, sin tarjeta.</h3>
 
 <p align="center">
-  <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Última versión" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
-  <img alt="Node.js 22 o posterior" src="https://img.shields.io/badge/node-%E2%89%A5%2022-7a2fd1?style=flat-square&labelColor=3f0043">
-  <a href="https://github.com/htsecurity/freevibe"><img alt="Estrellas en GitHub" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
-  <br>
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="https://github.com/htsecurity/freevibe"><img alt="Estrellas en GitHub" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Última versión" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="https://www.npmjs.com/package/freevibe"><img alt="versión en npm" src="https://img.shields.io/npm/v/freevibe?style=flat-square&label=npm&labelColor=3f0043&color=7a2fd1"></a>
+  <br>
+  <img alt="Node.js 22 o posterior" src="https://img.shields.io/badge/node-%E2%89%A5%2022-7a2fd1?style=flat-square&labelColor=3f0043">
   <a href="https://youtu.be/wOt-kT0huo8"><img alt="Vídeo tutorial en YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
 </p>
 
-<p align="center"><a href="#empieza">Empieza</a> | <a href="#mira-el-tutorial">Vídeo</a> | <a href="#novedades-de-la-v02">Novedades</a> | <a href="#así-se-ve">Capturas</a> | <a href="#preguntas-frecuentes">Preguntas frecuentes</a></p>
+<p align="center"><a href="#qué-incluye">Qué incluye</a> · <a href="#empieza">Empieza</a> · <a href="#mira-el-tutorial">Vídeo</a> · <a href="#así-se-ve">Capturas</a> · <a href="#apoya-el-proyecto">Apoya</a></p>
 
 ```bash
-npx github:htsecurity/freevibe
+npx freevibe
 ```
+
+Necesitas [Node.js 22 o posterior](https://nodejs.org). Ese comando abre la app de terminal en la carpeta actual. Para el último commit de main, ejecuta `npx github:htsecurity/freevibe`.
+
+## Qué incluye
+
+- Un agente de código para la terminal que lee tu proyecto, edita archivos y ejecuta comandos. Las ediciones y los comandos esperan tu permiso, salvo que elijas un modo más rápido: cinco modos, de solo planificar a permisos completos.
+- Primero los modelos gratis. Kilo responde sin clave. Si un modelo gratis llega a su límite, responde el siguiente, y la respuesta dice cuál.
+- Los modelos de pago solo cuando tú los eliges. `/maxcost` es un tope duro. Los modelos gratis no cuentan.
+- Una dirección local para tu editor: `freevibe start` y luego `freevibe configure`. `freevibe start --open` abre el panel local.
+- Las peticiones al modelo pueden quedarse en tu ordenador con Ollama (`/local`). `/sandbox` ejecuta el agente en una VM (Mac con Apple silicon y Colima).
 
 <p align="center">
   <a href="docs/media/v0.2/demo-es.svg"><img src="docs/media/v0.2/demo-es.svg" width="100%" alt="Grabación de terminal: freevibe se abre con su capibara pixelada, le pides arreglar el total de una factura, lee el código, ejecuta los tests que fallan, pide permiso antes de cambiar una línea y los tests pasan, todo con un modelo gratis"></a>
@@ -101,8 +110,9 @@ Necesitas [Node.js 22 o posterior](https://nodejs.org).
 
 1. Abre una terminal en la carpeta de tu proyecto y ejecuta:
    ```bash
-   npx github:htsecurity/freevibe
+   npx freevibe
    ```
+   Para el último commit de main, ejecuta `npx github:htsecurity/freevibe`.
 2. La primera vez, elige tu idioma y deja que freevibe trabaje en esta carpeta.
 3. Escribe lo que quieres con tus palabras, por ejemplo `añade un formulario de contacto`.
 4. Para tener más IA gratis, escribe `/conectar`: freevibe abre la página de la clave, la comprueba y la guarda.
@@ -114,7 +124,7 @@ Necesitas [Node.js 22 o posterior](https://nodejs.org).
 <summary>Instálalo una vez y escribe solo <code>freevibe</code></summary>
 
 ```bash
-npm install -g github:htsecurity/freevibe
+npm install -g freevibe
 ```
 
 </details>
@@ -223,10 +233,6 @@ freevibe -p "Arregla el error de compilación y comprueba el resultado" --sandbo
 
 `/plan-uso toda la tarde, los mejores resultados, menos de 20$` elige un modelo por rol y pone el tope al aplicarlo. `/maxcost 20` es un tope duro. `/estadisticas` enseña coste, tokens y velocidad por modelo.
 
-## Lo próximo
-
-La v0.3 trae la app web completa: el mismo agente en tu navegador, con carpetas, modos, selector de modelo, proveedores y sandbox. Mientras tanto, `freevibe start --open` abre el panel local que ves arriba.
-
 ## Comandos
 
 <details><summary>Dentro de la app (valen los nombres en español y en inglés)</summary>
@@ -321,6 +327,14 @@ No. freevibe es independiente. Usa la API oficial de cada proveedor con una clav
 `freevibe stop` para el gateway de fondo. `npm uninstall -g freevibe` quita una instalación global. Tus ajustes y claves están en `~/.freevibe`.
 
 </details>
+
+## Apoya el proyecto
+
+freevibe es gratis. Si te sirve, [dale una estrella](https://github.com/htsecurity/freevibe) para que otras personas lo encuentren. Las preguntas y las ideas van a las [Discusiones](https://github.com/htsecurity/freevibe/discussions); las leo. Publico las novedades en [X @htsecuritydev](https://x.com/htsecuritydev).
+
+### Llega en la v0.3
+
+La v0.3 trae la app web completa: el mismo agente en tu navegador, con carpetas, modos, selector de modelo, proveedores y sandbox. Mientras tanto, `freevibe start --open` abre el panel local que ves arriba.
 
 ## Más
 
