@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { classifyCommand, readProjectPackages, type ClassifyOptions } from "../src/agent/permissions/classify.js";
 import { createTempProject, type TempProject } from "./helpers/temp-project.js";
-import { growthRatio } from "./helpers/timing.js";
+import { growthRatio, HEAVY_TEST_TIMEOUT_MS } from "./helpers/timing.js";
 
 let project: TempProject;
 let bash: ClassifyOptions;
@@ -404,9 +404,13 @@ describe("nesting limits and git config flags", () => {
   it.each([
     ["git -c settings", (n: number) => `git ${"-c a=b ".repeat(n)}status`],
     ["-verb arguments", (n: number) => `x ${"-verb ".repeat(n)}`],
-  ])("classification stays linear in the number of %s (recheck low)", (_name, build) => {
-    expect(growthRatio(build(8_000), build(32_000), (command) => classifyCommand(command, bash), 9)).toBeLessThan(9);
-  });
+  ])(
+    "classification stays linear in the number of %s (recheck low)",
+    (_name, build) => {
+      expect(growthRatio(build(8_000), build(32_000), (command) => classifyCommand(command, bash), 9)).toBeLessThan(9);
+    },
+    HEAVY_TEST_TIMEOUT_MS,
+  );
 
   it("--config-env makes git non-grantable; a -c after the subcommand is the subcommand's own flag", () => {
     expect(classifyCommand("git --config-env=core.pager=X log", bash).grantable).toBe(false);

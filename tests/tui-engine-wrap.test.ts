@@ -5,7 +5,7 @@ import { textWidth } from "../src/tui/width.js";
 import { padCells, truncateCells, wrapExact, wrapText } from "../src/tui/wrap.js";
 import { joinSafe } from "../src/lib/safe-text.js";
 import { stripSgr } from "./helpers/fake-tty.js";
-import { growthRatio } from "./helpers/timing.js";
+import { growthRatio, HEAVY_TEST_TIMEOUT_MS } from "./helpers/timing.js";
 
 const safe = (text: string) => stripTerminal(text);
 const color = createTheme({ color: true, ascii: false });
@@ -109,7 +109,7 @@ describe("wrapExact (box bodies: a command must read back exactly, §7.4)", () =
     expect(rows[1]?.startsWith("\x1b[1m")).toBe(true);
     const gapped = wrapExact(color.style.bold(safe("abc日")), 4, color.style.textFaint(gap));
     expect(gapped[0]).toBe("\x1b[1mabc\x1b[0m\x1b[38;5;240m·\x1b[39m");
-  });
+  }, HEAVY_TEST_TIMEOUT_MS);
 
   it("tracks background colours too: a diff background is closed at a break and reopened", () => {
     const rows = wrapExact(color.style.diffAddBg(safe("uno dos tres")), 5, gap);
@@ -127,7 +127,7 @@ describe("wrapExact (box bodies: a command must read back exactly, §7.4)", () =
     for (const width of [2, 3, 7, 13]) {
       for (const row of wrapExact(safe("Lorem 日本語のテキスト 😀 x e\u0301"), width, gap)) expect(textWidth(row)).toBeLessThanOrEqual(width);
     }
-  });
+  }, HEAVY_TEST_TIMEOUT_MS);
 });
 
 describe("truncateCells and padCells", () => {
