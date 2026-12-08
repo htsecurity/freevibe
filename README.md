@@ -13,6 +13,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
   <a href="https://github.com/htsecurity/freevibe"><img alt="GitHub stars" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
   <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="https://www.npmjs.com/package/freevibe"><img alt="npm version" src="https://img.shields.io/npm/v/freevibe?style=flat-square&label=npm&labelColor=3f0043&color=7a2fd1"></a>
   <br>
   <img alt="Node.js 22 or newer" src="https://img.shields.io/badge/node-%E2%89%A5%2022-7a2fd1?style=flat-square&labelColor=3f0043">
   <a href="https://youtu.be/KeApv_OvuEQ"><img alt="Video tutorial on YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
@@ -21,10 +22,10 @@
 <p align="center"><a href="#what-you-get">What you get</a> · <a href="#quick-start">Quick start</a> · <a href="#watch-the-tutorial">Video</a> · <a href="#see-it">Screenshots</a> · <a href="#support-the-project">Support</a></p>
 
 ```bash
-npx github:htsecurity/freevibe
+npx freevibe
 ```
 
-Needs [Node.js 22 or newer](https://nodejs.org). That opens the terminal app in the current folder.
+Needs [Node.js 22 or newer](https://nodejs.org). That opens the terminal app in the current folder. For the latest commit on main, run `npx github:htsecurity/freevibe`.
 
 ## What you get
 
@@ -109,8 +110,9 @@ New to the terminal? The [4-minute tutorial](#watch-the-tutorial) shows each ste
 
 1. Open a terminal in your project folder and run:
    ```bash
-   npx github:htsecurity/freevibe
+   npx freevibe
    ```
+   For the latest commit on main, run `npx github:htsecurity/freevibe`.
 2. The first time, pick your language and let freevibe work in this folder.
 3. Type what you want in your own words, for example `add a contact form`.
 4. For more free AIs, type `/connect`. freevibe opens the key page, checks the key and saves it.
@@ -122,7 +124,7 @@ New to the terminal? The [4-minute tutorial](#watch-the-tutorial) shows each ste
 <summary>Install it once and type just <code>freevibe</code></summary>
 
 ```bash
-npm install -g github:htsecurity/freevibe
+npm install -g freevibe
 ```
 
 </details>
@@ -328,7 +330,7 @@ No. freevibe is independent. It uses each provider's official API with one key p
 
 ## Support the project
 
-freevibe is free to run. If it helps you, [star the repo](https://github.com/htsecurity/freevibe) so other people can find it. Questions and ideas go in [Discussions](https://github.com/htsecurity/freevibe/discussions); we read them. We post updates on [X @htsecuritydev](https://x.com/htsecuritydev).
+freevibe is free to run. If it helps you, [star the repo](https://github.com/htsecurity/freevibe) so other people can find it. Questions and ideas go in [Discussions](https://github.com/htsecurity/freevibe/discussions); I read them. I post updates on [X @htsecuritydev](https://x.com/htsecuritydev).
 
 ### Coming in v0.3
 
