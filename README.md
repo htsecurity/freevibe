@@ -16,6 +16,7 @@
   <img alt="Node.js 22 or newer" src="https://img.shields.io/badge/node-%E2%89%A5%2022-7a2fd1?style=flat-square&labelColor=3f0043">
   <a href="https://github.com/htsecurity/freevibe/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="https://youtu.be/KeApv_OvuEQ"><img alt="Video tutorial on YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
 </p>
 
 <p align="center"><a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v02">What's new</a> | <a href="#see-it">Screenshots</a> | <a href="#faq">FAQ</a></p>
@@ -80,11 +81,22 @@ npx github:htsecurity/freevibe
 
 https://github.com/user-attachments/assets/823e9dc4-e649-4e4f-8a15-68e099f1527d
 
-<sub>This clip runs 1:00, sound on. The full tutorial (3:58) covers install, your first app, choosing your AI, permission modes and the sandbox, cost, the local panel in your browser and your editor: download <code>freevibe-tutorial-en.mp4</code> from the <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.2.0">v0.2.0 release page</a>.</sub>
+<sub>This clip runs 1:00, sound on.</sub>
+
+<a href="https://youtu.be/KeApv_OvuEQ">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/v0.2/video/youtube-card-dark-en.png">
+    <img src="docs/media/v0.2/video/youtube-card-light-en.png" width="100%" alt="YouTube thumbnail of the full freevibe tutorial (3:58, 7 chapters, English voice-over). Opens the video on YouTube.">
+  </picture>
+</a>
+
+<sub>Chapters: <a href="https://youtu.be/KeApv_OvuEQ?t=15">0:15&nbsp;Install</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=43">0:43&nbsp;Your&nbsp;first&nbsp;app</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=102">1:42&nbsp;Pick&nbsp;your&nbsp;AI</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=141">2:21&nbsp;Work&nbsp;safely</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=167">2:47&nbsp;Cost</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=182">3:02&nbsp;In&nbsp;the&nbsp;browser</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=208">3:28&nbsp;In&nbsp;your&nbsp;editor</a> · <a href="https://youtu.be/wOt-kT0huo8">Spanish&nbsp;version</a> · MP4 on the <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.2.0">v0.2.0 release page</a></sub>
 
 ## Quick start
 
 You need [Node.js 22 or newer](https://nodejs.org).
+
+New to the terminal? The [4-minute tutorial](#watch-the-tutorial) shows each step, from install to your first app.
 
 1. Open a terminal in your project folder and run:
    ```bash
