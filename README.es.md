@@ -8,13 +8,13 @@
 </p>
 
 <h3 align="center">Todas las IA gratis para programar, en un solo programa.</h3>
-<p align="center">Un agente de código para tu terminal, como Claude Code, que empieza con modelos gratis<br>y solo usa los de pago cuando tú lo dices.</p>
+<p align="center">Un agente de código para tu terminal, como Claude Code, que empieza con modelos gratis y solo usa los de pago cuando tú&nbsp;lo&nbsp;dices.</p>
 <p align="center"><b>Sin cuenta. Sin clave. Sin tarjeta.</b> Un comando y ya programas con IA.</p>
 
 <p align="center">
   <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Última versión" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
   <img alt="Node.js 22 o posterior" src="https://img.shields.io/badge/node-%E2%89%A5%2022-7a2fd1?style=flat-square&labelColor=3f0043">
-  <a href="https://github.com/htsecurity/freevibe/stargazers"><img alt="Estrellas en GitHub" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="https://github.com/htsecurity/freevibe"><img alt="Estrellas en GitHub" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
   <br>
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
   <a href="https://youtu.be/wOt-kT0huo8"><img alt="Vídeo tutorial en YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
@@ -38,12 +38,12 @@ npx github:htsecurity/freevibe
 
 <table>
 <tr>
-<td width="50%"><b>Un agente de código de verdad</b><br>Lee tu proyecto, edita archivos y ejecuta comandos, cada uno con su tarjeta de permiso. Cinco modos, de <i>solo planificar</i> a <i>permisos completos</i>.</td>
-<td width="50%"><b>Todos los modelos, con el precio de hoy</b><br><code>/modelo</code> muestra modelos gratis, baratos y premium con precios en vivo. <code>/plan-uso</code> elige uno por rol dentro de tu presupuesto.</td>
+<td valign="top" width="50%"><b>Un agente de código de verdad</b><br>Lee tu proyecto, edita archivos y ejecuta comandos, cada uno con su tarjeta de permiso. Cinco modos, de <i>solo planificar</i> a <i>permisos completos</i>.</td>
+<td valign="top" width="50%"><b>Todos los modelos, con el precio de hoy</b><br><code>/modelo</code> muestra modelos gratis, baratos y premium con precios en vivo. <code>/plan-uso</code> elige uno por rol dentro de tu presupuesto.</td>
 </tr>
 <tr>
-<td><b>Modelos premium por menos</b><br>Caché de prompts, una ventana de contexto según el coste y una pausa cada 5 $ si no pones <code>/maxcost</code>.</td>
-<td><b>Seguro desde el principio</b><br><code>web_fetch</code> pide permiso por web, git pide permiso incluso en modo completo y <code>/sandbox</code> ejecuta el agente en una VM lejos de tus archivos.</td>
+<td valign="top"><b>Modelos premium por menos</b><br>Caché de prompts, una ventana de contexto según el coste y una pausa cada 5 $ si no pones <code>/maxcost</code>.</td>
+<td valign="top"><b>Seguro desde el principio</b><br><code>web_fetch</code> pide permiso por web, git pide permiso incluso en modo completo y <code>/sandbox</code> ejecuta el agente en una VM lejos de tus archivos.</td>
 </tr>
 </table>
 
@@ -53,16 +53,16 @@ npx github:htsecurity/freevibe
 
 <table>
 <tr>
-<td width="50%"><img src="docs/media/v0.2/icons/free.svg" width="48" height="48" alt=""><br><b>Gratis desde el primer minuto</b><br>Los modelos gratis de Kilo responden sin cuenta y sin clave.</td>
-<td width="50%"><img src="docs/media/v0.2/icons/fallback.svg" width="48" height="48" alt=""><br><b>Nunca te quedas sin IA</b><br>Si una IA gratis se agota, responde la siguiente, y ves cuál.</td>
+<td valign="top" width="50%"><img src="docs/media/v0.2/icons/free.svg" width="48" height="48" alt=""><br><b>Gratis desde el primer minuto</b><br>Los modelos gratis de Kilo responden sin cuenta y sin clave.</td>
+<td valign="top" width="50%"><img src="docs/media/v0.2/icons/fallback.svg" width="48" height="48" alt=""><br><b>Nunca te quedas sin IA</b><br>Si una IA gratis se agota, responde la siguiente, y ves cuál.</td>
 </tr>
 <tr>
-<td><img src="docs/media/v0.2/icons/asks.svg" width="48" height="48" alt=""><br><b>Pregunta antes de actuar</b><br>Editar archivos y ejecutar comandos espera tu permiso, salvo que elijas un modo más rápido.</td>
-<td><img src="docs/media/v0.2/icons/cap.svg" width="48" height="48" alt=""><br><b>Gasto con tope</b><br><code>/maxcost 20</code> para antes de llegar a 20 $. Los modelos gratis no cuentan.</td>
+<td valign="top"><img src="docs/media/v0.2/icons/asks.svg" width="48" height="48" alt=""><br><b>Pregunta antes de actuar</b><br>Editar archivos y ejecutar comandos espera tu permiso, salvo que elijas un modo más rápido.</td>
+<td valign="top"><img src="docs/media/v0.2/icons/cap.svg" width="48" height="48" alt=""><br><b>Gasto con tope</b><br><code>/maxcost 20</code> para antes de llegar a 20 $. Los modelos gratis no cuentan.</td>
 </tr>
 <tr>
-<td><img src="docs/media/v0.2/icons/private.svg" width="48" height="48" alt=""><br><b>Privado cuando lo necesitas</b><br>Las peticiones a la IA se quedan en tu ordenador con Ollama.</td>
-<td><img src="docs/media/v0.2/icons/editor.svg" width="48" height="48" alt=""><br><b>También en tu editor</b><br>Una dirección local para VS Code, Cline, Continue, Aider, OpenCode y más.</td>
+<td valign="top"><img src="docs/media/v0.2/icons/private.svg" width="48" height="48" alt=""><br><b>Privado cuando lo necesitas</b><br>Las peticiones a la IA se quedan en tu ordenador con Ollama.</td>
+<td valign="top"><img src="docs/media/v0.2/icons/editor.svg" width="48" height="48" alt=""><br><b>También en tu editor</b><br>Una dirección local para VS Code, Cline, Continue, Aider, OpenCode y más.</td>
 </tr>
 </table>
 

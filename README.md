@@ -8,13 +8,13 @@
 </p>
 
 <h3 align="center">Every free AI for coding, in one program.</h3>
-<p align="center">A coding agent for your terminal, like Claude Code, that starts on free models<br>and uses paid ones only when you say so.</p>
+<p align="center">A coding agent for your terminal, like Claude Code, that starts on free models and uses paid ones only when you&nbsp;say&nbsp;so.</p>
 <p align="center"><b>No account. No key. No card.</b> One command and you are coding with AI.</p>
 
 <p align="center">
   <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
   <img alt="Node.js 22 or newer" src="https://img.shields.io/badge/node-%E2%89%A5%2022-7a2fd1?style=flat-square&labelColor=3f0043">
-  <a href="https://github.com/htsecurity/freevibe/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="https://github.com/htsecurity/freevibe"><img alt="GitHub stars" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
   <br>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
   <a href="https://youtu.be/KeApv_OvuEQ"><img alt="Video tutorial on YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
@@ -38,12 +38,12 @@ npx github:htsecurity/freevibe
 
 <table>
 <tr>
-<td width="50%"><b>A real coding agent</b><br>It reads your project, edits files and runs commands, each behind an approval card. Five modes, from <i>plan only</i> to <i>full permissions</i>.</td>
-<td width="50%"><b>Every model, with today's prices</b><br><code>/model</code> lists free, cheap and premium models with live prices. <code>/plan-uso</code> picks one per role within your budget.</td>
+<td valign="top" width="50%"><b>A real coding agent</b><br>It reads your project, edits files and runs commands, each behind an approval card. Five modes, from <i>plan only</i> to <i>full permissions</i>.</td>
+<td valign="top" width="50%"><b>Every model, with today's prices</b><br><code>/model</code> lists free, cheap and premium models with live prices. <code>/plan-uso</code> picks one per role within your budget.</td>
 </tr>
 <tr>
-<td><b>Premium models for less</b><br>Prompt caching, a context window sized by cost, and a pause every $5 unless you set <code>/maxcost</code>.</td>
-<td><b>Safe by default</b><br><code>web_fetch</code> asks per site, git asks first even in Full mode, and <code>/sandbox</code> runs the agent in a VM away from your files.</td>
+<td valign="top"><b>Premium models for less</b><br>Prompt caching, a context window sized by cost, and a pause every $5 unless you set <code>/maxcost</code>.</td>
+<td valign="top"><b>Safe by default</b><br><code>web_fetch</code> asks per site, git asks first even in Full mode, and <code>/sandbox</code> runs the agent in a VM away from your files.</td>
 </tr>
 </table>
 
@@ -53,16 +53,16 @@ npx github:htsecurity/freevibe
 
 <table>
 <tr>
-<td width="50%"><img src="docs/media/v0.2/icons/free.svg" width="48" height="48" alt=""><br><b>Free from the first minute</b><br>Kilo's free models answer with no account and no key.</td>
-<td width="50%"><img src="docs/media/v0.2/icons/fallback.svg" width="48" height="48" alt=""><br><b>Never stuck on a limit</b><br>When one free AI runs out, the next one answers, and you see which.</td>
+<td valign="top" width="50%"><img src="docs/media/v0.2/icons/free.svg" width="48" height="48" alt=""><br><b>Free from the first minute</b><br>Kilo's free models answer with no account and no key.</td>
+<td valign="top" width="50%"><img src="docs/media/v0.2/icons/fallback.svg" width="48" height="48" alt=""><br><b>Never stuck on a limit</b><br>When one free AI runs out, the next one answers, and you see which.</td>
 </tr>
 <tr>
-<td><img src="docs/media/v0.2/icons/asks.svg" width="48" height="48" alt=""><br><b>Asks before it acts</b><br>File edits and commands wait for your OK unless you choose a faster mode.</td>
-<td><img src="docs/media/v0.2/icons/cap.svg" width="48" height="48" alt=""><br><b>Spending you can cap</b><br><code>/maxcost 20</code> stops before $20. Free models never count.</td>
+<td valign="top"><img src="docs/media/v0.2/icons/asks.svg" width="48" height="48" alt=""><br><b>Asks before it acts</b><br>File edits and commands wait for your OK unless you choose a faster mode.</td>
+<td valign="top"><img src="docs/media/v0.2/icons/cap.svg" width="48" height="48" alt=""><br><b>Spending you can cap</b><br><code>/maxcost 20</code> stops before $20. Free models never count.</td>
 </tr>
 <tr>
-<td><img src="docs/media/v0.2/icons/private.svg" width="48" height="48" alt=""><br><b>Private when you need it</b><br>Keep model calls on your computer with Ollama.</td>
-<td><img src="docs/media/v0.2/icons/editor.svg" width="48" height="48" alt=""><br><b>Also in your editor</b><br>One local address for VS Code, Cline, Continue, Aider, OpenCode and more.</td>
+<td valign="top"><img src="docs/media/v0.2/icons/private.svg" width="48" height="48" alt=""><br><b>Private when you need it</b><br>Keep model calls on your computer with Ollama.</td>
+<td valign="top"><img src="docs/media/v0.2/icons/editor.svg" width="48" height="48" alt=""><br><b>Also in your editor</b><br>One local address for VS Code, Cline, Continue, Aider, OpenCode and more.</td>
 </tr>
 </table>
 
