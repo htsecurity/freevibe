@@ -18,6 +18,7 @@ import { statusState } from "../status.js";
 const node = (id) => document.getElementById(id);
 const OLLAMA_DOWNLOAD = "https://ollama.com/download";
 /** Skipped in this page load: the card stays away until the next visit (nothing is saved). */
+/** The language card was answered or skipped in this page: it never shows again here (UI-02). */
 let languageSkipped = false;
 /** The last facts drawn, so a language switch redraws the choices without asking again (D28). */
 let lastState;
@@ -189,6 +190,8 @@ export function initOnboarding() {
         const button = event.target.closest("[data-welcome-lang]");
         if (button?.dataset.welcomeLang === undefined)
             return;
+        // Answered: the onboarding state may still say needsLanguage until the save lands (UI-02).
+        languageSkipped = true;
         setLang(button.dataset.welcomeLang);
         node("welcome-lang").hidden = true;
         void showOnboarding();

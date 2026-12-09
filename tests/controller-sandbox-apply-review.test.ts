@@ -120,7 +120,7 @@ describe("/sandbox aplicar in the TUI is the review card (T-APPLY-REVIEW, F5)", 
     expect(card?.options[card.initialIndex]?.value).toBe("cancel");
     expect(card?.options.map((option) => option.value)).toEqual(["cancel", "apply-normal", "apply-flagged"]);
     const out = t.output();
-    expect(out).toContain("Marcados (2)");
+    expect(out).toContain("Señalados (2)");
     expect(out).toContain("~ package.json");
     expect(out).toContain("+ .husky/pre-commit");
     expect(out).toContain("› ");

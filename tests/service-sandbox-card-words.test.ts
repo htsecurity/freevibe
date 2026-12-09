@@ -1,6 +1,6 @@
 /**
  * The words of the sandbox review and reset cards (S9a-R1-09), shared by both clients:
- *  - one file is singular ("Aplicar 1 archivo", "Aplicar también 1 marcado", "Se perderá 1
+ *  - one file is singular ("Aplicar 1 archivo", "Aplicar también 1 señalado", "Se perderá 1
  *    archivo sin aplicar"), more are plural;
  *  - a reset never tells the user to apply a file deleted in the copy (deletions are never applied): the
  *    deleted ones are listed apart ("Borrados en la copia") with their own line, and the "apply them
@@ -19,8 +19,8 @@ const labels = (counts: { code: number; flagged: number }): readonly string[] =>
 
 describe("the review card's options", () => {
   it("are singular for one file and plural for more, in both languages", () => {
-    expect(labels({ code: 1, flagged: 1 })).toEqual(["Cancelar", "Aplicar 1 archivo", "Aplicar también 1 marcado"]);
-    expect(labels({ code: 2, flagged: 3 })).toEqual(["Cancelar", "Aplicar 2 archivos", "Aplicar también 3 marcados"]);
+    expect(labels({ code: 1, flagged: 1 })).toEqual(["Cancelar", "Aplicar 1 archivo", "Aplicar también 1 señalado"]);
+    expect(labels({ code: 2, flagged: 3 })).toEqual(["Cancelar", "Aplicar 2 archivos", "Aplicar también 3 señalados"]);
     const en = sandboxApplyReviewCard({ blocked: 0, deleted: 0, media: 0, code: 1, flagged: 1 }).options.map((option) => option.label.en);
     expect(en).toEqual(["Cancel", "Apply 1 file", "Also apply 1 flagged file"]);
   });

@@ -197,3 +197,13 @@ test("S4-R2-07: a session lost in the background does not pull focus to the comp
     await pageRig.close();
   }
 });
+
+test("PAR-113: a browser restart (the session cookie gone, the token kept) says the session ended, not that freevibe restarted", { tag: "@P113" }, async ({ page }) => {
+  await page.goto(`${rig.origin}/#k=${await rig.code()}`);
+  await expect(page.getByRole("heading", { level: 1, name: "¿Qué hacemos hoy?" })).toBeVisible();
+  // A browser restart drops the session cookie (no Max-Age, SC-3) and keeps localStorage.
+  await page.context().clearCookies();
+  await page.goto(`${rig.origin}/?l=BBBBBBBBBBBBBBBBBBBBBB#/`);
+  await expect(page.locator("#entry-why")).toHaveText("La sesión del panel ha terminado. Vuelve a abrirlo con freevibe web.");
+  expect(await page.evaluate(() => window.localStorage.getItem("freevibe.app"))).toBeNull();
+});

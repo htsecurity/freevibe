@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.3.1 — Pulido / Polish (2026-12-09)
+
+### Español
+
+- **Un solo logo.** La barra lateral ya no muestra dos capibaras juntos.
+- **Cambiar de idioma** (ES/EN) traduce también las tarjetas abiertas y la barra del proyecto, sin perder lo que ya habías marcado o escrito.
+- **Barra lateral:** el estado de cada proyecto se lee entero, debajo del nombre.
+- **Revisión del sandbox:** los archivos señalados se llaman "Señalados", así "marcar" solo significa seleccionar; la tarjeta nombra `lefthook.yml` cuando es lo que ejecuta código.
+- **Sesión del panel:** si termina, el aviso dice que la sesión ha terminado, no que freevibe se ha reiniciado.
+- **Seguridad:** una clave partida por un carácter invisible ya no se cuela en la salida de los comandos; las claves `extends`/`remotes` de lefthook escritas con anclas YAML (`<<:`) también retienen el código.
+- `/estadisticas` dice "1 turno" en singular.
+- El README abre los vídeos promocionales en YouTube.
+
+### English
+
+- **One logo.** The sidebar no longer shows two capybaras side by side.
+- **Switching language** (ES/EN) also translates open cards and the project bar, keeping what you had ticked or typed.
+- **Sidebar:** each project's status reads whole, under its name.
+- **Sandbox review:** flagged files are called "flagged" everywhere, and the card names `lefthook.yml` when that is what runs code.
+- **Panel session:** when it ends, the notice says the session ended, not that freevibe restarted.
+- **Security:** a key split by an invisible character no longer slips into command output; lefthook `extends`/`remotes` set through YAML anchors (`<<:`) also hold code back.
+- `/estadisticas` says "1 turn" in the singular.
+- The README opens the promo videos on YouTube.
+
 ## v0.3.0 — App web / Web app (2026-12-09)
 
 ### Español

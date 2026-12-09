@@ -42,6 +42,8 @@ export interface ApplyReviewView {
   /** The apply options worded by the ticked counts; undefined without boxes (the server's words stand). */
   readonly optionState: (value: string) => OptionState | undefined;
   readonly onChange: (listener: () => void) => void;
+  /** Ticks exactly `indices` (UI-02-REG: a language switch draws the card again with the user's ticks). */
+  readonly restore: (indices: readonly number[]) => void;
 }
 
 interface OptionWords {
@@ -196,5 +198,9 @@ export function applyReviewView(detail: Rec | undefined, owner?: DetailOwner): A
     selection: () => (selectable ? [...boxes].filter(([, box]) => box.input.checked).map(([index]) => index) : undefined),
     optionState: (value) => (selectable ? optionWords(value, ticked, held) : undefined),
     onChange: (listener) => node.addEventListener("change", listener),
+    restore: (indices) => {
+      const ticked = new Set(indices);
+      for (const [index, box] of boxes) box.input.checked = ticked.has(index);
+    },
   };
 }

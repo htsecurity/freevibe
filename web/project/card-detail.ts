@@ -27,6 +27,8 @@ export interface DetailView {
   readonly optionState?: (value: string) => OptionState | undefined;
   /** Calls `listener` whenever the view's state changes (a box ticked), so the options are drawn again. */
   readonly onChange?: (listener: () => void) => void;
+  /** Ticks exactly these entries (the apply review), as `selection` returned them. */
+  readonly restoreSelection?: (indices: readonly number[]) => void;
   /** Drawn after the card's body lines: what a body line introduces (the reset's deleted files). */
   readonly trailing?: HTMLElement;
 }
@@ -175,7 +177,7 @@ export function detailView(kind: string, detail: Rec | undefined, owner?: Detail
   if (kind === "confirm/undo-overwrite") return undoDetail(detail);
   if (kind === "confirm/sandbox-apply") {
     const review = applyReviewView(detail, owner);
-    if (review !== undefined) return { node: review.node, truncated: false, selection: review.selection, replacesBody: true, optionState: review.optionState, onChange: review.onChange };
+    if (review !== undefined) return { node: review.node, truncated: false, selection: review.selection, replacesBody: true, optionState: review.optionState, onChange: review.onChange, restoreSelection: review.restore };
   }
   if (kind === "confirm/sandbox-reset" && detail !== undefined && Array.isArray(detail.resetFiles)) return resetDetail(detail);
   const request = detail !== undefined && isRecord(detail.request) ? detail.request : undefined;

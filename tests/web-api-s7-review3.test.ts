@@ -102,7 +102,12 @@ describe("S7-R3-03: a plan apply refused because a turn started", () => {
     expect((await readAppState()).roleModels).toEqual({});
     const notice = await events.next((frame) => frame.e.type === "info" && JSON.stringify(frame.e).includes("El plan no se aplicó: hay una tarea en marcha."));
     expect(notice.e).toMatchObject({ type: "info", tone: "warn" });
-    const again = dataOf<Awaiting>(await made.send("POST", `/app/api/projects/${pid}/plan/${planId}/apply`, {}));
+    // The ended turn can hold its slot a moment after turn.active clears (as nextRequestRoles allows): a 409
+    // "busy" then is expected, so the apply is retried until it opens its card (J33, flaky on CI before).
+    const again = await until(async () => {
+      const response = await made.send("POST", `/app/api/projects/${pid}/plan/${planId}/apply`, {});
+      return response.status === 200 ? dataOf<Awaiting>(response) : undefined;
+    });
     expect(again.prompt.kind).toBe("confirm/plan-apply");
     expect(await answerWhenReady(made, again.promptId, "yes")).toBe(200);
     expect(await until(async () => ((await outcomeOf(made, pid, planId)) === "applied" ? true : undefined))).toBe(true);

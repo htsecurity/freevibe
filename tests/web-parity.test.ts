@@ -55,6 +55,7 @@ interface ReportOptions {
   readonly results?: readonly string[];
   readonly files?: readonly string[];
   readonly slice?: string;
+  readonly data?: RowsFile;
 }
 const report = (options: ReportOptions = {}): Report => parityReport(options) as Report;
 
@@ -122,6 +123,11 @@ describe("the parity rows", () => {
     expect([...pendingIds()].filter((id) => data.rows.find((row) => row.id === id)?.slice === "S9")).toEqual([]);
   });
 
+  it("S6, S7 and S8 have joined: no slice is pending, so every = and ≈ row is gated (PAR-GATE)", () => {
+    expect(data.pendingJoin).toEqual({});
+    expect([...pendingIds()]).toEqual([]);
+  });
+
   it("S9b has joined: no row of it is pending, and each one is proven by a browser test (S9a-R2-05)", () => {
     expect(data.pendingJoin.S9b).toBeUndefined();
     const made = report();
@@ -183,9 +189,11 @@ describe("the parity report counts tags, never prose (S9a-R1-02)", () => {
   });
 
   it("a pending row stays pending even when a test is tagged for it", () => {
-    // P03 belongs to S6, a slice that joins at integration (pending as a whole).
+    // A synthetic copy of the rows where S6 has not joined yet (pending as a whole); every slice has joined for real.
+    const synthetic: RowsFile = { ...data, pendingJoin: { S6: "parallel slice: joins at integration" } };
     const tagged = write("pending.test.ts", 'it("@P03 the panel", () => {});\n');
-    expect(row(report({ files: [tagged] }), "P03")).toMatchObject({ covered: false, pending: true });
+    expect(row(report({ files: [tagged], data: synthetic }), "P03")).toMatchObject({ covered: false, pending: true });
+    expect(row(report({ files: [tagged] }), "P03")).toMatchObject({ covered: true, pending: false });
   });
 
   it("with results, a tagged test that is todo, skipped or failed proves nothing; a passing one does", () => {
@@ -284,7 +292,10 @@ describe("(d) every P-row's API path is in the plane's route table", () => {
   const SAMPLE_PID = "0123456789abcdef";
   /** A 22-character id, the shape of queue items and prompt ids. */
   const SAMPLE_ID = "AbCdEfGhIjKlMnOpQrSt_-";
-  const concrete = (path: string): string => path.replace(/:pid\b/gu, SAMPLE_PID).replace(/:[A-Za-z]+\b/gu, SAMPLE_ID);
+  /** A provider id (the plane's [a-z0-9][a-z0-9-]{0,63}): lowercase, no `_`. */
+  const SAMPLE_PROVIDER = "groq";
+  const concrete = (path: string): string =>
+    path.replace(/:pid\b/gu, SAMPLE_PID).replace(/(\/providers\/):id\b/gu, `$1${SAMPLE_PROVIDER}`).replace(/:[A-Za-z]+\b/gu, SAMPLE_ID);
   const served = (method: string, path: string): boolean => {
     const candidates = [`/app/api${concrete(path)}`, `/app/api/projects/${SAMPLE_PID}${concrete(path)}`];
     return PLANE_ROUTES.some((route) => route.method === method && candidates.some((candidate) => (typeof route.path === "string" ? route.path === candidate : route.path.test(candidate))));

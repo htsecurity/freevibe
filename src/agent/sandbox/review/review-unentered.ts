@@ -23,6 +23,7 @@ import type { Stats } from "node:fs";
 import { lstat, opendir } from "node:fs/promises";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
+import { YAML_AS_TOOLS } from "./yaml-as-tools.js";
 import { foldName } from "../../fs/deny.js";
 import type { EntryType, TreeEntry } from "./flags.js";
 import { objectAt, parseObject } from "./flags-hooks.js";
@@ -62,7 +63,7 @@ export function manifestWorkspaces(text: string): string[] | undefined {
 /** The `packages` patterns of a pnpm-workspace.yaml text; undefined when it can't be parsed or they aren't a list of strings. */
 export function pnpmWorkspaces(text: string): string[] | undefined {
   try {
-    const parsed: unknown = parseYaml(text);
+    const parsed: unknown = parseYaml(text, YAML_AS_TOOLS);
     if (parsed === null || parsed === undefined) return [];
     if (typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
     const packages = objectAt(parsed)["packages"];

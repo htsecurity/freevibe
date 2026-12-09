@@ -35,6 +35,14 @@ export interface CardContext {
   readonly answer: (answer: CardAnswer) => Promise<AnswerOutcome>;
   /** A key that was text for a message landed on the card: the user is typing. */
   readonly onTyped: () => void;
+  /** What the user did on the same card before it was drawn again (UI-02-REG, `CardHandle.carry`). */
+  readonly carry?: CardCarry;
+}
+
+/** What a card keeps when it is drawn again in another language: the ticked entries and an open note's text. */
+export interface CardCarry {
+  readonly selection?: readonly number[];
+  readonly stage?: { readonly value: string; readonly text: string };
 }
 
 export interface CardHandle {
@@ -45,6 +53,8 @@ export interface CardHandle {
   focus(): void;
   restart(): void;
   armed(): boolean;
+  /** What to carry into the same card drawn again (cards.ts, on a language switch). */
+  carry(): CardCarry;
 }
 
 const now = (): number => performance.now();
@@ -63,6 +73,8 @@ export function mountCard(prompt: PromptWire, context: CardContext): CardHandle 
   let movedSinceArm = false;
   let busy = false;
   let stage: WirePromptOption | undefined;
+  /** The open note or name field, while `stage` is set. */
+  let stageInput: HTMLInputElement | HTMLTextAreaElement | undefined;
   /** The pointer press that armed a foreign card: its own click answers nothing. */
   let armingPress = false;
 
@@ -177,12 +189,14 @@ export function mountCard(prompt: PromptWire, context: CardContext): CardHandle 
     void send({ value, ...(selection !== undefined ? { selection } : {}) });
   }
 
-  function openStage(option: WirePromptOption): void {
+  function openStage(option: WirePromptOption, text?: string): void {
     stage = option;
     const label = option.note !== undefined ? localized(option.note.prompt) : localized(option.field?.label);
     const input = option.note !== undefined
       ? el("textarea", { className: "text-input pcard-note", rows: "2", maxlength: "4000", "aria-label": label })
       : el("input", { type: "text", className: "text-input pcard-note", maxlength: String(option.field?.maxLength ?? 120), "aria-label": label, autocomplete: "off" });
+    if (text !== undefined) input.value = text;
+    stageInput = input;
     const submit = el("button", { type: "button", className: "btn btn-primary", text: t("cardNoteSend") });
     const go = (): void => {
       const text = input.value.trim();
@@ -209,6 +223,15 @@ export function mountCard(prompt: PromptWire, context: CardContext): CardHandle 
     const outcome = await context.answer(answer);
     busy = false;
     if (outcome === "kept") say(t("cardFailed"));
+  }
+
+  /** Puts back what `carry` kept: the ticks (the options' words follow them), then an open note and its text. */
+  function restoreCarry(carry: CardCarry | undefined): void {
+    if (carry === undefined) return;
+    if (carry.selection !== undefined) detail.restoreSelection?.(carry.selection);
+    const kept = carry.stage;
+    const option = kept !== undefined ? prompt.card.options.find((item) => item.value === kept.value) : undefined;
+    if (kept !== undefined && option !== undefined) openStage(option, kept.text);
   }
 
   // A foreign card is armed by a press on it after its guard (the mouse's ↓); that press answers nothing.
@@ -265,7 +288,15 @@ export function mountCard(prompt: PromptWire, context: CardContext): CardHandle 
       state = restartGuard(state, now());
     },
     armed: () => state.armed,
+    carry() {
+      const selection = detail.selection?.();
+      return {
+        ...(selection !== undefined ? { selection } : {}),
+        ...(stage !== undefined && stageInput !== undefined ? { stage: { value: stage.value, text: stageInput.value } } : {}),
+      };
+    },
   };
+  restoreCarry(context.carry);
   detail.onChange?.(() => {
     say(undefined);
     renderOptions();

@@ -24,6 +24,8 @@ export function mountCard(prompt, context) {
     let movedSinceArm = false;
     let busy = false;
     let stage;
+    /** The open note or name field, while `stage` is set. */
+    let stageInput;
     /** The pointer press that armed a foreign card: its own click answers nothing. */
     let armingPress = false;
     const visible = () => prompt.card.options.filter((option) => option.requires !== "full-diff" || fullDiff);
@@ -136,12 +138,15 @@ export function mountCard(prompt, context) {
         const selection = value === prompt.card.cancelValue ? undefined : detail.selection?.();
         void send({ value, ...(selection !== undefined ? { selection } : {}) });
     }
-    function openStage(option) {
+    function openStage(option, text) {
         stage = option;
         const label = option.note !== undefined ? localized(option.note.prompt) : localized(option.field?.label);
         const input = option.note !== undefined
             ? el("textarea", { className: "text-input pcard-note", rows: "2", maxlength: "4000", "aria-label": label })
             : el("input", { type: "text", className: "text-input pcard-note", maxlength: String(option.field?.maxLength ?? 120), "aria-label": label, autocomplete: "off" });
+        if (text !== undefined)
+            input.value = text;
+        stageInput = input;
         const submit = el("button", { type: "button", className: "btn btn-primary", text: t("cardNoteSend") });
         const go = () => {
             const text = input.value.trim();
@@ -171,6 +176,17 @@ export function mountCard(prompt, context) {
         busy = false;
         if (outcome === "kept")
             say(t("cardFailed"));
+    }
+    /** Puts back what `carry` kept: the ticks (the options' words follow them), then an open note and its text. */
+    function restoreCarry(carry) {
+        if (carry === undefined)
+            return;
+        if (carry.selection !== undefined)
+            detail.restoreSelection?.(carry.selection);
+        const kept = carry.stage;
+        const option = kept !== undefined ? prompt.card.options.find((item) => item.value === kept.value) : undefined;
+        if (kept !== undefined && option !== undefined)
+            openStage(option, kept.text);
     }
     // A foreign card is armed by a press on it after its guard (the mouse's ↓); that press answers nothing.
     node.addEventListener("pointerdown", () => {
@@ -238,7 +254,15 @@ export function mountCard(prompt, context) {
             state = restartGuard(state, now());
         },
         armed: () => state.armed,
+        carry() {
+            const selection = detail.selection?.();
+            return {
+                ...(selection !== undefined ? { selection } : {}),
+                ...(stage !== undefined && stageInput !== undefined ? { stage: { value: stage.value, text: stageInput.value } } : {}),
+            };
+        },
     };
+    restoreCarry(context.carry);
     detail.onChange?.(() => {
         say(undefined);
         renderOptions();

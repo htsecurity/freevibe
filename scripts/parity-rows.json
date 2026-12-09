@@ -115,11 +115,7 @@
     {"id": "P112", "status": "≈", "slice": "S6", "api": []},
     {"id": "P113", "status": "web-only", "slice": "S4", "api": []}
   ],
-  "pendingJoin": {
-    "S6": "parallel slice: joins at integration",
-    "S7": "parallel slice: joins at integration",
-    "S8": "parallel slice: joins at integration"
-  },
+  "pendingJoin": {},
   "openItems": {
     "S9": [
       "S9b: the switch's Lost state (a `sandbox-lost` notice: 'Sandbox perdido', Volver a entrar) and its Unknown state while availability loads are wired in the client but have no browser test (the fake sandbox cannot lose its VM)",

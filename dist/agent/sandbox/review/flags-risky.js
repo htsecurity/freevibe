@@ -5,6 +5,7 @@
  * view by harmless lines ahead of it. Pure.
  */
 import { parse as parseYaml } from "yaml";
+import { YAML_AS_TOOLS } from "./yaml-as-tools.js";
 import { HOOK_CONFIG_KEYS, INSTALL_SCRIPTS as INSTALL_SCRIPT_NAMES, objectAt, parseObject } from "./flags-hooks.js";
 import { sniffGitConfig } from "./flags-sniff.js";
 export const MAX_RISKY_LINES = 20;
@@ -54,7 +55,7 @@ function nestedKeyLines(base, copy, key, label, only) {
 /** pnpm's other manifests (package.yaml / .yml / .json5) as JSON text: YAML reads both (flow style is JSON5's object syntax). */
 function otherManifestJson(text) {
     try {
-        const parsed = parseYaml(text);
+        const parsed = parseYaml(text, YAML_AS_TOOLS);
         return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? JSON.stringify(parsed) : undefined;
     }
     catch {

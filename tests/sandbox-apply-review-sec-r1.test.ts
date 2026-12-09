@@ -78,7 +78,7 @@ describe("J29: an unreadable hook source holds code out of the main option (SEC-
       ["cancel", "Cancelar", "-"],
       ["apply-normal", "Aplicar 2 archivos", "-"],
       ["apply-code", "Aplicar también 1 archivo de código", "danger"],
-      ["apply-flagged", "Aplicar también 1 marcado y el código", "danger"],
+      ["apply-flagged", "Aplicar también 1 señalado y el código", "danger"],
     ]);
     expect(card.options.map((option) => option.label.en)).toEqual(["Cancel", "Apply 2 files", "Also apply 1 code file", "Also apply 1 flagged file and the code"]);
     const paths = (value: string): string[] => chosenEntries(entries, { value }, HELD).map((chosen) => chosen.path);

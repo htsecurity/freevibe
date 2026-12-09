@@ -46,11 +46,20 @@ function runsHooks(folder: string, files: RealProjectFiles): boolean {
   });
 }
 
+/** A hook folder the real listing holds files in (a lefthook root `source_dir` names every git hook's folder). */
+function present(folder: string, files: RealProjectFiles): boolean {
+  const listed = [...(files.files ?? []), ...files.hookFiles.map((file) => file.path)];
+  return listed.some((rel) => rel.split("/").map(foldName).join("/").startsWith(`${folder}/`));
+}
+
+/** What the card names as why code runs at git time: a hook folder that exists, a hook file or runner config, then any hook folder (SEC-03). */
 function gitSource(files: RealProjectFiles): string | undefined {
-  const folder = files.hookFolders?.find((name) => runsHooks(name, files));
-  if (folder !== undefined) return folder;
+  const folders = (files.hookFolders ?? []).filter((name) => runsHooks(name, files));
+  const existing = folders.find((name) => present(name, files));
+  if (existing !== undefined) return existing;
   const hookFile = files.hookFiles.find((file) => (GIT_HOOK_FILE.test(file.path) && !file.path.endsWith(".sample")) || GIT_RUNNER_CONFIG.test(file.path));
   if (hookFile !== undefined) return hookFile.path;
+  if (folders[0] !== undefined) return folders[0];
   for (const manifest of manifests(files)) {
     const key = GIT_KEYS.find((name) => stringsIn(valueAt(manifest.json, name)).length > 0);
     if (key !== undefined) return key;

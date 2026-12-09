@@ -2,7 +2,7 @@
  * The sandbox apply review card (web spec §7.5 step 3, F5): `confirm/sandbox-apply` for both clients.
  * Cancel is the default and Esc; "Aplicar {n} archivos" applies the code and media groups (media only
  * while a hook source is unreadable, J29: then "Aplicar también {n} archivos de código" adds the code); "Aplicar
- * también {k} marcados" (danger, offered only when k > 0) adds the flagged group. Blocked and deleted
+ * también {k} señalados" (danger, offered only when k > 0) adds the flagged group. Blocked and deleted
  * entries are never applicable. J0: no header or option claims a file is safe or reviewed; the code
  * header says its files can run, and the line under it says when (applyRunLines). The entries themselves (paths and risky lines are untrusted) travel in
  * the prompt's detail; the card holds only freevibe's words and counts. Pure.
@@ -15,18 +15,18 @@ import { COMMON_COPY } from "./copy.js";
 export const SANDBOX_APPLY_COPY = {
     title: { en: "Apply the sandbox changes to your project?", es: "¿Aplicar los cambios del sandbox a tu proyecto?" },
     blocked: { en: "Blocked ({n}): never applied", es: "Bloqueados ({n}): no se aplican nunca" },
-    flagged: { en: "Flagged ({n}): left out unless you add them; review them first", es: "Marcados ({n}): no se aplican salvo que los añadas; revísalos antes" },
+    flagged: { en: "Flagged ({n}): left out unless you add them; review them first", es: "Señalados ({n}): no se aplican salvo que los añadas; revísalos antes" },
     code: { en: "Code and other files ({n}): they can run on your computer", es: "Código y otros archivos ({n}): pueden ejecutarse en tu ordenador" },
     media: { en: "Images, fonts and audio/video ({n}): they don't run unless a script of yours runs them", es: "Imágenes, fuentes y audio/vídeo ({n}): no se ejecutan salvo que un script tuyo los ejecute" },
     deleted: { en: "Deleted in the copy ({n}): listed, never applied", es: "Borrados en la copia ({n}): se listan, no se aplican" },
     applyNormal: { en: "Apply {n} files", es: "Aplicar {n} archivos" },
     applyNormalOne: { en: "Apply 1 file", es: "Aplicar 1 archivo" },
-    applyFlagged: { en: "Also apply {k} flagged files", es: "Aplicar también {k} marcados" },
-    applyFlaggedOne: { en: "Also apply 1 flagged file", es: "Aplicar también 1 marcado" },
+    applyFlagged: { en: "Also apply {k} flagged files", es: "Aplicar también {k} señalados" },
+    applyFlaggedOne: { en: "Also apply 1 flagged file", es: "Aplicar también 1 señalado" },
     applyCode: { en: "Also apply {n} code files", es: "Aplicar también {n} archivos de código" },
     applyCodeOne: { en: "Also apply 1 code file", es: "Aplicar también 1 archivo de código" },
-    applyFlaggedHeld: { en: "Also apply {k} flagged files and the code", es: "Aplicar también {k} marcados y el código" },
-    applyFlaggedHeldOne: { en: "Also apply 1 flagged file and the code", es: "Aplicar también 1 marcado y el código" },
+    applyFlaggedHeld: { en: "Also apply {k} flagged files and the code", es: "Aplicar también {k} señalados y el código" },
+    applyFlaggedHeldOne: { en: "Also apply 1 flagged file and the code", es: "Aplicar también 1 señalado y el código" },
     moreNormal: { en: "…and {n} more files", es: "…y {n} archivos más" },
     unreadableSources: { en: "freevibe couldn't read {sources}, so it doesn't know what your project runs on its own.", es: "freevibe no pudo leer {sources}: no sabe qué ejecuta tu proyecto por su cuenta." },
     sourcesMore: { en: "{list} and {n} more", es: "{list} y {n} más" },
@@ -37,7 +37,7 @@ export const SANDBOX_APPLY_COPY = {
     runsDefault: { en: "They run when you start, test or build the project, or when git, your editor or another AI tool uses them.", es: "Se ejecutan cuando arrancas, pruebas o compilas el proyecto, o cuando los usan git, tu editor u otra IA." },
     reviewBeforeCommit: { en: "Review what you applied before your next commit or install: your project can run it then.", es: "Revisa lo aplicado antes de tu próximo commit o instalación: tu proyecto puede ejecutarlo entonces." },
     tagBlocked: { en: "blocked", es: "bloqueado" },
-    tagFlagged: { en: "flagged", es: "marcado" },
+    tagFlagged: { en: "flagged", es: "señalado" },
     tagCode: { en: "can run", es: "puede ejecutarse" },
     tagMedia: { en: "media", es: "multimedia" },
     tagDeleted: { en: "deleted", es: "borrado" },
@@ -111,7 +111,7 @@ export function applyRunLines(runs, reveal = revealInvisible) {
 export const runsOnItsOwn = (runs) => runs.unreadable.length > 0 || runs.git !== undefined || runs.install !== undefined;
 /** "Aplicar 1 archivo" / "Aplicar {n} archivos". */
 export const applyNormalLabel = (n) => (n === 1 ? SANDBOX_APPLY_COPY.applyNormalOne : fill(SANDBOX_APPLY_COPY.applyNormal, { n }));
-/** "Aplicar también 1 marcado" / "Aplicar también {k} marcados". */
+/** "Aplicar también 1 señalado" / "Aplicar también {k} señalados". */
 export const applyFlaggedLabel = (k) => (k === 1 ? SANDBOX_APPLY_COPY.applyFlaggedOne : fill(SANDBOX_APPLY_COPY.applyFlagged, { k }));
 /** J29: "Aplicar también 1 archivo de código" / "Aplicar también {n} archivos de código". */
 const applyCodeLabel = (n) => (n === 1 ? SANDBOX_APPLY_COPY.applyCodeOne : fill(SANDBOX_APPLY_COPY.applyCode, { n }));

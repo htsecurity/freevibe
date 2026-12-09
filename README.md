@@ -80,9 +80,9 @@ npx github:htsecurity/freevibe
 
 ## Watch the tutorial
 
-<a href="https://github.com/htsecurity/freevibe/releases/tag/v0.3.0"><img src="docs/media/v0.3/thumbnail-en.jpg" width="100%" alt="freevibe v0.3 promo video thumbnail. Opens the v0.3.0 release page, where the video plays."></a>
+<a href="https://youtu.be/1zPMbdu6cRk"><img src="docs/media/v0.3/thumbnail-en.jpg" width="100%" alt="freevibe v0.3 promo video thumbnail. Opens the video on YouTube."></a>
 
-<p align="center"><a href="https://github.com/htsecurity/freevibe/releases/tag/v0.3.0">▶ freevibe v0.3 in 56 s (sound on)</a></p>
+<p align="center"><a href="https://youtu.be/1zPMbdu6cRk">▶ freevibe v0.3 in 56 s (sound on)</a><br><sub>Full quality on the <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.3.0">v0.3.0 release page</a>.</sub></p>
 
 https://github.com/user-attachments/assets/823e9dc4-e649-4e4f-8a15-68e099f1527d
 

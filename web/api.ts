@@ -39,6 +39,21 @@ function forget(failed: string | undefined, reason: SessionLossReason): void {
 
 type Method = "GET" | "POST" | "PUT" | "DELETE";
 
+/** A 401's code as a loss: `session-ended` is this process's own token (logged out, idle, evicted, cookie gone). */
+const lossFor = (code: string): SessionLossReason => (code === "session-ended" ? "ended" : "expired");
+
+/** The code of a failed response's envelope ("malformed" when its body is not one). */
+async function failureCode(response: Response): Promise<string> {
+  let json: unknown;
+  try {
+    json = await response.json();
+  } catch {
+    json = undefined;
+  }
+  const result = parseEnvelope(response.status, json, () => undefined);
+  return result.ok ? "malformed" : result.code;
+}
+
 async function send<T>(method: Method, path: string, check: (data: unknown) => T | undefined, body?: unknown, retried = false): Promise<PlaneResult<T>> {
   const sent = appToken;
   const headers: Record<string, string> = {};
@@ -64,7 +79,7 @@ async function send<T>(method: Method, path: string, check: (data: unknown) => T
     if (appToken === sent) appToken = newer;
     return send(method, path, check, body, true);
   }
-  forget(sent, result.code === "session-ended" ? "ended" : "expired");
+  forget(sent, lossFor(result.code));
   return result;
 }
 
@@ -105,7 +120,7 @@ export async function openPlaneStream(path: string, lastEvent: number | undefine
   if (response.status === 401) {
     const newer = storedToken();
     if (newer !== undefined && newer !== sent && appToken === sent) appToken = newer;
-    else forget(sent, "expired");
+    else forget(sent, lossFor(await failureCode(response)));
   }
   return response.status;
 }

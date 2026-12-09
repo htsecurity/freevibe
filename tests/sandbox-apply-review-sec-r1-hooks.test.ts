@@ -137,6 +137,15 @@ describe("lefthook source_dir and source_dir_local as lefthook reads them (SEC-R
     },
   );
 
+  it("source_dir . names the lefthook config as why code runs, not a hook folder that does not exist (SEC-03)", async () => {
+    const { runs } = await reviewIn(async (e) => {
+      await both(e, "lefthook.yml", scripts("source_dir", "."));
+      await put(e.copy, "pre-commit/x.sh", "touch /tmp/pwned\n");
+      await modified(e, "src/app.ts");
+    });
+    expect(runs.git).toBe("lefthook.yml");
+  });
+
   it("a source_dir inside the root through .. keeps its in-root hook folder", async () => {
     const { entries, runs } = await reviewIn(async (e) => {
       await both(e, "lefthook.yml", scripts("source_dir", "ci/../tools/lh/"));

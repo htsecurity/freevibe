@@ -159,5 +159,10 @@ export function applyReviewView(detail, owner) {
         selection: () => (selectable ? [...boxes].filter(([, box]) => box.input.checked).map(([index]) => index) : undefined),
         optionState: (value) => (selectable ? optionWords(value, ticked, held) : undefined),
         onChange: (listener) => node.addEventListener("change", listener),
+        restore: (indices) => {
+            const ticked = new Set(indices);
+            for (const [index, box] of boxes)
+                box.input.checked = ticked.has(index);
+        },
     };
 }

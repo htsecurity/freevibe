@@ -90,7 +90,7 @@ test("by keyboard alone: Space ticks a flagged file, Enter on a box answers noth
   await tabTo(page, flaggedBox);
   await page.keyboard.press("Space");
   await expect(flaggedBox).toBeChecked();
-  await expect(flaggedOption).toHaveText("3. Aplicar también 1 marcado");
+  await expect(flaggedOption).toHaveText("3. Aplicar también 1 señalado");
   await expect(flaggedOption).toBeEnabled();
   expect(rig.answers).toHaveLength(0);
 

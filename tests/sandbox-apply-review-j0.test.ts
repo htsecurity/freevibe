@@ -231,7 +231,7 @@ describe("J0 card (§4)", () => {
     const card = sandboxApplyReviewCard(counts, NO_RUNS);
     expect(card.body.map((line) => line.es)).toEqual([
       "Bloqueados (1): no se aplican nunca",
-      "Marcados (2): no se aplican salvo que los añadas; revísalos antes",
+      "Señalados (2): no se aplican salvo que los añadas; revísalos antes",
       "Código y otros archivos (1): pueden ejecutarse en tu ordenador",
       "Se ejecutan cuando arrancas, pruebas o compilas el proyecto, o cuando los usan git, tu editor u otra IA.",
       "Imágenes, fuentes y audio/vídeo (2): no se ejecutan salvo que un script tuyo los ejecute",
@@ -240,7 +240,7 @@ describe("J0 card (§4)", () => {
     expect(card.options.map((option) => [option.value, option.label.es, option.tone ?? "-"])).toEqual([
       ["cancel", "Cancelar", "-"],
       ["apply-normal", "Aplicar 3 archivos", "-"],
-      ["apply-flagged", "Aplicar también 2 marcados", "danger"],
+      ["apply-flagged", "Aplicar también 2 señalados", "danger"],
     ]);
     expect(card.options.map((option) => option.label.en)).toEqual(["Cancel", "Apply 3 files", "Also apply 2 flagged files"]);
     expect(card.defaultValue).toBe("cancel");

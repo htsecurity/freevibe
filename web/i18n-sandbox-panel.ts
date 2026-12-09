@@ -27,7 +27,7 @@ export const SANDBOX_PANEL_ES = {
   sbxChangesOff: "Entra en el sandbox para ver los cambios de su copia.",
   sbxChangesMore: "+{n} más",
   sbxGroupBlocked: "bloqueado",
-  sbxGroupFlagged: "marcado",
+  sbxGroupFlagged: "señalado",
   sbxGroupCode: "código",
   sbxGroupMedia: "multimedia",
   sbxGroupDeleted: "borrado",

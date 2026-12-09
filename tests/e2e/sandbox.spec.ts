@@ -174,7 +174,7 @@ test("'Aplicar también' writes the flagged files the user ticked, and waits for
   const normalOption = card(page).locator('.pcard-opt[data-value="apply-normal"]');
   // The default ticks: the code file only. The danger option names what it would add: nothing yet.
   await expect(normalOption).toHaveText("2. Aplicar 1 archivo");
-  await expect(flaggedOption).toHaveText("3. Marca un archivo marcado para aplicarlo también");
+  await expect(flaggedOption).toHaveText("3. Selecciona un archivo señalado para aplicarlo también");
   await expect(flaggedOption).toBeDisabled();
   await page.waitForTimeout(PAST_GUARD_MS);
   await card(page).focus();
@@ -185,7 +185,7 @@ test("'Aplicar también' writes the flagged files the user ticked, and waits for
 
   // Ticking the flagged file enables the option with its count, and it writes both ticked files.
   await card(page).locator('.apply-group[data-group="flagged"] .apply-box').check();
-  await expect(flaggedOption).toHaveText("3. Aplicar también 1 marcado");
+  await expect(flaggedOption).toHaveText("3. Aplicar también 1 señalado");
   await expect(flaggedOption).toBeEnabled();
   await flaggedOption.click();
   await expect.poll(() => readFile(join(root, "package.json"), "utf8").catch(() => "")).toContain("prepare");

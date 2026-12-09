@@ -32,6 +32,7 @@
  *  - `.envrc`: shell, plus the nix files `use flake` / `use nix` evaluate (S9R2-12).
  */
 import { parse as parseYaml } from "yaml";
+import { YAML_AS_TOOLS } from "./yaml-as-tools.js";
 import { foldName } from "../../fs/deny.js";
 import { isGenerated, withoutTemplateLines } from "./review-generated-hooks.js";
 import { flakeLine, gypCommands, justCommands, makeCommands, miseTemplates, stringCommands } from "./review-hook-readers.js";
@@ -158,7 +159,7 @@ function walk(value: unknown, inert: ReadonlySet<string>, into: Walked, key: str
 
 function parsed(text: string, kind: "json" | "yaml"): { readonly value: unknown } | undefined {
   try {
-    return { value: kind === "json" ? JSON.parse(text) : parseYaml(text) };
+    return { value: kind === "json" ? JSON.parse(text) : parseYaml(text, YAML_AS_TOOLS) };
   } catch {
     return undefined;
   }

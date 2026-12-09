@@ -9,6 +9,7 @@
  */
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
+import { YAML_AS_TOOLS } from "./yaml-as-tools.js";
 import { foldName } from "../../fs/deny.js";
 import { objectAt } from "./flags-hooks.js";
 import { projectRel } from "./flags-hook-targets.js";
@@ -28,7 +29,7 @@ const EMPTY: LefthookSettings = { hookDirs: [], rcFiles: [], unreadable: [] };
 
 function parsedObject(rel: string, text: string): Record<string, unknown> | undefined {
   try {
-    const value: unknown = rel.endsWith(".json") || rel.endsWith(".jsonc") ? JSON.parse(text) : parseYaml(text);
+    const value: unknown = rel.endsWith(".json") || rel.endsWith(".jsonc") ? JSON.parse(text) : parseYaml(text, YAML_AS_TOOLS);
     return value !== null && typeof value === "object" && !Array.isArray(value) ? objectAt(value) : undefined;
   } catch {
     return undefined;

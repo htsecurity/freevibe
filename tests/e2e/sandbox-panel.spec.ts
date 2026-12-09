@@ -134,7 +134,7 @@ test("the panel lists the copy's changes with their review groups @P63", async (
   await expect(changes.locator(".sbx-change")).toHaveCount(2);
   await expect(changes.locator('.sbx-change[data-group="code"]')).toContainText("src/nuevo.ts");
   await expect(changes.locator('.sbx-change[data-group="code"] .sbx-chip')).toHaveText("código");
-  await expect(changes.locator('.sbx-change[data-group="flagged"] .sbx-chip')).toHaveText("marcado");
+  await expect(changes.locator('.sbx-change[data-group="flagged"] .sbx-chip')).toHaveText("señalado");
   await expect(page.locator("#sbx-apply")).toBeEnabled();
 });
 

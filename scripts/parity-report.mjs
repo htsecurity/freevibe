@@ -173,8 +173,10 @@ function pendingRows(data) {
   return pending;
 }
 
-export function parityReport({ results = [], files = testFiles(join(root, "tests")), slice } = {}) {
-  const data = JSON.parse(readFileSync(join(root, "scripts", "parity-rows.json"), "utf8"));
+const readRows = () => JSON.parse(readFileSync(join(root, "scripts", "parity-rows.json"), "utf8"));
+
+/** `data` defaults to scripts/parity-rows.json; a test may pass a synthetic one (a slice that has not joined). */
+export function parityReport({ results = [], files = testFiles(join(root, "tests")), slice, data = readRows() } = {}) {
   const named = tagged(files);
   const proven = passingTags(results);
   const pending = pendingRows(data);

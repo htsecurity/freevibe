@@ -31,6 +31,20 @@ function forget(failed, reason) {
     for (const listener of lossListeners)
         listener(reason);
 }
+/** A 401's code as a loss: `session-ended` is this process's own token (logged out, idle, evicted, cookie gone). */
+const lossFor = (code) => (code === "session-ended" ? "ended" : "expired");
+/** The code of a failed response's envelope ("malformed" when its body is not one). */
+async function failureCode(response) {
+    let json;
+    try {
+        json = await response.json();
+    }
+    catch {
+        json = undefined;
+    }
+    const result = parseEnvelope(response.status, json, () => undefined);
+    return result.ok ? "malformed" : result.code;
+}
 async function send(method, path, check, body, retried = false) {
     const sent = appToken;
     const headers = {};
@@ -62,7 +76,7 @@ async function send(method, path, check, body, retried = false) {
             appToken = newer;
         return send(method, path, check, body, true);
     }
-    forget(sent, result.code === "session-ended" ? "ended" : "expired");
+    forget(sent, lossFor(result.code));
     return result;
 }
 export function planeGet(path, check) {
@@ -104,7 +118,7 @@ export async function openPlaneStream(path, lastEvent, signal) {
         if (newer !== undefined && newer !== sent && appToken === sent)
             appToken = newer;
         else
-            forget(sent, "expired");
+            forget(sent, lossFor(await failureCode(response)));
     }
     return response.status;
 }

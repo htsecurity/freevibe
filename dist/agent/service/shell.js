@@ -7,7 +7,7 @@
  */
 import { deniedByName } from "../fs/deny.js";
 import { classifyCommand } from "../permissions/classify.js";
-import { stripTerminal } from "../../lib/sanitize.js";
+import { redactOutput } from "./event-redact.js";
 /** How long a `!` command may run. */
 export const SHELL_TIMEOUT_MS = 120_000;
 /** Characters of the output the model's note carries. */
@@ -22,7 +22,8 @@ export async function runUserShell(input) {
     if (result.kind !== "ran")
         return { kind: "not-run" };
     redactor.refresh();
-    const output = redactor.redactCommandOutput(stripTerminal(result.result.output));
+    // The output the user sees and the note the model gets: a key split by an invisible character too (SEC-02).
+    const output = redactOutput(result.result.output, redactor);
     const classification = classifyCommand(command, { root: executor.root, shell: input.classifierShell });
     const safe = classification.level === "auto" && !classification.compound && !classification.invisible && !deniedByName(command) && !EXPANDS.test(command);
     const note = safe ? `User ran this command: ${redactor.redact(command)}\nRedacted output:\n${output.slice(0, NOTE_OUTPUT_CHARS)}` : undefined;

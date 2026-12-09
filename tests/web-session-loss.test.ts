@@ -104,6 +104,7 @@ interface Api {
   hasAppSession(): boolean;
   onSessionLost(listener: (reason: string) => void): void;
   planeGet<T>(path: string, check: (data: unknown) => T | undefined): Promise<{ readonly ok: boolean }>;
+  openPlaneStream(path: string, lastEvent: number | undefined, signal: AbortSignal): Promise<Response | number>;
 }
 const API_MODULE = "../web/api.js";
 
@@ -215,5 +216,21 @@ describe("client: a second sign-in in the same browser (S4-R1-01)", () => {
     releaseSlow?.();
     expect((await slow).ok).toBe(true);
     expect(rig.storage.getItem(KEY)).toBe(TOKEN_B);
+  });
+});
+
+describe("client: the event stream's 401 says why, as a request's does (UI-03, PAR-113)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([["session-ended", "ended"], ["auth", "expired"]])("a stream 401 with code %s is a loss of %s", async (code, reason) => {
+    // An evicted session, or a browser restart that dropped the session cookie, is this process's token: session-ended.
+    const rig = await loadClient(TOKEN_A, () => unauthorized(code));
+    const losses: string[] = [];
+    rig.api.onSessionLost((lost) => losses.push(lost));
+    expect(await rig.api.openPlaneStream("/app/api/events", undefined, new AbortController().signal)).toBe(401);
+    expect(rig.storage.getItem(KEY)).toBeNull();
+    expect(losses).toEqual([reason]);
   });
 });

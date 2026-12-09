@@ -137,7 +137,7 @@ export function detailView(kind, detail, owner) {
     if (kind === "confirm/sandbox-apply") {
         const review = applyReviewView(detail, owner);
         if (review !== undefined)
-            return { node: review.node, truncated: false, selection: review.selection, replacesBody: true, optionState: review.optionState, onChange: review.onChange };
+            return { node: review.node, truncated: false, selection: review.selection, replacesBody: true, optionState: review.optionState, onChange: review.onChange, restoreSelection: review.restore };
     }
     if (kind === "confirm/sandbox-reset" && detail !== undefined && Array.isArray(detail.resetFiles))
         return resetDetail(detail);

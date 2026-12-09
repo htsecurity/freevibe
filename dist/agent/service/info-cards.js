@@ -71,7 +71,7 @@ export function statsCard(stats) {
         kind: "stats",
         title: { en: "Session statistics", es: "Estadísticas de la sesión" },
         lines: [
-            { label: { en: "Session", es: "Sesión" }, text: fill({ en: "{t} · {n} turns · {r} req.", es: "{t} · {n} turnos · {r} pet." }, { t: minutes(stats.elapsedMs), n: stats.turns, r: stats.totalRequests }) },
+            { label: { en: "Session", es: "Sesión" }, text: fill(stats.turns === 1 ? { en: "{t} · {n} turn · {r} req.", es: "{t} · {n} turno · {r} pet." } : { en: "{t} · {n} turns · {r} req.", es: "{t} · {n} turnos · {r} pet." }, { t: minutes(stats.elapsedMs), n: stats.turns, r: stats.totalRequests }) },
             { label: { en: "Tokens", es: "Tokens" }, text: fill({ en: "{i} in / {o} out · {c} from cache", es: "{i} ent. / {o} sal. · {c} desde caché" }, { i: stats.totalPromptTokens, o: stats.totalCompletionTokens, c: stats.totalCachedTokens }) },
             { label: { en: "Cost", es: "Coste" }, text: stats.budgetUsd === undefined ? same(usd(stats.totalCostUsd)) : fill({ en: "{c} of {b}", es: "{c} de {b}" }, { c: usd(stats.totalCostUsd), b: usd(stats.budgetUsd) }) },
             { label: { en: "Work", es: "Trabajo" }, text: fill({ en: "{f} files (+{a} −{d}) · {k} commands · {s} subtasks", es: "{f} archivos (+{a} −{d}) · {k} comandos · {s} subtareas" }, { f: stats.filesEdited, a: stats.linesAdded, d: stats.linesRemoved, k: stats.commandsRun, s: stats.subtasksRun }) },

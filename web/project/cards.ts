@@ -9,10 +9,11 @@
 import { planePost } from "../api.js";
 import { checks } from "../envelope.js";
 import type { PromptWire } from "../../src/web/protocol.js";
-import { mountCard, type AnswerOutcome, type CardAnswer, type CardHandle } from "./card-view.js";
+import { mountCard, type AnswerOutcome, type CardAnswer, type CardCarry, type CardHandle } from "./card-view.js";
 import { isTypingAhead } from "./guard.js";
 import { foldedForeignCard } from "./hub-bar.js";
 import { guardTimes } from "./meta.js";
+import { onLangChange } from "../i18n.js";
 
 export interface TypingSource {
   readonly composerText: () => string;
@@ -82,7 +83,11 @@ export function createCardHost(region: HTMLElement, typing: TypingSource, onAnsw
     return "kept";
   }
 
-  async function mount(prompt: PromptWire, restored: boolean): Promise<void> {
+  /**
+   * `focus`: whether the card takes focus once shown (default: unless the user types or it is another tab's).
+   * `carry`: what the user did on this same card before it is drawn again (a language switch, UI-02-REG).
+   */
+  async function mount(prompt: PromptWire, restored: boolean, focus?: boolean, carry?: CardCarry): Promise<void> {
     mounting = prompt.id;
     const times = await guardTimes();
     if (times === undefined || mounting !== prompt.id || gone.has(prompt.id)) return;
@@ -91,7 +96,7 @@ export function createCardHost(region: HTMLElement, typing: TypingSource, onAnsw
     const foreign = unasked || (owned !== undefined && typingNow);
     // A card this tab did not ask for is folded into a bar (S5-R3-01) and its hint is the foreign one: the
     // page's ↑↓ never reach it, whether or not the user was typing (S5-R3-03).
-    handle = mountCard(prompt, { times, typing: typingNow && !unasked, foreign, restored, answer: (value) => answer(prompt, value), onTyped: typing.noteTyped });
+    handle = mountCard(prompt, { times, typing: typingNow && !unasked, foreign, restored, answer: (value) => answer(prompt, value), onTyped: typing.noteTyped, ...(carry !== undefined ? { carry } : {}) });
     const folded = unasked ? foldedForeignCard(prompt, handle.node) : undefined;
     fold = folded?.fold;
     region.replaceChildren(...(folded?.nodes ?? [handle.node]));
@@ -100,8 +105,20 @@ export function createCardHost(region: HTMLElement, typing: TypingSource, onAnsw
     region.scrollTop = 0;
     const mounted = handle;
     requestAnimationFrame(() => mounted.restart());
-    if (!typingNow && !unasked) mounted.focus();
+    if (focus ?? (!typingNow && !unasked)) mounted.focus();
   }
+
+  // UI-02: a card's words (title, options, hint, the folded bar) are drawn once in the language of the
+  // moment, so a switch mounts the shown card again; it keeps focus only if it had it, and keeps what the
+  // user did on it: the apply review's ticks and a note being typed (UI-02-REG).
+  onLangChange(() => {
+    if (handle === undefined) return;
+    const prompt = handle.prompt;
+    const hadFocus = handle.node.contains(document.activeElement);
+    const carry = handle.carry();
+    handle = undefined;
+    void mount(prompt, lastRestored.has(prompt.id), hadFocus && !unasked, carry);
+  });
 
   const restartAll = (): void => handle?.restart();
   window.addEventListener("focus", restartAll);

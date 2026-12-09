@@ -456,3 +456,16 @@ test("Apagar freevibe asks first, then the page shows how to start it again", { 
   await page.waitForTimeout(6_500);
   expect(polls).toEqual([]);
 });
+
+test("UI-02: a language chosen on the welcome page stays answered while its save is still on the way", { tag: "@P12" }, async ({ page }) => {
+  const target = await boot(page, "#/bienvenida", { keys: [] });
+  // The save lands late, so the onboarding state read right after the click still says needsLanguage.
+  await page.route("**/app/api/settings", async (route) => {
+    if (route.request().method() === "PUT") await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await page.locator("#welcome-lang").getByRole("button", { name: "English" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome to freevibe" })).toBeVisible();
+  await expect.poll(() => target.config().lang, { timeout: 5000 }).toBe("en");
+  await expect(page.locator("#welcome-lang")).toBeHidden();
+});

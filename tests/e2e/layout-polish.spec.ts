@@ -66,5 +66,8 @@ for (const view of [{ width: 1440, height: 900, lang: "es-ES" }, { width: 390, h
     expect(nameWidth).toBeGreaterThanOrEqual(NAME_MIN_PX);
     const badgeWidth = await badge.evaluate((node) => node.getBoundingClientRect().width);
     expect(badgeWidth).toBeGreaterThan(0);
+    // UI-05: the status reads whole ("waiting for your answer", not "waiti…").
+    const fit = await badge.evaluate((node) => ({ scroll: node.scrollWidth, client: node.clientWidth }));
+    expect(fit.scroll).toBeLessThanOrEqual(fit.client);
   });
 }
