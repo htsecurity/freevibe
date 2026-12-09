@@ -119,12 +119,11 @@ Necesitas [Node.js 22 o posterior](https://nodejs.org).
 `npx` ejecuta freevibe sin instalarlo, así que `freevibe` a secas todavía no es un comando. Instálalo una vez:
 
 ```bash
-npm install -g --install-links github:htsecurity/freevibe
+npm install -g https://github.com/htsecurity/freevibe/tarball/main
 ```
 
 Después escribe `freevibe` en la carpeta de cualquier proyecto. Cuando lo abres con `npx`, freevibe te recuerda esta línea.
 
-- No quites `--install-links`: sin él, npm 10 y 11 dejan un enlace roto y `freevibe` no aparece.
 - ¿`command not found` después de instalarlo? Ejecuta `npx github:htsecurity/freevibe doctor`: te da la línea exacta que pegar en tu terminal.
 - ¿`EACCES` (permiso denegado) al instalar? No uses `sudo`: sigue la guía de npm para [instalar los paquetes globales en tu carpeta personal](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally) y vuelve a instalar.
 

@@ -119,12 +119,11 @@ New to the terminal? The [4-minute tutorial](#watch-the-tutorial) shows each ste
 `npx` runs freevibe without installing it, so `freevibe` on its own is not a command yet. Install it once:
 
 ```bash
-npm install -g --install-links github:htsecurity/freevibe
+npm install -g https://github.com/htsecurity/freevibe/tarball/main
 ```
 
 Then type `freevibe` in any project folder. When you start it with `npx`, freevibe reminds you of this line.
 
-- Keep `--install-links`: without it, npm 10 and 11 leave a broken link and `freevibe` is not found.
 - `command not found` after installing? Run `npx github:htsecurity/freevibe doctor`: it gives you the exact line to paste for your terminal.
 - `EACCES` (permission denied) while installing? Don't use `sudo`: follow npm's guide to [install global packages in your home folder](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally), then install again.
 

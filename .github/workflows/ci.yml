@@ -61,14 +61,14 @@ jobs:
         env:
           FREEVIBE_HOME: ${{ runner.temp }}/freevibe-home-global
           FREEVIBE_LANG: en
-      # J38: the README's install command, from GitHub at this commit (push only: a PR's merge commit
-      # is on no branch). npm 10/11 leave a broken link for a git package without --install-links.
+      # J38: the README's install command (GitHub's tarball), at this commit (push only: a PR's merge
+      # commit is on no branch).
       - name: Install from GitHub as the README says
         if: github.event_name == 'push'
         shell: bash
         run: |
           npm uninstall -g freevibe
-          npm install -g --install-links "github:${{ github.repository }}#${{ github.sha }}"
+          npm install -g "https://github.com/${{ github.repository }}/tarball/${{ github.sha }}"
           test "$(freevibe --version)" = "$(node -p "require('./package.json').version")"
         env:
           FREEVIBE_HOME: ${{ runner.temp }}/freevibe-home-github

@@ -12,7 +12,7 @@ describe("doctor: the freevibe command", () => {
   it("after npx, gives the install command", () => {
     setLang("es", true);
     const [check] = commandChecks({ kind: "one-shot" });
-    expect(check).toEqual(expect.objectContaining({ status: "info", fix: "npm install -g --install-links github:htsecurity/freevibe" }));
+    expect(check).toEqual(expect.objectContaining({ status: "info", fix: "npm install -g https://github.com/htsecurity/freevibe/tarball/main" }));
     expect(check?.labelText?.en).toBe("Started without installing (npx): the freevibe command is not installed (paste the line below)");
     expect(check?.paste).toBe(true);
   });

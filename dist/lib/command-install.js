@@ -9,11 +9,12 @@ import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
 import { hasInvisible } from "./sanitize.js";
 /**
- * What makes `freevibe` a command. From GitHub, because npm's registry still has an older freevibe.
- * `--install-links` is needed: without it npm 10 and 11 install a git package globally as a link to a
- * temporary clone they then delete, so `freevibe` is "command not found" right after "added 3 packages".
+ * What makes `freevibe` a command: GitHub's tarball of main (npm's registry still has an older freevibe).
+ * Not `npm install -g github:…`: npm 10 and 11 install a git package globally as a link to a temporary
+ * clone they then delete, and with `--install-links` npm 10 "prepares" it (this package has a build
+ * script) with a second global install that collides with the first (ENOTEMPTY). A tarball is neither.
  */
-export const INSTALL_COMMAND = "npm install -g --install-links github:htsecurity/freevibe";
+export const INSTALL_COMMAND = "npm install -g https://github.com/htsecurity/freevibe/tarball/main";
 /** Windows' default PATHEXT, when the variable is missing. */
 const DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
 /**

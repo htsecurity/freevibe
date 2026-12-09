@@ -43,7 +43,7 @@ npx github:htsecurity/freevibe start --open
 
 En el panel (<http://127.0.0.1:4141/>) ves qué proveedores están listos y puedes probar los modelos en el *playground*.
 
-> Consejo: instálalo para escribir solo `freevibe`: `npm install -g --install-links github:htsecurity/freevibe`. Si después tu terminal dice `command not found`, ejecuta `npx github:htsecurity/freevibe doctor`: te dice la línea que pegar.
+> Consejo: instálalo para escribir solo `freevibe`: `npm install -g https://github.com/htsecurity/freevibe/tarball/main`. Si después tu terminal dice `command not found`, ejecuta `npx github:htsecurity/freevibe doctor`: te dice la línea que pegar.
 
 ## 3. Elige dónde programar
 
