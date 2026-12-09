@@ -9,9 +9,9 @@
 - **Barra lateral:** el estado de cada proyecto se lee entero, debajo del nombre.
 - **Revisión del sandbox:** los archivos señalados se llaman "Señalados", así "marcar" solo significa seleccionar; la tarjeta nombra `lefthook.yml` cuando es lo que ejecuta código.
 - **Sesión del panel:** si termina, el aviso dice que la sesión ha terminado, no que freevibe se ha reiniciado.
-- **Seguridad:** una clave partida por un carácter invisible ya no se cuela en la salida de los comandos; las claves `extends`/`remotes` de lefthook escritas con anclas YAML (`<<:`) también retienen el código.
+- **Seguridad:** una clave partida por un carácter invisible ya no se cuela en la salida de los comandos, y varias claves pegadas entre sí (GitHub, Slack, OpenAI, claves privadas) se ocultan enteras; las claves `extends`/`remotes` de lefthook escritas con anclas YAML (`<<:`) también retienen el código.
 - `/estadisticas` dice "1 turno" en singular.
-- El README abre los vídeos promocionales en YouTube.
+- El README reproduce el vídeo de la v0.3 en la propia página, con enlace a YouTube.
 
 ### English
 
@@ -20,9 +20,9 @@
 - **Sidebar:** each project's status reads whole, under its name.
 - **Sandbox review:** flagged files are called "flagged" everywhere, and the card names `lefthook.yml` when that is what runs code.
 - **Panel session:** when it ends, the notice says the session ended, not that freevibe restarted.
-- **Security:** a key split by an invisible character no longer slips into command output; lefthook `extends`/`remotes` set through YAML anchors (`<<:`) also hold code back.
+- **Security:** a key split by an invisible character no longer slips into command output, and keys glued together (GitHub, Slack, OpenAI, private keys) are hidden whole; lefthook `extends`/`remotes` set through YAML anchors (`<<:`) also hold code back.
 - `/estadisticas` says "1 turn" in the singular.
-- The README opens the promo videos on YouTube.
+- The README plays the v0.3 promo video inline, with a link to YouTube.
 
 ## v0.3.0 — App web / Web app (2026-12-09)
 

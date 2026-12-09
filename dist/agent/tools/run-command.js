@@ -11,7 +11,8 @@
  * Live lines are stripped of terminal codes first, then redacted, one complete line at a time, so a
  * secret split by a colour code is still caught. Executors emit only whole lines, split on `\n` and
  * `\r`, which no key or token contains, so no hold-back is needed and `longestSecret` is never read
- * per chunk (A15.5). A private-key block is hidden line by line from BEGIN to END.
+ * per chunk (A15.5). A private-key block is hidden line by line from BEGIN to END (see KeyBlock), and a key
+ * split by an invisible character is caught (tools/redact-split.ts).
  *
  * The prompt fails closed: a "why" or folder with invisible characters makes the box red and removes
  * option 2 (§7.4, A15.4), and a host executor whose shell is not the one this tool was built for gets
@@ -27,6 +28,7 @@ import { hasInvisible, stripTerminal } from "../../lib/sanitize.js";
 import { classifierShellFor, grammarShell, isNotStarted } from "../exec/shell.js";
 import { classifyCommand, readProjectPackages } from "../permissions/classify.js";
 import { commandDecision, isPlainProjectTask } from "../permissions/policy.js";
+import { bareOf, commandRedaction, hasSplitter, redactSplit, withoutSplitters } from "./redact-split.js";
 export const DEFAULT_TIMEOUT_SECONDS = 120;
 export const MAX_TIMEOUT_SECONDS = 600;
 const REDACTED = "[redacted]";
@@ -154,7 +156,8 @@ function headerAndSummary(result, limitSeconds) {
 function ranResult(result, context, limitSeconds) {
     // The command may have just written a .env (vercel env pull, a new app folder): re-check before redacting.
     context.redactor.refresh?.();
-    const cleaned = context.redactor.redactCommandOutput(stripTerminal(collapseProgress(result.output)));
+    // A key split by an invisible character is caught too (J34 review): the wire's pass sees only this text.
+    const cleaned = redactSplit(stripTerminal(collapseProgress(result.output)), commandRedaction(context.redactor));
     const { header, summary } = headerAndSummary(result, limitSeconds);
     const dropped = result.droppedBytes > 0 ? `[${result.droppedBytes} bytes of output were not kept]\n` : "";
     const body = formatCommandOutput(cleaned, Math.max(context.outBudgetChars - header.length - dropped.length - 1, 0));
@@ -170,27 +173,54 @@ function refusedResult(failure) {
     };
 }
 /* ───────────────────────── Live lines ───────────────────────── */
-const KEY_BEGIN = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
-const KEY_END = /-----END [A-Z0-9 ]*PRIVATE KEY-----/;
+const KEY_BEGIN = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/g;
+const KEY_END = /-----END [A-Z0-9 ]*PRIVATE KEY-----/g;
+const KEY_MARK = "PRIVATE KEY-----";
+/** Markers of one kind found on the raw line (plain) and, where none of those overlaps, on the bare line. */
+function markersOf(pattern, line, bare, begin) {
+    const plain = [...line.matchAll(pattern)].map((match) => ({ at: match.index, end: match.index + match[0].length, begin, plain: true }));
+    if (bare === undefined)
+        return plain;
+    const split = [...bare.text.matchAll(pattern)]
+        .map((match) => ({ at: bare.origin[match.index] ?? 0, end: (bare.origin[match.index + match[0].length - 1] ?? 0) + 1, begin, plain: false }))
+        .filter((marker) => !plain.some((found) => marker.at < found.end && found.at < marker.end) && marker.end - marker.at !== 0);
+    return [...plain, ...split];
+}
+/**
+ * The BEGIN and END markers of a line, in order. Plain ones are read on the raw line, so a marker with an
+ * invisible character glued before a plain one cannot hide it (J34 review 4); markers with an invisible
+ * character inside are read on the bare line.
+ */
+function keyMarkers(line) {
+    const split = hasSplitter(line);
+    if (!(split ? withoutSplitters(line) : line).includes(KEY_MARK))
+        return [];
+    const bare = split ? bareOf(line) : undefined;
+    return [...markersOf(KEY_BEGIN, line, bare, true), ...markersOf(KEY_END, line, bare, false)].sort((a, b) => a.at - b.at);
+}
+/** The block state after a line's markers, read left to right. */
+function nextBlock(block, markers) {
+    return markers.reduce((state, marker) => {
+        if (marker.begin)
+            return marker.plain ? "plain" : state === "none" ? "split" : state;
+        return marker.plain || state === "split" ? "none" : state;
+    }, block);
+}
 function liveLines(context) {
     const emit = context.onOutputLine;
     if (emit === undefined)
         return undefined;
     const redactor = context.redactor;
-    let inKey = false;
+    let block = "none";
     return (raw) => {
         const line = stripTerminal(raw);
-        if (inKey) {
-            inKey = !KEY_END.test(line);
-            emit(REDACTED);
+        const markers = keyMarkers(line);
+        if (block === "none" && !markers.some((marker) => marker.begin)) {
+            emit(redactSplit(line, commandRedaction(redactor)));
+            return;
         }
-        else if (KEY_BEGIN.test(line)) {
-            inKey = !KEY_END.test(line);
-            emit(REDACTED);
-        }
-        else {
-            emit(redactor.redactCommandOutput(line));
-        }
+        emit(REDACTED);
+        block = nextBlock(block, markers);
     };
 }
 /* ───────────────────────── The tool ───────────────────────── */

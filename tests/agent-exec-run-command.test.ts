@@ -271,6 +271,112 @@ describe("run_command execute: only through context.executor.run()", () => {
     expect(seen).toEqual(["start", "token [redacted]", "[redacted]", "[redacted]", "[redacted]", "after"]);
   });
 
+  it("a key split late by an invisible character leaves hidden whole, live and in the result (J34 review)", async () => {
+    const project = await createTempProject();
+    try {
+      const set = createSecretSet({ projectRoot: project.root, globalSecrets: [] });
+      const tail = "I9j0K1L2M3N4O5P6Q7R8";
+      const line = `TOKEN=ghp_A1b2C3d4E5f6G7h8\u200B${tail}`;
+      const seen: string[] = [];
+      const { executor } = fakeHost((request) => {
+        request.onOutputLine?.(line);
+        return { kind: "ran", result: result({ output: `${line}\n` }) };
+      });
+      const out = await tool().execute({ command: "x" }, hostContext(executor, "ask", { redactor: set, onOutputLine: (shown) => seen.push(shown) }));
+      expect(seen).toEqual(["TOKEN=[redacted]"]);
+      expect(out.content).not.toContain(tail.slice(0, 10));
+      expect(out.fullOutput).toBe("TOKEN=[redacted]\n");
+    } finally {
+      await project.cleanup();
+    }
+  });
+
+  it("a private-key block whose BEGIN or END line holds an invisible character is hidden line by line (J34 review)", async () => {
+    const seen: string[] = [];
+    const lines = ["-----BEGIN RSA PRI\u200BVATE KEY-----", "MIIEowIBAAKCAQEAbody", "-----END RSA PRIVATE\u2060 KEY-----", "after"];
+    const { executor } = fakeHost((request) => {
+      for (const line of lines) request.onOutputLine?.(line);
+      return { kind: "ran", result: result() };
+    });
+    await tool().execute({ command: "x" }, hostContext(executor, "ask", { onOutputLine: (line) => seen.push(line) }));
+    expect(seen).toEqual(["[redacted]", "[redacted]", "[redacted]", "after"]);
+  });
+
+  it.each([
+    ["plain", "-----END RSA PRIVATE KEY----------BEGIN RSA PRIVATE KEY-----"],
+    ["with an invisible character in END", "-----END RSA PRIVATE\u200B KEY----------BEGIN RSA PRIVATE KEY-----"],
+  ])("an END and the next BEGIN on one line keep the second key hidden live (%s, J34 review)", async (_label, joined) => {
+    const seen: string[] = [];
+    const lines = ["-----BEGIN RSA PRIVATE KEY-----", "MIIEowIBAAKCAQEAfirstbody", joined, "MIIEpAIBAAKCAQEAsecondbody", "-----END RSA PRIVATE KEY-----", "after"];
+    const { executor } = fakeHost((request) => {
+      for (const line of lines) request.onOutputLine?.(line);
+      return { kind: "ran", result: result() };
+    });
+    await tool().execute({ command: "x" }, hostContext(executor, "ask", { onOutputLine: (line) => seen.push(line) }));
+    expect(seen).toEqual(["[redacted]", "[redacted]", "[redacted]", "[redacted]", "[redacted]", "after"]);
+  });
+
+  it("a ghp_ run glued to a split sk- prefix leaves the result and the live line hidden (J34 review)", async () => {
+    const project = await createTempProject();
+    try {
+      const set = createSecretSet({ projectRoot: project.root, globalSecrets: [] });
+      const line = "ghp_A1b2C3d4E5f6G7h8I9j0K1L2\u200Bs\u200Bk-proj-Qw12Er34Ty56Ui78Op90As12Df34Gh56Jk78";
+      const seen: string[] = [];
+      const { executor } = fakeHost((request) => {
+        request.onOutputLine?.(line);
+        return { kind: "ran", result: result({ output: `${line}\n` }) };
+      });
+      const out = await tool().execute({ command: "x" }, hostContext(executor, "ask", { redactor: set, onOutputLine: (shown) => seen.push(shown) }));
+      expect(seen.join("")).not.toContain("Er34Ty56");
+      expect(out.content).not.toContain("Er34Ty56");
+      expect(out.fullOutput).not.toContain("proj-Qw12");
+    } finally {
+      await project.cleanup();
+    }
+  });
+
+  it.each([
+    [
+      "an END with an invisible character does not close a block a plain BEGIN opened",
+      ["-----BEGIN RSA PRIVATE KEY-----", "MIIEowIBAAKCAQEAfirstbody", "-----E\u3164ND RSA PRIVATE KEY-----", "VTLw7onLRnrq0IzW7yWRsecondbody", "-----END RSA PRIVATE KEY-----", "after"],
+      ["[redacted]", "[redacted]", "[redacted]", "[redacted]", "[redacted]", "after"],
+    ],
+    [
+      "a plain BEGIN inside a block a split BEGIN opened needs a plain END",
+      ["-----BEGIN RSA PRI\u200BVATE KEY-----", "-----BEGIN RSA PRIVATE KEY-----", "MIIEowIBAAKCAQEAbody", "-----END RSA PRIVATE\u200B KEY-----", "MIIEpAIBAAKCAQEAsecond", "-----END RSA PRIVATE KEY-----", "after"],
+      ["[redacted]", "[redacted]", "[redacted]", "[redacted]", "[redacted]", "[redacted]", "after"],
+    ],
+  ])("%s (J34 review 3)", async (_label, lines, expected) => {
+    const seen: string[] = [];
+    const { executor } = fakeHost((request) => {
+      for (const line of lines) request.onOutputLine?.(line);
+      return { kind: "ran", result: result() };
+    });
+    await tool().execute({ command: "x" }, hostContext(executor, "ask", { onOutputLine: (line) => seen.push(line) }));
+    expect(seen).toEqual(expected);
+  });
+
+  it.each([
+    [
+      "a split BEGIN glued before a plain BEGIN does not hide it",
+      ["-----BEGIN RSA PRIVATE KEY--\u200B-----BEGIN RSA PRIVATE KEY-----", "MIIEowIBAAKCAQEAbody", "-----END RSA PRIVATE KEY--\u200B---", "VTLw7onLRnrq0IzW7yWRsecond", "-----END RSA PRIVATE KEY-----", "after"],
+      ["[redacted]", "[redacted]", "[redacted]", "[redacted]", "[redacted]", "after"],
+    ],
+    [
+      "a split END glued before a plain END does not keep the block open",
+      ["-----BEGIN RSA PRIVATE KEY-----", "MIIEowIBAAKCAQEAbody", "-----END RSA PRIVATE KEY--\u200B-----END RSA PRIVATE KEY-----", "npm test: 42 passed"],
+      ["[redacted]", "[redacted]", "[redacted]", "npm test: 42 passed"],
+    ],
+  ])("%s (J34 review 4)", async (_label, lines, expected) => {
+    const seen: string[] = [];
+    const { executor } = fakeHost((request) => {
+      for (const line of lines) request.onOutputLine?.(line);
+      return { kind: "ran", result: result() };
+    });
+    await tool().execute({ command: "x" }, hostContext(executor, "ask", { onOutputLine: (line) => seen.push(line) }));
+    expect(seen).toEqual(expected);
+  });
+
   it("formatCommandOutput marks the omitted middle with a constant shape", () => {
     expect(RUN_COMMAND_OMITTED(3)).toBe("[… 3 lines omitted …]");
     expect(formatCommandOutput("a\n", 100)).toBe("a\n");

@@ -57,17 +57,46 @@ const SK_LEFT = [
   /(?:\x1b|\\u001[bB]|\\x1[bB]|\\033|\\e|\^\[)\[[0-9;?]*[A-Za-z]/.source, // ANSI, raw or written as text
 ].join("|");
 
+const PRIVATE_KEY_PATTERN = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g;
+const GH_PATTERN = /gh[pousr]_[A-Za-z0-9]{16,}/g;
+const GITHUB_PAT_PATTERN = /github_pat_[A-Za-z0-9_]{16,}/g;
+
 /**
  * Pattern rules (§4.6). The other prefixes do not occur in prose, so they match anywhere, as in the spec.
+ * The private-key rule runs first, so a token glued right before a block (an `xoxb-` body takes `-`) cannot
+ * eat its "-----BEGIN" (J34 review 4).
  */
+const XOX_PATTERN = /xox[abp]-[A-Za-z0-9-]{8,}/g;
 export const SECRET_PATTERNS: readonly RegExp[] = [
+  PRIVATE_KEY_PATTERN,
   new RegExp(`(?<=${SK_LEFT})sk-[A-Za-z0-9_-]{16,}`, "g"),
-  /gh[pousr]_[A-Za-z0-9]{16,}/g,
-  /github_pat_[A-Za-z0-9_]{16,}/g,
+  GH_PATTERN,
+  GITHUB_PAT_PATTERN,
   /AKIA[0-9A-Z]{16}/g,
-  /xox[abp]-[A-Za-z0-9-]{8,}/g,
-  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+  XOX_PATTERN,
 ];
+
+/**
+ * A key glued straight after a gh*_ or github_pat_ token: the token's greedy body ends with the key's prefix
+ * ("sk", "xoxb", "github", "ghs") and leaves the rest of the key without it. The full key shape must follow.
+ */
+const GLUED_AFTER: readonly { readonly tail: RegExp; readonly follow: RegExp }[] = [
+  { tail: /sk$/, follow: /^-[A-Za-z0-9_-]{16}/ },
+  { tail: /xox[abp]$/, follow: /^-[A-Za-z0-9-]{8}/ },
+  { tail: /github$/, follow: /^_pat_[A-Za-z0-9_]{16}/ },
+  { tail: /gh[pousr]$/, follow: /^_[A-Za-z0-9]{16}/ },
+];
+/** How far past a match GLUED_AFTER looks. */
+const GLUED_LOOK = 32;
+/** The rules whose greedy body can swallow the prefix of a key glued after them. */
+const GIVES_BACK: ReadonlySet<RegExp> = new Set([GH_PATTERN, GITHUB_PAT_PATTERN]);
+
+/** The marker for a match, with the prefix of a key glued after it given back so a later round sees that key. */
+function markerFor(match: string, after: string): string {
+  const glued = GLUED_AFTER.find((rule) => rule.tail.test(match) && rule.follow.test(after));
+  const back = glued === undefined ? "" : (match.match(glued.tail)?.[0] ?? "");
+  return REDACTED + back;
+}
 
 /**
  * An `sk-` key with no left boundary (glued to a word, `_`, a digit, an ANSI code whose ESC was
@@ -96,9 +125,46 @@ const byLengthDesc = (secrets: readonly string[]): readonly string[] =>
  * `sk-` keys.
  */
 export function redactWith(text: string, literals: readonly string[]): string {
-  const replaced = redactSecrets(text, byLengthDesc(literals));
-  const patterned = SECRET_PATTERNS.reduce((out, pattern) => out.replace(pattern, REDACTED), replaced);
-  return patterned.replace(GLUED_SK_PATTERN, (match) => (isKeyTail(match) ? REDACTED : match));
+  return redactSorted(text, byLengthDesc(literals));
+}
+
+/** At most this many rounds of the pattern rules (a clean text takes one, a text with secrets two). */
+const MAX_PATTERN_ROUNDS = 4;
+
+/** The glued `sk-` rule. */
+const gluedSk = (text: string): string => text.replace(GLUED_SK_PATTERN, (match) => (isKeyTail(match) ? REDACTED : match));
+
+/** One pattern rule; a gh*_ or github_pat_ match gives back the prefix of a key glued after it. */
+function applyPattern(text: string, pattern: RegExp): string {
+  if (!GIVES_BACK.has(pattern)) return text.replace(pattern, REDACTED);
+  return text.replace(pattern, (match: string, offset: number, whole: string) =>
+    markerFor(match, whole.slice(offset + match.length, offset + match.length + GLUED_LOOK)),
+  );
+}
+
+/**
+ * One round of the pattern rules and the glued `sk-` rule. The glued rule also runs right before the xox
+ * rule: an `xoxb-` body takes `-` but not `_`, so a glued `sk-…_…` key would lose its prefix to it and show
+ * its tail (J34 review 5).
+ */
+function patternRound(text: string): string {
+  const patterned = SECRET_PATTERNS.reduce((out, pattern) => applyPattern(pattern === XOX_PATTERN ? gluedSk(out) : out, pattern), text);
+  return gluedSk(patterned);
+}
+
+/**
+ * redactWith with the literals already sorted longest first. The pattern rules run until nothing changes
+ * (J34 review 4): a marker one round wrote is a left boundary for the `sk-` rule in the next, and a key a
+ * token's body gave back its prefix to is matched whole there.
+ */
+function redactSorted(text: string, sorted: readonly string[]): string {
+  let out = redactSecrets(text, sorted);
+  for (let round = 0; round < MAX_PATTERN_ROUNDS; round += 1) {
+    const next = patternRound(out);
+    if (next === out) break;
+    out = next;
+  }
+  return out;
 }
 
 const countMarkers = (text: string): number => text.split(REDACTED).length - 1;
@@ -303,6 +369,10 @@ export function createSecretSet(options: SecretSetOptions): SecretSet {
   return {
     redact: (text) => redactWith(text, global),
     redactCommandOutput: (text) => redactWith(text, [...global, ...current().secrets]),
+    commandOutputSnapshot: () => {
+      const sorted = byLengthDesc([...global, ...current().secrets]);
+      return (text) => redactSorted(text, sorted);
+    },
     get longestSecret() {
       return Math.max(PATTERN_HOLD_BACK, longest(global), longest(current().secrets));
     },

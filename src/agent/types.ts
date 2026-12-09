@@ -195,6 +195,11 @@ export interface Redactor {
    * before redacting the final output, so a .env the command itself just wrote is known (optional for fakes).
    */
   refresh?(): void;
+  /**
+   * The command redaction with the .env* set read once (optional for fakes): for code that redacts one text
+   * in several passes (tools/redact-split.ts), since every redactCommandOutput call re-stamps the files.
+   */
+  commandOutputSnapshot?(): (text: string) => string;
 }
 
 /* ───────────────────────── Permissions (§5; slice S4) ───────────────────────── */
