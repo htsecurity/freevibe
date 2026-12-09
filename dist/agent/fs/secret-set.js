@@ -113,12 +113,12 @@ function applyPattern(text, pattern) {
     return text.replace(pattern, (match, offset, whole) => markerFor(match, whole.slice(offset + match.length, offset + match.length + GLUED_LOOK)));
 }
 /**
- * One round of the pattern rules and the glued `sk-` rule. The glued rule also runs right before the xox
- * rule: an `xoxb-` body takes `-` but not `_`, so a glued `sk-…_…` key would lose its prefix to it and show
- * its tail (J34 review 5).
+ * One round of the pattern rules and the glued `sk-` rule. When the text holds "xox", the glued rule also
+ * runs right before the xox rule: an `xoxb-` body takes `-` but not `_`, so a glued `sk-…_…` key would lose
+ * its prefix to it and show its tail (J34 review 5).
  */
 function patternRound(text) {
-    const patterned = SECRET_PATTERNS.reduce((out, pattern) => applyPattern(pattern === XOX_PATTERN ? gluedSk(out) : out, pattern), text);
+    const patterned = SECRET_PATTERNS.reduce((out, pattern) => applyPattern(pattern === XOX_PATTERN && out.includes("xox") ? gluedSk(out) : out, pattern), text);
     return gluedSk(patterned);
 }
 /**

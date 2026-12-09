@@ -28,34 +28,52 @@ const HAS_SPLITTER = new RegExp(SPLITTER_SOURCE, "u");
 const SPLITTERS = new RegExp(SPLITTER_SOURCE, "gu");
 /** The start of a key a pattern rule knows (secret-set.ts SECRET_PATTERNS and GLUED_SK_PATTERN). */
 const KEY_PREFIX = /github_pat_|gh[pousr]_|xox[abp]-|AKIA|sk-/g;
-/** The longest key prefix ("github_pat_"). */
-const LONGEST_PREFIX = 11;
-const STARTS_WITH_PREFIX = /^(?:github_pat_|gh[pousr]_|xox[abp]-|AKIA|sk-)/;
+/** The key prefixes KEY_PREFIX matches, spelled out for the scan below. */
+const PREFIXES: readonly string[] = [
+  "github_pat_",
+  ..."pousr".split("").map((kind) => `gh${kind}_`),
+  ..."abp".split("").map((kind) => `xox${kind}-`),
+  "AKIA",
+  "sk-",
+];
+/** An invisible character right before a letter a key prefix starts with: where a scan begins. */
+const RUN_BEFORE_PREFIX_LETTER = new RegExp(`${SPLITTER_SOURCE}(?=[gxAs])`, "gu");
 const IS_SPLITTER = new RegExp(`^${SPLITTER_SOURCE}$`, "u");
+const FIRST_NON_ASCII = 0x7f;
+const FIRST_PRINTABLE = 0x20;
 
-/** The first LONGEST_PREFIX visible code points from `from` on, invisible characters skipped. */
-function visibleFrom(text: string, from: number): string {
+/** Is this code point an invisible character? Printable ASCII is answered without the regexp. */
+function isSplitter(point: string): boolean {
+  const code = point.charCodeAt(0);
+  if (code < FIRST_NON_ASCII) return code < FIRST_PRINTABLE && point !== "\n" && point !== "\t" && point !== "\r";
+  return IS_SPLITTER.test(point);
+}
+
+/** Do the visible characters from `from` on, invisible characters skipped, start with a key prefix? */
+function prefixFrom(text: string, from: number): boolean {
   let visible = "";
-  for (let at = from; at < text.length && visible.length < LONGEST_PREFIX; ) {
+  for (let at = from; at < text.length; ) {
     const point = String.fromCodePoint(text.codePointAt(at) ?? 0);
     at += point.length;
-    if (!IS_SPLITTER.test(point)) visible += point;
+    if (isSplitter(point)) continue;
+    visible += point;
+    if (PREFIXES.includes(visible)) return true;
+    if (!PREFIXES.some((prefix) => prefix.startsWith(visible))) return false;
   }
-  return visible;
+  return false;
 }
 
 /**
  * Is a key prefix right after an invisible character, invisible characters allowed inside it? That is
- * what the boundary pass is for. A scan, not a regexp: a regexp with a loop between the prefix's letters
- * overflows the stack on a run of millions of invisible characters (J34 review 5). Each scan stops after
- * LONGEST_PREFIX visible characters, so the whole check stays linear.
+ * what the boundary pass is for. A scan, not one regexp: a regexp with a loop between the prefix's letters
+ * overflows the stack on a run of millions of invisible characters (J34 review 5). The scan starts only
+ * where an invisible character stands right before g, x, A or s, and stops as soon as the visible
+ * characters it read can no longer begin a key prefix, so emoji-heavy output stays cheap and a run is
+ * walked by at most a few scans.
  */
 function prefixAfterRun(text: string): boolean {
-  for (const splitter of text.matchAll(SPLITTERS)) {
-    const next = splitter.index + splitter[0].length;
-    if (next < text.length && !IS_SPLITTER.test(String.fromCodePoint(text.codePointAt(next) ?? 0)) && STARTS_WITH_PREFIX.test(visibleFrom(text, next))) {
-      return true;
-    }
+  for (const splitter of text.matchAll(RUN_BEFORE_PREFIX_LETTER)) {
+    if (prefixFrom(text, splitter.index + splitter[0].length)) return true;
   }
   return false;
 }
