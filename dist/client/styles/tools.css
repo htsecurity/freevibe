@@ -4,7 +4,6 @@
 
 /* ---------- mascot head (P112) ---------- */
 .mascot-head { display: block; flex: none; image-rendering: auto; }
-.brand-head { width: 36px; height: 36px; margin-right: 8px; }
 .empty-head { width: 56px; height: 56px; margin-bottom: 6px; }
 
 /* ---------- Modo control ---------- */

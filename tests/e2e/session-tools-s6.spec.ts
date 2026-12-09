@@ -128,8 +128,11 @@ test("Sesión › Cambios lists a changed file and shows its diff; ↑ recalls t
 test("the mascot head is in the sidebar and on the empty project", { tag: ["@P112"] }, async ({ page }) => {
   rig = await projectRig(page, []);
   await expect(page.locator("#proj-empty .empty-head")).toBeVisible();
-  const natural = await page.locator(".brand-head").evaluate((img) => (img as HTMLImageElement).naturalWidth);
-  expect(natural).toBeGreaterThan(0);
+  // The sidebar logo already carries the mascot: one capybara, never a second head beside it.
+  await expect(page.locator(".brand .mascot-head")).toHaveCount(0);
+  const logo = page.locator(".brand img.logo:visible");
+  await expect(logo).toHaveCount(1);
+  expect(await logo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 });
 
 test("Auto from the menu shows the amber chip and the auto-host notice; Full accepted becomes the mode", { tag: ["@P55", "@P44"] }, async ({ page }) => {
