@@ -202,12 +202,15 @@ function unsafeInfo(info: Stats): boolean {
  * The lock file's record (undefined while partial), `undefined` when there is no file (or it was just
  * unlinked). Opened without following a link and checked on the open handle; throws when unsafe.
  */
+/** Windows answers EPERM to opening a file another process is deleting: the lock is on its way out. */
+const isPendingDelete = (error: unknown): boolean => process.platform === "win32" && codeOf(error) === "EPERM";
+
 async function inspect(file: string): Promise<Inspected | undefined> {
   let handle;
   try {
     handle = await open(file, READ_FLAGS);
   } catch (error) {
-    if (codeOf(error) === "ENOENT") return undefined;
+    if (codeOf(error) === "ENOENT" || isPendingDelete(error)) return undefined;
     if (codeOf(error) === "ELOOP") throw new UnsafeLockFileError(file);
     throw error;
   }
@@ -280,7 +283,7 @@ async function createLock(file: string, record: LockRecord): Promise<boolean> {
   try {
     handle = await open(file, "wx", LOCK_FILE_MODE);
   } catch (error) {
-    if (codeOf(error) === "EEXIST") return false;
+    if (codeOf(error) === "EEXIST" || isPendingDelete(error)) return false;
     throw error;
   }
   try {
