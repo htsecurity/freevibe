@@ -1,3 +1,4 @@
+import { NOTICE_COPY } from "../../agent/service/copy.js";
 import { formatUsd } from "../../agent/orchestrator/pricing.js";
 import { joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { repeatGlyph } from "../../tui/theme.js";
@@ -37,7 +38,7 @@ export function footerNotice(notice, ctx) {
         case "escalated":
             return style.warning(ui({ en: "stronger model", es: "modelo más potente" }));
         case "advisor-unavailable":
-            return style.warning(uiFormat({ en: "advisor unavailable ({r})", es: "asesor no disponible ({r})" }, { r: label(notice.reason, 12) }));
+            return style.warning(uiFormat(NOTICE_COPY.advisorUnavailable, { r: label(notice.reason, 12) }));
         case "premium-window":
         case "no-tools-used":
         case "suggest-model-switch":

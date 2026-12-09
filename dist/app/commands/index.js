@@ -1,9 +1,12 @@
+import { CONFIRM_COPY } from "../../agent/service/copy.js";
+import { TOOLS_COPY } from "../../agent/service/copy-tools.js";
+import { INIT_PROMPT } from "../../agent/service/session-tools.js";
+import { parseEffort } from "../../agent/service/slash-dispatch.js";
 import { totalmem } from "node:os";
 import { entryChars, estimateTokens } from "../../agent/context.js";
 import { showOllamaModel } from "../../agent/gateway/ollama-live.js";
 import { deriveAgentRoutes, isLocalOllamaModel } from "../../agent/gateway/agent-routes.js";
 import { formatUsd, formatUsdPrecise } from "../../agent/orchestrator/pricing.js";
-import { consultAdvisor } from "../../agent/tools/advisor.js";
 import { configureCommand } from "../../commands/configure.js";
 import { doctorCommand } from "../../commands/doctor.js";
 import { probeGateway, startCommand, stopCommand } from "../../commands/gateway.js";
@@ -20,12 +23,10 @@ import { isGoalClear, parseMaxcostArg, parseObjective } from "../../lib/objectiv
 import { stripTerminal } from "../../lib/sanitize.js";
 import { EMPTY_SAFE, joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { openUrl } from "../../lib/term.js";
-import { listOllamaModels, OLLAMA_ORIGIN, recommendLocalModel } from "../../providers/ollama.js";
+import { listOllamaModels, OLLAMA_ORIGIN, recommendLocalModel, sameModel } from "../../providers/ollama.js";
 import { securityPanelLines } from "../views/security-panel.js";
 import { keyInfoReading, OpenRouterKeyPoller } from "../../usage/openrouter-key.js";
 import { modeFor, PERMISSION_MODES, updateAppState } from "../app-state.js";
-import { gatewayPrivacyInput } from "../../agent/model-privacy.js";
-import { helperModelFor } from "../helper-models.js";
 import { appUsageRows } from "../usage.js";
 import { label as safeLabel, shortModel } from "../views/format.js";
 import { modeLabel } from "../views/footer.js";
@@ -65,7 +66,7 @@ async function launchKeys(app, arg) {
         const id = await select(app, ui({ en: "Choose a provider", es: "Elige un proveedor" }), providers.filter(({ keyEnv }) => keyEnv).map(({ id, name }) => ({ label: safeLabel(name), value: id })));
         if (!id)
             return;
-        if (choice.kind === "remove" && !await confirm(app, uiFormat({ en: "Remove the stored key for {p}?", es: "¿Quitar la clave guardada de {p}?" }, { p: safeLabel(id) })))
+        if (choice.kind === "remove" && !await confirm(app, uiFormat(CONFIRM_COPY.keyRemoveTitle, { p: safeLabel(id) })))
             return;
         await app.classic(keysCommand, [choice.kind, id], true);
     }
@@ -99,12 +100,12 @@ async function local(app, arg) {
         }
         const infos = await Promise.all(status.models.slice(0, 40).map(async (model) => ({ model, info: await showOllamaModel(`${OLLAMA_ORIGIN}/v1`, model.name) })));
         const eligible = infos.filter(({ model, info }) => isLocalOllamaModel(model.name) && (model.sizeBytes ?? Infinity) <= totalmem() && info?.capabilities.includes("tools"));
-        const recommendation = recommendLocalModel(app.gateway.runtime().catalog.localModels, totalmem())?.name;
+        const recommendation = recommendLocalModel(app.gateway.runtime().catalog.localModels, totalmem())?.id;
         if (!eligible.length) {
             app.commit(ui({ en: "No installed local model with tool support fits your memory.", es: "Ningún modelo local instalado con herramientas cabe en tu memoria." }));
             return;
         }
-        const model = await select(app, ui({ en: "Choose an Ollama model", es: "Elige un modelo de Ollama" }), eligible.map(({ model }) => ({ label: safeLabel(model.name), value: model.name, detail: model.name === recommendation ? ui({ en: "recommended", es: "recomendado" }) : undefined })));
+        const model = await select(app, ui({ en: "Choose an Ollama model", es: "Elige un modelo de Ollama" }), eligible.map(({ model }) => ({ label: safeLabel(model.name), value: model.name, detail: recommendation !== undefined && sameModel(model.name, recommendation) ? ui({ en: "recommended", es: "recomendado" }) : undefined })));
         if (!model)
             return;
         await updateConfig({ localModel: model });
@@ -159,7 +160,7 @@ async function configure(app, arg) {
     if (!id)
         return;
     const code = await app.classic(configureCommand, [id]);
-    if (code === 0 && !await probeGateway(app.gateway.runtime().config) && await confirm(app, ui({ en: "This tool uses the background gateway. Start it now?", es: "Esta herramienta usa el gateway de fondo. ¿Arrancarlo ahora?" })))
+    if (code === 0 && !await probeGateway(app.gateway.runtime().config) && await confirm(app, ui(CONFIRM_COPY.gatewayStartTitle)))
         await app.classic(startCommand);
 }
 function toolItem(item) {
@@ -179,9 +180,9 @@ async function tools(app) {
         await openUrl(result.url);
 }
 async function permissions(app) {
-    const command = await select(app, ui({ en: "Revoke a session command grant", es: "Quita un permiso de comando de la sesión" }), app.session.grants.list().map((command) => ({ label: safeLabel(command, 200), value: command })), [ui({ en: "Grants are for exactly one command. Protected paths and unsafe combinations still ask.", es: "Los permisos valen para un comando exacto. Las rutas protegidas y las combinaciones inseguras siguen preguntando." })]);
+    const command = await select(app, ui({ en: "Revoke a session command grant", es: "Quita un permiso de comando de la sesión" }), app.service.grants().map((command) => ({ label: safeLabel(command, 200), value: command })), [ui({ en: "Grants are for exactly one command. Protected paths and unsafe combinations still ask.", es: "Los permisos valen para un comando exacto. Las rutas protegidas y las combinaciones inseguras siguen preguntando." })]);
     if (command)
-        app.session.grants.revoke(command);
+        app.service.revokeGrant(command);
 }
 async function pickMode(app, arg) {
     const mode = arg ? modeFor(arg) : await select(app, ui({ en: "Permission mode", es: "Modo de permisos" }), PERMISSION_MODES.map((value) => ({ label: modeLabel(value), value })));
@@ -275,22 +276,19 @@ async function undo(app) {
         app.commit(ui({ en: "There are no file edits to undo.", es: "No hay cambios de archivos que deshacer." }));
         return;
     }
-    const body = [ui({ en: "This only restores changes made by agent file tools.", es: "Esto solo restaura los cambios de las herramientas de archivo." }), ...plan.files.map(({ rel, state }) => uiFormat({ en: "{path} · {state}", es: "{path} · {state}" }, { path: safeLabel(rel), state: safeLabel(state) }))];
-    if (!await confirm(app, ui({ en: "Undo the last turn’s file edits?", es: "¿Deshacer los cambios de archivo del último turno?" }), body))
+    const body = [ui(CONFIRM_COPY.undoBody), ...plan.files.map(({ rel, state }) => uiFormat({ en: "{path} · {state}", es: "{path} · {state}" }, { path: safeLabel(rel), state: safeLabel(state) }))];
+    if (!await confirm(app, ui(CONFIRM_COPY.undoTitle), body))
         return;
-    const overwriteChanged = plan.files.some(({ state }) => state === "changed") && await confirm(app, ui({ en: "Overwrite files that changed again after the turn?", es: "¿Sobrescribir los archivos que cambiaron después del turno?" }));
-    const result = await journal.undo(plan.id, { overwriteChanged });
-    for (const file of result.restored) {
-        app.changed.delete(file);
-        app.diffs.delete(file);
-    }
+    const overwriteChanged = plan.files.some(({ state }) => state === "changed") && await confirm(app, ui(CONFIRM_COPY.undoOverwriteTitle));
+    // Undo can restore what an earlier turn wrote: the service notes the tracker before it writes (F2).
+    const result = await app.service.applyUndo(plan.id, overwriteChanged);
     app.commit(uiFormat({ en: "Restored: {r} · skipped: {s}", es: "Restaurados: {r} · omitidos: {s}" }, { r: result.restored.length, s: result.skipped.length }));
 }
 async function diff(app) {
-    const path = await select(app, ui({ en: "Files changed in this session", es: "Archivos cambiados en esta sesión" }), [...app.changed.values()].map(({ path, added, removed }) => ({
-        label: uiFormat({ en: "{p} +{a} −{r}", es: "{p} +{a} −{r}" }, { p: safeLabel(path), a: added, r: removed }), value: path,
+    const index = await select(app, ui({ en: "Files changed in this session", es: "Archivos cambiados en esta sesión" }), app.service.changedFiles().map(({ index, path, added, removed }) => ({
+        label: uiFormat({ en: "{p} +{a} −{r}", es: "{p} +{a} −{r}" }, { p: safeLabel(path), a: added, r: removed }), value: index,
     })));
-    const item = path ? app.diffs.get(path) : undefined;
+    const item = index === undefined ? undefined : app.service.diffAt(index);
     if (item)
         app.commit(...fullDiffLines(item, app.view()));
 }
@@ -322,27 +320,23 @@ async function advisorCmd(app, arg) {
         return;
     }
     if (trimmed) {
-        // A local-only or private session keeps the question there too (helper-models.ts).
-        const model = helperModelFor(app.session.model(), app.resolveRole("advisor"), app.gateway.runtime(), {
-            privacyOf: gatewayPrivacyInput(app.gateway).privacyOf, localInfo: app.gateway.localInfo(),
-        });
-        if (!model) {
+        // The service keeps the question within the session's privacy, bills it and counts it (advisor-control.ts).
+        const res = await app.askAdvisor(trimmed);
+        if (res.status === "refused" && res.code === "no-advisor") {
             app.commit(ui({ en: "No advisor model ready. Connect an API with /apis.", es: "No hay ningún modelo de asesor listo. Conecta una API con /apis." }));
             return;
         }
-        // Billed through the app's meter like ask_advisor: it counts towards /maxcost and the $5 checkpoint, and
-        // whatever it billed is an /estadisticas row (role advisor), so the rows add up to the meter.
-        const onRequestDone = (event) => app.stats.recordRequestDone(event, "advisor");
-        const res = await app.activity((signal) => consultAdvisor({ transport: app.gateway.transport, model, question: trimmed, signal, billing: app.billing(), onRequestDone }));
-        if (res.failure === "budget") {
+        if (res.status === "refused" && res.code === "paid-advisor") {
+            app.commit(ui({ en: "Advisor not asked: it is paid and this session uses only free models with no /maxcost cap. Set /maxcost or pick a free advisor with /roles.", es: "Asesor no consultado: es de pago y esta sesión solo usa modelos gratis sin tope de gasto (/maxcost). Pon un tope con /maxcost o elige un asesor gratis con /roles." }));
+            return;
+        }
+        if (res.status === "refused" && res.code === "budget") {
             app.commit(ui({ en: "Advisor skipped: the session cost cap (/maxcost) is reached.", es: "Asesor omitido: se alcanzó el tope de gasto de la sesión (/maxcost)." }));
             return;
         }
-        // Counted in /estadisticas like an ask_advisor consult (only when it answered); recorded directly, since
-        // emitting the event would also print an "advisor" line above this command's own output.
-        if (res.ok)
-            app.stats.observeEvent({ type: "advisor", model: res.model, reason: "/advisor", advice: res.advice });
-        app.commit(uiFormat({ en: "Advisor ({m}):", es: "Asesor ({m}):" }, { m: safeLabel(res.model, 50) }), res.ok ? safeLabel(res.advice, 2_000) : advisorFailure(res.failure));
+        if (res.status === "refused")
+            return;
+        app.commit(uiFormat({ en: "Advisor ({m}):", es: "Asesor ({m}):" }, { m: safeLabel(res.model, 50) }), res.status === "answered" ? safeLabel(res.advice, 2_000) : advisorFailure(res.failure));
         return;
     }
     const current = app.resolveRole("advisor") ?? "none";
@@ -350,25 +344,6 @@ async function advisorCmd(app, arg) {
         s: app.state.autoAdvisor ? ui({ en: "on", es: "activo" }) : ui({ en: "off", es: "inactivo" }),
         m: safeLabel(current, 60),
     }), ui({ en: "Usage: /advisor <question> · /advisor <provider/model> · /advisor auto · /advisor on|off", es: "Uso: /advisor <pregunta> · /advisor <proveedor/modelo> · /advisor auto · /advisor on|off" }));
-}
-function parseEffort(raw) {
-    switch (raw.trim().toLowerCase()) {
-        case "low":
-        case "bajo":
-        case "min": return "low";
-        case "medium":
-        case "medio":
-        case "med":
-        case "normal": return "medium";
-        case "high":
-        case "alto": return "high";
-        case "max":
-        case "máx":
-        case "xhigh":
-        case "maximo":
-        case "máximo": return "max";
-        default: return undefined;
-    }
 }
 async function effortCmd(app, arg) {
     const direct = arg.trim() ? parseEffort(arg) : undefined;
@@ -388,18 +363,14 @@ async function effortCmd(app, arg) {
     app.commit(joinSafe([ui({ en: "✓ Effort set to ", es: "✓ Esfuerzo cambiado a " }), styledEffort(picked, app.view())]));
 }
 async function securityCmd(app) {
-    const sandbox = app.sandboxSession;
-    const model = sandbox
-        ? { kind: "sandbox", tier: sandbox.executor.lease?.tier ?? "unknown", grade: sandbox.executor.lease?.grade ?? "attended", network: sandbox.networkMode() }
-        : { kind: "host" };
-    app.commit(EMPTY_SAFE, ...securityPanelLines(model, app.view()), EMPTY_SAFE);
+    app.commit(EMPTY_SAFE, ...securityPanelLines(app.service.security(), app.view()), EMPTY_SAFE);
 }
 async function thoughtCmd(app, arg) {
     const n = Number.parseInt(arg.trim(), 10);
     app.showThought(Number.isFinite(n) && n > 0 ? n : 1);
 }
 async function statsCmd(app) {
-    const snap = app.stats.snapshot({ effort: app.state.effort, budgetUsd: app.state.budgetUsd });
+    const snap = app.service.stats() ?? app.stats.snapshot({ effort: app.state.effort, budgetUsd: app.state.budgetUsd });
     app.commit(EMPTY_SAFE, ...statsPanelLines(snap, app.view(), (ref) => app.modelFacts(ref)), EMPTY_SAFE);
 }
 const GOAL_USAGE = { en: "Use: /goal <what to do> /maxcost 20 · or /maxcost 20 · or /goal <what to do> · /goal borrar", es: "Usa: /goal <qué hacer> /maxcost 20 · o /maxcost 20 · o /goal <qué hacer> · /goal borrar" };
@@ -408,6 +379,10 @@ const CAP_REMOVED = { en: "Cost cap removed: no spending limit.", es: "Tope elim
 const FREE_ONLY = {
     en: "● Free models only: paid requests stop, free models never do. Remove it with /maxcost off",
     es: "● Solo modelos gratis: las peticiones de pago se detienen y las gratis nunca. Quítalo con /maxcost off",
+};
+const GOAL_TOO_LONG = {
+    en: "The goal is too long (2,000 characters at most): it was not saved and nothing started.",
+    es: "El objetivo es demasiado largo (máximo 2.000 caracteres): no se ha guardado ni se ha empezado.",
 };
 /** The current ceiling and spend; `withHint` adds how to remove it. */
 function capStatusLine(app, withHint) {
@@ -466,8 +441,12 @@ export async function goalCmd(app, arg) {
     // `/goal X /maxcost 0` means free models only, as `/maxcost 0` does.
     if (objective.budgetUsd !== undefined)
         await app.setBudget(objective.budgetUsd);
-    if (objective.goal !== undefined)
-        await app.setGoal(objective.goal);
+    const saved = objective.goal !== undefined ? await app.setGoal(objective.goal) : undefined;
+    if (saved?.status === "refused") {
+        // The service keeps the web's 2,000-character rule (S7-R1-09): nothing saved, nothing started.
+        app.commit(saved.code === "invalid-goal" ? ui(GOAL_TOO_LONG) : ui({ en: "The goal was not saved.", es: "El objetivo no se ha guardado." }));
+        return;
+    }
     app.commit(...goalSummary(app, objective.goal));
     if (objective.goal !== undefined) {
         app.commit(ui({ en: "Working on it. I will stop before the ceiling.", es: "Manos a la obra. Me detendré antes del tope." }));
@@ -504,9 +483,10 @@ async function subtasksCmd(app, arg) {
     }), ui({ en: "Change worker model in /roles or toggle with /subtareas on|off.", es: "Cambia el modelo de subtareas en /roles o activa/desactiva con /subtareas on|off." }));
 }
 async function loopsCmd(app) {
-    const advisor = app.resolveRole("advisor") ?? "none";
+    const loops = app.service.loops();
+    const advisor = loops.advisorModel ?? "none";
     app.commit(ui({ en: "Loop Detector: active (exact-repeat · A↔B oscillation · error-thrash · no-progress · text-repeat)", es: "Detector de bucles: activo (repetición exacta · oscilación A↔B · bucle de error · sin progreso · texto repetido)" }), uiFormat({ en: "Automatic Advisor loop-break: {s} ({m})", es: "Recuperación automática con Asesor: {s} ({m})" }, {
-        s: app.state.autoAdvisor ? ui({ en: "enabled", es: "activada" }) : ui({ en: "disabled", es: "desactivada" }),
+        s: loops.autoAdvisor ? ui({ en: "enabled", es: "activada" }) : ui({ en: "disabled", es: "desactivada" }),
         m: safeLabel(advisor, 60),
     }));
 }
@@ -570,9 +550,9 @@ export async function runSlash(app, name, arg) {
             await chooseModel(app, arg);
             break;
         case "/privado":
-            await app.chooseModel("freevibe/agent-private");
+            await app.setPrivate();
             app.commit(ui({ en: "Private mode: your local model and providers that don't train on your data (such as Cloudflare, by its free-tier policy). It may answer in chat-only mode if there is no local model.", es: "Modo privado: tu modelo local y proveedores que no entrenan con tus datos (como Cloudflare, según la política de su plan gratis). Puede responder en modo solo chat cuando no tienes modelo local." }));
-            if (!app.gateway.localInfo()?.capabilities.includes("tools") && await confirm(app, ui({ en: "Set up a local model?", es: "¿Configurar un modelo local?" })))
+            if (!app.gateway.localInfo()?.capabilities.includes("tools") && await confirm(app, ui(CONFIRM_COPY.localSetupTitle)))
                 await local(app, "");
             break;
         case "/local":
@@ -624,15 +604,13 @@ export async function runSlash(app, name, arg) {
         case "/compactar": {
             const chars = () => estimateTokens(app.session.history().reduce((sum, item) => sum + entryChars(item), 0));
             const before = chars();
-            if (await app.activity((signal) => app.session.compact(signal)))
+            if (await app.activity((signal) => app.session.compact(signal), "compact"))
                 app.commit(uiFormat({ en: "Context estimate: ~{before} → ~{after} tokens.", es: "Contexto estimado: ~{before} → ~{after} tokens." }, { before, after: chars() }));
             else
                 app.commit(ui({ en: "Could not compact the conversation.", es: "No se pudo compactar la conversación." }));
             break;
         }
         case "/nuevo":
-            app.changed.clear();
-            app.diffs.clear();
             app.pendingNote = undefined;
             await app.open();
             break;
@@ -649,15 +627,17 @@ export async function runSlash(app, name, arg) {
         case "/diff":
             await diff(app);
             break;
-        case "/salida":
-            app.commit(app.rawCommandOutput ? stripTerminal(app.rawCommandOutput) : ui({ en: "No command output yet.", es: "Aún no hay salida de comandos." }));
+        case "/salida": {
+            const output = app.service.output();
+            app.commit(output ? stripTerminal(output) : ui(TOOLS_COPY.noOutput));
             break;
+        }
         case "/init":
             if (!app.chatOnly)
-                await app.turn("Create or update AGENTS.md at the root of this project. Inspect this project and describe its build, test commands, and repository conventions. Ask before changing files when the mode requires it.");
+                await app.turn(INIT_PROMPT);
             break;
         case "/probar":
-            if (await confirm(app, ui({ en: "Run the test? It spends one request per provider.", es: "¿Hacer la prueba? Gasta una petición por proveedor." })))
+            if (await confirm(app, ui(CONFIRM_COPY.providersTestTitle)))
                 await app.classic(testCommand);
             break;
         case "/doctor":

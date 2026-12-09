@@ -2,10 +2,12 @@ import { FLAGSHIP_OUTPUT_PER_1M } from "../../models/price-tier.js";
 import { AGENT_LOCAL_ROUTE, AGENT_PRIVATE_ROUTE } from "../../agent/gateway/agent-routes.js";
 import { formatModelPrice, modelCostProfile } from "../../agent/orchestrator/pricing.js";
 import { AGENT_ROLES } from "../../agent/orchestrator/roles.js";
+import { DEFAULT_MODEL } from "../../agent/loop.js";
 import { getLang } from "../../lib/lang.js";
 import { EMPTY_SAFE, joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { updateAppState } from "../app-state.js";
 import { compact, label as safeLabel, shortModel, SPACE } from "../views/format.js";
+import { modelName, isAgentRoute } from "../views/model-picker.js";
 import { roleLabel, tierLabel } from "../views/role-labels.js";
 import { select } from "./dialogs.js";
 import { confirmPaidSwitch } from "./model-select.js";
@@ -127,13 +129,34 @@ async function agreeToCoder(app, model, live) {
     app.commit(ui({ en: "Coder not changed.", es: "Programador sin cambios." }));
     return false;
 }
-function roleDetail(app, role, ref, live, ctx) {
+/** How a role row says where its model came from; an automatic coder held back from a paid model says why. */
+function originLabel(app, role, freeStart) {
+    if (app.state.roleModels[role])
+        return ui({ en: " · manual", es: " · manual" });
+    return freeStart ? ui({ en: " · auto (free, no cap)", es: " · auto (gratis sin tope)" }) : ui({ en: " · auto", es: " · auto" });
+}
+function roleDetail(app, role, ref, live, ctx, freeStart = false) {
+    // freevibe's own routes pick the model themselves: named as /modelo names them, never priced (polish F3).
+    if (ref !== undefined && isAgentRoute(ref))
+        return joinSafe([modelName(ref), originLabel(app, role, freeStart)]);
     const profile = ref ? live.find((m) => m.ref === ref) ?? modelCostProfile(ref) : undefined;
     return joinSafe([
         shortModel(ref ?? "none", 30),
         ...(profile ? [ui({ en: " · ", es: " · " }), styledPriceBadge(profile, ctx)] : []),
-        app.state.roleModels[role] ? ui({ en: " · manual", es: " · manual" }) : ui({ en: " · auto", es: " · auto" }),
+        originLabel(app, role, freeStart),
     ]);
+}
+/**
+ * The model each /roles row names: the coder row names the coder sessions start on (appStartCoder via
+ * AppController.startCoder, as the web Roles page), not a paid automatic coder no session runs without a cap.
+ * With no free coder at all, that is the session default (S7-R4-01).
+ */
+function shownRoles(app) {
+    const current = app.roleAssignments();
+    const start = app.startCoder();
+    // appStartCoder returns the coder it was given unless it holds a paid one back: undefined then means the session default runs.
+    const coder = start ?? (current.coder !== undefined ? DEFAULT_MODEL : undefined);
+    return { models: { ...current, coder }, freeStart: coder !== undefined && coder !== current.coder };
 }
 export async function rolesCommand(app, arg) {
     const live = await app.discoverModels();
@@ -159,12 +182,12 @@ export async function rolesCommand(app, arg) {
         return;
     }
     const ctx = app.view();
-    const current = app.roleAssignments();
+    const { models: current, freeStart } = shownRoles(app);
     const options = [
         ...AGENT_ROLES.map((role) => ({
             label: roleTitle(role),
             value: role,
-            detail: roleDetail(app, role, current[role], live, ctx),
+            detail: roleDetail(app, role, current[role], live, ctx, role === "coder" && freeStart),
         })),
         {
             label: ui({ en: "Priority strategy", es: "Estrategia de prioridad" }),

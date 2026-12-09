@@ -2,7 +2,7 @@ import type { Provider } from "../catalog/schema.js";
 import type { FetchLike } from "../gateway/upstream.js";
 import { providerAvailability, providerEnvNames } from "../gateway/targets.js";
 import type { UserConfig } from "../lib/config.js";
-import { readStoredKeys, setStoredKey, writeStoredKeys } from "../lib/keys.js";
+import { setStoredKey, updateStoredKeys } from "../lib/keys.js";
 import { tr } from "../lib/lang.js";
 import { ask, askSecret, c, confirm, openUrl, out } from "../lib/term.js";
 import { verifyProviderKey, type KeyCheck } from "./key-check.js";
@@ -78,11 +78,11 @@ export interface RemoveResult {
 /** Removes a provider's key and extra settings from keys.env in one write. */
 export async function removeProviderValues(provider: Provider, env: NodeJS.ProcessEnv = process.env): Promise<RemoveResult> {
   const names = providerEnvNames(provider);
-  const stored = await readStoredKeys();
-  const removed = names.filter((name) => name in stored);
-  if (removed.length > 0) {
-    await writeStoredKeys(Object.fromEntries(Object.entries(stored).filter(([name]) => !removed.includes(name))));
-  }
+  let removed: string[] = [];
+  await updateStoredKeys((stored) => {
+    removed = names.filter((name) => name in stored);
+    return removed.length > 0 ? Object.fromEntries(Object.entries(stored).filter(([name]) => !removed.includes(name))) : undefined;
+  });
   const fromEnv = names.filter((name) => (env[name]?.trim() ?? "").length > 0);
   return { removed, fromEnv };
 }

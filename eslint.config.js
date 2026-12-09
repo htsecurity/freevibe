@@ -63,10 +63,37 @@ export default tseslint.config(
   { files: SAFE_TEXT_MINTERS, rules: { "no-restricted-syntax": ["error", ...SANDBOX_BAN, ...MINTED_CHECK_BAN] } },
   { files: MINTED_CHECK_MINTERS, rules: { "no-restricted-syntax": ["error", ...SANDBOX_BAN, ...SAFE_TEXT_BAN] } },
   { files: FAKE_HELPER, rules: { "no-restricted-syntax": ["error", ...SAFE_TEXT_BAN] } },
+  // Web spec §1.3: the shared service layer is pure; no client code (TUI, its views or its commands).
+  {
+    files: ["src/agent/service/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [
+        { group: ["**/tui/**", "**/app/views/**", "**/app/commands/**"], message: "src/agent/service is shared by the TUI and the web: no client imports (web spec §1.3)." },
+      ] }],
+    },
+  },
   {
     files: ["**/*.mjs", "**/*.js"],
     languageOptions: {
       globals: { process: "readonly", console: "readonly", URL: "readonly" },
+    },
+  },
+  // Web spec SC-9 and T-XSS-0: the browser client builds the DOM node by node and logs nothing.
+  {
+    files: ["web/**/*.ts"],
+    rules: {
+      "no-console": "error",
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-new-func": "error",
+      "no-restricted-properties": ["error",
+        { property: "innerHTML", message: "Build DOM with el()/textContent (SC-9)." },
+        { property: "outerHTML", message: "Build DOM with el()/textContent (SC-9)." },
+        { property: "insertAdjacentHTML", message: "Build DOM with el()/textContent (SC-9)." },
+        { property: "createContextualFragment", message: "Build DOM with el()/textContent (SC-9)." },
+        { object: "document", property: "write", message: "Build DOM with el()/textContent (SC-9)." },
+        { object: "document", property: "writeln", message: "Build DOM with el()/textContent (SC-9)." },
+      ],
     },
   },
 );

@@ -24,13 +24,23 @@ function childReport(history, fallback) {
     const last = [...history].reverse().find((entry) => entry.role === "assistant" && entry.text.trim().length > 0);
     return last !== undefined && last.role === "assistant" ? last.text : fallback;
 }
+/**
+ * The app's permission prompt as a subtask's child asks it: a web address names the subtask that wants it
+ * (web spec §3.4 F8, P50: "Lo pide: subtarea {n}"); other requests pass unchanged.
+ */
+export function subtaskAsk(askPermission, subtask) {
+    return (request) => askPermission(request.kind === "web" ? { ...request, subtask } : request);
+}
 export function subtaskChildRunner(deps) {
     const { askPermission, onEvent, spendCheckpoint: spend, ...shared } = deps;
     const ask = async (question) => spend !== undefined && question.kind === "spend-checkpoint" ? spend.ask(question) : { kind: "continue" };
+    /** Subtasks run so far by this runner (one per session): the next one's number. */
+    let started = 0;
     return async ({ role, task, model, mode, signal }) => {
+        started += 1;
         const host = {
             emit: (event) => onEvent?.(event),
-            askPermission,
+            askPermission: subtaskAsk(askPermission, started),
             ask,
         };
         // A subtask stays short: its cap never grows, and its last request wraps up into the report.

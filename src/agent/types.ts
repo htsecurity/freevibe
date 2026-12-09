@@ -261,6 +261,11 @@ export type PermissionRequest =
        * allow-session accepts the risk for the session.
        */
       readonly afterChanges?: true;
+      /**
+       * Another agent works on a related root (web spec F4, set from S3): the dirty card then offers no
+       * option 3, and the core refuses a forged one (permissions/prompt-rules.ts sessionOptionOffered).
+       */
+      readonly otherAgent?: true;
     }
   /**
    * web_fetch to a host outside the docs allowlist and the session's approved hosts (tools/web-hosts.ts):
@@ -275,6 +280,8 @@ export type PermissionRequest =
       /** Set when a page redirected here: the address that sent the redirect. */
       readonly redirectFrom?: string;
       readonly requestedBy: AnswerOrigin;
+      /** Set when a subtask's child session asks (web spec §3.4 F8, P50): its 1-based number in this session. */
+      readonly subtask?: number;
     };
 
 export type PermissionDecision =

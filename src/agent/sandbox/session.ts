@@ -29,6 +29,8 @@ export interface OpenSandboxOptions {
   readonly projectRoot: string;
   readonly id: string;
   readonly gatewayPort: number;
+  /** SC-15: host ports the probe must also find closed (the web app's port). */
+  readonly extraClosedPorts?: readonly number[];
   readonly signal?: AbortSignal;
   readonly maxCommandMs?: number;
   readonly resume?: boolean;
@@ -86,6 +88,28 @@ async function listVmUsers(directory: string, colima: Colima): Promise<string[]>
     else await unlink(file);
   }
   return live;
+}
+
+/**
+ * The other live processes using freevibe's VM (web spec §7.2 "Apagar la VM", P66): read only, so the
+ * card can name them before the user stops the VM under them. A record whose process is gone is skipped
+ * here (the next open removes it); this process is never listed.
+ */
+export async function sandboxVmUsers(): Promise<readonly { readonly pid: number }[]> {
+  const directory = join(freevibePaths().sandboxes, "vm-users");
+  const names = await readdir(directory).catch((error: unknown) => {
+    if (isNotFound(error)) return [] as string[];
+    throw error;
+  });
+  const colima = createColima(createHostSpawner({ projectRoots: [homedir()] }));
+  const users: { readonly pid: number }[] = [];
+  for (const name of names) {
+    if (!/^\d+-[0-9a-f]{12}$/.test(name)) continue;
+    const holder = await optionalRecord(join(directory, name), userSchema).catch(() => undefined);
+    if (holder === undefined || holder.pid === process.pid) continue;
+    if (await colima.processStartedAt(holder.pid) === holder.started) users.push({ pid: holder.pid });
+  }
+  return users;
 }
 
 /** The part of the dedicated VM that applies the egress firewall. */
@@ -259,7 +283,7 @@ export async function openSandboxSession(options: OpenSandboxOptions): Promise<O
     options.emit?.({ kind: "probe-start" });
     const info = await reservation.docker.info({ signal });
     if (!info.ok) return rejected({ kind: "probe", item: "P1" });
-    const probe = await probeSandbox({ projectRoot: root, gatewayPort: options.gatewayPort, expectedEngineId: info.value.ID, signal });
+    const probe = await probeSandbox({ projectRoot: root, gatewayPort: options.gatewayPort, ...(options.extraClosedPorts ? { extraClosedPorts: options.extraClosedPorts } : {}), expectedEngineId: info.value.ID, signal });
     options.emit?.(probe.ok ? { kind: "probe-done", ok: true } : {
       kind: "probe-done", ok: false, ...(probe.failure.kind === "probe" ? { failed: probe.failure.item } : {}),
     });
@@ -302,7 +326,7 @@ export async function openSandboxSession(options: OpenSandboxOptions): Promise<O
       },
       async recheck() {
         if (!executor.quiescent()) return false;
-        const updated = await probeSandbox({ projectRoot: root, gatewayPort: options.gatewayPort, expectedEngineId: probe.lease.engineId, signal });
+        const updated = await probeSandbox({ projectRoot: root, gatewayPort: options.gatewayPort, ...(options.extraClosedPorts ? { extraClosedPorts: options.extraClosedPorts } : {}), expectedEngineId: probe.lease.engineId, signal });
         if (!updated.ok || updated.lease.tier !== probe.lease.tier || updated.lease.grade !== probe.lease.grade) return false;
         return updated.lease.vm?.bootId === probe.lease.vm?.bootId && updated.lease.vm?.hostagentStartedAt === probe.lease.vm?.hostagentStartedAt;
       },

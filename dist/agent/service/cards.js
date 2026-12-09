@@ -1,0 +1,236 @@
+import { domainToUnicode } from "node:url";
+import { isAfterChanges, isDangerous, isIdnHost, offeredPermissionValues, offersSessionGrant } from "../permissions/prompt-rules.js";
+import { revealInvisible } from "../../lib/sanitize.js";
+import { clockTime } from "../../usage/reset-time.js";
+import { fill, joinLocalized, same } from "./card-spec.js";
+import { AFTER_CHANGES_COPY, COMMON_COPY, FULL_MODE_COPY, PAID_COPY, PERMISSION_COPY, QUESTION_COPY, QUOTA_COPY, WEB_COPY } from "./copy.js";
+import { formatUsd } from "../orchestrator/pricing.js";
+import { yesCancelCard } from "./cards-confirm.js";
+import { PERMISSION_KEY_GUARD_MS } from "./prompt-guard.js";
+export * from "./cards-confirm.js";
+const tagged = (title, tag) => joinLocalized([title, tag], COMMON_COPY.titleSeparator);
+/* ───────────────────────── Permission cards ───────────────────────── */
+/** How the dirty card names another agent's client (F4): the same word in both languages. */
+const OTHER_AGENT_NAMES = { tui: "terminal", headless: "freevibe -p", web: "web" };
+export function otherAgentName(client) {
+    return OTHER_AGENT_NAMES[client];
+}
+const tellOption = () => ({ value: "deny-tell", label: PERMISSION_COPY.denyTell, note: { prompt: PERMISSION_COPY.notePrompt, required: false } });
+function permissionLabel(request, value) {
+    const dangerous = isDangerous(request);
+    const afterChanges = request.kind === "command" && isAfterChanges(request);
+    const onceOnly = request.kind === "command" && (dangerous || afterChanges);
+    switch (value) {
+        case "deny": return dangerous && request.kind === "command" ? PERMISSION_COPY.noRecommended : COMMON_COPY.no;
+        case "allow": return onceOnly || request.kind === "web" ? COMMON_COPY.yesOnce : COMMON_COPY.yes;
+        case "allow-session":
+            if (request.kind === "web")
+                return fill(WEB_COPY.session, { h: request.host });
+            return afterChanges ? AFTER_CHANGES_COPY.acceptRisk : request.kind === "file" ? PERMISSION_COPY.fileSession : PERMISSION_COPY.commandSession;
+        case "deny-tell": return PERMISSION_COPY.denyTell;
+        case "show-diff": return PERMISSION_COPY.showDiff;
+    }
+}
+function permissionOptions(request, options) {
+    const needsDiff = options.fullDiffSession === true && request.kind === "file";
+    return offeredPermissionValues(request).map((value) => {
+        if (value === "deny-tell")
+            return tellOption();
+        const option = { value, label: permissionLabel(request, value) };
+        return needsDiff && value === "allow-session" ? { ...option, requires: "full-diff" } : option;
+    });
+}
+function commandTitle(request) {
+    if (isDangerous(request))
+        return tagged(PERMISSION_COPY.commandTitle, PERMISSION_COPY.dangerousTag);
+    if (request.classification.level === "amber")
+        return tagged(PERMISSION_COPY.commandTitle, PERMISSION_COPY.carefulTag);
+    return PERMISSION_COPY.commandTitle;
+}
+/** Our own warnings under the command, in the TUI's order (reasons, hidden characters, project code, no grant, first command). */
+function commandBody(request, options) {
+    const { classification } = request;
+    return [
+        ...classification.reasons,
+        ...(isDangerous(request) && classification.level !== "red" ? [PERMISSION_COPY.commandInvisible] : []),
+        ...(classification.runsProjectCode ? [PERMISSION_COPY.runsProjectCode] : []),
+        ...(offersSessionGrant(request) ? [] : [PERMISSION_COPY.noSessionGrant]),
+        ...(options.firstCommand ? [PERMISSION_COPY.firstCommand] : []),
+    ];
+}
+function afterChangesBody(request, options) {
+    if (request.otherAgent !== true)
+        return [AFTER_CHANGES_COPY.body];
+    const other = options.otherAgentClient !== undefined ? fill(AFTER_CHANGES_COPY.otherAgent, { client: options.otherAgentClient }) : AFTER_CHANGES_COPY.otherAgentUnnamed;
+    return [AFTER_CHANGES_COPY.body, other];
+}
+function fileTitle(request) {
+    const base = request.diff.isNewFile ? PERMISSION_COPY.createFileTitle : PERMISSION_COPY.changeFileTitle;
+    return isDangerous(request) ? tagged(base, PERMISSION_COPY.invisibleTag) : base;
+}
+function fileBody(request) {
+    return [
+        ...(isDangerous(request) ? [PERMISSION_COPY.fileInvisible] : []),
+        request.diff.isNewFile ? PERMISSION_COPY.createQuestion : PERMISSION_COPY.changeQuestion,
+    ];
+}
+/** F8: the Unicode form of a punycode host, every invisible character spelled out; undefined for a plain host. */
+export function idnUnicodeHost(host) {
+    if (!isIdnHost(host))
+        return undefined;
+    return String(revealInvisible(domainToUnicode(host) || host));
+}
+function webBody(request) {
+    const unicode = idnUnicodeHost(request.host);
+    return [
+        fill(WEB_COPY.site, { h: request.host }),
+        ...(unicode !== undefined ? [fill(WEB_COPY.idn, { u: unicode })] : []),
+        ...(request.redirectFrom !== undefined ? [fill(WEB_COPY.redirect, { f: request.redirectFrom })] : []),
+        WEB_COPY.risk,
+        ...(isDangerous(request) ? [PERMISSION_COPY.fileInvisible] : []),
+    ];
+}
+function cardTitle(request) {
+    switch (request.kind) {
+        case "file": return fileTitle(request);
+        case "web": return isDangerous(request) ? tagged(WEB_COPY.title, PERMISSION_COPY.invisibleTag) : WEB_COPY.title;
+        case "command": return isAfterChanges(request) ? AFTER_CHANGES_COPY.title : commandTitle(request);
+    }
+}
+function cardBody(request, options) {
+    switch (request.kind) {
+        case "file": return fileBody(request);
+        case "web": return webBody(request);
+        case "command": return isAfterChanges(request) ? afterChangesBody(request, options) : commandBody(request, options);
+    }
+}
+function cardTone(request) {
+    if (isDangerous(request))
+        return "danger";
+    if (request.kind === "command" && (isAfterChanges(request) || request.classification.level === "amber"))
+        return "careful";
+    return "normal";
+}
+/**
+ * `permission/command`, `permission/file` and `permission/web`, the dirty card included (D16). The web
+ * card's address itself travels in the prompt's detail, like the command and the diff.
+ */
+export function permissionCard(request, options = {}) {
+    const cardOptions = permissionOptions(request, options);
+    return {
+        title: cardTitle(request),
+        body: cardBody(request, options),
+        tone: cardTone(request),
+        options: cardOptions,
+        defaultValue: cardOptions[0]?.value ?? "deny",
+        cancelValue: "deny",
+        keyGuardMs: PERMISSION_KEY_GUARD_MS,
+    };
+}
+/* ───────────────────────── Questions ───────────────────────── */
+/** `provider › served model`, or the requested model marked "(requested)" (the TUI's originLabel words). */
+export function originText(origin) {
+    if (origin.served !== undefined)
+        return same(`${origin.provider} › ${origin.served}`);
+    return fill({ en: "{p} › {m} {r}", es: "{p} › {m} {r}" }, { p: origin.provider, m: origin.model, r: PERMISSION_COPY.requestedModel });
+}
+/** `question/repeating` and `question/markup-leak`. */
+export function questionCard(question) {
+    const unguarded = { tone: "normal", cancelValue: "stop", keyGuardMs: 0 };
+    switch (question.kind) {
+        case "repeating":
+            return {
+                ...unguarded,
+                title: fill(QUESTION_COPY.repeatingTitle, { n: question.times }),
+                body: [fill(QUESTION_COPY.repeatingBody, { t: question.tool })],
+                options: [
+                    { value: "continue", label: QUESTION_COPY.continue },
+                    { value: "stop", label: COMMON_COPY.stop },
+                    { value: "tell", label: QUESTION_COPY.tell, note: { prompt: PERMISSION_COPY.notePrompt, required: false } },
+                ],
+                defaultValue: "continue",
+            };
+        case "markup-leak":
+            return {
+                ...unguarded,
+                title: QUESTION_COPY.markupLeakTitle,
+                body: [fill(QUESTION_COPY.markupLeakBody, { o: originText(question.origin) })],
+                options: [
+                    { value: "retry-other-model", label: QUESTION_COPY.retryOtherModel },
+                    { value: "stop", label: COMMON_COPY.stop },
+                ],
+                defaultValue: "retry-other-model",
+            };
+        case "spend-checkpoint":
+            return {
+                ...unguarded,
+                title: fill(QUESTION_COPY.spendTitle, { s: formatUsd(question.spentUsd) }),
+                body: [fill(QUESTION_COPY.spendEvery, { e: formatUsd(question.everyUsd) }), QUESTION_COPY.spendCap],
+                options: [
+                    { value: "stop", label: COMMON_COPY.stop },
+                    { value: "continue", label: QUESTION_COPY.continue },
+                ],
+                defaultValue: "stop",
+            };
+    }
+}
+function quotaOptions(facts, time) {
+    const names = facts.addKeySuggestions.slice(0, 2);
+    const add = names.length > 0 ? fill(QUOTA_COPY.addKeyNamed, { n: joinLocalized(names.map(same), QUOTA_COPY.or) }) : QUOTA_COPY.addKey;
+    return [
+        { value: "wait-until", label: fill(QUOTA_COPY.waitOption, { t: time }) },
+        { value: "add-key", label: add },
+        ...(facts.localModel !== undefined ? [{ value: "use-local", label: fill(QUOTA_COPY.useLocal, { m: facts.localModel }) }] : []),
+        { value: "stop", label: QUOTA_COPY.stopHere },
+    ];
+}
+/** `question/quota` (§7.6): wait, add a free key, the local model, or stop. */
+export function quotaCard(facts, timeZone) {
+    const time = clockTime(facts.waitUntil.at, timeZone);
+    return {
+        title: fill(QUOTA_COPY.title, { m: fill(PERMISSION_COPY.quoted, { t: facts.model }) }),
+        body: [
+            fill(facts.waitUntil.basis === "provider" ? QUOTA_COPY.waitProvider : QUOTA_COPY.waitFreevibe, { t: time }),
+            QUOTA_COPY.saved,
+            QUOTA_COPY.ownCounts,
+        ],
+        tone: "normal",
+        options: quotaOptions(facts, time),
+        defaultValue: "wait-until",
+        cancelValue: "stop",
+        keyGuardMs: 0,
+    };
+}
+/* ───────────────────────── Consents ───────────────────────── */
+/** `consent/full-mode`: Full on the host (the sandbox and chat-only need none). */
+export function fullModeCard() {
+    return yesCancelCard(FULL_MODE_COPY.title, FULL_MODE_COPY.body, "careful");
+}
+const pricingLinks = (url) => url !== undefined && url.startsWith("https://") ? { links: [{ label: PAID_COPY.pricingPage, url }] } : {};
+function activateCard(title, body, activate, url, defaultValue = "cancel") {
+    return {
+        title,
+        body,
+        tone: "careful",
+        options: [{ value: "activate", label: activate }, { value: "cancel", label: COMMON_COPY.cancel }],
+        // §8.4: Cancelar is the default (and the cancel value) of a paid consent: a stray Enter never spends. Only
+        // "Conectar OpenRouter y activar" (step 5) is preselected: it opens Conectar; nothing switches before a key.
+        defaultValue,
+        cancelValue: "cancel",
+        keyGuardMs: 0,
+        ...pricingLinks(url),
+    };
+}
+/** `consent/paid-model` (§8.4). */
+export function paidModelCard(facts) {
+    const body = [
+        fill(PAID_COPY.price, { in: facts.inputPrice, out: facts.outputPrice, p: facts.provider }),
+        ...(facts.needsConnect ? [PAID_COPY.needsConnect] : []),
+    ];
+    const activate = facts.needsConnect ? PAID_COPY.connectAndActivate : PAID_COPY.activate;
+    return activateCard(fill(PAID_COPY.title, { m: facts.model }), body, activate, facts.pricingUrl, facts.needsConnect ? "activate" : "cancel");
+}
+/** `consent/unknown-price`: a typed model the live list does not show, on a provider that may charge. */
+export function unknownPriceCard(facts) {
+    return activateCard(fill(PAID_COPY.unknownTitle, { m: facts.modelId }), [fill(PAID_COPY.unknownBody, { p: facts.provider })], PAID_COPY.activateAnyway, facts.pricingUrl);
+}

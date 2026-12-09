@@ -1,7 +1,7 @@
 import { markNotStarted, resolveShell } from "./exec/shell.js";
-import { createAgentSession } from "./loop.js";
 import { isPlainProjectTask } from "./permissions/policy.js";
-import { sessionSetup, webTools } from "./session-setup.js";
+import { webTools } from "./session-setup.js";
+import { buildAgentSession, headlessSessionMode } from "./service/session-factory.js";
 import { createSpendMeter, savedCeiling } from "./spend.js";
 import { DOCS_HOSTS, isDocsHost, normalizeHost } from "./tools/web-hosts.js";
 /** A run stopped by --max-time or --max-requests (Codex's sandbox runner code). */
@@ -116,35 +116,30 @@ export async function runHeadless(options) {
     const stepUsd = options.maxStepUsd;
     const windowModels = options.liveModels ?? fallback?.liveModels ?? [];
     // The same setup as the app: window, prices, privacy, fallback chain, the /maxcost ceiling and web tools.
-    const setup = sessionSetup({
-        gateway,
-        windowModels: () => windowModels,
-        spend: createSpendMeter(savedCeiling(options.budgetUsd)),
-        ...(stepUsd === undefined ? {} : { maxStepUsd: () => stepUsd }),
-        ...(fallback === undefined ? {} : {
-            fallback: {
-                liveModels: () => fallback.liveModels,
-                prefs: () => fallback.prefs,
-                architect: () => fallback.architect,
-                // Called during a turn, after `session` exists: the model may have changed (quota card «use local»).
-                sessionModel: () => session.model(),
-            },
-        }),
-    });
-    const session = await createAgentSession({
-        ...setup,
-        executor,
-        host,
-        lang: options.lang,
-        model: options.model,
-        mode: options.executor.kind === "sandbox" ? (options.mode ?? "auto-edit") : (options.mode === "plan" ? "plan" : "ask"),
-        ...(options.autoApproval ? { autoApproval: options.autoApproval } : {}),
-        shell: options.shell ?? resolveShell(),
-        stepCap: options.maxRequests ?? options.stepCap,
-        ...(options.maxRequests === undefined ? {} : { stepCapHard: true }),
-        history: options.history,
-        writer: options.writer,
-        extraTools: webTools(options.online ?? (() => true), headlessWebHosts(options, (request) => host.askPermission(request), () => { refused = true; })),
+    // The same build as the app (service/session-factory.ts); every option here is headless's own.
+    const session = await buildAgentSession({
+        setup: {
+            gateway,
+            windowModels: () => windowModels,
+            spend: createSpendMeter(savedCeiling(options.budgetUsd)),
+            ...(stepUsd === undefined ? {} : { maxStepUsd: () => stepUsd }),
+            ...(fallback === undefined ? {} : { fallback: { liveModels: () => fallback.liveModels, prefs: () => fallback.prefs, architect: () => fallback.architect } }),
+        },
+        options: {
+            executor,
+            host,
+            lang: options.lang,
+            model: options.model,
+            mode: headlessSessionMode(options.executor.kind, options.mode),
+            ...(options.autoApproval ? { autoApproval: options.autoApproval } : {}),
+            shell: options.shell ?? resolveShell(),
+            stepCap: options.maxRequests ?? options.stepCap,
+            ...(options.maxRequests === undefined ? {} : { stepCapHard: true }),
+            history: options.history,
+            writer: options.writer,
+            ...(options.changes ? { changes: options.changes } : {}),
+            extraTools: webTools(options.online ?? (() => true), headlessWebHosts(options, (request) => host.askPermission(request), () => { refused = true; })),
+        },
     });
     const deadline = withDeadline(options.signal, options.deadlineMs);
     try {

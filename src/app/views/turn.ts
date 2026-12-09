@@ -3,6 +3,8 @@ import { coerceToolName } from "../../agent/tools/coerce.js";
 import type { AgentEvent, AnswerOrigin, AttemptSummary, LoopError, LoopQuestion, Notice, ToolProgressEvent, TurnSummary } from "../../agent/types.js";
 import type { ChoicePrompt } from "../../tui/screen.js";
 import { formatUsd } from "../../agent/orchestrator/pricing.js";
+import { questionCard } from "../../agent/service/cards.js";
+import { NOTICE_COPY, NOTICE_ESCALATION_REASONS, NOTICE_FORK_COPY, NOTICE_LOST_REASONS, NOTICE_RETRY_COPY, NOTICE_WAITING_COPY, PRIVACY_NOTICE_COPY, QUESTION_COPY } from "../../agent/service/copy.js";
 import { joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
 import { stripTerminal } from "../../lib/sanitize.js";
 import type { PrivacyClass } from "../../usage/types.js";
@@ -10,7 +12,7 @@ import { textWidth } from "../../tui/width.js";
 import { spaces } from "../../tui/theme.js";
 import { wrapText } from "../../tui/wrap.js";
 import { EMPTY_SAFE } from "../../lib/safe-text.js";
-import { byteSize, clock, count, dotted, elapsed, failureText, indented, isAliasModel, label, MAX_TEXT, modelName, originLabel, priceBadge, SPACE, unreachable, type ModelFacts, type ViewContext } from "./format.js";
+import { byteSize, cardText, clock, count, dotted, elapsed, failureText, indented, isAliasModel, label, MAX_TEXT, modelName, originLabel, priceBadge, SPACE, unreachable, type ModelFacts, type ViewContext } from "./format.js";
 
 /**
  * The conversation as committed lines (spec §7.2, §7.5, §6.4, §6.7): the user's message, the answer
@@ -64,13 +66,13 @@ export function privacyNoticeLines(provider: string, privacy: PrivacyClass, ctx:
   const text = ((): SafeText | undefined => {
     switch (privacy) {
       case "yes":
-        return uiFormat({ en: "{p} may store or train on your prompts. For private code: /private", es: "{p} puede guardar o entrenar con tus prompts. Para código privado: /privado" }, { p });
+        return uiFormat(PRIVACY_NOTICE_COPY.yes, { p });
       case "opt-out":
-        return uiFormat({ en: "{p} trains on your prompts unless you opt out in your account.", es: "{p} entrena con tus prompts salvo que lo desactives en tu cuenta." }, { p });
+        return uiFormat(PRIVACY_NOTICE_COPY["opt-out"], { p });
       case "unknown":
-        return uiFormat({ en: "{p}: privacy not confirmed; it may keep your prompts.", es: "{p}: privacidad sin confirmar; puede guardar tus prompts." }, { p });
+        return uiFormat(PRIVACY_NOTICE_COPY.unknown, { p });
       case "leaves-machine":
-        return ui({ en: "Ollama Cloud: your prompts leave your computer.", es: "Ollama Cloud: tus prompts salen de tu ordenador." });
+        return ui(PRIVACY_NOTICE_COPY["leaves-machine"]);
       case "no":
       case "local":
         return undefined;
@@ -219,58 +221,33 @@ export function countdownStatus(secondsLeft: number): SafeText {
 /* ───────────────────────── Notices ───────────────────────── */
 
 export function lostReasonText(reason: LostReason): SafeText {
-  switch (reason) {
-    case "docker-error":
-      return ui({ en: "Docker returned an error", es: "Docker devolvió un error" });
-    case "inspect-mismatch":
-      return ui({ en: "the container was not the expected one", es: "el contenedor no era el esperado" });
-    case "engine-changed":
-      return ui({ en: "the Docker engine changed", es: "cambió el motor de Docker" });
-    case "vm-changed":
-      return ui({ en: "the virtual machine restarted or changed", es: "la máquina virtual se reinició o cambió" });
-    case "vm-stopped":
-      return ui({ en: "the virtual machine stopped", es: "la máquina virtual se paró" });
-    case "timeout":
-      return ui({ en: "Docker stopped answering in time", es: "Docker dejó de responder a tiempo" });
-    default:
-      return unreachable(reason);
-  }
+  // Picked by key, so it goes through cardText (safeLabel), not ui() (the brand check's rule).
+  return cardText(NOTICE_LOST_REASONS[reason]);
 }
 
 function waitingText(notice: Extract<Notice, { kind: "waiting" }>, ctx: ViewContext): SafeText {
   const t = clock(notice.until, ctx.timeZone);
   switch (notice.reason) {
     case "pace":
-      return uiFormat({ en: "Paused until {t}: keeping to the pace you chose.", es: "En pausa hasta las {t}: va al ritmo que elegiste." }, { t });
+      return uiFormat(NOTICE_WAITING_COPY.pace, { t });
     case "shared-hour":
-      return uiFormat({ en: "Paused until {t}: keyless Kilo is close to 200 requests this hour on this computer.", es: "En pausa hasta las {t}: Kilo sin clave está cerca de 200 peticiones esta hora en este ordenador." }, { t });
+      return uiFormat(NOTICE_WAITING_COPY["shared-hour"], { t });
     case "bench":
-      return uiFormat({ en: "Paused until {t}: this task's AI is resting after a limit.", es: "En pausa hasta las {t}: la IA de esta tarea descansa tras un límite." }, { t });
+      return uiFormat(NOTICE_WAITING_COPY.bench, { t });
     case "quota":
-      return uiFormat({ en: "Paused until {t}: this task's free AI ran out.", es: "En pausa hasta las {t}: se acabó la IA gratis de esta tarea." }, { t });
+      return uiFormat(NOTICE_WAITING_COPY.quota, { t });
     default:
       return unreachable(notice.reason);
   }
 }
 
 function retryText(reason: Extract<Notice, { kind: "retrying" }>["reason"]): SafeText {
-  switch (reason) {
-    case "empty":
-      return ui({ en: "Empty answer: retrying once with another model.", es: "Respuesta vacía: reintento una vez con otro modelo." });
-    case "stream_broken":
-      return ui({ en: "The answer was cut off: retrying once.", es: "La respuesta se cortó: reintento una vez." });
-    case "stall":
-      return ui({ en: "No answer for too long: retrying once.", es: "Sin respuesta durante demasiado tiempo: reintento una vez." });
-    case "context":
-      return ui({ en: "It didn't fit the context: removing old messages and retrying once.", es: "No cabía en el contexto: quito mensajes antiguos y reintento una vez." });
-    default:
-      return unreachable(reason);
-  }
+  return cardText(NOTICE_RETRY_COPY[reason]);
 }
 
 function switchLines(notice: Extract<Notice, { kind: "provider-switch" }>, ctx: ViewContext): SafeText[] {
-  const text = uiFormat({ en: "now answering: {to} (before: {from})", es: "ahora responde {to} (antes {from})" }, { to: originLabel(notice.to, ctx.theme), from: label(notice.from.provider) });
-  const worse = ui({ en: "! privacy changes: check the badge in the footer", es: "! cambia la privacidad: mira el aviso del pie" });
+  const text = uiFormat(NOTICE_COPY.providerSwitch, { to: originLabel(notice.to, ctx.theme), from: label(notice.from.provider) });
+  const worse = ui(NOTICE_COPY.privacyWorse);
   const shown = notice.privacyWorse ? ctx.theme.style.warning(dotted([text, worse])) : ctx.theme.style.textMuted(text);
   return line(ctx.theme.glyph.fallback, shown, ctx);
 }
@@ -278,24 +255,21 @@ function switchLines(notice: Extract<Notice, { kind: "provider-switch" }>, ctx: 
 function contextFullText(notice: Extract<Notice, { kind: "context-full" }>): SafeText {
   const est = notice.estimate !== undefined ? joinSafe([ui({ en: "≈", es: "≈" }), count(notice.estimate)]) : ui({ en: "?", es: "?" });
   const limit = notice.limit !== undefined ? count(notice.limit) : ui({ en: "?", es: "?" });
-  return uiFormat(
-    { en: "One message alone no longer fits the context ({e} of {l} tokens): nothing was sent. Use /compact or /new.", es: "Un solo mensaje ya no cabe en el contexto ({e} de {l} tokens): no se ha enviado nada. Usa /compactar o /nuevo." },
-    { e: est, l: limit },
-  );
+  return uiFormat(NOTICE_COPY.contextFull, { e: est, l: limit });
 }
 
 /** R4-1: a summary or wrap-up answered with a tool call; nothing ran. */
 function forkToolCallText(notice: Extract<Notice, { kind: "fork-tool-call" }>): SafeText {
-  const f = notice.fork === "summary" ? ui({ en: "summarizing", es: "resumir" }) : ui({ en: "wrapping up", es: "cerrar la tarea" });
+  const f = notice.fork === "summary" ? ui(NOTICE_FORK_COPY.summary) : ui(NOTICE_FORK_COPY["wrap-up"]);
   switch (notice.action) {
     case "text":
-      return uiFormat({ en: "The AI tried to use a tool while {f}: it was not run and its text was kept.", es: "La IA intentó usar una herramienta al {f}: no se ejecutó y se usó su texto." }, { f });
+      return uiFormat(NOTICE_FORK_COPY.text, { f });
     case "retry":
-      return uiFormat({ en: "The AI tried to use a tool while {f}: it was not run; asking it again to answer without tools.", es: "La IA intentó usar una herramienta al {f}: no se ejecutó; le pido de nuevo que responda sin herramientas." }, { f });
+      return uiFormat(NOTICE_FORK_COPY.retry, { f });
     case "no-tools":
-      return uiFormat({ en: "The AI tried to use a tool while {f} again: it was not run; sending the request without tools.", es: "La IA volvió a intentar usar una herramienta al {f}: no se ejecutó; envío la petición sin herramientas." }, { f });
+      return uiFormat(NOTICE_FORK_COPY["no-tools"], { f });
     case "not-run":
-      return uiFormat({ en: "The AI tried to use a tool while {f}: it was not run (request limit reached).", es: "La IA intentó usar una herramienta al {f}: no se ejecutó (límite de peticiones alcanzado)." }, { f });
+      return uiFormat(NOTICE_FORK_COPY["not-run"], { f });
     default:
       return unreachable(notice.action);
   }
@@ -308,21 +282,21 @@ export function noticeLines(notice: Notice, ctx: ViewContext): SafeText[] {
   const info = (text: SafeText): SafeText[] => line(theme.style.textMuted(theme.glyph.idle), theme.style.textMuted(text), ctx);
   switch (notice.kind) {
     case "no-tools-used":
-      return warn(uiFormat({ en: "This model didn't use the tools: no file was changed ({o}).", es: "Este modelo no ha usado las herramientas: no se ha cambiado ningún archivo ({o})." }, { o: notice.served !== undefined ? originLabel({ provider: notice.provider, model: notice.served, served: notice.served }, theme) : label(notice.provider) }));
+      return warn(uiFormat(NOTICE_COPY.noToolsUsed, { o: notice.served !== undefined ? originLabel({ provider: notice.provider, model: notice.served, served: notice.served }, theme) : label(notice.provider) }));
     case "suggest-model-switch":
-      return warn(ui({ en: "This model keeps ignoring the tools. Try another one with /model.", es: "Este modelo sigue sin usar las herramientas. Prueba otro con /modelo." }));
+      return warn(ui(NOTICE_COPY.suggestModelSwitch));
     case "pruned":
-      return info(uiFormat({ en: "To fit the context, {n} old messages were left out (/context).", es: "Para que quepa en el contexto, he dejado fuera {n} mensajes antiguos (/contexto)." }, { n: count(notice.messages) }));
+      return info(uiFormat(NOTICE_COPY.pruned, { n: count(notice.messages) }));
     case "silent-truncation":
-      return warn(ui({ en: "The model seems to have received only part of the conversation (cut without notice). Use /compact or a larger context (/local).", es: "Parece que el modelo recibió solo parte de la conversación (recortada sin avisar). Usa /compactar o un contexto mayor (/local)." }));
+      return warn(ui(NOTICE_COPY.silentTruncation));
     case "provider-switch":
       return switchLines(notice, ctx);
     case "near-quota":
       return warn(nearQuotaText(notice));
     case "chat-only":
-      return warn(ui({ en: "This model can't use tools: I can answer, but not touch files. /model to change.", es: "Este modelo no sabe usar herramientas: puedo responder, pero no tocar archivos. /modelo para cambiar." }));
+      return warn(ui(NOTICE_COPY.chatOnly));
     case "length-cut":
-      return warn(uiFormat({ en: "The answer hit the length limit: {n} tool calls were cut off and not run.", es: "La respuesta llegó al límite de longitud: {n} llamadas a herramientas se cortaron y no se ejecutaron." }, { n: count(notice.calls) }));
+      return warn(uiFormat(NOTICE_COPY.lengthCut, { n: count(notice.calls) }));
     case "retrying":
       return info(retryText(notice.reason));
     case "context-full":
@@ -330,53 +304,36 @@ export function noticeLines(notice: Notice, ctx: ViewContext): SafeText[] {
     case "waiting":
       return warn(waitingText(notice, ctx));
     case "landing":
-      return info(ui({ en: "Close to this task's limit: the AI was asked to finish and summarise.", es: "Queda poco del límite de esta tarea: le he pedido a la IA que termine y resuma." }));
+      return info(ui(NOTICE_COPY.landing));
     case "sandbox-lost":
-      return line(theme.style.danger(theme.glyph.fail), uiFormat({ en: "The sandboxed copy stopped responding or changed ({r}). freevibe ran no command outside the copy.", es: "La copia aislada dejó de responder o cambió ({r}). freevibe no ejecutó ningún comando fuera de la copia." }, { r: lostReasonText(notice.reason) }), ctx);
+      return line(theme.style.danger(theme.glyph.fail), uiFormat(NOTICE_COPY.sandboxLost, { r: lostReasonText(notice.reason) }), ctx);
     case "loop-detected":
       return warn(notice.advisorUsed
-        ? uiFormat({ en: "Loop detected ({k}): {s} · advisor {a} stepped in.", es: "Bucle detectado ({k}): {s} · intervino el asesor {a}." }, { k: label(notice.loopKind, 24), s: label(notice.summary, 140), a: label(notice.advisorUsed, 40) })
-        : uiFormat({ en: "Loop detected ({k}): {s}", es: "Bucle detectado ({k}): {s}" }, { k: label(notice.loopKind, 24), s: label(notice.summary, 140) }));
+        ? uiFormat(NOTICE_COPY.loopDetectedAdvisor, { k: label(notice.loopKind, 24), s: label(notice.summary, 140), a: label(notice.advisorUsed, 40) })
+        : uiFormat(NOTICE_COPY.loopDetected, { k: label(notice.loopKind, 24), s: label(notice.summary, 140) }));
     case "premium-window":
-      return warn(uiFormat(
-        {
-          en: "Long request to a premium model: ~{t} tokens ≈ {c} without cache. freevibe trims what it sends and aims at about {cap} per request with the cache (change it in /settings); requests that trim old messages or summarize cost more. /compact shrinks the conversation; /maxcost caps the total.",
-          es: "Petición larga a un modelo premium: ~{t} tokens ≈ {c} sin caché. freevibe recorta lo que envía y apunta a unos {cap} por petición con la caché (cámbialo en /ajustes); las que recortan mensajes antiguos o resumen cuestan más. /compactar reduce la conversación; /maxcost limita el total.",
-        },
-        { t: count(notice.promptTokens), c: label(formatUsd(notice.costUsd), 16), cap: label(formatUsd(notice.stepCapUsd), 16) },
-      ));
+      return warn(uiFormat(NOTICE_COPY.premiumWindow, { t: count(notice.promptTokens), c: label(formatUsd(notice.costUsd), 16), cap: label(formatUsd(notice.stepCapUsd), 16) }));
     case "advisor-unavailable":
       return warn(notice.fallback === undefined
-        ? uiFormat({ en: "advisor unavailable ({r})", es: "asesor no disponible ({r})" }, { r: label(notice.reason, 24) })
-        : uiFormat({ en: "advisor unavailable ({r}) · {m} reflected on its own instead", es: "asesor no disponible ({r}) · {m} ha reflexionado por su cuenta" }, { r: label(notice.reason, 24), m: label(notice.fallback, 60) }));
+        ? uiFormat(NOTICE_COPY.advisorUnavailable, { r: label(notice.reason, 24) })
+        : uiFormat(NOTICE_COPY.advisorUnavailableFallback, { r: label(notice.reason, 24), m: label(notice.fallback, 60) }));
     case "fork-tool-call":
       return info(forkToolCallText(notice));
     case "escalated":
-      return warn(uiFormat({ en: "{r}: switching to the stronger model {to} for the rest of this turn (was {from}).", es: "{r}: paso al modelo más potente {to} durante el resto de este turno (antes {from})." }, { r: escalationReasonText(notice.reason), to: label(notice.to, 60), from: label(notice.from, 60) }));
+      return warn(uiFormat(NOTICE_COPY.escalated, { r: escalationReasonText(notice.reason), to: label(notice.to, 60), from: label(notice.from, 60) }));
     default:
       return unreachable(notice);
   }
 }
 
 function escalationReasonText(reason: Extract<Notice, { kind: "escalated" }>["reason"]): SafeText {
-  switch (reason) {
-    case "repeat":
-      return ui({ en: "Same result again and again", es: "El mismo resultado una y otra vez" });
-    case "loop":
-      return ui({ en: "Still looping", es: "Sigue en bucle" });
-    case "empty":
-      return ui({ en: "Two empty answers", es: "Dos respuestas vacías" });
-    case "malformed":
-      return ui({ en: "Three broken tool calls", es: "Tres llamadas a herramientas mal formadas" });
-    default:
-      return unreachable(reason);
-  }
+  return cardText(NOTICE_ESCALATION_REASONS[reason]);
 }
 
 /** "Kilo: 160* of 200 last hour, shared": the used number is our own count, so it carries `*` (rule 3). */
 function nearQuotaText(notice: Extract<Notice, { kind: "near-quota" }>): SafeText {
-  const base = uiFormat({ en: "{p}: {u}*/{l} {w}", es: "{p}: {u}*/{l} {w}" }, { p: label(notice.provider), u: count(notice.used), l: count(notice.limit), w: label(notice.window, 40) });
-  return notice.shared ? joinSafe([base, ui({ en: " — shared with other traffic.", es: " — compartido con otro tráfico." })]) : joinSafe([base, ui({ en: ".", es: "." })]);
+  const base = uiFormat(NOTICE_COPY.nearQuota, { p: label(notice.provider), u: count(notice.used), l: count(notice.limit), w: label(notice.window, 40) });
+  return notice.shared ? joinSafe([base, ui(NOTICE_COPY.nearQuotaShared)]) : joinSafe([base, ui({ en: ".", es: "." })]);
 }
 
 /* ───────────────────────── Turn summary ───────────────────────── */
@@ -523,48 +480,38 @@ export function eventLines(event: AgentEvent, ctx: ViewContext, previous?: Answe
 /** What the user picked; S15 maps it to a LoopAnswer ("tell" opens the note input). */
 export type QuestionChoice = "continue" | "stop" | "tell" | "retry-other-model";
 
-/** `repeating`, `markup-leak` and `spend-checkpoint` (the quota question is quota-card.ts). */
+/**
+ * `repeating`, `markup-leak` and `spend-checkpoint` (the quota question is quota-card.ts). The options,
+ * default and cancel come from the shared CardSpec (agent/service/cards.ts, web spec D7); the words from
+ * agent/service/copy.ts.
+ */
 export function questionPrompt(question: Exclude<LoopQuestion, { kind: "quota" }>, ctx: ViewContext): ChoicePrompt<QuestionChoice> {
+  const card = questionCard(question);
+  const options = card.options.map((option) => ({ label: cardText(option.label), value: option.value as QuestionChoice }));
+  const shape = {
+    options,
+    initialIndex: Math.max(0, card.options.findIndex((option) => option.value === card.defaultValue)),
+    cancelValue: card.cancelValue as QuestionChoice,
+    tone: "normal" as const,
+  };
   switch (question.kind) {
     case "repeating":
       return {
-        title: uiFormat({ en: "The model keeps repeating itself ({n} times)", es: "El modelo repite lo mismo ({n} veces)" }, { n: count(question.times) }),
-        body: [uiFormat({ en: "Same call: {t}", es: "Misma llamada: {t}" }, { t: label(question.tool) })],
-        options: [
-          { label: ui({ en: "Continue", es: "Seguir" }), value: "continue" },
-          { label: ui({ en: "Stop", es: "Parar" }), value: "stop" },
-          { label: ui({ en: "Tell it something", es: "Decirle algo" }), value: "tell" },
-        ],
-        initialIndex: 0,
-        cancelValue: "stop",
-        tone: "normal",
+        ...shape,
+        title: uiFormat(QUESTION_COPY.repeatingTitle, { n: count(question.times) }),
+        body: [uiFormat(QUESTION_COPY.repeatingBody, { t: label(question.tool) })],
       };
     case "markup-leak":
       return {
-        title: ui({ en: "The model wrote tool calls as text", es: "El modelo escribió llamadas a herramientas como texto" }),
-        body: [uiFormat({ en: "{o}: they were not run.", es: "{o}: no se han ejecutado." }, { o: originLabel(question.origin, ctx.theme) })],
-        options: [
-          { label: ui({ en: "Retry with another model", es: "Reintentar con otro modelo" }), value: "retry-other-model" },
-          { label: ui({ en: "Stop", es: "Parar" }), value: "stop" },
-        ],
-        initialIndex: 0,
-        cancelValue: "stop",
-        tone: "normal",
+        ...shape,
+        title: ui(QUESTION_COPY.markupLeakTitle),
+        body: [uiFormat(QUESTION_COPY.markupLeakBody, { o: originLabel(question.origin, ctx.theme) })],
       };
     case "spend-checkpoint":
       return {
-        title: uiFormat({ en: "This session has spent ~{s}", es: "Esta sesión lleva ~{s} gastados" }, { s: label(formatUsd(question.spentUsd), 16) }),
-        body: [
-          uiFormat({ en: "freevibe pauses every {e} spent so you decide whether to go on.", es: "freevibe se para cada {e} gastados para que decidas si sigue." }, { e: label(formatUsd(question.everyUsd), 16) }),
-          ui({ en: "Set a cap with /maxcost to stop asking.", es: "Pon un tope con /maxcost para que no vuelva a preguntar." }),
-        ],
-        options: [
-          { label: ui({ en: "Stop", es: "Parar" }), value: "stop" },
-          { label: ui({ en: "Continue", es: "Seguir" }), value: "continue" },
-        ],
-        initialIndex: 0,
-        cancelValue: "stop",
-        tone: "normal",
+        ...shape,
+        title: uiFormat(QUESTION_COPY.spendTitle, { s: label(formatUsd(question.spentUsd), 16) }),
+        body: [uiFormat(QUESTION_COPY.spendEvery, { e: label(formatUsd(question.everyUsd), 16) }), ui(QUESTION_COPY.spendCap)],
       };
     default:
       return unreachable(question);

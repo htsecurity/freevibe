@@ -237,3 +237,31 @@ describe("loop stats", () => {
     expect(tracker.snapshot({ effort: "medium" })).toMatchObject({ loopsDetected: 2, loopsBroken: 2 });
   });
 });
+
+describe("the planner model goes through the session's privacy hook (§0.2-6)", () => {
+  it("asks the hook with the plan's own advisor and sends the request to the model it returns", async () => {
+    fresh();
+    const ctx = makeCtx({ ANTHROPIC_API_KEY: "sk-ant-demo", GROQ_API_KEY: "gsk_demo" });
+    const prompt = "programar toda la tarde con mejores resultados y gastar menos de 20$";
+    const data = await buildCustomPlan(ctx, { prompt, lang: "es", fetchImpl: offlineFetch, now: DATA_DATE });
+    const sent: string[] = [];
+    const asked: (string | undefined)[] = [];
+    const transport = { send: (request: { model: string }) => { sent.push(request.model); return (async function* () { /* no reply */ })(); } };
+    await buildCustomPlan(ctx, {
+      prompt, lang: "es", transport: transport as never, fetchImpl: offlineFetch, now: DATA_DATE,
+      planner: (candidate) => { asked.push(candidate); return "freevibe/agent-private"; },
+    });
+    expect(asked).toEqual([data.assignments.advisor]);
+    expect(sent).toEqual(["freevibe/agent-private"]);
+  });
+
+  it("without a hook or an explicit planner model, no model is asked (the plan's advisor is never used unchecked)", async () => {
+    fresh();
+    const ctx = makeCtx({ ANTHROPIC_API_KEY: "sk-ant-demo", GROQ_API_KEY: "gsk_demo" });
+    const sent: string[] = [];
+    const transport = { send: (request: { model: string }) => { sent.push(request.model); return (async function* () { /* no reply */ })(); } };
+    const plan = await buildCustomPlan(ctx, { prompt: "programar con mejores resultados", lang: "es", transport: transport as never, fetchImpl: offlineFetch, now: DATA_DATE });
+    expect(sent).toEqual([]);
+    expect(plan.source).toBe("data");
+  });
+});

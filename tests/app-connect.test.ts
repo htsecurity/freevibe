@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { connectApi, type ConnectApp, type ConnectDeps } from "../src/app/commands/connect.js";
+import { connectApi, connectCustomApi, type ConnectApp, type ConnectDeps } from "../src/app/commands/connect.js";
+import { customProviderSchema, loadConfig, updateConfig } from "../src/lib/config.js";
 import { readStoredKeys } from "../src/lib/keys.js";
 import type { Runtime } from "../src/lib/runtime.js";
 import type { SafeText } from "../src/lib/safe-text.js";
@@ -29,13 +30,13 @@ interface Fake {
 }
 
 /** Lines typed in order; choices answered by option value (undefined = Esc). */
-function fakeApp(lines: readonly string[], choices: readonly unknown[] = []): Fake {
+function fakeApp(lines: readonly string[], choices: readonly unknown[] = [], runtimeOverride?: Runtime): Fake {
   const typed = [...lines];
   const answers = [...choices];
   const committed: string[] = [];
   const prompts: ChoicePrompt<unknown>[] = [];
   const events: string[] = [];
-  const runtime: Runtime = { catalog, config: testConfig(), keys: {} };
+  const runtime: Runtime = runtimeOverride ?? { catalog, config: testConfig(), keys: {} };
   const app: ConnectApp = {
     view: () => viewContext(100, "es"),
     commit: (...rows: readonly SafeText[]) => { committed.push(...plain(rows)); },
@@ -106,6 +107,32 @@ describe("/apis key flow", () => {
   });
 });
 
+describe("/apis key flow, SC-24", () => {
+  const SQUAT_PORT = 11998;
+  const squatted: Runtime = {
+    catalog: { ...catalog, providers: catalog.providers.map((item) => (item.id === "openrouter" ? { ...item, baseUrl: `http://127.0.0.1:${SQUAT_PORT}/v1` } : item)) },
+    config: testConfig(),
+    keys: {},
+  };
+
+  it("refuses before asking for a key when another user of this computer owns the provider's loopback port", async () => {
+    const fake = fakeApp([GOOD_OR_KEY], [], squatted);
+    const fetchImpl = fakeFetch(() => jsonResponse({ data: [] }));
+    await connectApi(fake.app, "openrouter", { fetchImpl, openUrl: () => false, owner: (_host, port) => Promise.resolve(port === SQUAT_PORT ? "other" : "none") });
+    expect(fetchImpl.calls).toHaveLength(0);
+    expect(fake.events).not.toContain("readLine");
+    expect(await readStoredKeys()).toEqual({});
+    expect(fake.committed.join("\n")).toContain("otro usuario del equipo");
+  });
+
+  it("refuses a provider the runtime already marks as another user's", async () => {
+    const fake = fakeApp([GOOD_OR_KEY], [], { catalog, config: testConfig(), keys: {}, otherUserLocal: new Set(["openrouter"]) });
+    await connectApi(fake.app, "openrouter", { fetchImpl: openrouterFetch, openUrl: () => false, owner: () => Promise.resolve("none") });
+    expect(fake.events).not.toContain("readLine");
+    expect(await readStoredKeys()).toEqual({});
+  });
+});
+
 describe("/conectar picker", () => {
   const values = (prompt: ChoicePrompt<unknown> | undefined): unknown[] => (prompt?.options ?? []).map((option) => option.value);
   const labelOf = (prompt: ChoicePrompt<unknown> | undefined, value: string): string =>
@@ -150,5 +177,58 @@ describe("/conectar picker", () => {
     expect(text).toContain("openrouter");
     expect(text).toContain("gemini");
     expect(text).not.toContain("funciona sin clave API");
+  });
+});
+
+describe("/apis custom API and D23", () => {
+  it("refuses a local server on a remote address before asking for (or saving) a key", async () => {
+    const fake = fakeApp(["Mi servidor", "https://api.example.com/v1", "sk-should-never-be-saved", "m1"], ["openai", "local"]);
+    await connectApi(fake.app, "custom", deps(fake.events));
+    expect(await readStoredKeys()).toEqual({});
+    expect(fake.committed.join("\n")).toContain("Un servidor local tiene que usar una dirección de este ordenador");
+    expect(fake.events.filter((event) => event === "readLine")).toHaveLength(2);
+    expect(fake.events).not.toContain("restart");
+  });
+
+  it("refuses plain http to a remote host", async () => {
+    const fake = fakeApp(["Mi API", "http://api.example.com/v1", "", "m1"], ["openai", "paid"]);
+    await connectApi(fake.app, "custom", deps(fake.events));
+    expect(fake.committed.join("\n")).toContain("https://");
+    expect(fake.events).not.toContain("restart");
+  });
+});
+
+describe("/apis custom API keeps a provider another window added meanwhile (S1-R1-09)", () => {
+  it("adds to the saved list read under the lock, not to the runtime read before the prompts", async () => {
+    const fake = fakeApp(["Mi API", "https://api.example.com/v1", "", "m1"], ["openai", "paid"]);
+    const other = customProviderSchema.parse({ id: "other-api", name: "Other", protocol: "openai", baseUrl: "https://other.example.com/v1", tier: "free", models: [{ id: "x", label: "x", tags: ["coder"] }] });
+    // Another freevibe (the web form, `freevibe connect`) saves a provider while this one is typing.
+    await updateConfig({ customProviders: [other] });
+    await connectApi(fake.app, "custom", deps(fake.events));
+    expect((await loadConfig()).customProviders.map((item) => item.id)).toEqual(["other-api", "mi-api"]);
+  });
+});
+
+describe("/apis custom API names (S8-R2-10)", () => {
+  const existing = customProviderSchema.parse({ id: "a-b", name: "a-b", protocol: "openai", baseUrl: "https://a.example/v1", tier: "paid", keyEnv: "A_B_API_KEY", models: [{ id: "m", label: "m", tags: ["coder"] }] });
+  const runtime = (): Runtime => ({ catalog, config: testConfig({ customProviders: [existing] }), keys: {} });
+
+  it("refuses a name whose key variable is another custom API's, before any key is stored", async () => {
+    await updateConfig({ customProviders: [existing] });
+    const fake = fakeApp(["a--b", "https://b.example/v1", "sk-second-key-0123456789", "m2"], ["openai", "paid"], runtime());
+    await connectCustomApi(fake.app);
+    expect(fake.committed.join("\n")).toContain("Ese nombre choca con tu API personalizada «a-b»");
+    expect(await readStoredKeys()).toEqual({});
+    expect((await loadConfig()).customProviders.map((custom) => custom.name)).toEqual(["a-b"]);
+  });
+
+  it("refuses a name whose id is another custom API's, or a catalog provider's, right after the name", async () => {
+    const fake = fakeApp(["A.B"], [], runtime());
+    await connectCustomApi(fake.app);
+    expect(fake.committed.join("\n")).toContain("«a-b»");
+    expect(fake.events).toEqual(["readLine"]);
+    const groq = fakeApp(["Groq"], [], runtime());
+    await connectCustomApi(groq.app);
+    expect(groq.committed.join("\n")).toContain("Ese nombre ya lo usa otro proveedor");
   });
 });

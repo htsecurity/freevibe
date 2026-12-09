@@ -17,12 +17,14 @@ import { doctorCommand } from "./commands/doctor.js";
 import { updateCommand } from "./commands/update.js";
 import { connectCommand } from "./commands/connect.js";
 import { homeCommand } from "./commands/home.js";
+import { webCommand } from "./commands/web.js";
 import { readTextIfExists } from "./lib/fsx.js";
 import { freevibePaths } from "./lib/paths.js";
 
 export const COMMANDS: readonly Command[] = [
   setupCommand,
   connectCommand,
+  webCommand,
   startCommand,
   stopCommand,
   statusCommand,

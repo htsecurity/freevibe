@@ -1,3 +1,4 @@
+import { TYPING_KEY_GUARD_MS, TYPING_PAUSE_MS } from "../agent/service/prompt-guard.js";
 import { EMPTY_SAFE, joinSafe, ui, uiFormat, type SafeText } from "../lib/safe-text.js";
 import { stripTerminal } from "../lib/sanitize.js";
 import { createEditor, editorKey, renderEditor, type EditorState } from "./editor.js";
@@ -17,10 +18,6 @@ const PALETTE_ROWS = 7;
 const QUEUE_ROWS = 3;
 /** Editor rows of the background composer while a turn runs. */
 const BACKGROUND_EDITOR_ROWS = 2;
-/** A key in the type-ahead composer this recently means the user is still typing when a prompt opens. */
-const TYPING_PAUSE_MS = 1_500;
-/** Key guard of a permission prompt that opens mid-typing (the usual one is 250 ms). */
-const TYPING_KEY_GUARD_MS = 1_000;
 
 export interface FittedChoice<T> {
   readonly prompt: ChoicePrompt<T>;
@@ -36,6 +33,8 @@ interface Interaction {
   keys(events: readonly KeyEvent[]): void;
   lines(): readonly SafeText[];
   cancel(): void;
+  /** A choice or one-line prompt (cancelPrompt closes it); the input editor is not one. */
+  readonly prompt?: true;
 }
 
 /** The input editor with its slash/@ palette, shared by readInput and the type-ahead composer. */
@@ -202,6 +201,7 @@ export function createRichScreen(terminal: Terminal): RichScreen {
       let movedBody = false;
       const finish = (value: T): void => { active = undefined; redraw(); resolve(value); };
       active = {
+        prompt: true,
         cancel: () => finish(current.cancelValue),
         keys(events) {
           const next = selectEvents(current, state, events, performance.now());
@@ -469,6 +469,7 @@ export function createRichScreen(terminal: Terminal): RichScreen {
         let editor = createEditor();
         const finish = (text?: string): void => { active = undefined; redraw(); resolve(text); };
         active = {
+          prompt: true,
           cancel: () => finish(),
           keys(events) {
             for (const event of events) {
@@ -494,6 +495,7 @@ export function createRichScreen(terminal: Terminal): RichScreen {
     },
     async suspend() { stop(); },
     resume: start,
+    cancelPrompt() { if (active?.prompt) active.cancel(); },
     onInterrupt(handler) { interrupts.add(handler); return () => { interrupts.delete(handler); }; },
     onResize(handler) { resizes.add(handler); return () => { resizes.delete(handler); }; },
   };

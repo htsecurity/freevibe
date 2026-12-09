@@ -190,15 +190,23 @@ export function createLineScreen(input = process.stdin, output = process.stdout)
                 },
                 interrupt() { finish(prompt.cancelValue); },
                 close() { finish(prompt.cancelValue); },
+                prompt: true,
             }));
         },
         readLine(prompt, options) {
             const marker = joinSafe([prompt, stripTerminal(" ")]);
             return read(marker, (finish) => ({ line: (value) => { if (!pasting && !pasteEnded)
-                    finish(value); }, interrupt: () => finish(undefined), close: () => finish(undefined) }), options?.secret);
+                    finish(value); }, interrupt: () => finish(undefined), close: () => finish(undefined), prompt: true }), options?.secret);
         },
         async suspend() { stop(); },
         resume: start,
+        cancelPrompt() {
+            if (!active?.prompt)
+                return;
+            // The prompt was settled elsewhere: end the half-typed line so the next output starts on its own.
+            printed(ui({ en: "", es: "" }));
+            active.close();
+        },
         onInterrupt(handler) { interrupts.add(handler); return () => { interrupts.delete(handler); }; },
         onResize(handler) { resizes.add(handler); return () => { resizes.delete(handler); }; },
     };

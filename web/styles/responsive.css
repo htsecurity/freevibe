@@ -1,0 +1,64 @@
+/* Light-scheme hairlines, small screens and reduced motion (loaded last). */
+/* Light surfaces sit close to the page colour, so they get a hairline to stay visible. */
+@media (prefers-color-scheme: light) {
+  .bubble, .codeblock { border: 1px solid var(--line); }
+}
+:root[data-theme="light"] .bubble, :root[data-theme="light"] .codeblock { border: 1px solid var(--line); }
+:root[data-theme="dark"] .bubble, :root[data-theme="dark"] .codeblock { border: 0; }
+
+/* ---------- small screens: the sidebar becomes a drawer ---------- */
+@media (max-width: 899px) {
+  .only-mobile { display: inline-flex; }
+  .topbar { padding: 0 10px; }
+  .side {
+    position: fixed; inset: 0 auto 0 0; z-index: 30; width: min(300px, 86vw);
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform 220ms var(--ease), visibility 0s linear 220ms;
+  }
+  .app[data-drawer="open"] .side { transform: none; visibility: visible; transition: transform 220ms var(--ease); }
+  .scrim { display: block; position: fixed; inset: 0; z-index: 20; background: var(--scrim); }
+  /* Only the sides: the log and the dock keep their own top and bottom padding. */
+  .column { padding-left: 14px; padding-right: 14px; }
+  /* The model menu spans the screen instead of starting at the model button and running off the edge. */
+  .menu { position: fixed; top: calc(var(--top-h) - 4px); left: 16px; right: 16px; width: auto; min-width: 0; max-width: none; }
+  /* Touch targets: at least 44px tall on phones and tablets; desktop keeps its density. */
+  .icon-btn, .icon-btn-lg, .send { width: 44px; height: 44px; }
+  .side-btn, .nav a, .recent-open, .menu-item, .chip, .btn, .pill select, .seg button, .idle-hops summary, .err-more summary, .prov-key a, .model-btn, .skip { min-height: 44px; }
+  .seg button { min-width: 44px; }
+  .proj-link, .browse-entry, .pcard-opt, .ctl, .pick-recent { min-height: 44px; }
+  .settings-col { padding: 12px 16px 48px; }
+  .cmp-scroll { overflow-y: auto; }
+  .cmp-top { padding: 4px 14px 0; }
+  .panes { padding: 0 14px; }
+  .set-links a, .home-card, .text-input, .seg-lg button, .select-wrap select, .box textarea { min-height: 44px; }
+  .usage-detail summary { display: flex; align-items: center; min-height: 44px; }
+  .set-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .set-nav { overflow: visible; padding: 8px 14px 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  /* The top bar already says "Ajustes": the page keeps its h1 for screen readers and focus only. */
+  .set-title { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .set-nav { padding-top: 12px; }
+  .set-links { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+  .set-links a { white-space: nowrap; }
+  .set-body { overflow-y: auto; }
+  .set-body .settings-col { padding-left: 16px; }
+  .banner-top { width: calc(100% - 28px); }
+  /* Ajustes › IA local: the label is the tap target; the box is drawn at 20 px inside a 44 px tall hit area. */
+  #local-think, .ms-agent-switch { height: 44px; }
+  .role-pick { flex: 1 1 100%; }
+  /* Five settings tabs (S7 adds IA local) no longer fit one phone row: they wrap instead of hiding off-screen. */
+  .set-links { flex-wrap: wrap; }
+}
+@media (max-width: 639px) {
+  /* Phones: the answers stack and the whole compare page scrolls. */
+  .panes { flex: none; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .pane, .pane:first-child, .pane:last-child { padding: 0; border-left: 0; }
+  .pane-body { overflow: visible; }
+  .cmp-picks { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .row-label, .alias { flex-basis: 100%; }
+  .bubble { max-width: 92%; }
+  .home-cards { grid-template-columns: minmax(0, 1fr); }
+  .entry-row { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

@@ -1,6 +1,7 @@
 import { EMPTY_SAFE, joinSafe, ui, uiFormat, type SafeText } from "../lib/safe-text.js";
 import { stripTerminal } from "../lib/sanitize.js";
 import type { KeyEvent } from "./keys.js";
+import { matchesQuery, searchTokens } from "../agent/service/model-search.js";
 import { drawBox } from "./select-list.js";
 import { spaces, type Theme } from "./theme.js";
 import { textWidth } from "./width.js";
@@ -44,9 +45,8 @@ export function openSearchSelect(initialQuery = ""): SearchSelectState {
 }
 
 export function filterSearchItems<T>(items: readonly SearchChoiceItem<T>[], query: string): readonly SearchChoiceItem<T>[] {
-  const tokens = query.trim().toLowerCase().split(/\s+/u).filter(Boolean);
-  if (tokens.length === 0) return items;
-  return items.filter((item) => tokens.every((tok) => item.searchText.includes(tok)));
+  if (searchTokens(query).length === 0) return items;
+  return items.filter((item) => matchesQuery(item.searchText, query));
 }
 
 function clampScroll(index: number, scroll: number, visible: number, total: number): number {

@@ -8,6 +8,7 @@
 import path from "node:path";
 import { foldName } from "../fs/deny.js";
 import type { GrammarWord } from "./full-grammar-scan.js";
+import { movedHomeNames } from "./moved-home.js";
 
 /**
  * What is at a project-relative path, by lstat (a link is "other", never followed at the last step):
@@ -38,6 +39,24 @@ export interface GrammarProject {
   ownsGitRepository(): boolean;
   /** The file system ignores case (macOS, Windows): autorun names are compared folded. */
   readonly foldCase: boolean;
+  /**
+   * freevibe's home (FREEVIBE_HOME or ~/.freevibe, as given or by realpath) is at or under the project's
+   * real root, or the root can't be read: Full then accepts nothing, since a folder operand, `.` or a
+   * tool's implicit working folder could reach its keys.
+   */
+  holdsFreevibeHome(): boolean;
+}
+
+/** The default home's folder name; a moved home's own names come from moved-home.ts. */
+const DEFAULT_HOME_NAME = ".freevibe";
+
+/**
+ * A path whose segment is freevibe's home by name: `.freevibe`, or a moved FREEVIBE_HOME's last segment
+ * (and its realpath's), folded like deny.ts, whatever the file system's case rule (asks more, never less).
+ */
+export function namesFreevibeHome(relative: string): boolean {
+  const names = new Set([DEFAULT_HOME_NAME, ...movedHomeNames()]);
+  return relative.split("/").some((segment) => segment !== "" && names.has(foldName(segment)));
 }
 
 /** Folders whose files run on their own: git hooks and config, husky hooks, editor tasks. */
@@ -120,13 +139,13 @@ export function atOrUnder(under: string, folder: string): boolean {
 
 /**
  * The project-relative realpath of a path operand Full may pass (relative, inside the project on disk,
- * and for a writer no autorun location, nothing under node_modules and no hard-linked file), or
- * undefined when it may not.
+ * never freevibe's home by name, and for a writer no autorun location, nothing under node_modules and no
+ * hard-linked file), or undefined when it may not.
  */
 export function resolvedPathOperand(word: GrammarWord, project: GrammarProject, writes: boolean): string | undefined {
-  if (!isRelativePathWord(word)) return undefined;
+  if (!isRelativePathWord(word) || namesFreevibeHome(word.value)) return undefined;
   const real = project.realRelative(word.value);
-  if (real === undefined) return undefined;
+  if (real === undefined || namesFreevibeHome(real)) return undefined;
   if (!writes) return real;
   const offLimits = writerOffLimits(word.value, project.foldCase) || writerOffLimits(real, project.foldCase) || project.hardLinked(real);
   return offLimits ? undefined : real;

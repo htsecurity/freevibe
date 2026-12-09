@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { isGoalClear, parseMaxcostArg } from "../src/lib/objective.js";
 import { goalCmd, maxcostCmd, type BudgetCommandApp } from "../src/app/commands/index.js";
 import type { AppState } from "../src/app/app-state.js";
+import type { GoalResult } from "../src/agent/service/spending-control.js";
 import { setLang } from "../src/lib/lang.js";
 import type { SafeText } from "../src/lib/safe-text.js";
 import { createTheme } from "../src/tui/theme.js";
@@ -109,7 +110,7 @@ interface StubApp {
 }
 
 /** The parts of AppController the /goal and /maxcost handlers use. */
-function stubApp(state: Partial<AppState>, meterLimit?: () => number | undefined): StubApp {
+function stubApp(state: Partial<AppState>, meterLimit?: () => number | undefined, goalResult?: GoalResult): StubApp {
   let lines: readonly string[] = [];
   let budgets: readonly (number | undefined)[] = [];
   let goals: readonly (string | undefined)[] = [];
@@ -122,7 +123,12 @@ function stubApp(state: Partial<AppState>, meterLimit?: () => number | undefined
     commit: (...rows: readonly SafeText[]) => { lines = [...lines, ...rows.map(String)]; },
     view: () => ({ theme, width: 100, now: 0, timeZone: "UTC" }),
     setBudget: async (usd: number | undefined) => { budgets = [...budgets, usd]; stub.state = { ...stub.state, budgetUsd: usd }; },
-    setGoal: async (goal: string | undefined) => { goals = [...goals, goal]; stub.state = { ...stub.state, goal }; },
+    setGoal: async (goal: string | undefined): Promise<GoalResult> => {
+      if (goalResult?.status === "refused") return goalResult;
+      goals = [...goals, goal];
+      stub.state = { ...stub.state, goal };
+      return { status: "applied", ...(goal !== undefined ? { goal } : {}), started: false };
+    },
     resolveRole: () => undefined,
     turn: async (text: string) => { turns = [...turns, text]; },
   };
@@ -181,5 +187,13 @@ describe("/maxcost and /goal handlers", () => {
     expect(stub.goals()).toEqual([undefined]);
     expect(stub.turns()).toEqual([]);
     expect(stub.lines().join("\n")).toContain("Objetivo borrado");
+  });
+
+  it("S7-R1-09: a goal the service refuses (over 2,000 characters) is not announced and starts no turn", async () => {
+    const stub = stubApp({}, undefined, { status: "refused", code: "invalid-goal" });
+    await goalCmd(stub.app, "x".repeat(2_001));
+    expect(stub.turns()).toEqual([]);
+    expect(stub.lines().join("\n")).not.toContain("● Objetivo");
+    expect(stub.lines().join("\n")).toContain("2.000 caracteres");
   });
 });

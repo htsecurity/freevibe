@@ -107,6 +107,8 @@ function envKnown(args: readonly string[]): boolean {
   return true;
 }
 const staysInProject = (args: readonly string[]): boolean => !args.some(argumentLeavesProject);
+/** A word leaves the project (absolute, `~`, `..` anywhere in a value): the Full card's reason (full-reasons.ts). */
+export const leavesProject = (args: readonly string[]): boolean => args.some(argumentLeavesProject);
 /** `pip list --outdated` and index options reach the package index. */
 const PIP_NETWORK_FLAGS = /^(-o|--outdated|-u|--uptodate|-i|--index-url|--extra-index-url|-f|--find-links)(=|$)/u;
 

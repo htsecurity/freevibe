@@ -5,6 +5,7 @@ import { textWidth } from "../../tui/width.js";
 import { truncateCells } from "../../tui/wrap.js";
 import { CHEAP_MAX_OUTPUT_PER_1M } from "../model-recommendations.js";
 import { compact, label, type ViewContext } from "./format.js";
+import { priceText } from "../../agent/service/model-facts.js";
 
 /**
  * /modelo rows as fixed columns: name | context | in $ | out $ | ★score | tags. The right part has
@@ -44,13 +45,7 @@ function leftAligned(text: SafeText, width: number, ctx: ViewContext): SafeText 
   return joinSafe([cut, spaces(Math.max(0, width - textWidth(cut)))]);
 }
 
-/** "$0.075", "$2.50", "$15": short enough for a 7-cell column. */
-export function priceText(perMillion: number): string {
-  if (perMillion <= 0) return "0";
-  if (perMillion < 0.1) return `$${Number(perMillion.toFixed(3))}`;
-  if (perMillion < 10) return `$${perMillion.toFixed(2)}`;
-  return `$${Number(perMillion.toFixed(1))}`;
-}
+export { priceText };
 
 function priceCell(model: LiveModelInfo, perMillion: number, ctx: ViewContext): SafeText {
   const { style } = ctx.theme;
@@ -117,24 +112,4 @@ export function modelColumnsHeader(layout: ColumnLayout, ctx: ViewContext): { re
   return { label: style.muted(ui({ en: "Model", es: "Modelo" })), right: style.muted(right) };
 }
 
-function idTail(model: Pick<LiveModelInfo, "modelId">): string {
-  return model.modelId.replace(/:free$/iu, "").split("/").at(-1) ?? model.modelId;
-}
-
-/**
- * Display names, with the id (or provider) added where two rows would otherwise read the same,
- * e.g. "DeepSeek V4 Flash · deepseek-v4-flash-0917".
- */
-export function displayNames(models: readonly LiveModelInfo[]): ReadonlyMap<string, string> {
-  const countBy = (keyOf: (model: LiveModelInfo) => string): Map<string, number> =>
-    models.reduce((acc, model) => acc.set(keyOf(model), (acc.get(keyOf(model)) ?? 0) + 1), new Map<string, number>());
-  const plain = (model: LiveModelInfo): string => model.displayName.toLowerCase();
-  const withId = (model: LiveModelInfo): string => `${model.displayName} · ${idTail(model)}`;
-  const names = countBy(plain);
-  const ids = countBy((model) => withId(model).toLowerCase());
-  return new Map(models.map((model) => {
-    if ((names.get(plain(model)) ?? 0) <= 1) return [model.ref, model.displayName];
-    if ((ids.get(withId(model).toLowerCase()) ?? 0) <= 1) return [model.ref, withId(model)];
-    return [model.ref, `${withId(model)} · ${model.providerId}`];
-  }));
-}
+export { displayNames } from "../../agent/service/model-search.js";

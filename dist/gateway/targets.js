@@ -10,6 +10,8 @@ export function allProviderEnvNames(catalog) {
 export function providerAvailability(provider, ctx) {
     if (ctx.config.disabledProviders.includes(provider.id))
         return { available: false, reason: "disabled" };
+    if (ctx.otherUserLocal?.has(provider.id))
+        return { available: false, reason: "other-user" };
     let apiKey;
     if (provider.keyEnv) {
         apiKey = ctx.keys[provider.keyEnv]?.value;
@@ -122,7 +124,9 @@ export function resolveModel(requested, ctx) {
             if (!availability.available) {
                 const hint = availability.reason === "disabled"
                     ? `It is disabled in your freevibe config.`
-                    : `Missing ${availability.missing ?? "key"}. Run "freevibe keys add ${provider.id}".`;
+                    : availability.reason === "other-user"
+                        ? "Its local server belongs to another user of this computer."
+                        : `Missing ${availability.missing ?? "key"}. Run "freevibe keys add ${provider.id}".`;
                 return { ok: false, status: 400, code: "provider_not_configured", message: `${provider.name} is not set up. ${hint}` };
             }
             return {

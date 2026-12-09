@@ -111,6 +111,8 @@ export async function fetchModelList(provider: Provider, access: ProviderAccess,
       method: "GET",
       headers: requestHeaders(provider, access.apiKey),
       signal: AbortSignal.timeout(timeoutMs),
+      // SC-25: a keyed request never follows a redirect.
+      redirect: "error",
     });
     if (!response.ok) {
       const snippet = await readSnippet(response);

@@ -7,10 +7,12 @@ import { candidatesForModels, providerEnvNames, type TargetContext } from "../..
 import type { FetchLike } from "../../gateway/upstream.js";
 import { marketReasoningEfforts } from "../../gateway/effort.js";
 import { lastMarketIndex, lastModelCapabilities } from "../../providers/live-catalog.js";
-import { setUsageSource, type UsageStore } from "../../gateway/usage.js";
+import type { UsageStore } from "../../gateway/usage.js";
 import { newToken } from "../../lib/config.js";
 import { freevibePaths } from "../../lib/paths.js";
+import { listenerOwner, type OwnerCheck } from "../../lib/loopback-owner.js";
 import { loadRuntime, type Runtime } from "../../lib/runtime.js";
+import { otherUserLocalProviders } from "../../providers/local-owner.js";
 import { stripTerminal } from "../../lib/sanitize.js";
 import { VERSION } from "../../version.js";
 import { LoopbackTransport } from "../client/loopback.js";
@@ -32,6 +34,11 @@ export interface EmbeddedOptions {
   readonly fetchImpl?: FetchLike;
   readonly deriveRoutes?: boolean;
   readonly clock?: () => number;
+  /**
+   * SC-24: who owns a loopback listener, for recheckLocalOwners. Default: the real check, unless `load` is
+   * injected (tests), where no listener is probed without an injected owner.
+   */
+  readonly owner?: OwnerCheck;
 }
 
 export interface EmbeddedGateway {
@@ -47,6 +54,12 @@ export interface EmbeddedGateway {
   localWindow(): number | undefined;
   refreshLocalWindow(): Promise<void>;
   restart(local?: LocalSettings): Promise<void>;
+  /**
+   * SC-24 / F9: asks again which local providers another user of this computer serves (the owner check
+   * caches 30 s) and, when that changed, rebuilds the routes so none of them is local or private. Called
+   * when a session opens. True when the set changed.
+   */
+  recheckLocalOwners(): Promise<boolean>;
   close(): Promise<void>;
   bench(target: BenchTarget, ms: number, reason: FailureKind): void;
   /**
@@ -66,6 +79,15 @@ interface GatewayState {
   readonly localBase?: string;
   readonly localModel?: string;
   readonly initialWindow?: number;
+}
+
+const sameMembers = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((id) => b.has(id));
+
+/** The runtime with `otherUserLocal` replaced (absent when empty, as loadRuntime builds it). */
+function withOtherUserLocal(runtime: Runtime, otherUserLocal: ReadonlySet<string>): Runtime {
+  const rest: Runtime = { ...runtime };
+  delete rest.otherUserLocal;
+  return otherUserLocal.size > 0 ? { ...rest, otherUserLocal } : rest;
 }
 
 function credentialsChanged(key: string, before: Runtime, after: Runtime): boolean {
@@ -101,7 +123,7 @@ export async function startEmbeddedGateway(options: EmbeddedOptions = {}): Promi
   let sessionRoutes: Readonly<Record<string, readonly RouteCandidate[]>> = {};
 
   const start = async (runtime: Runtime, localSettings: LocalSettings, carried?: { readonly entries: CooldownEntry[]; readonly previous: Runtime }): Promise<GatewayState> => {
-    const provider = runtime.catalog.providers.find(({ kind, id }) => kind === "local" && !runtime.config.disabledProviders.includes(id));
+    const provider = runtime.catalog.providers.find(({ kind, id }) => kind === "local" && !runtime.config.disabledProviders.includes(id) && !runtime.otherUserLocal?.has(id));
     const localBase = provider && ollamaLoopbackOrigin(provider.baseUrl) ? provider.baseUrl : undefined;
     const localModel = runtime.config.localModel;
     const show = localBase && localModel ? await showOllamaModel(localBase, localModel, upstreamFetch) : undefined;
@@ -114,7 +136,6 @@ export async function startEmbeddedGateway(options: EmbeddedOptions = {}): Promi
     };
     const localProviders = new Set(runtime.catalog.providers.filter(({ kind }) => kind === "local").map(({ id }) => id));
     const usagePath = options.usagePath === false ? undefined : options.usagePath ?? freevibePaths().usage;
-    setUsageSource("app");
     const gateway = await startGateway({
       ...context,
       reasoningEfforts: marketReasoningEfforts(lastMarketIndex),
@@ -123,6 +144,7 @@ export async function startEmbeddedGateway(options: EmbeddedOptions = {}): Promi
       clock,
       fetchImpl: interceptor.fetch,
       dashboardHtml: "",
+      usageSource: "app",
       log,
       ...(usagePath === undefined ? {} : { usagePath }),
     });
@@ -213,6 +235,23 @@ export async function startEmbeddedGateway(options: EmbeddedOptions = {}): Promi
         settings = local;
         window = undefined;
         await old.gateway.close();
+      } finally {
+        release?.();
+      }
+    },
+    async recheckLocalOwners() {
+      const owner = options.owner ?? (options.load ? undefined : listenerOwner);
+      if (!owner) return false;
+      const release = await lock.acquire(lifecycleSignal);
+      try {
+        if (closed) return false;
+        const old = state;
+        const others = await otherUserLocalProviders(old.runtime.catalog, owner);
+        if (sameMembers(others, old.runtime.otherUserLocal ?? new Set())) return false;
+        state = await start(withOtherUserLocal(old.runtime, others), settings, { entries: old.gateway.cooldowns.active(), previous: old.runtime });
+        window = undefined;
+        await old.gateway.close();
+        return true;
       } finally {
         release?.();
       }

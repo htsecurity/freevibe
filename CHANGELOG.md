@@ -1,0 +1,57 @@
+# Changelog
+
+## v0.3.0 — App web / Web app (2026-12-09)
+
+### Español
+
+**freevibe v0.3.0 (vista previa).** El mismo agente, ahora también en tu navegador.
+
+#### Novedades: la app web local (`freevibe web`)
+
+- **Proyectos.** Una pantalla de inicio con tus carpetas recientes; abres una con el selector de carpetas del sistema o con Explorar.
+- **El agente en el navegador.** Las mismas tarjetas de aprobación que en la terminal. **Modo**, **Esfuerzo**, **Modelo** y **Dónde trabaja** (tu ordenador o el sandbox) están siempre a la vista y se cambian con un clic.
+- **Selector de modelos.** Modelos gratis, baratos y premium, con los precios de hoy.
+- **Proveedores y claves.** Conectas un proveedor y guardas su clave desde el navegador; activar un modelo de pago te pide confirmación antes.
+- **Ajustes** en su propia pantalla.
+- **Móvil.** La app se adapta a una pantalla de teléfono.
+- **Sandbox con revisión antes de aplicar.** Ves qué cambió en la copia aislada, archivo por archivo, antes de pasarlo a tu proyecto. Los archivos que un hook de git o una configuración pueden ejecutar salen marcados y sin seleccionar.
+
+#### Seguridad, en pocas palabras
+
+- La app solo escucha en `127.0.0.1`: solo tu ordenador puede abrirla, nadie más en tu red.
+- Tus claves se quedan en tu ordenador (en `~/.freevibe/keys.env`).
+
+#### Cómo abrirla
+
+```bash
+npx github:htsecurity/freevibe web
+```
+
+Se abre el navegador con la sesión ya iniciada. Usa `--port` para otro puerto y `--no-open` para solo imprimir el enlace.
+
+### English
+
+**freevibe v0.3.0 (preview).** The same agent, now in your browser too.
+
+#### New: the local web app (`freevibe web`)
+
+- **Projects.** A home screen with your recent folders; open one with the system folder picker or with Browse.
+- **The agent in the browser.** The same approval cards as in the terminal. **Mode**, **Effort**, **Model** and **where it runs** (your computer or the sandbox) are always visible and change with one click.
+- **Model picker.** Free, cheap and premium models, with today's prices.
+- **Providers and keys.** Connect a provider and save its key from the browser; turning on a paid model asks you to confirm first.
+- **Settings** on their own screen.
+- **Phone layout.** The app fits a phone screen.
+- **Sandbox with a review before apply.** See what changed in the isolated copy, file by file, before it goes into your project. Files a git hook or a config can run come flagged and unticked.
+
+#### Security, in plain words
+
+- The app listens only on `127.0.0.1`: only your computer can open it, nobody else on your network.
+- Your keys stay on your computer (in `~/.freevibe/keys.env`).
+
+#### How to open it
+
+```bash
+npx github:htsecurity/freevibe web
+```
+
+The browser opens already signed in. Use `--port` for another port and `--no-open` to only print the link.

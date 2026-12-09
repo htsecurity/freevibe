@@ -83,7 +83,7 @@ describe("ordinary changes get nothing", () => {
 
   it.each(plain)("%s: no block, no flag, no risky line", (path) => {
     const verdict = one(added(path, "export const x = 1;\r\n/* comment */\n"));
-    expect(verdict).toEqual({ path, block: undefined, flags: [], riskyLines: [], collidesWith: undefined });
+    expect(verdict).toEqual({ path, block: undefined, flags: [], riskyLines: [], collidesWith: undefined, media: false });
   });
 
   it("a modified source file gets nothing", () => {
@@ -383,11 +383,16 @@ describe("block: ignored", () => {
 });
 
 describe("block precedence follows the §15.9.2 table order", () => {
-  it("is exactly the table order", () => {
+  it("is exactly the table order, then `review-incomplete` (it only adds a block where none applied)", () => {
     expect(BLOCK_PRECEDENCE).toEqual([
       "git-dir", "git-metadata", "deny-list", "launcher", "host-autorun", "excluded-path", "executable-format",
-      "symlink", "special-file", "name-collision", "short-name", "real-path-symlink", "too-large", "ignored",
+      "symlink", "special-file", "name-collision", "short-name", "real-path-symlink", "too-large", "ignored", "review-incomplete",
     ]);
+  });
+
+  it("an incomplete context blocks every change `review-incomplete`, after any block of its own", () => {
+    const verdicts = classifyChanges([added("src/a.ts", "a\n"), added(".git/HEAD", "x\n")], context({ incomplete: true }));
+    expect(verdicts.map((verdict) => verdict.block)).toEqual(["review-incomplete", "git-dir"]);
   });
 
   it.each([
@@ -513,7 +518,7 @@ describe("flag: git-adjacent and the git-config sniff", () => {
   });
 
   it("does not flag other INI sections", () => {
-    expect(flagsOf(added("app.ini", '[database]\nhost = x\n[server "main"]\n'))).toEqual([]);
+    expect(flagsOf(added("conf/app.ini", '[database]\nhost = x\n[server "main"]\n'))).toEqual([]);
     expect(sniffGitConfig("[server]\nport=1\n").sections).toEqual([]);
   });
 
@@ -820,7 +825,7 @@ describe("git-config sniff: headers git accepts", () => {
 
   it("text over the text cap is blocked too-large and not sniffed", () => {
     const text = `[core]\n\tfsmonitor = x\n${"a".repeat(REVIEW_TEXT_MAX_BYTES)}`;
-    expect(one(added("big.cfg", text))).toMatchObject({ block: "too-large", flags: [], riskyLines: [] });
+    expect(one(added("data/big.cfg", text))).toMatchObject({ block: "too-large", flags: [], riskyLines: [] });
   });
 
   it("runs in linear time on hostile content", () => {

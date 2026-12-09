@@ -1,3 +1,4 @@
+import type { ModelFacts } from "../../agent/service/status.js";
 import type { Localized, Provider, Quota } from "../../catalog/schema.js";
 import type { FailureKind } from "../../gateway/retry.js";
 import type { AnswerOrigin } from "../../agent/types.js";
@@ -41,6 +42,15 @@ export const INDENT = (): SafeText => ui({ en: "   ", es: "   " });
 /** One bounded line of untrusted text. */
 export function label(text: string, max: number = MAX_NAME): SafeText {
   return safeLabel(text, max);
+}
+
+/**
+ * Card text from the shared builders (service/cards.ts, copy.ts) that is not a static literal at the call
+ * site: an option label, a body line, a title. Some are filled (a provider, a count), so it goes through
+ * safeLabel like any other text, never through ui(); one line, no length limit.
+ */
+export function cardText(text: Localized): SafeText {
+  return safeLabel(tr(text), Number.POSITIVE_INFINITY);
 }
 
 const KNOWN_SHORT_MODELS: Readonly<Record<string, string>> = {
@@ -134,19 +144,8 @@ export function shortModel(raw: string, max = 28): SafeText {
   return safeLabel(shortModelText(raw), max);
 }
 
-/**
- * What the app knows about one model from the live catalog: the API's display name, its price per
- * 1M tokens and its context. The controller looks it up; views only format it (they stay pure).
- */
-export interface ModelFacts {
-  readonly name?: string;
-  readonly isFree: boolean;
-  readonly inputPer1M: number;
-  readonly outputPer1M: number;
-  /** No list publishes the price: shown with `~`, never as a real price. */
-  readonly priceGuessed?: boolean;
-  readonly contextLength?: number;
-}
+/** Moved to the shared service layer (status.ts); re-exported so the views keep importing it from here. */
+export type { ModelFacts } from "../../agent/service/status.js";
 
 /** Alias routes pick the model themselves, so the requested name is not the model that answered. */
 export function isAliasModel(model: string): boolean {

@@ -1,0 +1,89 @@
+/* Settings-style pages: providers, routes, connect. */
+/* ---------- settings pages ---------- */
+.settings { flex: 1; min-height: 0; overflow-y: auto; }
+.settings-col { max-width: 720px; margin: 0 auto; padding: 20px 24px 64px; }
+.settings h1 { font-size: 24px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
+.settings h1:focus { outline: none; }
+.settings .lede { margin-top: 4px; }
+.settings .banner { margin-top: 20px; }
+.group { margin-top: 32px; }
+.group-title { font-size: 15px; font-weight: 600; }
+.group-note { margin-top: 2px; font-size: 14px; color: var(--muted); }
+.rows { list-style: none; margin: 10px 0 0; padding: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 14px 0; border-top: 1px solid var(--line); min-width: 0; }
+.row:last-child { border-bottom: 1px solid var(--line); }
+.row-label { flex: 0 0 120px; font-weight: 500; }
+.row-value { flex: 1 1 220px; min-width: 0; font-family: var(--font-mono); font-size: 14px; overflow-wrap: anywhere; }
+.row-desc { flex: 1 1 260px; min-width: 0; color: var(--muted); font-size: 14px; }
+.row-actions { display: flex; gap: 6px; margin-left: auto; }
+.alias { flex: 0 0 190px; font-family: var(--font-mono); font-size: 14px; overflow-wrap: anywhere; }
+.cmd { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.cmd code { font-size: 14px; overflow-wrap: anywhere; }
+.page-note { margin-top: 28px; font-size: 13px; color: var(--muted); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: transparent; color: var(--text);
+  font-size: 13px; font-weight: 500; white-space: nowrap; text-decoration: none;
+}
+.btn:hover:not(:disabled) { background: var(--raised); }
+.btn-ghost { border-color: transparent; color: var(--muted); }
+.btn-ghost:hover:not(:disabled) { color: var(--text); }
+
+.prov { align-items: flex-start; }
+.prov-main { flex: 1 1 320px; min-width: 0; display: grid; gap: 4px; }
+.prov-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.prov-name { font-size: 15px; font-weight: 600; }
+.tag { font-size: 12px; color: var(--muted); }
+.status {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 22px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px;
+  font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap;
+}
+.status[data-state="ready"] { background: var(--tint-accent); color: var(--accent); }
+.status[data-state="nokey"], .status[data-state="setting"] { border-color: var(--line); color: var(--text); }
+.status[data-state="resting"] { background: var(--tint-gold); color: var(--gold); }
+.prov-desc { font-size: 14px; color: var(--muted); }
+.benches { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; color: var(--gold); }
+.prov-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; font-size: 14px; }
+.prov-key a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 500; }
+.snippet { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); }
+.cmd-pill { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; padding-left: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.cmd-pill code { min-width: 0; color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
+.cmd-pill .btn { flex: none; }
+.prov-req { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.empty-list { padding: 14px 0; color: var(--muted); }
+
+.route { padding: 20px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; min-width: 0; }
+.route:last-child { border-bottom: 1px solid var(--line); }
+.route h3 { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.route > p { font-size: 14px; color: var(--muted); }
+.steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.step { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 12px; align-items: start; }
+.step-num {
+  display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line); border-radius: 50%;
+  font-size: 12px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.step[data-state="next"] .step-num { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.step[data-state="ready"] .step-num { border-color: var(--accent); color: var(--accent); }
+.step[data-state="resting"] .step-num { border-color: var(--gold); color: var(--gold); }
+.step[data-state="off"] .step-num { border-style: dashed; }
+.step-text { display: grid; min-width: 0; }
+.step-model { font-size: 14px; overflow-wrap: anywhere; }
+.step[data-state="off"] .step-model { color: var(--muted); }
+.step-state { font-size: 13px; color: var(--muted); }
+.step[data-state="next"] .step-state { color: var(--accent); }
+.step[data-state="resting"] .step-state { color: var(--gold); }
+.idle-hops { margin-top: 4px; }
+.idle-hops summary { display: inline-flex; align-items: center; min-height: 32px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.idle-hops summary:hover { color: var(--text); }
+.idle-hops summary::-webkit-details-marker { display: none; }
+.idle-hops summary::before { content: "▸"; width: 1em; }
+.idle-hops[open] summary::before { content: "▾"; }
+
+/* A server card drawn in place (confirm/token-rotate). */
+.card-confirm { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+.card-confirm[data-tone="careful"] { border-color: var(--gold); background: var(--tint-gold); }
+.card-confirm[data-tone="danger"] { border-color: var(--danger); background: var(--tint-danger); }
+.card-title { font-weight: 600; }
+.card-body { margin-top: 4px; font-size: 14px; color: var(--muted); }
+#rotate-note { margin-top: 12px; }

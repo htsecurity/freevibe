@@ -1,0 +1,202 @@
+export * from "./copy-confirm.js";
+export * from "./copy-notices.js";
+export * from "./copy-sandbox.js";
+/* ───────────────────────── Shared option words ───────────────────────── */
+export const COMMON_COPY = {
+    yes: { en: "Yes", es: "Sí" },
+    no: { en: "No", es: "No" },
+    cancel: { en: "Cancel", es: "Cancelar" },
+    quit: { en: "Quit", es: "Salir" },
+    stop: { en: "Stop", es: "Parar" },
+    yesOnce: { en: "Yes, this time only", es: "Sí, solo esta vez" },
+    /** The separator between a title and its tag ("Ejecutar comando · PELIGROSO"). */
+    titleSeparator: { en: " · ", es: " · " },
+};
+/* ───────────────────────── Permission cards (§5.2, §7.4) ───────────────────────── */
+export const PERMISSION_COPY = {
+    commandTitle: { en: "Run command", es: "Ejecutar comando" },
+    dangerousTag: { en: "DANGEROUS", es: "PELIGROSO" },
+    carefulTag: { en: "CAREFUL", es: "CUIDADO" },
+    createFileTitle: { en: "Create file", es: "Crear archivo" },
+    changeFileTitle: { en: "Change file", es: "Cambiar archivo" },
+    invisibleTag: { en: "INVISIBLE CHARACTERS", es: "CARACTERES INVISIBLES" },
+    commandInvisible: { en: "It has invisible, control or line-break characters, shown as ⟨U+…⟩.", es: "Tiene caracteres invisibles, de control o saltos de línea, mostrados como ⟨U+…⟩." },
+    fileInvisible: { en: "It has invisible or control characters, shown as ⟨U+…⟩.", es: "Tiene caracteres invisibles o de control, mostrados como ⟨U+…⟩." },
+    runsProjectCode: { en: "Runs project code, which the model can change.", es: "Ejecuta código del proyecto, que el modelo puede cambiar." },
+    noSessionGrant: { en: "This command can't be allowed for the whole session.", es: "Esta orden no se puede permitir para toda la sesión." },
+    firstCommand: {
+        en: "An approved command runs with your permissions and can read or change anything you can. freevibe does not sandbox commands.",
+        es: "Un comando aprobado se ejecuta con tus permisos y puede leer o cambiar cualquier cosa a la que tú tengas acceso. freevibe no aísla los comandos.",
+    },
+    createQuestion: { en: "Create this file?", es: "¿Crear este archivo?" },
+    changeQuestion: { en: "Apply this change?", es: "¿Aplicar este cambio?" },
+    noRecommended: { en: "No (recommended)", es: "No (recomendado)" },
+    denyTell: { en: "No, and tell it what to do differently", es: "No, y explicarle qué hacer distinto" },
+    notePrompt: { en: "What should the AI do instead?", es: "¿Qué debería hacer la IA en su lugar?" },
+    /** The web and the TUI's compact card name the exact command in words (it is shown right above). */
+    commandSession: { en: "Yes, and don't ask again for this exact command this session", es: "Sí, y no volver a preguntar por este comando exacto en esta sesión" },
+    /** The TUI's full card quotes the command: `{c}` is the quoted command. */
+    commandSessionQuoted: { en: "Yes, and don't ask again for {c} this session", es: "Sí, y no volver a preguntar por {c} en esta sesión" },
+    commandSessionLead: { en: "Yes, and don't ask again this session for:", es: "Sí, y no volver a preguntar en esta sesión por:" },
+    fileSession: { en: "Yes, and don't ask again about file changes this session", es: "Sí, y no volver a preguntar por cambios de archivos en esta sesión" },
+    showDiff: { en: "See the whole change", es: "Ver el cambio completo" },
+    quoted: { en: "“{t}”", es: "«{t}»" },
+    why: { en: "The model says: “{w}”", es: "El modelo dice: «{w}»" },
+    askedBy: { en: "asked by: {o}", es: "lo pide: {o}" },
+    requestedModel: { en: "(requested)", es: "(pedido)" },
+};
+/** web_fetch to a host outside the docs allowlist and the session's approved hosts (integrate slice D). */
+export const WEB_COPY = {
+    title: { en: "Open this web address?", es: "¿Abrir esta dirección web?" },
+    risk: {
+        en: "The address itself can carry data from the project out of this computer, to whoever runs that site. Allow it only if you trust it.",
+        es: "La propia dirección puede llevar datos del proyecto fuera de tu ordenador, a quien gestione esa web. Permítelo solo si confías en ella.",
+    },
+    site: { en: "site: {h}", es: "web: {h}" },
+    redirect: { en: "A page sent it here: {f}", es: "Una página la ha redirigido aquí: {f}" },
+    /** `{h}` is the host only: allow-session approves that host, never the whole address. */
+    session: { en: "Yes for {h} this session", es: "Sí para {h} durante esta sesión" },
+    longAddress: { en: "long address: review it above", es: "dirección larga: revísala arriba" },
+    /** F8 `card.fetchHost.idn`: `{u}` is the Unicode form of the punycode host. */
+    idn: {
+        en: "This address uses letters from other alphabets ({u}); it may imitate another site. It can only be allowed once.",
+        es: "Esta dirección usa letras de otros alfabetos ({u}); puede imitar a otra web. Solo se puede permitir una vez.",
+    },
+    scrollbackTitle: { en: "Web address to approve (in full):", es: "Dirección web que se pide abrir (completa):" },
+};
+/** The dirty card (§0.2-1, D16): Auto on the host after the AI wrote something. */
+export const AFTER_CHANGES_COPY = {
+    title: { en: "Run the code the AI just wrote?", es: "¿Ejecutar el código que acaba de escribir la IA?" },
+    body: {
+        en: "This test or build runs the code the AI wrote in this session, on this computer, with your account's access. Review the changes first, or use /sandbox to run it isolated.",
+        es: "Este test o build ejecuta el código que la IA ha escrito en esta sesión, en este ordenador y con el acceso de tu cuenta. Revisa antes los cambios, o usa /sandbox para ejecutarlo aislado.",
+    },
+    acceptRisk: { en: "Yes for this session, I understand the risk", es: "Sí durante esta sesión, entiendo el riesgo" },
+    /** F4: another agent works on a related root (S3 fills `{client}`). */
+    otherAgent: {
+        en: "Another freevibe agent ({client}) is working in this folder right now: what you run may include code it just wrote.",
+        es: "Otro agente de freevibe ({client}) está trabajando ahora en esta carpeta: lo que ejecutes puede incluir código que acaba de escribir.",
+    },
+    /** F4, when the other agent's client is not known yet. */
+    otherAgentUnnamed: {
+        en: "Another freevibe agent is working in this folder right now: what you run may include code it just wrote.",
+        es: "Otro agente de freevibe está trabajando ahora en esta carpeta: lo que ejecutes puede incluir código que acaba de escribir.",
+    },
+};
+/* ───────────────────────── Loop questions (§6.4) and the quota card (§7.6) ───────────────────────── */
+export const QUESTION_COPY = {
+    repeatingTitle: { en: "The model keeps repeating itself ({n} times)", es: "El modelo repite lo mismo ({n} veces)" },
+    repeatingBody: { en: "Same call: {t}", es: "Misma llamada: {t}" },
+    continue: { en: "Continue", es: "Seguir" },
+    tell: { en: "Tell it something", es: "Decirle algo" },
+    markupLeakTitle: { en: "The model wrote tool calls as text", es: "El modelo escribió llamadas a herramientas como texto" },
+    markupLeakBody: { en: "{o}: they were not run.", es: "{o}: no se han ejecutado." },
+    retryOtherModel: { en: "Retry with another model", es: "Reintentar con otro modelo" },
+    spendTitle: { en: "This session has spent ~{s}", es: "Esta sesión lleva ~{s} gastados" },
+    spendEvery: { en: "freevibe pauses every {e} spent so you decide whether to go on.", es: "freevibe se para cada {e} gastados para que decidas si sigue." },
+    spendCap: { en: "Set a cap with /maxcost to stop asking.", es: "Pon un tope con /maxcost para que no vuelva a preguntar." },
+};
+export const QUOTA_COPY = {
+    title: { en: "Free AI available right now ran out for {m}", es: "Se acabó la IA gratis disponible ahora mismo para {m}" },
+    waitProvider: { en: "Free use comes back at {t} (the provider said so).", es: "La IA gratis vuelve a las {t} (lo dice el proveedor)." },
+    waitFreevibe: { en: "freevibe retries at {t} (the provider doesn't publish when it resets).", es: "freevibe reintenta a las {t} (el proveedor no publica cuándo se reinicia)." },
+    saved: { en: "Your task is saved: nothing is lost.", es: "Tu tarea está guardada: no se pierde nada." },
+    ownCounts: { en: "* counts only what goes through freevibe.", es: "* solo cuenta lo que pasa por freevibe." },
+    waitOption: { en: "Wait until {t} and continue on its own", es: "Esperar hasta las {t} y seguir solo" },
+    addKeyNamed: { en: "Add another free AI now ({n}, about 2 min)", es: "Añadir otra IA gratis ahora ({n}, unos 2 min)" },
+    addKey: { en: "Add another free AI now (about 2 min)", es: "Añadir otra IA gratis ahora (unos 2 min)" },
+    or: { en: " or ", es: " o " },
+    useLocal: { en: "Continue with your local model (Ollama · {m})", es: "Seguir con tu modelo local (Ollama · {m})" },
+    stopHere: { en: "Stop here", es: "Parar aquí" },
+};
+/* ───────────────────────── Modes (§0.2-1) ───────────────────────── */
+/** The Auto line of the mode picker and /ayuda (views/help.ts re-exports it). */
+export const AUTO_MODE_DETAIL = {
+    en: "Edit files and run the project's tests and builds (npm test, pytest, make…); outside the sandbox, once the AI has written something they ask first; every other command asks",
+    es: "Edita archivos y ejecuta los tests y builds del proyecto (npm test, pytest, make…); fuera del sandbox, si la IA ha escrito algo, preguntan antes; el resto de comandos pregunta",
+};
+/** The one line shown every time Auto is turned on outside the sandbox (`notice {kind:"auto-host"}`). */
+export const AUTO_HOST_NOTICE = {
+    en: "Auto outside the sandbox: tests and builds run unasked only while the AI has written nothing since you last let them run; otherwise they ask, because they would run its code on this computer with your account. To run them isolated: /sandbox.",
+    es: "Auto fuera del sandbox: los tests y builds se ejecutan sin preguntar solo si la IA no ha escrito nada desde la última vez que los dejaste ejecutar; si no, preguntan, porque ejecutarían su código en este ordenador con tu cuenta. Para ejecutarlos aislados: /sandbox.",
+};
+/**
+ * A gateway restart that failed (S3-R3-02; a saved key, /local, /ajustes, the §1.7 fan-out): `{r}` the
+ * redacted reason. The session stays open on the gateway it had; the status frame sent with it shows it.
+ */
+export const RESTART_FAILED_COPY = {
+    en: "Could not restart the gateway: {r}. Try again or restart freevibe.",
+    es: "No se pudo reiniciar el gateway: {r}. Vuelve a intentarlo o reinicia freevibe.",
+};
+/** `notice {kind:"grants-cleared"}` (P44): Manual cleared the session's command grants. */
+export const GRANTS_CLEARED_NOTICE = {
+    en: "Session command grants cleared: every command asks again.",
+    es: "Permisos de comandos de la sesión borrados: cada comando vuelve a preguntar.",
+};
+/**
+ * A confirmed consent whose apply failed (S3-R2-04): `{m}` the model, `{r}` the redacted reason. It does not
+ * say whether the switch happened (the session may have switched before the config write failed); the
+ * status frame sent with it shows what is in effect.
+ */
+export const CONSENT_APPLY_FAILED_COPY = {
+    model: {
+        en: "Could not switch to {m}: {r}. The status bar shows the model in use.",
+        es: "No se pudo cambiar a {m}: {r}. La barra de estado muestra el modelo en uso.",
+    },
+    fullMode: {
+        en: "Could not turn on full permissions: {r}. The status bar shows the mode in use.",
+        es: "No se pudieron activar los permisos completos: {r}. La barra de estado muestra el modo en uso.",
+    },
+    plan: {
+        en: "Could not apply the plan: {r}. Settings › Models shows the roles in use.",
+        es: "No se pudo aplicar el plan: {r}. Ajustes › Modelos muestra los roles en uso.",
+    },
+};
+/** S7-R3-03: a web plan apply cancelled or refused because a task runs; the plan is kept to apply again. */
+export const PLAN_NOT_APPLIED_COPY = {
+    en: "The plan was not applied: a task is running. Apply it again when it ends.",
+    es: "El plan no se aplicó: hay una tarea en marcha. Vuelve a aplicarlo cuando termine.",
+};
+/** `consent/full-mode`: Full on the host runs commands with the user's own access. */
+export const FULL_MODE_COPY = {
+    title: { en: "Enable full permissions for this session?", es: "¿Activar permisos completos durante esta sesión?" },
+    body: [
+        {
+            en: "Without asking, the agent reads files, runs any project script (npm run …, make …), deploy or publish too if they exist, and changes files inside the project. git and everything else still ask. In PowerShell, every command asks; with a shell other than bash or /bin/sh in /settings (zsh, fish…), everything asks except look-ups such as ls or pwd, which no mode asks about.",
+            es: "Sin preguntar, el agente lee archivos, ejecuta cualquier script del proyecto (npm run …, make …), también deploy o publish si existen, y cambia archivos dentro del proyecto. git y todo lo demás siguen preguntando. En PowerShell, pregunta cualquier comando; con un shell que no sea bash ni /bin/sh en /ajustes (zsh, fish…), pregunta todo salvo consultas como ls o pwd, que no preguntan en ningún modo.",
+        },
+        {
+            en: "On your computer, Full permissions mode lets the AI write code and run it through the project's scripts, with your account's access. To really isolate it, use the sandbox (/sandbox).",
+            es: "En tu ordenador, el modo Permisos completos deja que la IA escriba código y lo ejecute con los scripts del proyecto, con el acceso de tu cuenta. Para aislarlo de verdad, usa el sandbox (/sandbox).",
+        },
+        { en: "Switch back at any time with /mode manual or Shift+Tab.", es: "Vuelve al modo manual cuando quieras con /modo manual o Shift+Tab." },
+    ],
+};
+/* ───────────────────────── Paid model consent (§8.4) ───────────────────────── */
+export const PAID_COPY = {
+    title: { en: "Use {m} with paid credit?", es: "¿Usar {m} con saldo de pago?" },
+    price: { en: "{in} / {out} per 1M tokens (input / output) · {p}. Rates may change.", es: "{in} / {out} por 1 M de tokens (entrada / salida) · {p}. La tarifa puede variar." },
+    needsConnect: { en: "Needs an OpenRouter key with credit. Saved for this project.", es: "Necesita una clave de OpenRouter con saldo. La elección se guarda para este proyecto." },
+    connectAndActivate: { en: "Connect OpenRouter and activate", es: "Conectar OpenRouter y activar" },
+    activate: { en: "Activate paid model", es: "Activar modelo de pago" },
+    pricingPage: { en: "Open the pricing page", es: "Abrir página de tarifas" },
+    unknownTitle: { en: "Use {m}? Its price is unknown", es: "¿Usar {m}? No sé su precio" },
+    unknownBody: {
+        en: "It is not in the live list, so its rate cannot be shown. It may be charged to your {p} credit.",
+        es: "No está en la lista en vivo, así que no puedo mostrar su tarifa. Puede cobrarse de tu saldo en {p}.",
+    },
+    activateAnyway: { en: "Activate anyway", es: "Activar igualmente" },
+};
+/* ───────────────────────── Type-ahead queue (§5.8 queued.*) ───────────────────────── */
+export const QUEUE_COPY = {
+    /** queued.held: after an unfinished turn the queued messages wait in the input box. */
+    held: {
+        en: "Queued messages were not sent: they are back in the input box to edit, send or delete.",
+        es: "Los mensajes en cola no se han enviado: están en el cuadro de texto para editarlos, enviarlos o borrarlos.",
+    },
+    /** queued.shellHeld (F15): a queued host `!` typed before the AI changed files. */
+    shellHeld: {
+        en: "This command was typed before the AI changed files; it did not run. Check it and send it again.",
+        es: "Este comando se escribió antes de que la IA cambiara archivos; no se ha ejecutado. Revísalo y vuelve a enviarlo.",
+    },
+};

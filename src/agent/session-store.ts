@@ -35,6 +35,7 @@ import { z } from "zod";
 import { ensureDir, isNotFound } from "../lib/fsx.js";
 import { freevibePaths } from "../lib/paths.js";
 import { REDACTED } from "./fs/secret-set.js";
+import { acquireSessionLock, type SessionLockResult } from "./session-lock.js";
 import type { HistoryEntry, Redactor, TurnSummary } from "./types.js";
 
 export const SESSION_RETENTION_DAYS = 30;
@@ -146,6 +147,8 @@ export interface SessionStoreOptions {
   readonly now?: () => number;
   /** Sessions folder; defaults to freevibePaths().sessions (FREEVIBE_HOME in tests). */
   readonly dir?: string;
+  /** Session-writer locks (RF-6); defaults to freevibePaths().locks/sessions, or `<dir>/.locks` with `dir`. */
+  readonly lockDir?: string;
 }
 
 /** What the picker and `-c` need from a finished turn. */
@@ -180,6 +183,11 @@ export interface SessionWriter {
   recordHandoff(handoff: SessionHandoff): Promise<void>;
   /** Resolves when every record queued so far has been written or has failed. */
   flush(): Promise<void>;
+  /**
+   * Flushes, then gives up this writer's share of the session-writer lock (RF-6). A later record takes it
+   * again. Call it when the writer is replaced or the app closes; a crashed process's lock goes stale.
+   */
+  release(): Promise<void>;
 }
 
 export interface LoadedSession {
@@ -212,7 +220,8 @@ export interface SessionSummary {
   readonly requests: number;
 }
 
-export type SessionFailure = "invalid-id" | "not-found" | "unreadable" | "other-project";
+/** `other-process`: another live freevibe process writes this session (RF-6). */
+export type SessionFailure = "invalid-id" | "not-found" | "unreadable" | "other-project" | "other-process";
 export type LoadResult = { readonly ok: true; readonly session: LoadedSession } | { readonly ok: false; readonly reason: SessionFailure };
 export type ResumeResult =
   | { readonly ok: true; readonly session: LoadedSession; readonly writer: SessionWriter }
@@ -611,6 +620,10 @@ interface WriterSetup {
   readonly prepare: () => Promise<void>;
   readonly serialize: (record: SessionRecord) => string;
   readonly now: () => number;
+  /** Takes the session-writer lock (RF-6) before the first write when the writer does not hold it yet. */
+  readonly lock: () => Promise<SessionLockResult>;
+  /** The lock's release when the writer starts with it held (a resume). */
+  readonly held?: () => Promise<void>;
 }
 
 /**
@@ -624,9 +637,17 @@ type WriterFile = "absent" | "created";
 function createWriter(setup: WriterSetup): SessionWriter {
   let chain: Promise<void> = Promise.resolve();
   let file: WriterFile = setup.meta === undefined ? "created" : "absent";
+  let release = setup.held;
+  const holdLock = async (): Promise<void> => {
+    if (release) return;
+    const taken = await setup.lock();
+    if (!taken.ok) throw new Error("Another freevibe process is writing this session.");
+    release = taken.release;
+  };
   const enqueue = (record: SessionRecord): Promise<void> => {
     const run = chain.then(async () => {
       await setup.prepare();
+      await holdLock();
       const head = setup.meta === undefined ? "" : setup.serialize(setup.meta);
       const text = setup.serialize(record);
       const opened = file === "absent" ? await openCreated(setup.file) : await openRegular(setup.file, APPEND_FLAGS);
@@ -648,6 +669,12 @@ function createWriter(setup: WriterSetup): SessionWriter {
         ...(handoff.failing ? { failing: { command: handoff.failing.command, error: handoff.failing.error } } : {}),
       }),
     flush: () => chain,
+    release: async () => {
+      await chain;
+      const held = release;
+      release = undefined;
+      await held?.();
+    },
   };
 }
 
@@ -736,6 +763,7 @@ interface StoreContext {
   readonly load: (id: string) => Promise<Loaded>;
   readonly prepare: () => Promise<void>;
   readonly serialize: (record: SessionRecord) => string;
+  readonly lock: (id: string) => Promise<SessionLockResult>;
 }
 
 const ownsProject = (meta: MetaRecord, projectRoot: string): boolean => meta.rootHash === projectRootHash(projectRoot);
@@ -744,16 +772,27 @@ async function resumeSession(context: StoreContext, id: string, options: ResumeO
   const first = await context.load(id);
   if (!first.ok) return first;
   if (!ownsProject(first.meta, options.projectRoot)) return { ok: false, reason: "other-project" };
+  // RF-6: never touch (or append to) a session another live process is writing.
+  const lock = await context.lock(id);
+  if (!lock.ok) return { ok: false, reason: "other-process" };
+  const result = await touchAndReload(context, id, first, options);
+  if (!result.ok) {
+    await lock.release();
+    return result;
+  }
+  options.markLedgerStale();
+  const { prepare, serialize, now } = context;
+  const writer = createWriter({ id, projectRoot: options.projectRoot, file: context.fileOf(id), prepare, serialize, now, lock: () => context.lock(id), held: lock.release });
+  return { ok: true, session: result.session, writer };
+}
+
+async function touchAndReload(context: StoreContext, id: string, first: Extract<Loaded, { ok: true }>, options: ResumeOptions): Promise<Loaded> {
   const touched = await touchSession(context.fileOf(id), new Date(context.now())).catch((error: unknown) => (isNotFound(error) ? "not-found" : "unreadable"));
   if (touched === "not-found" || touched === "unreadable") return { ok: false, reason: touched };
   // A newline may have turned a complete unterminated record into a live one: return what is on disk.
   const result = touched ? await context.load(id) : first;
-  if (!result.ok) return result;
-  if (!ownsProject(result.meta, options.projectRoot)) return { ok: false, reason: "other-project" };
-  options.markLedgerStale();
-  const { prepare, serialize, now } = context;
-  const writer = createWriter({ id, projectRoot: options.projectRoot, file: context.fileOf(id), prepare, serialize, now });
-  return { ok: true, session: result.session, writer };
+  if (result.ok && !ownsProject(result.meta, options.projectRoot)) return { ok: false, reason: "other-project" };
+  return result;
 }
 
 async function listSessions(context: StoreContext, dir: string, projectRoot: string): Promise<readonly SessionSummary[]> {
@@ -772,6 +811,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   const redact = (text: string): string => options.redactor.redact(text);
   const dir = (): string => options.dir ?? freevibePaths().sessions;
   const fileOf = (id: string): string => join(dir(), `${id}${SESSION_SUFFIX}`);
+  const lockDir = (): string => options.lockDir ?? (options.dir !== undefined ? join(options.dir, ".locks") : join(freevibePaths().locks, "sessions"));
   const context: StoreContext = {
     now,
     fileOf,
@@ -781,13 +821,14 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       await ensureDir(dir(), SESSION_DIR_MODE);
     },
     serialize: (record) => `${JSON.stringify(redactRecord(record, redact))}\n`,
+    lock: (id) => acquireSessionLock(lockDir(), id),
   };
 
   const store: SessionStore = {
     start: (projectRoot, id = newSessionId(new Date(now()))) => {
       const valid = sessionIdSchema.parse(id);
       const meta: SessionRecord = { type: "meta", v: 1, id: valid, projectRoot, rootHash: projectRootHash(projectRoot), createdAt: now() };
-      return createWriter({ id: valid, projectRoot, file: fileOf(valid), meta, prepare: context.prepare, serialize: context.serialize, now });
+      return createWriter({ id: valid, projectRoot, file: fileOf(valid), meta, prepare: context.prepare, serialize: context.serialize, now, lock: () => context.lock(valid) });
     },
     load: async (id) => {
       const result = await context.load(id);

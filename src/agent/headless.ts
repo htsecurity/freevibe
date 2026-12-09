@@ -1,12 +1,13 @@
 import { markNotStarted, resolveShell, type ShellSpec } from "./exec/shell.js";
 import type { EmbeddedGateway } from "./gateway/embedded.js";
-import { createAgentSession } from "./loop.js";
 import { isPlainProjectTask } from "./permissions/policy.js";
 import type { Executor, HostExecutor, SandboxCommandAutoApproval } from "./sandbox/types.js";
 import type { SessionWriter } from "./session-store.js";
 import type { WindowModelInfo } from "./session-window.js";
 import type { LiveRolePreferences } from "./orchestrator/live-scoring.js";
-import { sessionSetup, webTools } from "./session-setup.js";
+import { webTools } from "./session-setup.js";
+import type { ChangeTracker } from "./permissions/changes.js";
+import { buildAgentSession, headlessSessionMode } from "./service/session-factory.js";
 import { createSpendMeter, savedCeiling } from "./spend.js";
 import type { WebHostPolicy } from "./tools/web.js";
 import { DOCS_HOSTS, isDocsHost, normalizeHost } from "./tools/web-hosts.js";
@@ -56,6 +57,11 @@ export interface HeadlessOptions {
    * (PENDIENTE.md, user request 2026-12-06); a sandbox run never needs it.
    */
   readonly allowTests?: boolean;
+  /**
+   * The run's ChangeTracker, built by the caller with the project's shared write epoch (F4), so other
+   * agents see what this run wrote and Auto here sees theirs. Absent: the session keeps its own.
+   */
+  readonly changes?: ChangeTracker;
   /** --max-requests: a hard request cap for the turn (never extended); a run stopped by it exits 6. */
   readonly maxRequests?: number;
   /** --max-time: wall-clock ms for the run; past it the run is aborted and exits 6. */
@@ -186,35 +192,30 @@ export async function runHeadless(options: HeadlessOptions): Promise<HeadlessRes
   const stepUsd = options.maxStepUsd;
   const windowModels = options.liveModels ?? fallback?.liveModels ?? [];
   // The same setup as the app: window, prices, privacy, fallback chain, the /maxcost ceiling and web tools.
-  const setup = sessionSetup({
-    gateway,
-    windowModels: () => windowModels,
-    spend: createSpendMeter(savedCeiling(options.budgetUsd)),
-    ...(stepUsd === undefined ? {} : { maxStepUsd: () => stepUsd }),
-    ...(fallback === undefined ? {} : {
-      fallback: {
-        liveModels: () => fallback.liveModels,
-        prefs: () => fallback.prefs,
-        architect: () => fallback.architect,
-        // Called during a turn, after `session` exists: the model may have changed (quota card «use local»).
-        sessionModel: () => session.model(),
-      },
-    }),
-  });
-  const session = await createAgentSession({
-    ...setup,
-    executor,
-    host,
-    lang: options.lang,
-    model: options.model,
-    mode: options.executor.kind === "sandbox" ? (options.mode ?? "auto-edit") : (options.mode === "plan" ? "plan" : "ask"),
-    ...(options.autoApproval ? { autoApproval: options.autoApproval } : {}),
-    shell: options.shell ?? resolveShell(),
-    stepCap: options.maxRequests ?? options.stepCap,
-    ...(options.maxRequests === undefined ? {} : { stepCapHard: true }),
-    history: options.history,
-    writer: options.writer,
-    extraTools: webTools(options.online ?? (() => true), headlessWebHosts(options, (request) => host.askPermission(request), () => { refused = true; })),
+  // The same build as the app (service/session-factory.ts); every option here is headless's own.
+  const session = await buildAgentSession({
+    setup: {
+      gateway,
+      windowModels: () => windowModels,
+      spend: createSpendMeter(savedCeiling(options.budgetUsd)),
+      ...(stepUsd === undefined ? {} : { maxStepUsd: () => stepUsd }),
+      ...(fallback === undefined ? {} : { fallback: { liveModels: () => fallback.liveModels, prefs: () => fallback.prefs, architect: () => fallback.architect } }),
+    },
+    options: {
+      executor,
+      host,
+      lang: options.lang,
+      model: options.model,
+      mode: headlessSessionMode(options.executor.kind, options.mode),
+      ...(options.autoApproval ? { autoApproval: options.autoApproval } : {}),
+      shell: options.shell ?? resolveShell(),
+      stepCap: options.maxRequests ?? options.stepCap,
+      ...(options.maxRequests === undefined ? {} : { stepCapHard: true }),
+      history: options.history,
+      writer: options.writer,
+      ...(options.changes ? { changes: options.changes } : {}),
+      extraTools: webTools(options.online ?? (() => true), headlessWebHosts(options, (request) => host.askPermission(request), () => { refused = true; })),
+    },
   });
   const deadline = withDeadline(options.signal, options.deadlineMs);
   try {

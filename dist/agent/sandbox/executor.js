@@ -11,6 +11,7 @@ import { lostReasonFor } from "./engine/docker-cli.js";
 import { createHostSpawner } from "./host-spawn.js";
 import { createMintRegistry } from "./minted.js";
 import { controlForLease } from "./probe.js";
+import { holdQuiet, QUIET_WAIT_MS } from "./quiet-hold.js";
 import { assertSandboxRoots, parkWorkspace, requireWorkspaceRoots, workspacePaths } from "./workspace/layout.js";
 const executors = createMintRegistry();
 export const isMintedExecutor = executors.isMinted;
@@ -193,6 +194,15 @@ export async function createSandboxExecutor(options) {
             ? "Commands run in a persistent isolated Linux sandbox (/work) with internet access enabled. You may install packages (npm, pip) and fetch docs automatically. .env and host credentials stay isolated."
             : "Files and commands are confined to an isolated copy. The copy has no internet, credentials, or installed dependencies. Do not fetch or install packages. Review is required before changes reach the original project.",
         quiescent: () => idle && !disposed && lease.status() === "active",
+        whileQuiescent: (work) => holdQuiet({
+            lock,
+            waitMs: QUIET_WAIT_MS,
+            idle: () => idle && !disposed && running === undefined && lease.status() === "active",
+            noContainers: async () => {
+                const listed = await docker.psByLabel(`freevibe.sandbox=${options.id}`);
+                return listed.ok && listed.value.length === 0;
+            },
+        }, work),
         async run(request) {
             const signal = AbortSignal.any([request.signal, lifetime.signal]);
             const release = await lock.acquire(signal);

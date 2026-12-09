@@ -1,0 +1,71 @@
+/**
+ * Hash routes (web spec §5.1). No paths ever appear in a URL. The dashboard's old hashes redirect to
+ * their new homes so bookmarks keep working. `#/p/…` and `#/bienvenida` are reserved for later slices;
+ * a route load never changes state (F14), this module only names the page. Pure.
+ */
+export const SETTINGS_PAGES = ["general", "modelos", "ia-local", "privacidad", "presupuesto", "sandbox", "agente", "herramientas", "sistema"];
+/** The dashboard's hashes and where they live now (P102–P106). */
+export const LEGACY_HASHES = {
+    "#chat": "#/chat",
+    "#comparar": "#/comparar",
+    "#conectar": "#/ajustes/herramientas",
+    "#proveedores": "#/proveedores",
+    "#rutas": "#/ajustes/modelos",
+};
+const PID = /^[0-9a-f]{16}$/;
+const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/;
+function isSettingsPage(value) {
+    return SETTINGS_PAGES.includes(value);
+}
+function decode(hash) {
+    try {
+        return decodeURIComponent(hash);
+    }
+    catch {
+        return undefined;
+    }
+}
+/** The route for `location.hash`. Anything unknown is the home page. */
+export function parseHash(rawHash) {
+    const hash = decode(rawHash);
+    if (hash === undefined)
+        return { route: { name: "home" }, redirect: "#/" };
+    const legacy = LEGACY_HASHES[hash];
+    if (legacy !== undefined)
+        return { route: parseHash(legacy).route, redirect: legacy };
+    const parts = hash.replace(/^#\/?/, "").split("/").filter((part) => part !== "");
+    const [head, second, third, fourth] = parts;
+    if (head === undefined)
+        return { route: { name: "home" } };
+    if ((head === "chat" || head === "comparar" || head === "entrar" || head === "proveedores" || head === "bienvenida") && second === undefined)
+        return { route: { name: head } };
+    if (head === "ajustes") {
+        if (second !== undefined && isSettingsPage(second) && third === undefined)
+            return { route: { name: "ajustes", page: second } };
+        return { route: { name: "ajustes", page: "general" }, redirect: "#/ajustes/general" };
+    }
+    if (head === "p" && second !== undefined && PID.test(second)) {
+        if (third === undefined)
+            return { route: { name: "project", pid: second } };
+        if (third === "s" && fourth !== undefined && SESSION_ID.test(fourth) && parts.length === 4)
+            return { route: { name: "project", pid: second, sessionId: fourth } };
+    }
+    return { route: { name: "home" }, redirect: "#/" };
+}
+/** The launch code from a `#k=<code>` fragment (SC-1), or undefined. */
+export function launchCode(rawHash) {
+    const match = /^#k=([A-Za-z0-9_-]{43})$/.exec(rawHash);
+    return match?.[1];
+}
+export function routeHash(route) {
+    switch (route.name) {
+        case "home":
+            return "#/";
+        case "ajustes":
+            return `#/ajustes/${route.page}`;
+        case "project":
+            return route.sessionId === undefined ? `#/p/${route.pid}` : `#/p/${route.pid}/s/${route.sessionId}`;
+        default:
+            return `#/${route.name}`;
+    }
+}

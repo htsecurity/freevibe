@@ -29,7 +29,7 @@ import { loadInstructions, projectInstructionsBlock } from "./instructions.js";
 import { TurnLoopDetector } from "./loop-detector.js";
 import { createChangeTracker } from "./permissions/changes.js";
 import { createGrantStore } from "./permissions/grants.js";
-import { grantFromDecision } from "./permissions/policy.js";
+import { applySessionAnswer } from "./permissions/session-answer.js";
 import { buildSystemPrompt, detectEnvironment } from "./prompt.js";
 import { DEFAULT_MAX_STEP_USD, PAID_WINDOW_CAP } from "./session-window.js";
 import { spanishAfter, spanishHistory, withReplyReminder } from "./reply-language.js";
@@ -652,20 +652,14 @@ async function answerStep(core, turn) {
 }
 /* ───────────────────────── Running the calls ───────────────────────── */
 function callRunner(core, turn, answer, observe) {
+    // SC-14: acted on only when the card really offered the session option (session-answer.ts).
     const onAllowSession = (request) => {
-        // "Yes for the session" on a file prompt raises ask to auto-edit; it never lowers auto or full.
-        // On the dirty card it accepts the risk: project tasks run unasked again for the run (changes.ts).
-        if (request.kind === "file") {
-            if (core.state.get().mode === "ask")
-                core.state.update({ mode: "auto-edit" });
-        }
-        // A web host approved for the session is recorded where the card is answered (the app's HostGrants).
-        else if (request.kind === "web")
-            return;
-        else if (request.afterChanges === true)
-            core.changes.acceptRisk();
-        else
-            grantFromDecision(core.grants, request, { kind: "allow-session" });
+        applySessionAnswer(request, {
+            mode: () => core.state.get().mode,
+            raiseToAutoEdit: () => core.state.update({ mode: "auto-edit" }),
+            changes: core.changes,
+            grants: core.grants,
+        });
     };
     const env = {
         registry: core.registry,

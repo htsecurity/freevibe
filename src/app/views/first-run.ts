@@ -1,7 +1,33 @@
+import type { CardSpec } from "../../agent/service/card-spec.js";
+import { chatOnlyCard, homeFolderCard, refusedFolderCard, trustFolderCard } from "../../agent/service/cards.js";
+import { FOLDER_COPY, REFUSED_FOLDER_COPY, type RefusedFolder } from "../../agent/service/copy.js";
 import type { Lang } from "../../lib/lang.js";
 import { joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
-import type { ChoicePrompt } from "../../tui/screen.js";
-import { count, indented, label, MAX_PATH, prose, proseLabel, shortFolder, SPACE, unreachable, type ViewContext } from "./format.js";
+import type { ChoiceOption, ChoicePrompt } from "../../tui/screen.js";
+import { cardText, count, indented, label, MAX_PATH, prose, proseLabel, shortFolder, SPACE, type ViewContext } from "./format.js";
+
+/**
+ * Folder cards (first run, chat only, home folder, protected folder). The options, the default and the
+ * cancel come from the shared CardSpecs (agent/service/cards-confirm.ts, web spec D7); every word from
+ * agent/service/copy.ts. Folder and provider names are filled here through label()/shortFolder().
+ */
+
+/** The card's structure with labels drawn by `label` (static copy words unless the TUI words them). */
+function fromCard<T extends string>(card: CardSpec, label: (option: CardSpec["options"][number]) => SafeText): Pick<ChoicePrompt<T>, "options" | "initialIndex" | "cancelValue" | "tone"> {
+  const options = card.options.map((option): ChoiceOption<T> => ({
+    label: label(option),
+    value: option.value as T,
+    ...(option.detail ? { detail: cardText(option.detail) } : {}),
+  }));
+  return {
+    options,
+    initialIndex: Math.max(0, card.options.findIndex((option) => option.value === card.defaultValue)),
+    cancelValue: card.cancelValue as T,
+    tone: card.tone === "danger" ? "danger" : "normal",
+  };
+}
+
+const staticLabel = (option: CardSpec["options"][number]): SafeText => cardText(option.label);
 
 export interface FirstRunModel {
   readonly folder: string;
@@ -20,43 +46,32 @@ function keylessSummary(keyless: NonNullable<FirstRunModel["keyless"]>, ctx: Vie
   const name = label(keyless.name);
   const limit = keyless.hourlyLimit !== undefined
     ? keyless.sharedNetwork
-      ? uiFormat({ en: "{n} req/h shared", es: "{n} pet./h compartidas" }, { n: count(keyless.hourlyLimit) })
-      : uiFormat({ en: "{n} req/h", es: "{n} pet./h" }, { n: count(keyless.hourlyLimit) })
-    : ui({ en: "free tier", es: "plan gratis" });
-  const ready = uiFormat(
-    { en: "Ready out of the box with {p} ({l}). Add any API anytime with /apis.", es: "Listo para empezar gratis con {p} ({l}). Conecta cualquier API en /apis." },
-    { p: name, l: limit },
-  );
+      ? uiFormat(FOLDER_COPY.keylessShared, { n: count(keyless.hourlyLimit) })
+      : uiFormat(FOLDER_COPY.keylessHourly, { n: count(keyless.hourlyLimit) })
+    : ui(FOLDER_COPY.keylessFreeTier);
+  const ready = uiFormat(FOLDER_COPY.keylessReady, { p: name, l: limit });
   const note = keyless.mayTrain
-    ? [ctx.theme.style.yellow(joinSafe([ctx.theme.glyph.warn, SPACE(), uiFormat({ en: "Free {p} may log prompts. Use /local or your own API key for private code.", es: "{p} gratis puede guardar prompts. Usa /local o tu propia API para código privado." }, { p: name })]))]
+    ? [ctx.theme.style.yellow(joinSafe([ctx.theme.glyph.warn, SPACE(), uiFormat(FOLDER_COPY.keylessMayTrain, { p: name })]))]
     : [];
   return [ready, ...note];
 }
 
 export function firstRunPrompt(model: FirstRunModel, ctx: ViewContext): ChoicePrompt<FirstRunChoice> {
   const folder = ctx.theme.style.bold(shortFolder(model.folder, MAX_PATH));
-  const intro = ui({
-    en: "freevibe will read files here and ask before editing or running commands.",
-    es: "freevibe leerá archivos aquí y te pedirá permiso antes de editar o ejecutar comandos.",
-  });
-  const providerInfo = model.keyless
-    ? keylessSummary(model.keyless, ctx)
-    : [ui({ en: "Connect a free or paid API with /apis, or use Ollama with /local.", es: "Conecta cualquier API gratis o de pago con /apis, o usa Ollama con /local." })];
-  const local = model.localSuggestion !== undefined
-    ? [uiFormat({ en: "Local model detected: {m} (type /local for 100% offline).", es: "Modelo local detectado: {m} (usa /local para trabajar 100% offline)." }, { m: label(model.localSuggestion) })]
-    : [];
+  const intro = ui(FOLDER_COPY.trustIntro);
+  const providerInfo = model.keyless ? keylessSummary(model.keyless, ctx) : [ui(FOLDER_COPY.noProvider)];
+  const local = model.localSuggestion !== undefined ? [uiFormat(FOLDER_COPY.localDetected, { m: label(model.localSuggestion) })] : [];
   return {
-    title: ui({ en: "Open project workspace", es: "Abrir proyecto" }),
+    title: ui(FOLDER_COPY.trustTitle),
     body: [folder, ...[intro, ...providerInfo, ...local].flatMap((text) => prose(text, ctx))],
-    options: [
-      { label: ui({ en: "Yes, trust this folder and start", es: "Sí, confiar en esta carpeta y empezar" }), value: "trust" },
-      { label: ui({ en: "Quit", es: "Salir" }), value: "exit" },
-    ],
-    initialIndex: 0,
-    cancelValue: "exit",
-    tone: "normal",
-    hint: ui({ en: "Enter to confirm · Esc to quit", es: "Enter para confirmar · Esc para salir" }),
+    ...fromCard<FirstRunChoice>(trustFolderCard({}), staticLabel),
+    hint: ui(FOLDER_COPY.trustHint),
   };
+}
+
+/** The first-run card of a chat-only workspace: no files or commands, Quit preselected. */
+export function chatOnlyPrompt(prompt: ChoicePrompt<FirstRunChoice>): ChoicePrompt<FirstRunChoice> {
+  return { ...prompt, body: [ui(FOLDER_COPY.chatOnlyNote)], ...fromCard<FirstRunChoice>(chatOnlyCard(), staticLabel) };
 }
 
 export type LanguageChoice = Lang | "skip";
@@ -81,44 +96,33 @@ export type HomeFolderChoice = "create" | "stay" | "exit";
 
 export function homeFolderPrompt(ctx: ViewContext): ChoicePrompt<HomeFolderChoice> {
   return {
-    title: ui({ en: "You are in your home folder", es: "Estás en tu carpeta personal" }),
-    body: prose(ui({ en: "The agent could read and change anything here.", es: "El agente podría leer y cambiar cualquier cosa de aquí." }), ctx),
-    options: [
-      { label: proseLabel(ui({ en: "Create a project folder and work there", es: "Crear una carpeta de proyecto y trabajar allí" }), ctx), value: "create", detail: ui({ en: "asks for a name and creates ~/proyectos/<name>", es: "pide un nombre y crea ~/proyectos/<nombre>" }) },
-      { label: ui({ en: "Stay here anyway", es: "Seguir aquí de todos modos" }), value: "stay" },
-      { label: ui({ en: "Quit", es: "Salir" }), value: "exit" },
-    ],
-    initialIndex: 0,
-    cancelValue: "exit",
-    tone: "normal",
+    title: ui(FOLDER_COPY.homeTitle),
+    body: prose(ui(FOLDER_COPY.homeBody), ctx),
+    ...fromCard<HomeFolderChoice>(homeFolderCard(), (option) => (option.value === "create" ? proseLabel(cardText(option.label), ctx) : cardText(option.label))),
   };
 }
 
-export type RefusedFolder = "filesystem-root" | "system-folder" | "inside-freevibe-home" | "inside-work-root" | "protected-root";
+/** The protected-folder card: create a project folder, chat only, or quit (preselected). */
+export function refusedFolderPrompt(reason: RefusedFolder, ctx: ViewContext): ChoicePrompt<HomeFolderChoice> {
+  return {
+    title: ui(FOLDER_COPY.refusedTitle),
+    body: refusedFolderLines(reason, ctx),
+    ...fromCard<HomeFolderChoice>(refusedFolderCard(reason), staticLabel),
+  };
+}
+
+export type { RefusedFolder };
 
 export function refusedFolderLines(reason: RefusedFolder, ctx: ViewContext): SafeText[] {
   const why = refusedText(reason);
   return [
     ...indented(joinSafe([ctx.theme.style.red(ctx.theme.glyph.fail), SPACE(), why]), ctx, ui({ en: " ", es: " " })),
-    ...indented(ui({ en: "The agent won't work here (chat only). Create a project folder and open freevibe there.", es: "El agente no trabaja aquí (solo chat). Crea una carpeta de proyecto y abre freevibe allí." }), ctx),
+    ...indented(ui(FOLDER_COPY.refusedChatOnly), ctx),
   ];
 }
 
 function refusedText(reason: RefusedFolder): SafeText {
-  switch (reason) {
-    case "filesystem-root":
-      return ui({ en: "This is the root of the disk.", es: "Esta es la raíz del disco." });
-    case "system-folder":
-      return ui({ en: "This is a system folder.", es: "Esta es una carpeta del sistema." });
-    case "inside-freevibe-home":
-      return ui({ en: "This is inside freevibe's own folder (~/.freevibe).", es: "Esto está dentro de la carpeta de freevibe (~/.freevibe)." });
-    case "inside-work-root":
-      return ui({ en: "This is inside freevibe's sandbox copies (~/.freevibe-work).", es: "Esto está dentro de las copias aisladas de freevibe (~/.freevibe-work)." });
-    case "protected-root":
-      return ui({ en: "This folder holds secrets (.git, .ssh, .aws…) and is always denied.", es: "Esta carpeta guarda secretos (.git, .ssh, .aws…) y siempre está denegada." });
-    default:
-      return unreachable(reason);
-  }
+  return cardText(REFUSED_FOLDER_COPY[reason]);
 }
 
 export function nextTimeLine(folder: string): SafeText {

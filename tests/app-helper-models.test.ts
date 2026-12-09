@@ -68,3 +68,20 @@ describe("helper models follow a local-only session", () => {
     expect(sent).toEqual(["freevibe/agent-local"]);
   });
 });
+
+describe("the /plan-uso planner follows the session's privacy (§0.2-6, T-PEND-5 part)", () => {
+  it("keeps the plan's own planner candidate on an ordinary session", () => {
+    expect(resolvers("openrouter/zenith/nova-7", undefined).planner(CLOUD_TRAINER)).toBe(CLOUD_TRAINER);
+  });
+
+  it("routes a training candidate through the private route on /privado and the local route on a local session", () => {
+    expect(resolvers("freevibe/agent-private", undefined).planner(CLOUD_TRAINER)).toBe("freevibe/agent-private");
+    expect(resolvers("freevibe/agent-private", undefined).planner(CLOUD_PRIVATE)).toBe(CLOUD_PRIVATE);
+    expect(resolvers("freevibe/agent-local", undefined).planner(CLOUD_PRIVATE)).toBe("freevibe/agent-local");
+  });
+
+  it("with no candidate at all, uses the session's own advisor (kept private), never nothing-checked", () => {
+    expect(resolvers("freevibe/agent-private", CLOUD_TRAINER).planner(undefined)).toBe("freevibe/agent-private");
+    expect(resolvers("openrouter/zenith/nova-7", undefined).planner(undefined)).toBeUndefined();
+  });
+});

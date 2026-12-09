@@ -29,7 +29,7 @@ import { classifierShellFor, grammarShell, isNotStarted, type ShellSpec } from "
 import { classifyCommand, readProjectPackages, type ClassifiedCommand, type ClassifierShell } from "../permissions/classify.js";
 import type { ChangeTracker } from "../permissions/changes.js";
 import type { GrantStore } from "../permissions/grants.js";
-import { commandDecision, isPlainProjectTask } from "../permissions/policy.js";
+import { commandDecision, isPlainProjectTask, type CommandDecision } from "../permissions/policy.js";
 import type { ExecResult, SandboxCommandAutoApproval, SandboxFailure } from "../sandbox/types.js";
 import type { AnswerOrigin, ExecuteInfo, PreparedCall, Tool, ToolContext, ToolDef, ToolResult } from "../types.js";
 
@@ -281,6 +281,17 @@ function noteCommand(changes: ChangeTracker | undefined, classification: Classif
   else if (plainTask(classification) && context.executor.kind === "host" && (info?.answered === true || context.mode === "full")) changes.approved();
 }
 
+/**
+ * The policy's decision, with other processes' writes seen first (F4): only when the tracker sees other
+ * processes and its answer decides this command (a project task Auto would run unasked while clean) does
+ * it look at the shared write epoch and the presence markers, so other commands cost no extra file reads.
+ */
+async function changeAwareDecision(changes: ChangeTracker | undefined, decide: (projectChanged: boolean | undefined) => CommandDecision): Promise<CommandDecision> {
+  if (changes === undefined) return decide(undefined);
+  if (changes.crossProcess && decide(false).kind === "run" && decide(true).kind !== "run") await changes.refresh();
+  return decide(changes.changed());
+}
+
 export function createRunCommandTool(options: RunCommandOptions): Tool<RunCommandArgs> {
   const hostShell: ClassifierShell = classifierShellFor(options.shell.kind);
   const hostGrammar = grammarShell(options.shell);
@@ -294,11 +305,11 @@ export function createRunCommandTool(options: RunCommandOptions): Tool<RunComman
   };
   const prepare = async (args: RunCommandArgs, context: ToolContext, requestedBy: AnswerOrigin): Promise<PreparedCall<RunCommandArgs>> => {
     const classification = classify(args.command, context);
-    const projectChanged = options.changes?.changed();
-    const decision = commandDecision({
+    const decide = (projectChanged: boolean | undefined): CommandDecision => commandDecision({
       context, command: args.command, classification, grants: options.grants, autoApproval: options.autoApproval,
       ...(projectChanged === undefined ? {} : { projectChanged }),
     });
+    const decision = await changeAwareDecision(options.changes, decide);
     if (decision.kind === "refuse") return { name: "run_command", args, refusal: decision.reason };
     if (decision.kind === "run") return { name: "run_command", args };
     const cwd = displayFolder(context);
@@ -312,6 +323,7 @@ export function createRunCommandTool(options: RunCommandOptions): Tool<RunComman
       classification: forPrompt(classification, [args.why ?? "", cwd]),
       requestedBy,
       ...(decision.afterChanges === true ? { afterChanges: true as const } : {}),
+      ...(decision.afterChanges === true && options.changes?.otherAgent() !== undefined ? { otherAgent: true as const } : {}),
     };
     return { name: "run_command", args, permission };
   };

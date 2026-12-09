@@ -1,8 +1,9 @@
+import { AUTO_MODE_DETAIL } from "../../agent/service/copy.js";
 import { EMPTY_SAFE, joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { getLang } from "../../lib/lang.js";
 import { spaces } from "../../tui/theme.js";
 import { textWidth } from "../../tui/width.js";
-import { dotted, heading, indented, label, localized, unreachable } from "./format.js";
+import { dotted, heading, indented, label, localized } from "./format.js";
 import { usageFootnote } from "./usage-panel.js";
 export const HELP_COMMANDS = [
     { group: "free-ai", id: "/apis", names: { es: ["/conectar", "/apis", "/conectar-api"], en: ["/connect", "/apis", "/login", "/api"] }, summary: { en: "Connect any AI API (Anthropic, OpenAI, Gemini, Groq, custom...)", es: "Conectar cualquier API (Anthropic, OpenAI, Gemini, Groq, custom...)" } },
@@ -50,23 +51,18 @@ export const HELP_COMMANDS = [
     { group: "app", id: "/ayuda", names: { es: ["/ayuda", "/?"], en: ["/help", "/?"] }, summary: { en: "Show commands (/help <cmd> for details)", es: "Mostrar comandos (/ayuda <cmd> para detalle)" } },
     { group: "app", id: "/salir", names: { es: ["/salir"], en: ["/exit", "/quit"] }, risky: true, summary: { en: "Quit freevibe", es: "Salir de freevibe" } },
 ];
+/** The group titles of /ayuda todo (also the web's Ayuda, through /meta). */
+export const HELP_GROUP_TITLES = {
+    work: { en: "Workspace & Sandbox", es: "Trabajo y Sandbox" },
+    "free-ai": { en: "Models, Roles & APIs", es: "Modelos, Roles y APIs" },
+    usage: { en: "Usage & Quotas", es: "Uso y Cuotas" },
+    session: { en: "Session", es: "Sesión" },
+    app: { en: "App & System", es: "App y Sistema" },
+};
 function groupTitle(group) {
-    switch (group) {
-        case "work":
-            return ui({ en: "Workspace & Sandbox", es: "Trabajo y Sandbox" });
-        case "free-ai":
-            return ui({ en: "Models, Roles & APIs", es: "Modelos, Roles y APIs" });
-        case "usage":
-            return ui({ en: "Usage & Quotas", es: "Uso y Cuotas" });
-        case "session":
-            return ui({ en: "Session", es: "Sesión" });
-        case "app":
-            return ui({ en: "App & System", es: "App y Sistema" });
-        default:
-            return unreachable(group);
-    }
+    return localized(HELP_GROUP_TITLES[group]);
 }
-const GROUPS = ["free-ai", "work", "usage", "session", "app"];
+export const HELP_GROUPS = ["free-ai", "work", "usage", "session", "app"];
 const CMD_COL = 15;
 /** Every accepted name of an entry, in both languages, without duplicates. */
 export function allNames(entry) {
@@ -84,8 +80,8 @@ function commandLine(name, summary, ctx) {
 function entryLine(entry, ctx) {
     return commandLine(primaryName(entry), entry.summary, ctx);
 }
-/** The short /ayuda: the commands most people need, by id, in three groups. */
-const KEY_GROUPS = [
+/** The short /ayuda: the commands most people need, by id, in three groups (also the web's Ayuda). */
+export const KEY_GROUPS = [
     { title: { en: "Get started", es: "Empezar" }, ids: ["/plan-uso", "/modelo", "/goal", "/maxcost"] },
     { title: { en: "Work", es: "Trabajo" }, ids: ["/sandbox", "/diff", "/deshacer", "/seguridad"] },
     { title: { en: "Session", es: "Sesión" }, ids: ["/estadisticas", "/nuevo", "/reanudar"] },
@@ -108,14 +104,20 @@ function keyGroupLines(ctx) {
     ]);
 }
 /** /modo picker and /ayuda: what Auto runs, and that outside the sandbox it asks once the AI wrote something. */
-export const AUTO_MODE_DETAIL = {
-    en: "Edit files and run the project's tests and builds (npm test, pytest, make…); outside the sandbox, once the AI has written something they ask first; every other command asks",
-    es: "Edita archivos y ejecuta los tests y builds del proyecto (npm test, pytest, make…); fuera del sandbox, si la IA ha escrito algo, preguntan antes; el resto de comandos pregunta",
-};
+/** The Auto line of the mode picker and /ayuda: shared copy (agent/service/copy.ts), re-exported here. */
+export { AUTO_MODE_DETAIL };
 /** /modo picker and /ayuda: what Full runs unasked (the closed grammar, permissions/full-grammar.ts); everything else asks. */
 export const FULL_MODE_DETAIL = {
     en: "This session only. Without asking it can read files, run any project script (npm run …, make …), deploy or publish too if they exist, and change files inside the project; git and everything else still ask. In PowerShell, everything asks; with a shell other than bash or /bin/sh in /settings, everything asks except look-ups such as ls or pwd, which no mode asks about",
     es: "Solo esta sesión. Sin preguntar puede leer archivos, ejecutar cualquier script del proyecto (npm run …, make …), también deploy o publish si existen, y cambiar archivos dentro del proyecto; git y todo lo demás siguen preguntando. En PowerShell, todo pregunta; con un shell que no sea bash ni /bin/sh en /ajustes, todo pregunta salvo consultas como ls o pwd, que no preguntan en ningún modo",
+};
+/** Each mode's line in the /modo picker; the web's Modo menu gets the same words from `/meta` (P44, S6-R1-08). */
+export const MODE_DETAILS = {
+    ask: { en: "Approve each edit and each command that needs it", es: "Apruebas cada edición y cada comando que lo necesite" },
+    "auto-edit": { en: "Edit files without asking; commands still ask", es: "Edita archivos sin preguntar; los comandos siguen preguntando" },
+    auto: AUTO_MODE_DETAIL,
+    plan: { en: "Describe changes only; nothing is edited or run", es: "Solo describe cambios; no edita ni ejecuta nada" },
+    full: FULL_MODE_DETAIL,
 };
 function keysAndModes(ctx) {
     return [
@@ -131,7 +133,7 @@ function keysAndModes(ctx) {
 }
 /** /ayuda: the key commands; "all" lists every command. Only current-language names are shown. */
 export function helpLines(ctx, scope = "key") {
-    const groups = scope === "key" ? keyGroupLines(ctx) : GROUPS.flatMap((group) => [
+    const groups = scope === "key" ? keyGroupLines(ctx) : HELP_GROUPS.flatMap((group) => [
         EMPTY_SAFE,
         ...indented(ctx.theme.style.bold(groupTitle(group)), ctx),
         ...HELP_COMMANDS.filter((entry) => entry.group === group).flatMap((entry) => entryLine(entry, ctx)),

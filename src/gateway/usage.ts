@@ -27,12 +27,8 @@ export const RAW_EVENTS_MS = 48 * HOUR_MS;
 /** How often other processes' new lines are read (§8.2). */
 export const REFRESH_INTERVAL_MS = 10_000;
 
-let usageSource: "app" | "daemon" = "daemon";
-
-/** `embedded.ts` calls this with "app" before `startGateway`; the default is "daemon" (§8.2). */
-export function setUsageSource(source: "app" | "daemon"): void {
-  usageSource = source;
-}
+/** Who wrote a usage event: an app's embedded gateway or the serve/start daemon (§8.2). One per store. */
+export type UsageSource = "app" | "daemon";
 
 /** Local calendar day, YYYY-MM-DD. */
 export function localDay(ms: number): string {
@@ -67,6 +63,7 @@ function dailyKey(day: string, provider: string, model: string): string {
 export class UsageStore {
   readonly #log: EventLog | undefined;
   readonly #clock: Clock;
+  readonly #source: UsageSource;
   #raw: readonly UsageEvent[] = [];
   #daily: ReadonlyMap<string, DailyAggregate> = new Map();
   #timer: NodeJS.Timeout | undefined;
@@ -75,9 +72,10 @@ export class UsageStore {
   /** UTC day of the last prune of old day files. */
   #prunedDay: string | undefined;
 
-  constructor(path: string | undefined, clock: Clock = Date.now) {
+  constructor(path: string | undefined, clock: Clock = Date.now, source: UsageSource = "daemon") {
     this.#log = path ? new EventLog(join(dirname(path), "usage")) : undefined;
     this.#clock = clock;
+    this.#source = source;
   }
 
   /** Reads the last 35 days of the log and deletes older day files. */
@@ -96,7 +94,7 @@ export class UsageStore {
       v: 1,
       k: "req",
       t: this.#clock(),
-      src: usageSource,
+      src: this.#source,
       p: provider,
       m: model,
       o: outcome,

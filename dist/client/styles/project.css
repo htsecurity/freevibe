@@ -1,0 +1,356 @@
+/* Projects (web spec §5.3–§5.5): sidebar list, picker, the project page, transcript items, cards, the composer's controls. Tokens only. */
+
+/* ---------- sidebar: projects ---------- */
+.side-open { margin-top: 4px; color: var(--muted); }
+.proj-link {
+  display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 10px; border-radius: var(--radius);
+  color: var(--text); text-decoration: none; min-width: 0;
+}
+.proj-link:hover { background: var(--raised); }
+.proj-link[aria-current="page"] { background: var(--raised); font-weight: 500; }
+/* The name keeps about eight characters and the badge gives way first (S6-R3-01): the row must say which project waits. */
+.proj-link-name { flex: 1; min-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.proj-link[data-state="running"] .proj-dot { background: var(--accent); }
+.proj-link[data-state="waiting"] .proj-dot { background: var(--gold); }
+.proj-link[data-state="held"] .proj-dot { background: var(--danger); }
+.proj-badge { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.proj-link[data-state="waiting"] .proj-badge { color: var(--gold); }
+
+/* ---------- hub cards (the folder gate) ---------- */
+/*
+ * The hub region sits above every page (S5-R3-01): it never takes more than its share of the height, a tall
+ * card scrolls inside it with its foot (question, options, hint) pinned, and it gives up more room while
+ * the project page has its own card pending. Another tab's card is folded into one line (hub-bar.ts).
+ */
+.hub-cards { flex: none; width: calc(100% - 40px); max-width: var(--col); max-height: min(60vh, 520px); margin: 0 auto 8px; overflow-y: auto; }
+/*
+ * A shown hub card while the project's own card waits (the user unfolded another tab's card, or this tab
+ * opened a folder): both cannot always fit, so the project page scrolls under the hub card instead of
+ * squeezing its card. With anything in the hub region (a folded bar too) the transcript keeps only a
+ * strip, so a 720 px screen still shows the whole card under the bar. A project card that arrives folds
+ * another tab's card first (page.ts), so the page scrolls only on the user's say-so.
+ */
+#main:has(#hub-cards .pcard:not([hidden])):has(#proj-cards:not([hidden])) .page-project { overflow-y: auto; }
+#main:has(#hub-cards:not([hidden])):has(#proj-cards:not([hidden])) .page-project .log { min-height: 48px; }
+#main:has(#hub-cards .pcard:not([hidden])):has(#proj-cards:not([hidden])) .page-project .dock,
+#main:has(#hub-cards .pcard:not([hidden])):has(#proj-cards:not([hidden])) .page-project .dock > .pcards { flex-shrink: 0; }
+/* The region clips what overflows it: the focus ring of a card as wide as the region is drawn inside. */
+#hub-cards .pcard:focus-visible { outline-offset: -2px; }
+#hub-cards .pcard-foot { position: sticky; bottom: 0; z-index: 1; padding-top: 6px; background: var(--surface); }
+/* Short screens (phone landscape, 390×568): a pinned foot would cover the card's title and folder (S5-R4-03), so the card reads from the top and scrolls. */
+@media (max-height: 600px) { #hub-cards .pcard-foot { position: static; } }
+.hub-bar + .pcard { margin-top: 8px; }
+.hub-bar {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px 6px 14px; border: 1px solid var(--line);
+  border-left: 4px solid var(--gold); border-radius: 12px; background: var(--surface);
+}
+.hub-bar-text { flex: 1 1 220px; min-width: 0; margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.hub-bar-folder { color: var(--text); font-weight: 600; }
+.hub-bar-toggle { flex: none; }
+
+/* ---------- home: the folder picker ---------- */
+.picker { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: left; }
+.picker-title { margin: 0; font-size: 17px; font-weight: 600; }
+.picker-sub { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.picker-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.picker-actions .ic { width: 16px; height: 16px; }
+.picker .banner[data-tone="warn"] { border-color: var(--gold); background: var(--tint-gold); color: var(--text); }
+.picker .banner .btn { margin-left: 6px; }
+.browse { display: grid; gap: 8px; padding-top: 4px; }
+.browse-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.browse-where { flex: 1 1 200px; min-width: 0; font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+.browse-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; color: var(--muted); }
+.browse-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.browse-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.browse-entry {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 12px; border: 0;
+  border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font-size: 14px; text-align: left;
+}
+.browse-list li:last-child .browse-entry { border-bottom: 0; }
+.browse-entry:hover:not(:disabled) { background: var(--raised); }
+.browse-entry:disabled { color: var(--muted); }
+.browse-entry:focus-visible { outline-offset: -2px; }
+.browse-entry .ic { flex: none; width: 16px; height: 16px; color: var(--accent); }
+.browse-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.browse-tag { flex: none; font-size: 12px; color: var(--muted); }
+.browse-empty { padding: 10px 12px; font-size: 14px; color: var(--muted); }
+.new-folder { display: grid; gap: 6px; }
+.pick-recents { margin-top: 0; }
+.pick-row { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); }
+.pick-row:last-child { border-bottom: 1px solid var(--line); }
+.pick-row .recent-del { opacity: 1; }
+.pick-row .recent-continue { flex: none; }
+/* The path wraps (it is long and mono): the row stays inside the picker on a phone. */
+.pick-recent { flex: 1; display: grid; gap: 2px; padding: 8px 4px; text-align: left; white-space: normal; }
+.pick-recent-name { font-weight: 500; }
+.pick-recent-path { font-family: var(--font-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+
+/* ---------- the project page ---------- */
+.page-project { position: relative; }
+.proj-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; width: 100%; max-width: var(--col); margin: 0 auto; padding: 4px 20px 8px; }
+.proj-name { display: grid; flex: 1 1 220px; min-width: 0; }
+.proj-title:focus { outline: none; }
+.proj-title { margin: 0; font-family: var(--font-brand); font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.proj-path { font-family: var(--font-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.loc-chip { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--muted); }
+.loc-chip[data-where="host"] { border-color: var(--danger); background: var(--tint-danger); color: var(--text); }
+.loc-chip[data-where="sandbox"] { border-color: var(--accent); background: var(--tint-accent); color: var(--text); }
+.proj-banner, .proj-state { width: calc(100% - 40px); max-width: calc(var(--col) - 40px); margin: 0 auto 8px; }
+.proj-banner[data-tone="warn"] { border-color: var(--gold); background: var(--tint-gold); color: var(--text); }
+.proj-banner[data-tone="info"] { border-color: var(--line); }
+.proj-state { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.proj-state[data-tone="warn"] { border-color: var(--gold); }
+.proj-state[data-tone="error"] { border-color: var(--danger); }
+.proj-state .set-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.proj-empty { display: grid; justify-items: center; gap: 4px; padding-top: 10vh; text-align: center; }
+.proj-empty .greeting { margin: 0; overflow-wrap: anywhere; }
+.proj-empty .welcome { width: min(560px, 100%); margin: 12px 0 8px; text-align: left; }
+.welcome-card { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.welcome-version { margin: 0; font-size: 12px; font-weight: 600; color: var(--accent); }
+.welcome-facts { display: grid; gap: 4px; margin: 0; }
+.welcome-row { display: grid; grid-template-columns: minmax(96px, 30%) 1fr; gap: 10px; font-size: 13px; }
+.welcome-row dt { color: var(--muted); }
+.welcome-row dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.welcome-last { margin: 4px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.welcome-card #proj-continue { justify-self: start; }
+
+/* ---------- transcript items (§5.3) ---------- */
+.origin { font-size: 12px; color: var(--muted); }
+.line { margin: 0; padding: 6px 12px; border-left: 3px solid var(--line); font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.line[data-tone="warn"] { border-left-color: var(--gold); background: var(--tint-gold); color: var(--text); }
+.line[data-tone="error"] { border-left-color: var(--danger); background: var(--tint-danger); color: var(--text); }
+.line[data-tone="ok"] { border-left-color: var(--accent); }
+.thought { font-style: italic; }
+.turn-summary { margin: 0; font-size: 12px; color: var(--muted); text-align: center; }
+.tool { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.tool[data-state="failed"] { border-color: var(--danger); }
+.tool[data-state="declined"] { opacity: 0.8; }
+.tool-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font-size: 14px; min-width: 0; }
+.tool-name { font-weight: 600; }
+.tool-target { flex: 1 1 200px; min-width: 0; font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+.tool-state { font-size: 12px; color: var(--muted); }
+.tool[data-state="running"] .tool-state { color: var(--accent); }
+.tool-decision { font-size: 12px; color: var(--accent); }
+.tool-decision[data-decision="denied"] { color: var(--danger); }
+.tool-output { margin: 0; padding: 8px 10px; max-height: 220px; overflow: auto; border-radius: 6px; background: var(--raised); font-family: var(--font-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tool-output:focus-visible, .diff:focus-visible, .pcard-cmd:focus-visible { outline-offset: -2px; }
+.tool-diff summary { min-height: 28px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.diff { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; }
+.diff-row { display: grid; grid-template-columns: 1.4em 3.2em minmax(0, 1fr); }
+.diff-row[data-kind="add"] { background: var(--tint-accent); }
+.diff-row[data-kind="remove"] { background: var(--tint-danger); }
+.diff-sign { text-align: center; color: var(--muted); }
+.diff-num { padding-right: 8px; text-align: right; color: var(--muted); }
+.diff-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- cards (§5.4) ---------- */
+/* A long card scrolls inside the dock, so the composer and the transcript stay on screen. */
+.pcards { max-height: min(62vh, 560px); overflow-y: auto; overscroll-behavior: contain; margin-bottom: 8px; border-radius: 12px; }
+.pcard { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-left-width: 4px; border-radius: 12px; background: var(--surface); }
+.pcard:focus-visible { outline-offset: 2px; }
+.pcard[data-tone="careful"] { border-left-color: var(--gold); }
+.pcard[data-tone="danger"] { border-left-color: var(--danger); }
+.pcard-title { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.pcard[data-tone="danger"] .pcard-title { color: var(--danger); }
+.pcard-body { margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.pcard-detail { display: grid; gap: 6px; min-width: 0; }
+.pcard-cmd { margin: 0; padding: 8px 10px; max-height: 240px; overflow: auto; border-radius: 6px; background: var(--raised); font-family: var(--font-mono); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pcard-meta, .pcard-file { margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.pcard-file code, .pcard-folder strong { color: var(--text); }
+.pcard-folder { font-size: 14px; }
+.why { margin: 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--line); font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.why-label { font-weight: 600; color: var(--text); }
+.link-btn { padding: 0; border: 0; background: transparent; color: var(--accent); font-size: inherit; text-decoration: underline; }
+.pcard-partial { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; background: var(--tint-gold); font-size: 13px; }
+.pcard-partial p { flex: 1 1 240px; margin: 0; }
+.pcard-foot { display: grid; gap: 10px; }
+.pcard-options { display: grid; gap: 6px; }
+.pcard-opt {
+  display: flex; align-items: center; min-height: 38px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: transparent; color: var(--text); font-size: 14px; text-align: left; overflow-wrap: anywhere;
+}
+.pcard-opt:hover { background: var(--raised); }
+.pcard[data-armed="true"] .pcard-opt[aria-current="true"] { border-color: var(--accent); background: var(--tint-accent); }
+.pcard-opt[data-tone="danger"] { color: var(--danger); }
+.pcard-extra { display: grid; gap: 6px; }
+.pcard-foot { display: grid; gap: 10px; }
+/* While a note is open, the keys the hint names are text for the note: the hint steps aside. */
+.pcard-extra:not([hidden]) ~ .pcard-hint { display: none; }
+.pcard-msg { margin: 0; font-size: 13px; color: var(--danger); }
+.pcard-hint { margin: 0; font-size: 12px; color: var(--muted); }
+.pcard[data-armed="false"] .pcard-hint { color: var(--gold); }
+/*
+ * The project page's pending card shares the height with the transcript and the composer (S5-R1-03), at
+ * any viewport: the dock may shrink and the card region shrinks first; a card taller than its region
+ * scrolls there with the cut-diff warning right under the title and its foot (question, options, note,
+ * hint) pinned to the bottom, so neither leaves the screen. The transcript keeps a strip.
+ */
+.page-project .log { min-height: min(16vh, 140px); }
+.page-project .dock { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.page-project .dock > * { flex: none; }
+.page-project .dock > .pcards { flex: 0 1 auto; min-height: 0; }
+#proj-cards .pcard { display: flex; flex-direction: column; }
+#proj-cards .pcard-foot { position: sticky; bottom: 0; z-index: 1; padding-top: 6px; background: var(--surface); }
+#proj-cards .diff { max-height: min(320px, 30vh); }
+#proj-cards .pcard-cmd { max-height: min(240px, 25vh); }
+
+/* ---------- live line, queue, controls, status (§5.2) ---------- */
+.live-line { margin: 0 0 6px; min-height: 0; font-size: 13px; color: var(--accent); }
+.live-line:empty { display: none; }
+.queue { display: grid; gap: 4px; margin-bottom: 8px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.queue-count { font-size: 12px; font-weight: 600; color: var(--muted); }
+.queue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.queue-item { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.queue-text { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.ctl {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: transparent; color: var(--text); font-size: 12px; cursor: default;
+}
+.ctl-label { color: var(--muted); }
+.ctl-value { font-weight: 500; }
+.ctl[data-where="host"] { border-color: var(--danger); background: var(--tint-danger); }
+.ctl-chip { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border: 1px solid var(--gold); border-radius: 999px; background: var(--tint-gold); color: var(--gold); font-size: 12px; font-weight: 600; }
+.proj-composer .send[data-state="stop"] { background: var(--text); color: var(--bg); }
+.file-list {
+  list-style: none; margin: 0; padding: 4px; max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.file-opt { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.file-opt[aria-selected="true"] { background: var(--tint-accent); }
+.file-opt[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }
+.file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-tag { flex: none; font-size: 12px; color: var(--muted); }
+.file-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
+.file-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 4px 0 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; }
+.file-chip-name { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-chip-del { min-width: 24px; min-height: 24px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
+.file-chip-del:hover { color: var(--text); }
+.status-line { margin: 0; font-size: 12px; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
+.status-line:empty { display: none; }
+
+/* ---------- phones ---------- */
+@media (max-width: 639px) {
+  .proj-head { padding: 4px 14px 8px; }
+  .proj-banner, .proj-state, .hub-cards { width: calc(100% - 28px); }
+  .picker { padding: 14px; }
+  /* A card, the queue and the composer can outgrow a phone screen: the page scrolls rather than clip. */
+  .page-project { overflow-y: auto; }
+  .page-project .log { min-height: 30vh; }
+  .pcards { max-height: 40vh; }
+  /* A pending card is the user's next step (S5-R1-03): the transcript keeps a smaller strip and the
+     composer's keyboard hint makes room. */
+  .page-project:has(#proj-cards:not([hidden])) .log { min-height: 48px; }
+  .page-project:has(#proj-cards:not([hidden])) .proj-composer .hint { display: none; }
+  /* Joined with S6's header buttons, S9's where chip and the status line (web spec §13): while a card waits,
+     the header is two short rows, the name on one line beside its buttons and the where chip under them
+     (S9: it stays on screen); the path and the status line make room. */
+  .page-project:has(#proj-cards:not([hidden])) :is(.proj-path, .status-line) { display: none; }
+  .page-project:has(#proj-cards:not([hidden])) .proj-name { flex-basis: 0; }
+  .page-project:has(#proj-cards:not([hidden])) .proj-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .page-project:has(#proj-cards:not([hidden])) .proj-head .loc-chip { order: 1; }
+  .page-project .dock > .pcards { max-height: none; }
+  /* One question at a time on a phone (S5-R3-01): while this project's card waits, another tab's folded
+     card steps aside. */
+  #main:has(#proj-cards:not([hidden])) .hub-cards:has(.hub-bar-toggle[aria-expanded="false"]) { display: none; }
+  .browse-toggle { min-height: 44px; }
+  .hub-bar-toggle { min-height: 44px; }
+  .file-opt { min-height: 44px; }
+  .file-chip { min-height: 44px; }
+  .file-chip-del { min-width: 44px; min-height: 44px; }
+}
+
+/* S7: the Modelo and Esfuerzo controls, the cost chip, the model picker (§8.2, §8.5, §8.8). Theme tokens only. */
+.proj-composer { position: relative; }
+.ctl[data-ctl="model"], .ctl[data-ctl="effort"], .ctl[data-ctl="cost"] { cursor: pointer; }
+.ctl[data-ctl="model"]:hover, .ctl[data-ctl="effort"]:hover, .ctl[data-ctl="cost"]:hover { background: var(--hover-menu); }
+.ctl[aria-expanded="true"] { border-color: var(--accent); }
+.ctl-menu { top: auto; bottom: calc(100% + 4px); left: 0; }
+.menu-text { display: grid; gap: 2px; }
+.menu-detail { font-size: 12px; color: var(--muted); }
+.ctl-pop {
+  position: absolute; bottom: calc(100% + 4px); left: 0; right: 0; z-index: 40; display: grid; gap: 10px;
+  max-height: min(560px, 70vh); overflow-y: auto; padding: 14px 16px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px;
+}
+.ctl-pop-title { margin: 0; font-size: 15px; }
+.ctl-pop-sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.ctl-pop-line { margin: 0; font-size: 13px; }
+.ctl-pop-note { margin: 0; font-size: 13px; color: var(--accent); }
+.ctl-pop-note:empty { display: none; }
+.ctl-pop-form { display: grid; gap: 6px; }
+.ctl-pop-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ctl-pop-row .text-input { flex: 1 1 140px; min-width: 0; }
+.ctl-pop .hint { margin: 0; text-align: left; }
+.check-row { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.picker-scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: var(--scrim); }
+.picker-scrim[hidden] { display: none; }
+.picker-dialog {
+  display: flex; flex-direction: column; gap: 10px; width: min(640px, 100%); max-height: min(720px, calc(100vh - 32px));
+  padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+}
+.picker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.picker-title { margin: 0; font-size: 17px; font-family: var(--font-brand); }
+.picker-search { display: grid; gap: 8px; }
+.picker-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.picker-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 12px; }
+.picker-note { margin: 0; font-size: 13px; color: var(--danger); }
+.picker-note:empty { display: none; }
+.picker-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.picker-foot .check-row { margin-right: auto; }
+.mp-group { display: grid; gap: 4px; }
+.mp-group-title { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.mp-opt {
+  display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: transparent; color: var(--text); text-align: left; cursor: pointer;
+}
+.mp-opt:hover, .mp-opt:focus-visible { background: var(--hover-menu); }
+.mp-opt[aria-selected="true"] { border-color: var(--accent); background: var(--tint-accent); }
+.mp-opt[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }
+.mp-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; font-weight: 500; }
+.mp-label { min-width: 0; overflow-wrap: anywhere; }
+.mp-facts { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.mp-tag { padding: 0 6px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.mp-tag[data-tone="accent"] { border-color: var(--accent); color: var(--accent); }
+.mp-tag[data-tone="warn"] { border-color: var(--gold); color: var(--gold); }
+.mp-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--muted); flex: none; }
+.mp-dot[data-privacy="local"], .mp-dot[data-privacy="no"] { background: var(--accent); }
+.mp-dot[data-privacy="opt-out"] { background: var(--text); }
+.mp-dot[data-privacy="yes"], .mp-dot[data-privacy="leaves-machine"] { background: var(--gold); }
+.mp-all { justify-self: start; }
+.mp-empty { margin: 0; color: var(--muted); }
+@media (max-width: 639px) {
+  .picker-scrim { padding: 0; place-items: stretch; }
+  .picker-dialog { width: 100%; max-height: 100vh; border-radius: 0; }
+  /* The shell pins every .menu under the top bar on phones (responsive.css); this one opens above the composer. */
+  .menu.ctl-menu { position: absolute; top: auto; bottom: calc(100% + 4px); left: 0; right: 0; width: auto; max-width: none; max-height: 70vh; overflow-y: auto; }
+  .picker-foot .btn, .ctl-pop .btn, .picker-chips .chip, .check-row { min-height: 44px; }
+  /*
+   * S7-R2-06 (owner rule §12: the controls stay on screen, mobile included): the send button sits beside the
+   * prompt, so the five chips get the whole row and wrap into three lines; "Dónde trabaja" reads "Dónde"; with a
+   * card pending the cards scroll inside their own region, so the prompt and its controls stay in the viewport.
+   * The log keeps S5-R1-03's 48 px strip and the header folds to one row (§13 join, see the phones block).
+   */
+  .proj-composer .box { position: relative; }
+  .proj-composer .box textarea { padding-right: 52px; }
+  .proj-composer .box .send { position: absolute; top: 10px; right: 10px; }
+  .proj-composer .box-row { display: block; }
+  .ctl-label-long { display: none; }
+  .pcards { max-height: 34vh; }
+}
+.ctl-label-short { display: none; }
+@media (max-width: 639px) {
+  .ctl-label-short { display: inline; }
+}
+/*
+ * S7-R3-02: a card taller than the cards region (a 30-line diff in the phone's 34vh, or on a desktop) keeps its
+ * answers stuck to the region's bottom, so none sits out of sight; a card that fits lays out as before.
+ * S7-R3-07: while a card is pending the empty project's suggestion chips leave the tab order (the dock or the
+ * card covers them).
+ */
+.pcards .pcard-options {
+  position: sticky; bottom: 0; z-index: 1; padding: 12px 0 6px; margin-block: -12px -6px;
+  /* The band's top fades in, so a line scrolling under it reads as scrolled away rather than cut. */
+  background: linear-gradient(to bottom, transparent, var(--surface) 12px);
+}
+.page-project:has(#proj-cards:not([hidden])) #proj-sugs { visibility: hidden; }

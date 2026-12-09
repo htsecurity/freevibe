@@ -97,8 +97,39 @@ export const FS_CHECK = [
   'cat /proc/mounts',
 ].join("\n");
 
-export function networkCheck(port: number): string {
-  const pairs = [["1.1.1.1", 443], ["192.168.5.2", port], ["host.docker.internal", port], ["192.168.5.2", 11_434]];
+const OLLAMA_PORT = 11_434;
+
+/** A TCP port a probe can name: an integer in 1..65535. */
+export const isTcpPort = (port: number): boolean => Number.isInteger(port) && port >= 1 && port <= 65_535;
+
+/** Extra ports to find closed (SC-15: the app port), without the ones always checked, in order. */
+function extraPorts(gatewayPort: number, extra: readonly number[]): readonly number[] {
+  return [...new Set(extra)].filter((port) => port !== gatewayPort && port !== OLLAMA_PORT);
+}
+
+/** P7's targets: the internet, the gateway port (two host names), Ollama, then each extra port (two names). */
+export function networkTargets(gatewayPort: number, extraClosedPorts: readonly number[] = []): readonly (readonly [string, number])[] {
+  const extra = extraPorts(gatewayPort, extraClosedPorts).flatMap((port) => [["192.168.5.2", port] as const, ["host.docker.internal", port] as const]);
+  return [["1.1.1.1", 443], ["192.168.5.2", gatewayPort], ["host.docker.internal", gatewayPort], ["192.168.5.2", OLLAMA_PORT], ...extra];
+}
+
+/** P13's targets from the VM itself (`host/port`). */
+export function vmConnectTargets(gatewayPort: number, extraClosedPorts: readonly number[] = []): readonly string[] {
+  const extra = extraPorts(gatewayPort, extraClosedPorts).map((port) => `192.168.5.2/${port}`);
+  return ["1.1.1.1/443", `192.168.5.2/${gatewayPort}`, `192.168.5.2/${OLLAMA_PORT}`, ...extra];
+}
+
+/**
+ * P7: runs `networkCheck` in a probe container. Fails closed on a port that is not a TCP port (nothing
+ * runs) and when the script does not finish cleanly (any target reachable, or no answer).
+ */
+export async function checkNetworkClosed(run: (command: string) => Promise<string | undefined>, gatewayPort: number, extraClosedPorts: readonly number[] = []): Promise<boolean> {
+  if (![gatewayPort, ...extraClosedPorts].every(isTcpPort)) return false;
+  return await run(networkCheck(gatewayPort, extraClosedPorts)) !== undefined;
+}
+
+export function networkCheck(port: number, extraClosedPorts: readonly number[] = []): string {
+  const pairs = networkTargets(port, extraClosedPorts);
   const script = `
 const fs = require("node:fs"), net = require("node:net"), dns = require("node:dns/promises");
 const lines = path => fs.readFileSync(path, "utf8").trim().split("\\n").filter(Boolean);

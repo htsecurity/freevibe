@@ -1,19 +1,12 @@
-import { applySandboxWorkspace, diffSandboxWorkspace, existingSandboxCopy, resetProjectSandbox, sandboxVmStatus, stopPersistentSandboxVm, } from "../../agent/sandbox/manager.js";
+import { CONFIRM_COPY } from "../../agent/service/copy.js";
+import { diffSandboxWorkspace, existingSandboxCopy, resetProjectSandbox, sandboxVmStatus, stopPersistentSandboxVm, } from "../../agent/sandbox/manager.js";
 import { ui, uiFormat } from "../../lib/safe-text.js";
 import { count, label as safeLabel } from "../views/format.js";
+import { sandboxBusy, sandboxInUse } from "../views/in-use.js";
 import { confirm, select } from "./dialogs.js";
-const ACTIONS = {
-    status: "status", estado: "status",
-    enter: "enter", start: "enter", entrar: "enter", iniciar: "enter",
-    exit: "exit", salir: "exit", host: "exit",
-    net: "net", red: "net",
-    exec: "exec", ejecutar: "exec",
-    rerun: "rerun", reejecutar: "rerun",
-    diff: "diff", cambios: "diff",
-    apply: "apply", aplicar: "apply",
-    reset: "reset", reiniciar: "reset",
-    "vm-stop": "vm-stop", "parar-vm": "vm-stop",
-};
+/** The subcommand names moved to the shared service (slash-dispatch.ts); re-exported for one release. */
+export { sandboxActionFor } from "../../agent/service/slash-dispatch.js";
+import { sandboxActionFor } from "../../agent/service/slash-dispatch.js";
 /** Files listed under the reset question before "+N more". */
 const RESET_PREVIEW = 10;
 export function sandboxUsage() {
@@ -25,12 +18,23 @@ export function sandboxUsage() {
 function diffLine(entry) {
     return uiFormat({ en: "  {k} {p} ({b} B)", es: "  {k} {p} ({b} B)" }, { k: safeLabel(entry.kind, 10), p: safeLabel(entry.path, 100), b: count(entry.bytes) });
 }
-/** The open sandbox copy's folder, or a hint to open one first. */
+/** The open sandbox copy, or a hint to open one first. */
 function openCopy(app) {
-    const copy = app.sandboxSession?.executor.root;
+    const copy = app.sandboxSession?.executor;
     if (copy === undefined)
         app.commit(ui({ en: "Enter sandbox first with /sandbox enter.", es: "Entra primero en el sandbox con /sandbox entrar." }));
     return copy;
+}
+/**
+ * The diff of the open copy, read only while nothing in the VM can write it (S1 review R2-01); `undefined`
+ * (with the reason printed) when the sandbox cannot be confirmed quiet.
+ */
+async function quietDiff(app, deps, copy) {
+    const held = await copy.whileQuiescent(() => (deps.diff ?? diffSandboxWorkspace)(app.root, copy.root));
+    if (held.ok)
+        return held.value;
+    app.commit(sandboxBusy());
+    return undefined;
 }
 async function status(app, deps) {
     const vm = await (deps.vmStatus ?? sandboxVmStatus)();
@@ -75,38 +79,38 @@ async function diff(app, deps) {
     const copy = openCopy(app);
     if (copy === undefined)
         return;
-    const diffs = await (deps.diff ?? diffSandboxWorkspace)(app.root, copy);
+    const diffs = await quietDiff(app, deps, copy);
+    if (diffs === undefined)
+        return;
     if (diffs.length === 0) {
         app.commit(ui({ en: "Sandbox matches the host project (no pending changes).", es: "El sandbox coincide con el proyecto (sin cambios pendientes)." }));
         return;
     }
     app.commit(...diffs.slice(0, 40).map(diffLine));
 }
-async function apply(app, deps) {
-    const copy = openCopy(app);
-    if (copy === undefined)
-        return;
-    const diffs = await (deps.diff ?? diffSandboxWorkspace)(app.root, copy);
-    if (diffs.length === 0) {
-        app.commit(ui({ en: "No changes to apply.", es: "No hay cambios que aplicar." }));
-        return;
+/**
+ * /sandbox aplicar: the same review and card as the web (§7.5, F5). The service reviews the copy while
+ * nothing runs in the VM, prints every blocked and flagged file with its reasons above
+ * `confirm/sandbox-apply`, applies only what the answer chose (checked against the hashes shown), notes
+ * the ChangeTracker before the first write (F2), and reports "Aplicados · omitidos" with one line per skip.
+ */
+async function apply(app) {
+    const outcome = await app.reviewSandboxApply();
+    switch (outcome.status) {
+        case "not-open":
+            app.commit(ui({ en: "Enter sandbox first with /sandbox enter.", es: "Entra primero en el sandbox con /sandbox entrar." }));
+            return;
+        case "empty":
+            app.commit(ui({ en: "No changes to apply.", es: "No hay cambios que aplicar." }));
+            return;
+        case "sandbox-busy":
+        case "refused":
+            app.commit(sandboxBusy());
+            return;
+        case "awaiting-consent":
+            await outcome.done;
+            return;
     }
-    if (!await confirm(app, uiFormat({ en: "Apply {n} changed file(s) from sandbox to your project?", es: "¿Aplicar {n} archivo(s) modificados del sandbox a tu proyecto?" }, { n: count(diffs.length) })))
-        return;
-    // The copy holds what the AI wrote in the sandbox (maybe in an earlier run): once any of it reaches the
-    // project, Auto on the host asks before the next test or build (review R3). A copy that fails half way
-    // may already have written some files.
-    let res;
-    try {
-        res = await (deps.apply ?? applySandboxWorkspace)(app.root, copy);
-    }
-    catch (error) {
-        app.noteProjectChanged();
-        throw error;
-    }
-    if (res.applied.length > 0)
-        app.noteProjectChanged();
-    app.commit(uiFormat({ en: "Applied: {a} · skipped: {s}", es: "Aplicados: {a} · omitidos: {s}" }, { a: count(res.applied.length), s: count(res.skipped.length) }));
 }
 /**
  * Deletes the sandbox copy. The copy holds every edit the agent made in the sandbox, so unapplied
@@ -116,20 +120,34 @@ async function reset(app, deps) {
     const copy = app.sandboxSession?.executor.root ?? await (deps.existingCopy ?? existingSandboxCopy)(app.root);
     const diffs = copy ? await (deps.diff ?? diffSandboxWorkspace)(app.root, copy) : [];
     if (diffs.length > 0) {
-        const hidden = diffs.length - RESET_PREVIEW;
+        // The files that could still be applied, the advice for them, then the deletion line and the deleted
+        // files it introduces (deletions are never applied), as the web's card (S9a-R1-09).
+        const deleted = diffs.filter((entry) => entry.kind === "deleted");
+        const files = diffs.filter((entry) => entry.kind !== "deleted");
+        const shownFiles = files.slice(0, RESET_PREVIEW);
+        const shownDeleted = deleted.slice(0, RESET_PREVIEW - shownFiles.length);
+        const hidden = diffs.length - shownFiles.length - shownDeleted.length;
+        // The notes are sandboxResetNotes' (cards-confirm.ts), from the copy consts so ui() gets literals.
         const body = [
-            ...diffs.slice(0, RESET_PREVIEW).map(diffLine),
-            ...(hidden > 0 ? [uiFormat({ en: "  +{n} more", es: "  +{n} más" }, { n: count(hidden) })] : []),
-            ui({ en: "Apply them first with /sandbox apply to keep them.", es: "Aplícalos antes con /sandbox aplicar para conservarlos." }),
+            ...shownFiles.map(diffLine),
+            ...(files.length > 0 ? [ui(CONFIRM_COPY.sandboxResetBody)] : []),
+            ...(deleted.length > 0 ? [uiFormat(CONFIRM_COPY.sandboxResetDeleted, { n: count(deleted.length) })] : []),
+            ...shownDeleted.map(diffLine),
+            ...(hidden > 0 ? [uiFormat(CONFIRM_COPY.sandboxResetMore, { n: count(hidden) })] : []),
         ];
-        const title = uiFormat({ en: "Reset the sandbox copy? {n} unapplied file(s) will be lost.", es: "¿Reiniciar la copia del sandbox? Se perderán {n} archivos sin aplicar." }, { n: count(diffs.length) });
+        const title = diffs.length === 1 ? ui(CONFIRM_COPY.sandboxResetTitleOne) : uiFormat(CONFIRM_COPY.sandboxResetTitle, { n: count(diffs.length) });
         if (!await confirm(app, title, body)) {
             app.commit(ui({ en: "Sandbox copy kept.", es: "Copia del sandbox conservada." }));
             return;
         }
     }
     await app.exitSandbox();
-    await (deps.reset ?? resetProjectSandbox)(app.root);
+    const reset = await (deps.reset ?? resetProjectSandbox)(app.root);
+    // RF-5: another window has this copy open; deleting it would break that session.
+    if (!reset.ok) {
+        app.commit(sandboxInUse());
+        return;
+    }
     app.commit(ui({ en: "Sandbox workspace copy reset.", es: "Copia de trabajo del sandbox reiniciada." }));
 }
 async function stopVm(app, deps) {
@@ -164,8 +182,7 @@ export async function sandboxCommand(app, arg, deps) {
     const value = rest.join(" ");
     if (sub === "")
         return picker(app, deps);
-    const name = sub.toLowerCase();
-    const action = Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : undefined;
+    const action = sandboxActionFor(sub);
     switch (action) {
         case "status": return status(app, deps);
         case "enter": {
@@ -179,7 +196,7 @@ export async function sandboxCommand(app, arg, deps) {
         case "exec":
         case "rerun": return exec(app, action, value);
         case "diff": return diff(app, deps);
-        case "apply": return apply(app, deps);
+        case "apply": return apply(app);
         case "reset": return reset(app, deps);
         case "vm-stop": return stopVm(app, deps);
         case undefined:

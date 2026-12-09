@@ -1,10 +1,10 @@
-import type { Provider } from "../catalog/schema.js";
+import type { Localized, Provider } from "../catalog/schema.js";
 import { sendChat, UpstreamError, type FetchLike } from "../gateway/upstream.js";
 import { redactSecrets } from "../lib/keys.js";
 import { tr } from "../lib/lang.js";
 import { loadRuntime, type Runtime } from "../lib/runtime.js";
 import { c, out } from "../lib/term.js";
-import { isOllamaBaseUrl, listOllamaModels, ollamaOriginOf, sameModel } from "../providers/ollama.js";
+import { isOllamaBaseUrl, listOllamaModels, LOCAL_OTHER_USER, ollamaOriginOf, sameModel } from "../providers/ollama.js";
 import { probeProvider, probeVerdict, type ProbeVerdict, type ProviderAccess } from "../providers/probe.js";
 import { findProvider, readyAccess, readyProviders } from "../providers/readiness.js";
 import { flagBool, type Command } from "./types.js";
@@ -21,6 +21,17 @@ export interface CheckResult {
   verdict: ProbeVerdict;
   latencyMs: number;
   detail?: string;
+  /** The same detail in both languages when freevibe wrote it (the web shows it in the page's language, S8-R2-07). */
+  detailText?: Localized;
+}
+
+/** A detail freevibe writes: the terminal's text in its language, plus both for the web. */
+function ownDetail(text: Localized): Pick<CheckResult, "detail" | "detailText"> {
+  return { detail: tr(text), detailText: text };
+}
+
+function modelCount(count: number): Localized {
+  return count === 1 ? { en: "1 model", es: "1 modelo" } : { en: `${count} models`, es: `${count} modelos` };
 }
 
 export interface ChatResult {
@@ -30,7 +41,7 @@ export interface ChatResult {
   detail?: string;
 }
 
-interface TestOptions {
+export interface TestOptions {
   fetchImpl?: FetchLike;
 }
 
@@ -61,26 +72,28 @@ async function checkLocal(provider: Provider, access: ProviderAccess, localModel
       provider,
       verdict: "error",
       latencyMs,
-      detail: tr({ en: `model ${localModel} is not installed (ollama pull ${localModel})`, es: `el modelo ${localModel} no está instalado (ollama pull ${localModel})` }),
+      ...ownDetail({ en: `model ${localModel} is not installed (ollama pull ${localModel})`, es: `el modelo ${localModel} no está instalado (ollama pull ${localModel})` }),
     };
   }
   return { provider, verdict: "ok", latencyMs, detail: localModel };
 }
 
-async function checkProvider(provider: Provider, runtime: Runtime, options: TestOptions): Promise<CheckResult> {
+export async function checkProvider(provider: Provider, runtime: Runtime, options: TestOptions): Promise<CheckResult> {
+  // SC-24: a listener another user owns is never probed (readyAccess refuses it); say why instead of "not set up".
+  if (runtime.otherUserLocal?.has(provider.id)) return { provider, verdict: "error", latencyMs: 0, ...ownDetail(LOCAL_OTHER_USER) };
   const access = readyAccess(provider, runtime);
-  if (!access) return { provider, verdict: "error", latencyMs: 0, detail: tr({ en: "not set up", es: "sin configurar" }) };
+  if (!access) return { provider, verdict: "error", latencyMs: 0, ...ownDetail({ en: "not set up", es: "sin configurar" }) };
   if (provider.kind === "local" && runtime.config.localModel) return checkLocal(provider, access, runtime.config.localModel, options);
   const result = await probeProvider(provider, access, options);
   return {
     provider,
     verdict: probeVerdict(result),
     latencyMs: result.latencyMs,
-    ...(result.error ? { detail: result.error } : result.modelIds ? { detail: tr({ en: `${result.modelIds.length} models`, es: `${result.modelIds.length} modelos` }) } : {}),
+    ...(result.error ? { detail: result.error } : result.modelIds ? ownDetail(modelCount(result.modelIds.length)) : {}),
   };
 }
 
-function chatModel(provider: Provider, runtime: Runtime): string | undefined {
+export function chatModel(provider: Provider, runtime: Runtime): string | undefined {
   return provider.kind === "local" ? runtime.config.localModel : provider.models[0]?.id;
 }
 

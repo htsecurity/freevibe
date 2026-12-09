@@ -32,6 +32,11 @@ export interface Screen {
   choose<T>(prompt: ChoicePrompt<T>): Promise<T>;
   /** Interactive type-to-search scrollable picker (e.g. /model across 300+ live models). */
   searchChoose?<T>(prompt: SearchChoicePrompt<T>): Promise<T>;
+  /**
+   * Closes the open `choose` or `readLine` as if the user cancelled it (its cancel value, or undefined): the
+   * prompt it draws was answered by another client or cancelled by the service. Nothing when none is open.
+   */
+  cancelPrompt?(): void;
   /** One line of text (a note, a folder name). `undefined` when the user cancels with Esc. */
   readLine(prompt: SafeText, options?: { readonly secret?: boolean }): Promise<string | undefined>;
   /** Hands the terminal to a classic CLI flow (wizards): live region cleared, listeners off, paste off, raw off. */
@@ -79,6 +84,8 @@ export interface CompletionCandidate {
   readonly detail?: SafeText;
   /** Safe for Enter to run when it is the only candidate for a typed prefix. */
   readonly autoPick?: boolean;
+  /** An `@` file the deny list protects (its label says so; the web greys it out). */
+  readonly protected?: boolean;
 }
 
 export interface InputOptions {

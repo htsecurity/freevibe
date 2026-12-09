@@ -14,16 +14,14 @@ interface Log {
   readonly modes: PermissionMode[];
   readonly committed: string[];
   readonly prompts: ChoicePrompt<unknown>[];
-  cleared: number;
 }
 
-function fakeApp(options: { readonly answer?: Answer; readonly sandbox?: boolean; readonly grants?: readonly string[] } = {}): { app: ModeApp; log: Log } {
-  const log: Log = { modes: [], committed: [], prompts: [], cleared: 0 };
+function fakeApp(options: { readonly answer?: Answer; readonly sandbox?: boolean } = {}): { app: ModeApp; log: Log } {
+  const log: Log = { modes: [], committed: [], prompts: [] };
   const answer = options.answer ?? "default";
   const app: ModeApp = {
     chatOnly: false,
     sandboxSession: options.sandbox ? {} : undefined,
-    session: { grants: { list: () => options.grants ?? [], clear: () => { log.cleared += 1; } } },
     view: () => viewContext(100, "es"),
     commit: (...rows: readonly SafeText[]) => { log.committed.push(...plain(rows)); },
     setSessionMode: (mode: PermissionMode) => { log.modes.push(mode); },
@@ -128,12 +126,14 @@ describe("/modo", () => {
     ]);
   });
 
-  it("manual clears the session's command grants", async () => {
-    const { app, log } = fakeApp({ grants: ["npm test"] });
-    await sessionModeCommand(app, "manual");
+  it("manual prints the Mode line before switching: the service clears the grants and its notice prints after it (S3-R2-03)", async () => {
+    const { app, log } = fakeApp();
+    const order: string[] = [];
+    const tracked: ModeApp = { ...app, commit: (...rows) => { order.push("commit"); app.commit(...rows); }, setSessionMode: (mode) => { order.push("set"); app.setSessionMode(mode); } };
+    await sessionModeCommand(tracked, "manual");
     expect(log.modes).toEqual(["ask"]);
-    expect(log.cleared).toBe(1);
-    expect(log.committed.join(" ")).toContain("vuelve a preguntar");
+    expect(log.committed).toEqual(["Modo: Preguntar"]);
+    expect(order).toEqual(["commit", "set"]);
   });
 
   it("prints the usage for an unknown mode", async () => {

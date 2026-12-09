@@ -1,0 +1,340 @@
+/**
+ * AppPlane (web spec §1.1, §3.2 step 3): every `/app/*` request, dispatched by the gateway before its
+ * CORS and token code, and mounted only by `serve`/`start` (SC-20). The pipeline runs in this order:
+ *   1. OPTIONS → 403; unknown route → 404 (static route table);
+ *   2. Host must be the canonical IP literal (421, D29);
+ *   3. Fetch Metadata (403) and Origin (403), except the CLI mint route, which must carry no Origin,
+ *      Cookie or Sec-Fetch-* header (SC-2);
+ *   4. JSON body, size-capped, strict schemas in the handlers;
+ *   5. app session (cookie fv_app + header x-fv-app of the same session, SC-3; header only in the D4
+ *      fallback), never the gateway's Authorization or x-api-key (SC-5);
+ *   6. the per-session bucket for mutating requests (SC-22);
+ *   7. the handler. Errors use the envelope; unexpected ones are logged redacted and answer 500.
+ */
+import { REAL_SANDBOX_VM } from "./sandbox-vm.js";
+import { lstat, unlink } from "node:fs/promises";
+import { join } from "node:path";
+import { redactWith } from "../agent/fs/secret-set.js";
+import { updateConfig } from "../lib/config.js";
+import { freevibeHome } from "../lib/paths.js";
+import { createAppAuth, randomToken } from "./auth.js";
+import { auditModeChange, auditSandbox, createAuditLog } from "./audit.js";
+import { appTokenHeader, checkCanonicalHost, checkFetchMetadata, checkMintHeaders, checkOrigin, cookieValues, PlaneError, readJsonBody, sendError, WEB_MAX_BODY_BYTES, } from "./pipeline.js";
+import { createTokenBucket, createWindowCounter } from "./rate-limit.js";
+import { AUTH_ROUTES } from "./routes/auth.js";
+import { CONNECTION_ROUTES } from "./routes/connection.js";
+import { META_ROUTES } from "./routes/meta.js";
+import { PROMPT_ROUTES } from "./routes/prompts.js";
+import { SETTINGS_ROUTES } from "./routes/settings.js";
+import { createConsentDesk } from "./consent.js";
+import { createFolderPicker } from "./fs-pick.js";
+import { createAgentHub } from "./hub.js";
+import { createHubEvents } from "./hub-events.js";
+import { EVENT_ROUTES } from "./routes/events.js";
+import { FS_ROUTES } from "./routes/fs.js";
+import { PROJECT_ROUTES } from "./routes/projects.js";
+import { FILE_ROUTES } from "./routes/files.js";
+import { SESSION_ROUTES } from "./routes/session.js";
+import { SESSION_TOOL_ROUTES } from "./routes/session-tools.js";
+import { SPENDING_ROUTES } from "./routes/spending.js";
+import { createModelConsentStore } from "./model-consents.js";
+import { MODEL_ROUTES } from "./routes/models.js";
+import { LOCAL_ROUTES } from "./routes/local.js";
+import { LOCAL_SETUP_ROUTES } from "./routes/local-setup.js";
+import { createLocalPulls, ollamaFreeDisk } from "./local-pull.js";
+import { LOOPS_ROUTES, restartLiveProjects } from "./routes/agent-settings.js";
+import { CATALOG_ROUTES } from "./routes/catalog.js";
+import { createCatalogUpdates } from "./catalog-updates.js";
+import { SANDBOX_ROUTES } from "./routes/sandbox.js";
+import { createSseRegistry } from "./sse.js";
+import { promptWire } from "./wire.js";
+import { createAdminServices } from "./admin-services.js";
+import { ADMIN_ROUTES } from "./routes/admin-routes.js";
+import { redirectFileSchema } from "./schemas.js";
+export const DEFAULT_PLANE_LIMITS = {
+    mutating: { ratePerSecond: 30, burst: 90 },
+    mintPerMinute: 20,
+    exchangeFailuresPerMinute: 60,
+    exchangeFailureDelayMs: 1_000,
+    tokenShowPerMinute: 5,
+    tokenPagePerMinute: 30,
+};
+const MINUTE_MS = 60_000;
+const SWEEP_INTERVAL_MS = 30_000;
+const COPY = {
+    forbidden: { es: "Petición no permitida.", en: "Request not allowed." },
+    notFound: { es: "No existe esa ruta.", en: "No such route." },
+    auth: {
+        es: "Para trabajar con tus proyectos, abre el panel desde la terminal: `freevibe web`.",
+        en: "To work with your projects, open the panel from the terminal: `freevibe web`.",
+    },
+    ended: {
+        es: "La sesión del panel ha terminado. Vuelve a abrirlo desde la terminal: `freevibe web`.",
+        en: "The panel session ended. Open it again from the terminal: `freevibe web`.",
+    },
+    tooMany: { es: "Demasiadas peticiones; espera un momento.", en: "Too many requests; wait a moment." },
+    internal: { es: "freevibe ha tenido un error interno. Revisa el registro.", en: "freevibe hit an internal error. Check the log." },
+};
+/** Every app-plane route, matched in this order (the first spec for a method and path wins). */
+export const ROUTES = [
+    ...AUTH_ROUTES, ...META_ROUTES, ...CONNECTION_ROUTES, ...SETTINGS_ROUTES, ...PROMPT_ROUTES,
+    ...PROJECT_ROUTES, ...FS_ROUTES, ...SESSION_ROUTES, ...FILE_ROUTES, ...EVENT_ROUTES, ...ADMIN_ROUTES,
+    ...SESSION_TOOL_ROUTES,
+    ...SPENDING_ROUTES, ...MODEL_ROUTES, ...LOCAL_ROUTES, ...LOCAL_SETUP_ROUTES, ...CATALOG_ROUTES, ...LOOPS_ROUTES,
+    ...SANDBOX_ROUTES,
+];
+function findRoute(method, path) {
+    for (const route of ROUTES) {
+        if (route.method !== method)
+            continue;
+        if (typeof route.path === "string") {
+            if (route.path === path)
+                return { route, params: [] };
+            continue;
+        }
+        const match = route.path.exec(path);
+        if (match !== null)
+            return { route, params: match.slice(1).map((value) => value ?? "") };
+    }
+    return undefined;
+}
+/** Removes `<runDir>/<name>` when it is a plain file of this user; anything else is left alone. */
+async function removeRedirect(runDir, name) {
+    if (!redirectFileSchema.safeParse(name).success)
+        return;
+    const file = join(runDir, name);
+    try {
+        const info = await lstat(file);
+        if (info.isFile() && (process.getuid === undefined || info.uid === process.getuid()))
+            await unlink(file);
+    }
+    catch {
+        // Already gone, or never written: nothing to delete.
+    }
+}
+/** The language as saved from this plane, else the daemon's own (P80). */
+function liveLang(options) {
+    const persist = options.saveLang ?? (async (lang) => void (await updateConfig({ lang })));
+    let saved;
+    return {
+        lang: () => saved ?? options.lang(),
+        saveLang: async (lang) => {
+            await persist(lang);
+            saved = lang;
+        },
+    };
+}
+/** F11: the rotate service, keeping the retired token for the redactor. */
+function rotation(options, retire) {
+    const rotate = options.rotateGatewayToken;
+    if (rotate === undefined)
+        return {};
+    return {
+        rotateGatewayToken: async () => {
+            const old = options.gatewayToken();
+            await rotate();
+            retire(old);
+        },
+    };
+}
+function buildServices(options, auth, secrets) {
+    const { redact, retire, appPort } = secrets;
+    const clock = options.clock ?? Date.now;
+    const limits = { ...DEFAULT_PLANE_LIMITS, ...(options.limits ?? {}) };
+    const runDir = options.runDir ?? join(freevibeHome(), "run");
+    const perMinute = (limit) => createWindowCounter({ limit, windowMs: MINUTE_MS }, clock);
+    const log = (line) => options.log?.(redact(line));
+    const redactor = { redact };
+    const hubEvents = createHubEvents(redactor, clock);
+    const consent = createConsentDesk({
+        clock,
+        onActionError: (error) => log(`consent action: ${String(error)}`),
+        onOpen: (prompt) => hubEvents.publish({ type: "prompt-open", prompt: promptWire(prompt, redactor) }),
+        emit: (event) => hubEvents.publish(event),
+    });
+    const lang = liveLang(options);
+    const audit = createAuditLog({ file: options.auditFile, redact, clock, onError: (error) => log(`audit: ${String(error)}`) });
+    const modelConsents = options.modelConsents ?? createModelConsentStore();
+    const hubDeps = { broker: consent.broker, events: hubEvents, lang: lang.lang, log, modeChanged: (pid, change) => auditModeChange(audit, pid, change), modelConsents, appPort, sandboxAudit: (pid, line) => auditSandbox(audit, pid, line) };
+    const hub = options.hub?.(hubDeps) ?? createAgentHub(hubDeps);
+    return {
+        auth,
+        audit,
+        limits,
+        counters: {
+            mint: perMinute(limits.mintPerMinute),
+            exchangeFailures: perMinute(limits.exchangeFailuresPerMinute),
+            tokenShow: perMinute(limits.tokenShowPerMinute),
+            tokenPage: perMinute(limits.tokenPagePerMinute),
+        },
+        mutating: createTokenBucket(limits.mutating, clock),
+        sleep: options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+        version: options.version,
+        ...lang,
+        features: options.features,
+        gatewayToken: options.gatewayToken,
+        consent,
+        ...rotation(options, retire),
+        removeRedirectFile: (name) => removeRedirect(runDir, name),
+        redact,
+        hub,
+        hubEvents,
+        sse: createSseRegistry(options.sse),
+        picker: options.picker ?? createFolderPicker(),
+        launches: createLaunchOutcomes(),
+        ...(options.admin !== undefined ? { admin: createAdminServices({ auditFile: options.auditFile, restartProjects: liveRestart(hub), modelConsents, switchModel: connectedSwitch(hub), ...options.admin }, { clock, learnSecrets: secrets.learn, redact }) } : {}),
+        localModels: options.localModels ?? {},
+        modelConsents,
+        catalog: createCatalogUpdates(options.updateCatalog, redact),
+        localPulls: createLocalPulls({ ...(options.localModels ?? {}), clock, publish: (event) => hubEvents.publish(event) }),
+        localDisk: options.localDisk ?? ollamaFreeDisk,
+        sandboxVm: options.sandboxVm ?? REAL_SANDBOX_VM,
+    };
+}
+/** §1.7 steps 1–2 for S8's admin routes: the hub's live projects restart as D21 says (S7's rule, §13 join). */
+function liveRestart(hub) {
+    return (reason) => Promise.resolve(restartLiveProjects(hub, reason) === "after-turn" ? "after-turn" : "now");
+}
+/**
+ * §8.4 step 5 joined (S7 + S8): the key route consumed a consentId bound to {pid, ref} after saving the key;
+ * that live project switches to exactly that model once the restart the save started has run (D21: a busy
+ * project keeps its model for the running turn and switches after it, so the answer is "switched" then
+ * too). A project no longer live, or a switch that fails, answers false ("unavailable"), never a 500.
+ */
+function connectedSwitch(hub) {
+    return async (pid, ref) => {
+        const project = hub.liveProjects().find((live) => live.pid === pid);
+        if (project === undefined)
+            return false;
+        const service = project.session.service;
+        const apply = async () => {
+            await service.restarted().catch(() => undefined);
+            return (await service.applyConnectedModel(ref)).status === "applied";
+        };
+        if (service.activity() === undefined)
+            return apply().catch(() => false);
+        void apply().catch(() => false);
+        return true;
+    };
+}
+/** The port of the app's canonical origin (the scheme's default when the origin names none). */
+function portOf(url) {
+    const port = url.port === "" ? (url.protocol === "https:" ? 443 : 80) : Number(url.port);
+    return Number.isInteger(port) && port > 0 && port < 65_536 ? port : undefined;
+}
+/** Launch outcomes by app session (a few at most: one per `freevibe web <folder>` exchange). */
+function createLaunchOutcomes() {
+    let kept = new Map();
+    return {
+        set: (key, event) => { kept = new Map([...kept, [key, event]]); },
+        take(key) {
+            const event = kept.get(key);
+            kept = new Map([...kept].filter(([other]) => other !== key));
+            return event;
+        },
+    };
+}
+/**
+ * SC-3. A 401 for a token this process issued is `session-ended` (logged out, idle, evicted, or its
+ * cookie replaced by a newer sign-in in the same browser); any other is `auth` (a restart, or no token).
+ */
+function authenticate(req, services) {
+    const token = appTokenHeader(req);
+    const session = services.auth.authenticate(cookieValues(req), token);
+    if (session !== undefined)
+        return session;
+    if (token !== undefined && services.auth.issuedHere(token))
+        throw new PlaneError(401, "session-ended", COPY.ended);
+    throw new PlaneError(401, "auth", COPY.auth);
+}
+/** Steps 2–6 for `route`; returns the parsed body and the session. */
+async function admit(req, route, appOrigin, services) {
+    checkCanonicalHost(req, appOrigin);
+    if (route.access === "mint")
+        checkMintHeaders(req);
+    else {
+        checkFetchMetadata(req);
+        checkOrigin(req, appOrigin);
+    }
+    const body = route.method === "GET" ? {} : await readJsonBody(req, route.bodyLimit ?? WEB_MAX_BODY_BYTES);
+    if (route.access !== "session")
+        return { body, session: undefined };
+    const session = authenticate(req, services);
+    if (route.method !== "GET" && !services.mutating.take(session.key))
+        throw new PlaneError(429, "rate-limit", COPY.tooMany);
+    return { body, session };
+}
+export function createAppPlane(options) {
+    const auth = createAppAuth({ ...(options.clock ? { clock: options.clock } : {}), ...(options.cookieMode ? { cookieMode: options.cookieMode } : {}) });
+    let retired = [];
+    // SC-12: every value submitted as a provider key stays redacted for the life of the process.
+    let learned = [];
+    const redact = (text) => redactWith(text, [auth.mintSecret, options.gatewayToken(), ...retired, ...learned, ...(options.extraSecrets?.() ?? [])]);
+    // SC-15: the app's own port, from the canonical origin it serves (a sandbox must find it closed). Never from a
+    // request's URL: an absolute-form request line names any port, before any check (S9a-R1-08).
+    let appPort;
+    const services = buildServices(options, auth, {
+        redact,
+        retire: (token) => {
+            retired = [...retired, token];
+        },
+        learn: (values) => {
+            learned = [...new Set([...learned, ...values.filter((value) => value.length > 0)])];
+        },
+        appPort: () => appPort,
+    });
+    const sweep = async () => {
+        const files = auth.sweep().flatMap((binding) => (binding.redirectFile !== undefined ? [binding.redirectFile] : []));
+        await Promise.all(files.map((name) => services.removeRedirectFile(name)));
+    };
+    const sweepTimer = setInterval(() => void sweep(), SWEEP_INTERVAL_MS);
+    sweepTimer.unref();
+    async function dispatch(req, res, appOrigin) {
+        const method = req.method ?? "GET";
+        if (method === "OPTIONS")
+            throw new PlaneError(403, "forbidden", COPY.forbidden);
+        appPort = portOf(new URL(appOrigin));
+        const url = new URL(req.url ?? "/", appOrigin);
+        const found = findRoute(method === "HEAD" ? "GET" : method, url.pathname);
+        if (found === undefined)
+            throw new PlaneError(404, "not-found", COPY.notFound);
+        const { body, session } = await admit(req, found.route, appOrigin, services);
+        await found.route.handle({ req, res, url, appOrigin, body, params: found.params, session, services });
+    }
+    return {
+        auth,
+        instanceId: randomToken(16),
+        redact,
+        async handle(req, res, appOrigin) {
+            try {
+                await dispatch(req, res, appOrigin);
+            }
+            catch (error) {
+                if (res.headersSent) {
+                    res.destroy();
+                    return;
+                }
+                if (error instanceof PlaneError) {
+                    sendError(res, error);
+                    return;
+                }
+                options.log?.(redact(`app plane error: ${error instanceof Error ? error.message : String(error)}`));
+                sendError(res, new PlaneError(500, "internal", COPY.internal));
+            }
+        },
+        sweep,
+        flush: () => services.audit.flush(),
+        hub: services.hub,
+        async shutdown() {
+            await services.hub.shutdown();
+            services.sse.closeAll();
+        },
+        close: () => {
+            clearInterval(sweepTimer);
+            services.consent.close();
+            services.localPulls.close();
+        },
+    };
+}
+/** The plane's route table, read-only (the parity gate checks every P-row's API path against it, §4 (d)). */
+export const PLANE_ROUTES = ROUTES;

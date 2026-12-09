@@ -1,0 +1,427 @@
+/**
+ * The project page `#/p/<pid>` (web spec §5.3, §2.8): `/state` first (the stored transcript, the status
+ * snapshot, pending cards, the queue and the running turn's start seq), then the project stream from the
+ * seq the page holds; every frame goes through the model's reducer, and a `reset` fetches `/state` again.
+ * A closed, held or unknown project shows the panel instead (page-state.ts). `#/p/<pid>/s/<id>` shows a
+ * stored conversation read-only (F14): it resumes nothing until "Continuar esta conversación" (S6, P17).
+ * The session tools (menu, panel, `ui-open`) live in tools-host.ts.
+ */
+import { planeDelete, planeGet, planePost } from "../api.js";
+import { byId, closestFrom } from "../dom.js";
+import { checks } from "../envelope.js";
+import { onLangChange, t } from "../i18n.js";
+import { isNearBottom } from "../views/feedback.js";
+import { openKeyDialog } from "../views/key-dialog.js";
+import { adminRow, loadProviderRows } from "../views/providers-admin.js";
+import { createCardHost } from "./cards.js";
+import { initProjectComposer } from "./composer.js";
+import { initCostChip } from "./cost-chip.js";
+import { initEffortMenu } from "./effort-menu.js";
+import { initModelPicker } from "./model-picker.js";
+import { foldForeignHubCard, hubCardForeign, hubCardOpen, knownProject, markCurrentProject, routeHubKey } from "./hub.js";
+import { applyFrame, modelFromState, storedItems, takeHeldDraft, takeUiOpen } from "./model.js";
+import { heldText } from "./open.js";
+import { heldActions, openFromPanel, setHeader, setLive, showPanel } from "./page-state.js";
+import { revealText } from "./reveal.js";
+import { markShownSession } from "./side-sessions.js";
+import { initSandboxSwitch } from "./sandbox-switch.js";
+import { openStream } from "./stream.js";
+import { initToolsHost } from "./tools-host.js";
+import { createTranscriptView } from "./transcript-view.js";
+import { liveWelcome } from "./welcome-live.js";
+import { welcomeNode } from "./welcome-view.js";
+import { heldByOf, projectStateOf, projectsOf, transcriptPageOf } from "./wire-check.js";
+import { resumeOf } from "./wire-tools.js";
+let shown;
+let live;
+let generation = 0;
+let transcript;
+let cards;
+let composer;
+let tools;
+let sandboxSwitch;
+/** When this tab answered a quota card's "Añadir otra clave" (P49): only that tab follows `action open-keys`. */
+let addKeyAnsweredAt;
+/** When this tab answered "Conectar OpenRouter y activar" (followConnect). */
+let connectAnsweredAt;
+/** The project card shown last: a new one folds another tab's hub card (S5-R3-01). */
+let lastCardId;
+/** How long after that answer the stopped turn's `action` frame still moves this tab. */
+const ADD_KEY_FOLLOW_MS = 60_000;
+const log = () => byId("proj-log", HTMLElement);
+/** S7-R2-07: the consent card the banner points at ("Responde a la pregunta de abajo…"); its close clears it. */
+let bannerPrompt;
+function notify(text, tone = "info") {
+    bannerPrompt = undefined;
+    const banner = byId("proj-banner", HTMLElement);
+    const shownText = text ?? (live?.chatOnly === true ? t("chatOnlyNote") : undefined);
+    banner.hidden = shownText === undefined;
+    banner.textContent = shownText ?? "";
+    banner.dataset.tone = text === undefined ? "info" : tone;
+}
+/** "Continuar la última conversación" on an empty project: close it, then open it with its last session (P14, P83). */
+async function continueLast(pid) {
+    generation += 1;
+    stopLive();
+    const closed = await planeDelete(`/app/api/projects/${pid}`, checks.any);
+    if (!closed.ok)
+        return loadLive(pid);
+    await openFromPanel({ pid, continueLast: true }, () => void loadLive(pid));
+}
+function renderEmpty() {
+    // Notice and info lines alone (a saved Auto's startup notice, S6-R1-06) keep the welcome: nothing was said yet.
+    const items = live?.model.items ?? [];
+    const empty = live !== undefined && items.every((item) => item.kind === "notice" || item.kind === "info");
+    byId("proj-empty", HTMLElement).hidden = !empty;
+    byId("proj-log-col", HTMLElement).hidden = empty && items.length === 0;
+    const host = byId("proj-welcome", HTMLElement);
+    const current = live;
+    host.hidden = !empty || current?.welcome === undefined;
+    if (current === undefined)
+        return;
+    byId("proj-empty-title", HTMLElement).textContent = t("projEmptyTitle", { name: revealText(current.name) });
+    // Chat-only has no files to explain, search or write (S5-R4-04, §6.3).
+    byId("proj-sugs", HTMLElement).hidden = current.chatOnly;
+    if (empty && current.welcome !== undefined)
+        host.replaceChildren(welcomeNode(liveWelcome(current.welcome, current.model.status), () => void continueLast(current.pid)));
+}
+function render() {
+    if (live === undefined)
+        return;
+    const stick = isNearBottom(log());
+    transcript.render(live.model.items);
+    renderEmpty();
+    cards.sync(live.model.pending, live.restored);
+    const cardId = live.model.pending[0]?.id;
+    if (cardId !== undefined && cardId !== lastCardId)
+        foldForeignHubCard();
+    lastCardId = cardId;
+    composer.render(live.model, live.chatOnly);
+    tools.render();
+    sandboxSwitch.render();
+    // An empty project keeps its greeting at the top (S5-R2-07); a transcript sticks to its end.
+    if (live.model.items.length === 0)
+        log().scrollTop = 0;
+    else if (stick)
+        log().scrollTop = log().scrollHeight;
+}
+function takeDraft(current) {
+    const draft = current.model.heldDraft;
+    if (draft === undefined)
+        return;
+    composer.restoreDraft(draft.text);
+    notify(t(draft.reason === "shell" ? "queuedShellHeld" : "queuedHeld"), "warn");
+    current.model = takeHeldDraft(current.model);
+}
+/** P49: the quota card's add-key answer stopped the turn; the tab that chose it goes to Proveedores. */
+function followAction(frame) {
+    if (frame.e.type !== "action" || frame.e.kind !== "open-keys" || addKeyAnsweredAt === undefined)
+        return;
+    if (performance.now() - addKeyAnsweredAt > ADD_KEY_FOLLOW_MS)
+        return;
+    addKeyAnsweredAt = undefined;
+    window.location.hash = "#/proveedores";
+}
+function notifyUntilClosed(text, promptId) {
+    notify(text, "warn");
+    bannerPrompt = promptId;
+}
+/**
+ * §8.4 step 5 (J2): "Conectar OpenRouter y activar" on this tab's paid-model card makes the service mint a
+ * consentId and send `action connect`; this tab (only the one that answered) opens Conectar with it, and
+ * the saved-key note, with what the bound model switch did, shows on this page.
+ */
+function followConnect(frame) {
+    const { type, kind, provider, consentId } = frame.e;
+    if (type !== "action" || kind !== "connect" || connectAnsweredAt === undefined)
+        return;
+    if (typeof provider !== "string" || typeof consentId !== "string")
+        return;
+    if (performance.now() - connectAnsweredAt > ADD_KEY_FOLLOW_MS)
+        return;
+    connectAnsweredAt = undefined;
+    void openConnect(provider, consentId);
+}
+async function openConnect(provider, consentId) {
+    await loadProviderRows();
+    const row = adminRow(provider);
+    if (row === undefined) {
+        notify(t("keyConnectNoRow", { p: provider }), "warn");
+        return;
+    }
+    openKeyDialog(row, { consentId, onSaved: (message) => notify(message, "info"), onEnded: (message) => notify(message, "warn") });
+}
+/** The answer that asks for `action connect`: "activate" on a paid-model card (its connect variant mints a consent). */
+function noteConnectAnswer(id, value) {
+    const kind = live?.model.pending.find((prompt) => prompt.id === id)?.kind;
+    if (kind === "consent/paid-model" && value === "activate")
+        connectAnsweredAt = performance.now();
+}
+/** P26: "Sí" on this tab's IA local offer (`confirm/local-setup`, after Privado) opens Ajustes › IA local, once the answer is sent. */
+function followLocalSetup(id, value) {
+    const kind = live?.model.pending.find((prompt) => prompt.id === id)?.kind;
+    if (kind !== "confirm/local-setup" || value !== "yes")
+        return;
+    setTimeout(() => {
+        window.location.hash = "#/ajustes/ia-local";
+    }, 0);
+}
+function onFrame(current, frame) {
+    if (live !== current)
+        return;
+    if (frame.e.type === "prompt-closed" && frame.e.id === bannerPrompt)
+        notify(undefined);
+    const fresh = frame.seq > current.model.seen;
+    current.model = applyFrame(current.model, frame);
+    if (fresh)
+        sandboxSwitch.onFrame(frame);
+    if (fresh)
+        followAction(frame);
+    if (fresh)
+        followConnect(frame);
+    const open = current.model.uiOpen;
+    if (open !== undefined) {
+        current.model = takeUiOpen(current.model);
+        if (fresh)
+            tools.uiOpen(open);
+    }
+    if (current.model.needsReset) {
+        void loadLive(current.pid);
+        return;
+    }
+    takeDraft(current);
+    render();
+}
+function stopLive() {
+    live?.stream?.close();
+    live = undefined;
+    cards.clear();
+    // No live project (closed, held, read-only route): no session tools to offer.
+    tools.render();
+    sandboxSwitch.close();
+}
+/** The project's line from the hub list, or from `GET /projects` before the hub stream's first list. */
+async function summaryOf(pid) {
+    const known = knownProject(pid);
+    if (known !== undefined)
+        return known;
+    const listed = await planeGet("/app/api/projects", projectsOf);
+    return listed.ok ? listed.data.find((project) => project.pid === pid) : undefined;
+}
+async function showClosed(pid, mine) {
+    const known = await summaryOf(pid);
+    if (mine !== generation)
+        return;
+    if (known === undefined)
+        return showPanel([t("projNotFound")]);
+    setHeader(known.name, known.displayPath);
+    showPanel([t("projClosed")], [{ label: t("projOpen"), primary: true, run: () => void openFromPanel({ pid }, () => void loadLive(pid)) }]);
+}
+async function loadLive(pid) {
+    stopLive();
+    const mine = ++generation;
+    const result = await planeGet(`/app/api/projects/${pid}/state`, projectStateOf);
+    if (mine !== generation)
+        return;
+    setLive(result.ok);
+    if (!result.ok) {
+        if (result.status === 404)
+            return showClosed(pid, mine);
+        if (result.status === 423)
+            return showPanel([heldText(heldByOf(result.heldBy))], heldActions(pid, () => void loadLive(pid)), "warn");
+        return showPanel([t("pickerFailed")], [{ label: t("retry"), primary: true, run: () => void loadLive(pid) }], "error");
+    }
+    const state = result.data;
+    showPanel([]);
+    setHeader(state.name, state.chatOnly ? t("chatOnlyHeader") : state.displayPath);
+    const current = {
+        pid, name: state.name, chatOnly: state.chatOnly, model: modelFromState(state), restored: new Set(state.pending.map((prompt) => prompt.id)),
+        ...(state.welcome !== undefined && !state.chatOnly ? { welcome: state.welcome } : {}),
+    };
+    live = current;
+    markShownSession(pid, current.model.sessionId);
+    notify(undefined);
+    if (!state.chatOnly)
+        sandboxSwitch.load();
+    render();
+    if (tools.panel().isOpen())
+        tools.panel().refresh();
+    if (current.model.items.length > 0)
+        log().scrollTop = log().scrollHeight;
+    current.stream = openStream(`/app/api/projects/${pid}/events`, {
+        after: () => current.model.seen,
+        onFrame: (frame) => onFrame(current, frame),
+        onLink: (up) => {
+            if (live === current)
+                notify(up ? undefined : t("streamLost"), "warn");
+        },
+        onGone: (status) => {
+            if (live === current && status === 404)
+                void loadLive(pid);
+        },
+    });
+}
+async function loadReadOnly(pid, sessionId) {
+    stopLive();
+    const mine = ++generation;
+    const result = await planeGet(`/app/api/projects/${pid}/sessions/${sessionId}`, transcriptPageOf);
+    if (mine !== generation)
+        return;
+    const known = await summaryOf(pid);
+    if (mine !== generation)
+        return;
+    setHeader(known?.name ?? "", known?.displayPath ?? "");
+    markShownSession(pid, sessionId);
+    setLive(false, result.ok);
+    byId("proj-empty", HTMLElement).hidden = true;
+    byId("proj-log-col", HTMLElement).hidden = false;
+    const back = { label: t("backToProject"), run: () => (window.location.hash = `#/p/${pid}`) };
+    if (!result.ok)
+        return showPanel([t("projNotFound")], [back]);
+    transcript.render(storedItems(result.data.items));
+    const resume = { label: t("routeContinue"), primary: true, run: () => void continueHere(pid, sessionId) };
+    showPanel([t("routeReadOnly")], [resume, back]);
+}
+/** "Continuar esta conversación" on a read-only route (P17): resumes it in the open project, then shows it live. */
+async function continueHere(pid, sessionId) {
+    const result = await planePost(`/app/api/projects/${pid}/resume`, { sessionId }, resumeOf);
+    if (result.ok && result.data.status === "resumed") {
+        window.location.hash = `#/p/${pid}`;
+        return;
+    }
+    const busy = result.ok && result.data.status === "refused" && result.data.code === "busy";
+    showPanel([t("routeReadOnly"), t(busy ? "sessionBusy" : "sessionRefused")], [
+        { label: t("routeContinue"), primary: true, run: () => void continueHere(pid, sessionId) },
+        { label: t("backToProject"), run: () => (window.location.hash = `#/p/${pid}`) },
+    ], "warn");
+}
+/** Shows `route` (F14: loading it changes nothing on the server but a parked project's wake-up). */
+export function showProject(route) {
+    const same = shown?.pid === route.pid && shown.sessionId === route.sessionId && (route.sessionId !== undefined || live !== undefined);
+    shown = route;
+    markCurrentProject(route.pid);
+    if (!same) {
+        notify(undefined);
+        setHeader(knownProject(route.pid)?.name ?? "", knownProject(route.pid)?.displayPath ?? "");
+        transcript.render([]);
+        if (route.sessionId !== undefined)
+            void loadReadOnly(route.pid, route.sessionId);
+        else
+            void loadLive(route.pid);
+    }
+    return byId("proj-h1", HTMLElement);
+}
+export function leaveProject() {
+    if (shown === undefined)
+        return;
+    shown = undefined;
+    generation += 1;
+    tools.close();
+    stopLive();
+    markCurrentProject(undefined);
+    markShownSession(undefined, undefined);
+}
+/** The composer of the live project, for the router's focus rules. */
+export function focusProjectComposer() {
+    if (live === undefined)
+        return false;
+    composer.element().focus();
+    return true;
+}
+function drawerOpen() {
+    return byId("app", HTMLElement).dataset.drawer === "open";
+}
+/**
+ * Page keys (§5.4): a hub card first, then this project's card; a second Esc stops the turn. A hub card this
+ * tab did not ask for (another tab opened a folder) takes no page keys (S5-R2-01): this page's keys stay here.
+ */
+function onKey(event) {
+    if (event.defaultPrevented || drawerOpen())
+        return;
+    if (hubCardOpen() && !hubCardForeign()) {
+        if (routeHubKey(event))
+            event.preventDefault();
+        return;
+    }
+    if (live === undefined)
+        return;
+    if (cards.routeKey(event)) {
+        event.preventDefault();
+        return;
+    }
+    const inCard = event.target instanceof Node && cards.current()?.node.contains(event.target) === true;
+    if (event.key === "Escape" && !inCard && cards.current() === undefined && composer.running()) {
+        composer.abort();
+        event.preventDefault();
+    }
+}
+function closeProject() {
+    const pid = live?.pid;
+    if (pid === undefined)
+        return;
+    void planeDelete(`/app/api/projects/${pid}`, checks.any).then(() => {
+        window.location.hash = "#/";
+    });
+}
+function initChips() {
+    byId("proj-sugs", HTMLElement).addEventListener("click", (event) => {
+        const chip = closestFrom(event.target, "[data-sug]");
+        if (chip === null)
+            return;
+        const box = composer.element();
+        box.value = t(chip.dataset.sug);
+        box.dispatchEvent(new Event("input"));
+        box.focus();
+    });
+}
+export function initProjectPage() {
+    transcript = createTranscriptView(byId("proj-log-col", HTMLElement), {
+        openThought: (n) => tools.panel().open("thoughts", String(n)),
+        openOutput: () => tools.panel().open("output"),
+    });
+    composer = initProjectComposer({ pid: () => live?.pid, notify, cardPending: () => cards.current() !== undefined });
+    // S7 (owner rule §12): Modelo and Esfuerzo are selectable; the cost chip sets the cap and the goal.
+    initModelPicker({ pid: () => live?.pid, notify: (text, tone) => notify(text, tone), notifyUntilClosed });
+    initEffortMenu({ pid: () => live?.pid, current: () => live?.model.status?.effort, notify: (text, tone) => notify(text, tone) });
+    initCostChip({ pid: () => live?.pid });
+    cards = createCardHost(byId("proj-cards", HTMLElement), {
+        composerText: () => composer.text(),
+        lastTypedAt: () => composer.lastTypedAt(),
+        noteTyped: () => composer.noteTyped(),
+        composer: () => composer.element(),
+    }, (id, value) => {
+        if (value === "add-key")
+            addKeyAnsweredAt = performance.now();
+        noteConnectAnswer(id, value);
+        followLocalSetup(id, value);
+    });
+    sandboxSwitch = initSandboxSwitch({
+        pid: () => live?.pid, status: () => live?.model.status, notify,
+        beforePanel: () => { if (tools.panel().isOpen())
+            tools.panel().close(); },
+    });
+    initChips();
+    tools = initToolsHost({
+        pid: () => live?.pid,
+        sessionId: () => live?.model.sessionId,
+        chatOnly: () => live?.chatOnly === true,
+        notify,
+        composer: () => composer,
+        closeProject,
+        openSandbox: () => sandboxSwitch.openPanel("sandbox"),
+    });
+    byId("proj-close", HTMLButtonElement).addEventListener("click", closeProject);
+    window.addEventListener("keydown", (event) => {
+        if (shown !== undefined || hubCardOpen())
+            onKey(event);
+    });
+    onLangChange(() => {
+        transcript.refresh();
+        renderEmpty();
+        if (live !== undefined)
+            composer.render(live.model, live.chatOnly);
+        if (live !== undefined)
+            sandboxSwitch.render();
+        notify(undefined);
+    });
+}

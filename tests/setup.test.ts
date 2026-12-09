@@ -59,9 +59,10 @@ describe("home", () => {
     expect(isFirstRun({ catalog, config: testConfig(), keys: keysFor("BETA_API_KEY") })).toBe(false);
   });
 
-  it("suggests three next steps, starting the gateway first when it is not running", () => {
-    expect(nextSteps(false).map((step) => step.command)).toEqual(["freevibe start", "freevibe ide", "freevibe setup"]);
-    expect(nextSteps(true)).toHaveLength(3);
+  it("suggests the web panel first, then starting the gateway when it is not running", () => {
+    expect(nextSteps(false).map((step) => step.command)).toEqual(["freevibe web", "freevibe start", "freevibe ide", "freevibe setup"]);
+    expect(nextSteps(true)).toHaveLength(4);
+    expect(nextSteps(true)[0]?.command).toBe("freevibe web");
   });
 });
 

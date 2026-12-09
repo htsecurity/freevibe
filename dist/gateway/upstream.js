@@ -132,6 +132,8 @@ export async function sendChat(target, body, options) {
                 headers: anthropicHeaders(target, stream),
                 body: JSON.stringify(toAnthropicBody({ ...upstreamBody(body, target), ...(body.freevibe_effort ? { freevibe_effort: body.freevibe_effort } : {}) }, target.model, options.anthropicCapabilities?.(target))),
                 signal,
+                // SC-25: a keyed request never follows a redirect (Node would forward x-api-key to another origin).
+                redirect: "error",
             });
             return await adaptAnthropicResponse(response, target.model, stream);
         }
@@ -140,6 +142,7 @@ export async function sendChat(target, body, options) {
             headers: upstreamHeaders(target, stream),
             body: JSON.stringify(upstreamBody(body, target, options.reasoningEfforts)),
             signal,
+            redirect: "error",
         });
     }
     catch (error) {

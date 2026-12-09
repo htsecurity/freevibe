@@ -218,6 +218,8 @@ export class LoopbackTransport implements Transport {
       headers: { authorization: `Bearer ${this.#options.token}`, "content-type": "application/json", accept: "text/event-stream, application/json" },
       body: JSON.stringify(payload),
       signal: fetchSignal,
+      // The gateway token never follows a redirect (SC-25).
+      redirect: "error",
     };
     try {
       return await untilAborted(fetchImpl(`${this.#options.baseUrl.replace(/\/+$/, "")}/chat/completions`, init), signal);

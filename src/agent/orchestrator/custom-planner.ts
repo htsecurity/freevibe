@@ -19,6 +19,11 @@ export interface CustomPlanRequest {
   readonly localInfo?: OllamaModelInfo;
   readonly transport?: Transport;
   readonly plannerModel?: string;
+  /**
+   * Keeps the planner model within the session's privacy (helper-privacy.ts HelperModels.planner, §0.2-6):
+   * given `plannerModel`, else the plan's own advisor. Without it only an explicit `plannerModel` is asked.
+   */
+  readonly planner?: (candidate: string | undefined) => string | undefined;
   readonly fetchImpl?: FetchLike;
   readonly liveModels?: readonly LiveModelInfo[];
   readonly signal?: AbortSignal;
@@ -512,8 +517,9 @@ export async function buildCustomPlan(ctx: TargetContext, req: CustomPlanRequest
     now,
   });
   const data = buildDataPlan(ctx, models, cleanedReq, now);
-  // The plan's own advisor is fast, cheap (or free) and measured: the right model to explain it.
-  const plannerModel = req.plannerModel ?? data.result.assignments.advisor;
+  // The plan's own advisor is fast, cheap (or free) and measured: the right model to explain it, once the
+  // session's privacy hook has kept it private or local. No hook: only an explicit planner model is asked.
+  const plannerModel = req.planner ? req.planner(req.plannerModel ?? data.result.assignments.advisor) : req.plannerModel;
   const refined = await refineWithLlm({ ...cleanedReq, ...(plannerModel ? { plannerModel } : {}) }, data);
   return refined ?? data.result;
 }

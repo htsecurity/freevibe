@@ -14,6 +14,14 @@ export const FREE_AGENT_ROUTES: readonly string[] = Object.keys(BASE_ROUTES);
 export const AGENT_LOCAL_ROUTE = "freevibe/agent-local";
 export const AGENT_PRIVATE_ROUTE = "freevibe/agent-private";
 
+/** Every agent route in the order the model picker lists them (Automático first). */
+export const AGENT_ROUTES = ["freevibe/agent", "freevibe/agent-fast", "freevibe/agent-reasoning", "freevibe/agent-private", "freevibe/agent-local"] as const;
+export type AgentRoute = (typeof AGENT_ROUTES)[number];
+
+export function isAgentRoute(value: string): value is AgentRoute {
+  return (AGENT_ROUTES as readonly string[]).includes(value);
+}
+
 export function isLocalOllamaModel(model: string): boolean {
   return !/(?:[:-]cloud)(?::latest)?$/i.test(model.trim());
 }
@@ -30,7 +38,8 @@ function unique(candidates: readonly RouteCandidate[]): RouteCandidate[] {
 
 export function deriveAgentRoutes(context: TargetContext, show?: OllamaModelInfo): Record<string, RouteCandidate[]> {
   const { config, catalog } = context;
-  const localProviders = catalog.providers.filter((provider) => provider.kind === "local");
+  // SC-24: a local server another user of this computer owns is never local.
+  const localProviders = catalog.providers.filter((provider) => provider.kind === "local" && !context.otherUserLocal?.has(provider.id));
   const local = config.localModel && isLocalOllamaModel(config.localModel) && show?.capabilities.includes("tools")
     ? localProviders.map(({ id }) => ({ provider: id, model: LOCAL_MODEL }))
     : [];

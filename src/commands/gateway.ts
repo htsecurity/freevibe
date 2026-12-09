@@ -2,22 +2,32 @@ import { spawn } from "node:child_process";
 import { openSync, closeSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { startGateway } from "../gateway/server.js";
+import { startGateway, type RunningGateway } from "../gateway/server.js";
 import type { GatewayStatus } from "../gateway/status.js";
 import { providerAvailability } from "../gateway/targets.js";
-import { gatewayBaseUrl, type UserConfig } from "../lib/config.js";
+import { appOrigin, gatewayBaseUrl, updateConfig, type UserConfig } from "../lib/config.js";
+import { LoopbackTakenError } from "../gateway/bind.js";
 import { ensureDir, readTextIfExists, writeFileAtomic } from "../lib/fsx.js";
-import { tr } from "../lib/lang.js";
+import { tightenHome } from "../lib/home-permissions.js";
+import { getLang, tr } from "../lib/lang.js";
 import { freevibePaths } from "../lib/paths.js";
 import { loadRuntime, type Runtime } from "../lib/runtime.js";
-import { c, openUrl, out, table } from "../lib/term.js";
+import { c, out, table } from "../lib/term.js";
+import type { AdminOptions } from "../web/admin.js";
+import { createDaemonPlane, publishMintRecord } from "../web/daemon.js";
+import { createGatewayTokenHolder, savedTokenReader } from "../web/token-holder.js";
+import { openFromDaemon } from "../web/launch/local.js";
+import { openWebPanel } from "../web/launch/panel.js";
+import type { Opener } from "../web/launch/open.js";
+import { systemPanelDeps, systemOpener } from "../web/launch/system.js";
+import type { WireLang } from "../web/protocol.js";
 import { VERSION } from "../version.js";
 import { flagBool, flagString, type Command } from "./types.js";
 
 const HEALTH_TIMEOUT_MS = 1_500;
 const START_WAIT_MS = 8_000;
 
-function withPort(config: UserConfig, port: string | undefined): UserConfig {
+export function withPort(config: UserConfig, port: string | undefined): UserConfig {
   if (!port) return config;
   const value = Number.parseInt(port, 10);
   if (!Number.isInteger(value) || value < 1024 || value > 65535) {
@@ -26,8 +36,9 @@ function withPort(config: UserConfig, port: string | undefined): UserConfig {
   return { ...config, port: value };
 }
 
+/** The dashboard's URL on the canonical origin, the bound IP literal (D29). */
 export function dashboardUrl(config: Pick<UserConfig, "host" | "port">): string {
-  return gatewayBaseUrl(config).replace(/\/v1$/, "/");
+  return `${appOrigin(config)}/`;
 }
 
 /** Asks a running gateway who it is. Returns its version, or undefined if nothing answers. */
@@ -67,11 +78,63 @@ function daemonConfig(config: UserConfig, info: DaemonInfo | undefined): UserCon
   return info && Number.isInteger(info.port) ? { ...config, port: info.port } : config;
 }
 
+/**
+ * F18: older versions may have left the home with wider modes; the daemon (serve, and start through
+ * it) re-tightens it on every start. Links are left as they are and named.
+ */
+async function tightenFreevibeHome(): Promise<void> {
+  const report = await tightenHome(freevibePaths().home);
+  for (const link of report.links) {
+    out.warn(tr({ en: `${link} is a link; its permissions were left as they are.`, es: `${link} es un enlace; sus permisos se han dejado como estaban.` }));
+  }
+}
+
+/** F6: names the taken address and port, unless it is freevibe itself on the canonical origin. */
+async function portTakenMessage(config: UserConfig, error: LoopbackTakenError): Promise<string> {
+  if (await probeGateway(config)) {
+    return tr({ en: `freevibe is already running on port ${config.port}.`, es: `freevibe ya está funcionando en el puerto ${config.port}.` });
+  }
+  const where = `${error.address === "::1" ? "[::1]" : error.address}:${error.port}`;
+  return tr({
+    en: `Port ${error.port} is in use by another program (${where}). freevibe needs it free on 127.0.0.1 and ::1. Try --port 4142.`,
+    es: `Otro programa usa el puerto ${error.port} (${where}). freevibe lo necesita libre en 127.0.0.1 y en ::1. Prueba con --port 4142.`,
+  });
+}
+
 function readyProviders(runtime: Runtime): string[] {
   return runtime.catalog.providers
     .filter((provider) => providerAvailability(provider, runtime).available)
     .filter((provider) => provider.kind === "cloud" || runtime.config.localModel)
     .map((provider) => provider.name);
+}
+
+function stamped(line: string): void {
+  out.line(`[${new Date().toLocaleTimeString()}] ${line}`);
+}
+
+function wireLang(config: UserConfig): WireLang {
+  return config.lang ?? getLang();
+}
+
+/**
+ * Starts `serve --daemon` in the background and waits until it answers /health. The caller has checked
+ * that nothing answers on the port yet.
+ */
+export async function spawnDaemon(config: UserConfig): Promise<boolean> {
+  const paths = freevibePaths();
+  await ensureDir(paths.home, 0o700);
+  const logFd = openSync(paths.log, "a", 0o600);
+  const cli = fileURLToPath(new URL("../cli.js", import.meta.url));
+  const args = [cli, "serve", "--daemon", "--port", String(config.port)];
+  const child = spawn(process.execPath, args, { detached: true, stdio: ["ignore", logFd, logFd], env: { ...process.env, NO_COLOR: "1" } });
+  child.unref();
+  closeSync(logFd);
+  const deadline = Date.now() + START_WAIT_MS;
+  while (Date.now() < deadline) {
+    if (await probeGateway(config)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return false;
 }
 
 function printConnectionInfo(config: UserConfig, showToken: boolean): void {
@@ -91,27 +154,44 @@ export const serveCommand: Command = {
   },
   usage: "freevibe serve [--port 4141] [--open]",
   run: async ({ flags }) => {
+    await tightenFreevibeHome();
     const runtime = await loadRuntime();
     const config = withPort(runtime.config, flagString(flags, "port"));
     const paths = freevibePaths();
     const daemon = flagBool(flags, "daemon");
 
-    let gateway;
+    // F11: one live token for /v1 and the app plane; a rotation saves config.token, then swaps it in.
+    // S4-R2-02: it also follows config.token when another daemon of this home rotated it.
+    const tokens = createGatewayTokenHolder(config.token, async (token) => void (await updateConfig({ token })), savedTokenReader(paths.config));
+    // S8: the web's admin routes read the live gateway, follow the latest keys, and stop through Ctrl+C's path.
+    let gateway: RunningGateway | undefined;
+    let liveKeys = runtime.keys;
+    let requestStop = (): void => undefined;
+    const stopRequested = new Promise<void>((resolve) => {
+      requestStop = resolve;
+    });
+    const admin: AdminOptions = {
+      runtime: async () => {
+        const next = await loadRuntime();
+        liveKeys = next.keys;
+        return next;
+      },
+      gateway: () => gateway,
+      shutdown: () => requestStop(),
+    };
+    const plane = createDaemonPlane({ version: VERSION, gatewayToken: tokens.current, rotateGatewayToken: tokens.rotate, retiredGatewayTokens: tokens.retired, lang: () => wireLang(config), keys: runtime.keys, liveKeys: () => liveKeys, log: stamped, admin });
     try {
-      gateway = await startGateway({ ...runtime, config, version: VERSION, usagePath: paths.usage });
+      gateway = await startGateway({ ...runtime, config, version: VERSION, usagePath: paths.usage, bothLoopbacks: true, app: plane, gatewayToken: tokens.current, log: (line) => stamped(plane.redact(line)) });
     } catch (error: unknown) {
-      if (typeof error === "object" && error !== null && (error as { code?: unknown }).code === "EADDRINUSE") {
-        const running = await probeGateway(config);
-        out.fail(
-          running
-            ? tr({ en: `freevibe is already running on port ${config.port}.`, es: `freevibe ya está funcionando en el puerto ${config.port}.` })
-            : tr({ en: `Port ${config.port} is in use by another program. Try --port 4142.`, es: `Otro programa usa el puerto ${config.port}. Prueba con --port 4142.` }),
-        );
+      plane.close();
+      if (error instanceof LoopbackTakenError) {
+        out.fail(await portTakenMessage(config, error));
         return 1;
       }
       throw error;
     }
 
+    const removeMintRecord = await publishMintRecord(plane, gateway.port, appOrigin(config));
     if (daemon) {
       await ensureDir(paths.home, 0o700);
       await writeFileAtomic(paths.pid, `${JSON.stringify({ pid: process.pid, port: config.port })}\n`, 0o600);
@@ -128,7 +208,7 @@ export const serveCommand: Command = {
     }
     out.hint(tr({ en: "Ctrl+C to stop. Requests are logged below.", es: "Ctrl+C para parar. Las peticiones aparecen abajo." }));
     out.line();
-    if (flagBool(flags, "open")) void openUrl(dashboardUrl(config));
+    if (flagBool(flags, "open")) await openFromDaemon(plane, appOrigin(config), { opener: systemOpener(), print: (line) => out.hint(line), lang: wireLang(config) });
 
     await new Promise<void>((resolve) => {
       const stop = (): void => {
@@ -138,51 +218,69 @@ export const serveCommand: Command = {
       };
       process.on("SIGINT", stop);
       process.on("SIGTERM", stop);
+      void stopRequested.then(stop);
     });
+    // §1.7 shutdown: live projects close (activities aborted, prompts cancelled, writers flushed,
+    // markers released) and every event stream ends before the server stops accepting.
+    await plane.shutdown();
     await gateway.close();
+    plane.close();
+    await plane.flush();
+    await removeMintRecord();
     if (daemon) await rm(paths.pid, { force: true });
     out.line(tr({ en: "\nfreevibe stopped.", es: "\nfreevibe se ha parado." }));
     return 0;
   },
 };
 
-export const startCommand: Command = {
-  name: "start",
-  summary: { en: "Start the gateway in the background", es: "Arranca el gateway en segundo plano" },
-  usage: "freevibe start [--port 4141] [--open]",
-  run: async ({ flags }) => {
-    const runtime = await loadRuntime();
-    const config = withPort(runtime.config, flagString(flags, "port"));
-    const existing = await probeGateway(config);
-    if (existing) {
-      out.ok(tr({ en: `Already running (v${existing}).`, es: `Ya está funcionando (v${existing}).` }));
-      printConnectionInfo(config, false);
-      return 0;
-    }
-    const paths = freevibePaths();
-    await ensureDir(paths.home, 0o700);
-    const logFd = openSync(paths.log, "a", 0o600);
-    const cli = fileURLToPath(new URL("../cli.js", import.meta.url));
-    const args = [cli, "serve", "--daemon", "--port", String(config.port)];
-    const child = spawn(process.execPath, args, { detached: true, stdio: ["ignore", logFd, logFd], env: { ...process.env, NO_COLOR: "1" } });
-    child.unref();
-    closeSync(logFd);
+/** Whether a freevibe answers /health on the config's port (wording only; never a reason to proceed). */
+export function answersAsFreevibe(config: Pick<UserConfig, "host" | "port">): () => Promise<boolean> {
+  return async () => (await probeGateway(config)) !== undefined;
+}
 
-    const deadline = Date.now() + START_WAIT_MS;
-    while (Date.now() < deadline) {
-      if (await probeGateway(config)) {
+/** What `start` reaches outside the process; tests replace each (S4-R1-04). */
+export interface StartDeps {
+  readonly probe: (config: UserConfig) => Promise<string | undefined>;
+  readonly spawnDaemon: (config: UserConfig) => Promise<boolean>;
+  readonly opener: () => Opener;
+}
+
+const SYSTEM_START: StartDeps = { probe: probeGateway, spawnDaemon, opener: systemOpener };
+
+/** `start --open`: the daemon already answers, so the panel flow never starts another one. */
+function openPanel(config: UserConfig, deps: StartDeps): Promise<number> {
+  const panel = systemPanelDeps({ ensureDaemon: () => Promise.resolve(true), answersAsFreevibe: answersAsFreevibe(config), lang: wireLang(config) });
+  return openWebPanel({ config, mode: "open" }, { ...panel, opener: deps.opener() });
+}
+
+export function startCommandWith(deps: StartDeps): Command {
+  return {
+    name: "start",
+    summary: { en: "Start the gateway in the background", es: "Arranca el gateway en segundo plano" },
+    usage: "freevibe start [--port 4141] [--open]",
+    run: async ({ flags }) => {
+      const runtime = await loadRuntime();
+      const config = withPort(runtime.config, flagString(flags, "port"));
+      const existing = await deps.probe(config);
+      if (existing) {
+        out.ok(tr({ en: `Already running (v${existing}).`, es: `Ya está funcionando (v${existing}).` }));
+        printConnectionInfo(config, false);
+        return flagBool(flags, "open") ? openPanel(config, deps) : 0;
+      }
+      const paths = freevibePaths();
+      if (await deps.spawnDaemon(config)) {
         out.ok(tr({ en: "freevibe is running in the background.", es: "freevibe está funcionando en segundo plano." }));
         printConnectionInfo(config, false);
         out.hint(tr({ en: `Stop it with: freevibe stop · Log: ${paths.log}`, es: `Para pararlo: freevibe stop · Registro: ${paths.log}` }));
-        if (flagBool(flags, "open")) void openUrl(dashboardUrl(config));
-        return 0;
+        return flagBool(flags, "open") ? openPanel(config, deps) : 0;
       }
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-    out.fail(tr({ en: `It did not start. Check the log: ${paths.log}`, es: `No ha arrancado. Revisa el registro: ${paths.log}` }));
-    return 1;
-  },
-};
+      out.fail(tr({ en: `It did not start. Check the log: ${paths.log}`, es: `No ha arrancado. Revisa el registro: ${paths.log}` }));
+      return 1;
+    },
+  };
+}
+
+export const startCommand: Command = startCommandWith(SYSTEM_START);
 
 export const stopCommand: Command = {
   name: "stop",
@@ -249,6 +347,7 @@ export const statusCommand: Command = {
         const response = await fetch(`${dashboardUrl(live)}api/status`, {
           headers: { authorization: `Bearer ${runtime.config.token}` },
           signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+          redirect: "error",
         });
         if (response.ok) status = (await response.json()) as GatewayStatus;
       } catch {

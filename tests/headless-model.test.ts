@@ -7,11 +7,11 @@
 import { describe, expect, it } from "vitest";
 import { loadCatalog } from "../src/catalog/load.js";
 import { agentRoutingContext, sessionModelProfile } from "../src/agent/session-window.js";
-import { headlessRoles, headlessSessionModel, type RoleState } from "../src/agent/orchestrator/session-roles.js";
+import { appStartCoder, headlessRoles, headlessSessionModel, type RoleState } from "../src/agent/orchestrator/session-roles.js";
 import { resolveModel } from "../src/gateway/targets.js";
 import type { Runtime } from "../src/lib/runtime.js";
 import type { LiveModelInfo } from "../src/providers/live-catalog.js";
-import { testCatalog, testConfig } from "./helpers/fixtures.js";
+import { keysFor, testCatalog, testConfig } from "./helpers/fixtures.js";
 
 function live(ref: string, vendor: string, coding: number, paid = false): LiveModelInfo {
   const [providerId = "", ...rest] = ref.split("/");
@@ -71,5 +71,68 @@ describe("-p session model", () => {
     const model = headlessSessionModel({ runtime: shipped, liveModels, state: STATE, projectModel: undefined });
     expect(model).toBeDefined();
     expect(sessionModelProfile({ model: model ?? "", context, liveModels }).window).toBe(200_000);
+  });
+});
+
+describe("app session start coder (TUI and web, S7-R2-04)", () => {
+  const input = { runtime, liveModels: [...FREE, PAID_BEST], state: STATE };
+  it("an automatic coder the live list prices as paid gives way to the free-only coder without a ceiling", () => {
+    expect(appStartCoder({ ...input, coder: PAID_BEST.ref })?.endsWith(":free")).toBe(true);
+  });
+
+  it("a ceiling above $0 or a saved coder role keeps the paid coder", () => {
+    expect(appStartCoder({ ...input, state: { ...STATE, budgetUsd: 5 }, coder: PAID_BEST.ref })).toBe(PAID_BEST.ref);
+    expect(appStartCoder({ ...input, state: { ...STATE, roleModels: { coder: PAID_BEST.ref } }, coder: PAID_BEST.ref })).toBe(PAID_BEST.ref);
+  });
+
+  it("a $0 ceiling is no opt-in; a free or unlisted coder is kept as it is", () => {
+    expect(appStartCoder({ ...input, state: { ...STATE, budgetUsd: 0 }, coder: PAID_BEST.ref })?.endsWith(":free")).toBe(true);
+    expect(appStartCoder({ ...input, coder: FREE[0]?.ref })).toBe(FREE[0]?.ref);
+    expect(appStartCoder({ ...input, liveModels: [], coder: "alpha/alpha-coder" })).toBe("alpha/alpha-coder");
+  });
+
+  it("with only paid models live, no free coder: undefined (the session default)", () => {
+    expect(appStartCoder({ ...input, liveModels: [PAID_BEST], coder: PAID_BEST.ref })).toBeUndefined();
+  });
+});
+
+describe("app session start coder with no live price (S7-R3-01)", () => {
+  /** alpha bills (catalog tier "paid", as anthropic/openai/deepseek/xai ship); beta is a free tier. */
+  function paidAlpha(keys: readonly string[]): Runtime {
+    const base = testCatalog({ alpha: "http://127.0.0.1:9/v1", beta: "http://127.0.0.1:9/v1" });
+    const catalog = { ...base, providers: base.providers.map((p) => (p.id === "alpha" ? { ...p, tier: "paid" as const, billing: "possible" as const } : p)) };
+    return { catalog, config: testConfig(), keys: keysFor(...keys) } as unknown as Runtime;
+  }
+
+  it("a paid-tier catalog coder the live list does not show never starts without a cap: the free-tier catalog coder does", () => {
+    const paidRuntime = paidAlpha(["ALPHA_API_KEY", "BETA_API_KEY"]);
+    const coder = headlessRoles({ runtime: paidRuntime, liveModels: [], state: STATE }).coder;
+    expect(coder).toBe("alpha/alpha-coder");
+    expect(appStartCoder({ runtime: paidRuntime, liveModels: [], state: STATE, coder })).toBe("beta/beta-coder");
+  });
+
+  it("only the paid-tier provider keyed and no live data: no automatic coder (the session default)", () => {
+    const paidRuntime = paidAlpha(["ALPHA_API_KEY"]);
+    expect(appStartCoder({ runtime: paidRuntime, liveModels: [], state: STATE, coder: "alpha/alpha-coder" })).toBeUndefined();
+  });
+
+  it("a free live list that does not show the paid-tier coder: the free live coder", () => {
+    const paidRuntime = paidAlpha(["ALPHA_API_KEY", "BETA_API_KEY"]);
+    const started = appStartCoder({ runtime: paidRuntime, liveModels: FREE, state: STATE, coder: "alpha/alpha-coder" });
+    expect(FREE.map((m) => m.ref)).toContain(started);
+  });
+
+  it("the shipped free routes (freevibe/agent's base, the session default) name no paid-tier provider", async () => {
+    const shipped = await loadCatalog();
+    const paid = new Set(shipped.providers.filter((provider) => provider.tier === "paid").map((provider) => provider.id));
+    const named = shipped.routes.flatMap((route) => route.candidates.filter((candidate) => paid.has(candidate.provider)).map((candidate) => `${route.alias} → ${candidate.provider}`));
+    expect(paid.size).toBeGreaterThan(0);
+    expect(named).toEqual([]);
+  });
+
+  it("a cap above $0 or a saved coder role keeps the paid-tier coder", () => {
+    const paidRuntime = paidAlpha(["ALPHA_API_KEY", "BETA_API_KEY"]);
+    expect(appStartCoder({ runtime: paidRuntime, liveModels: [], state: { ...STATE, budgetUsd: 5 }, coder: "alpha/alpha-coder" })).toBe("alpha/alpha-coder");
+    expect(appStartCoder({ runtime: paidRuntime, liveModels: [], state: { ...STATE, roleModels: { coder: "alpha/alpha-coder" } }, coder: "alpha/alpha-coder" })).toBe("alpha/alpha-coder");
   });
 });

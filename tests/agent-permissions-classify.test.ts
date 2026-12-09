@@ -1,3 +1,5 @@
+import os from "node:os";
+import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { classifyCommand, readProjectPackages, type ClassifyOptions } from "../src/agent/permissions/classify.js";
 import { createTempProject, type TempProject } from "./helpers/temp-project.js";
@@ -411,6 +413,40 @@ describe("nesting limits and git config flags", () => {
     },
     HEAVY_TEST_TIMEOUT_MS,
   );
+
+  // S2-R2-04: unclosed braces and brackets were rescanned to the end of the word for every opener.
+  it.each([
+    ["unclosed `{`", "moved", (n: number) => `cat ../${"{".repeat(n)}`],
+    ["unclosed `{a`", "moved", (n: number) => `cat ../${"{a".repeat(n / 2)}`],
+    ["unclosed `{`", "default", (n: number) => `cat ../${"{".repeat(n)}`],
+    ["unclosed `{a`", "default", (n: number) => `cat ../${"{a".repeat(n / 2)}`],
+    ["unclosed `[`", "default", (n: number) => `cat ../${"[".repeat(n)}`],
+    ["`$`", "default", (n: number) => `cat ../${"$".repeat(n)}`],
+    ["unclosed `{` under ~", "default", (n: number) => `cat ~/.${"{".repeat(n)}`],
+  ])("classification stays linear in the number of %s with the %s FREEVIBE_HOME (S2-R2-04)", (_name, home, build) => {
+    const saved = process.env.FREEVIBE_HOME;
+    if (home === "moved") process.env.FREEVIBE_HOME = path.join(os.tmpdir(), "fv-linear-home");
+    else delete process.env.FREEVIBE_HOME;
+    try {
+      // A sample is three runs, best of seven: one run of 8,000 `{` takes under a millisecond, where load noise dominates.
+      const fastest = (n: number): number => {
+        const command = build(n);
+        classifyCommand(command, bash);
+        const times = Array.from({ length: 7 }, () => {
+          const started = performance.now();
+          for (let run = 0; run < 3; run += 1) classifyCommand(command, bash);
+          return performance.now() - started;
+        });
+        return Math.min(...times);
+      };
+      // Best of three measurements: load spikes only raise a ratio, and a quadratic scan stays near 16x in all of them.
+      const ratios = [0, 1, 2].map(() => fastest(32_000) / fastest(8_000));
+      expect(Math.min(...ratios)).toBeLessThan(9);
+    } finally {
+      if (saved === undefined) delete process.env.FREEVIBE_HOME;
+      else process.env.FREEVIBE_HOME = saved;
+    }
+  });
 
   it("--config-env makes git non-grantable; a -c after the subcommand is the subcommand's own flag", () => {
     expect(classifyCommand("git --config-env=core.pager=X log", bash).grantable).toBe(false);

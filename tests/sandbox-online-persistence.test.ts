@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { containerArguments, verifyContainer } from "../src/agent/sandbox/container-args.js";
 import { containerInspectOutputSchema, imageInspectOutputSchema } from "../src/agent/sandbox/engine/inspect-schema.js";
-import { applySandboxWorkspace, diffSandboxWorkspace } from "../src/agent/sandbox/manager.js";
+import { diffSandboxWorkspace } from "../src/agent/sandbox/manager.js";
+import { reviewedApply } from "./helpers/quiet-copy.js";
 
 const fromFixture = async (file: string): Promise<unknown> =>
   JSON.parse(await readFile(new URL(`./fixtures/sandbox-engine/${file}`, import.meta.url), "utf8"));
@@ -57,7 +58,7 @@ describe("persistent online sandbox & workspace sync", () => {
       const diffs = await diffSandboxWorkspace(hostDir, sbDir);
       expect(diffs.map((d) => `${d.kind}:${d.path}`)).toEqual(["modified:src/app.ts", "added:src/new.ts"]);
 
-      const applied = await applySandboxWorkspace(hostDir, sbDir);
+      const applied = await reviewedApply(hostDir, sbDir);
       expect(applied.applied).toEqual(["src/app.ts", "src/new.ts"]);
       expect(await readFile(join(hostDir, "src", "app.ts"), "utf8")).toBe("export const v = 2;\n");
       expect(await readFile(join(hostDir, "src", "new.ts"), "utf8")).toBe("export const added = true;\n");

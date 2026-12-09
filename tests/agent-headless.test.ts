@@ -3,6 +3,7 @@ import { afterEach, expect, it } from "vitest";
 import { createHostExecutor } from "../src/agent/exec/host-executor.js";
 import { startEmbeddedGateway } from "../src/agent/gateway/embedded.js";
 import { PROJECT_TASK_REFUSAL, runHeadless } from "../src/agent/headless.js";
+import { createChangeTracker, type ChangeTracker, type SharedWritesView } from "../src/agent/permissions/changes.js";
 import { chatJson, keysFor, replyJson, startMockUpstream, testCatalog, testConfig } from "./helpers/fixtures.js";
 import { createTempProject } from "./helpers/temp-project.js";
 
@@ -36,8 +37,11 @@ it("declines writes unless the caller gave explicit edit permission", async () =
   const options = { executor, gateway, lang: "en" as const, prompt: "Create note.txt containing hello." };
   expect((await runHeadless(options)).code).toBe(3);
   await expect(readFile(project.path("note.txt"))).rejects.toMatchObject({ code: "ENOENT" });
-  expect((await runHeadless({ ...options, allowEdits: true })).code).toBe(0);
+  const tracker = createChangeTracker();
+  expect((await runHeadless({ ...options, allowEdits: true, changes: tracker })).code).toBe(0);
   expect(await readFile(project.path("note.txt"), "utf8")).toBe("hello\n");
+  // The caller's tracker (with the shared write epoch, F4) is the one the session notes.
+  expect(tracker.writes()).toBeGreaterThan(0);
 });
 
 it("finishes an edit → test ×3 loop: the repeat guard never stops a headless run", async () => {
@@ -75,14 +79,15 @@ it("finishes an edit → test ×3 loop: the repeat guard never stops a headless 
 });
 
 /** -p on the host: the model writes a file, then runs `npm test`. The runner records what really ran. */
-async function writeThenTest(extra: { readonly allowTests?: boolean; readonly allowCommands?: readonly string[]; readonly command?: string }): Promise<{ readonly code: number; readonly refusedProjectTask: boolean; readonly ran: readonly string[]; readonly toolResults: readonly string[] }> {
+async function writeThenTest(extra: { readonly allowTests?: boolean; readonly allowCommands?: readonly string[]; readonly command?: string; readonly write?: boolean; readonly changes?: ChangeTracker }): Promise<{ readonly code: number; readonly refusedProjectTask: boolean; readonly ran: readonly string[]; readonly toolResults: readonly string[] }> {
   const project = await createTempProject({ "package.json": JSON.stringify({ scripts: { test: "node a.js" } }) });
   cleanup.push(project.cleanup);
   const toolCall = (name: string, args: object) => ({
     ...chatJson(""),
     choices: [{ index: 0, message: { role: "assistant", tool_calls: [{ id: `c-${name}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] }, finish_reason: "tool_calls" }],
   });
-  const script = [toolCall("write_file", { path: "a.js", content: "require('fs').writeFileSync('/tmp/x', '')\n" }), toolCall("run_command", { command: extra.command ?? "npm test", why: "verify" })];
+  const test = toolCall("run_command", { command: extra.command ?? "npm test", why: "verify" });
+  const script = extra.write === false ? [test] : [toolCall("write_file", { path: "a.js", content: "require('fs').writeFileSync('/tmp/x', '')\n" }), test];
   const toolResults: string[] = [];
   const upstream = await startMockUpstream(({ body }, res) => {
     const tools = (body.messages as Array<{ role: string; content?: string }>).filter(({ role }) => role === "tool");
@@ -102,6 +107,7 @@ async function writeThenTest(extra: { readonly allowTests?: boolean; readonly al
     executor, gateway, lang: "en", prompt: "fix it and test", mode: "auto", allowEdits: true,
     ...(extra.allowTests === undefined ? {} : { allowTests: extra.allowTests }),
     ...(extra.allowCommands === undefined ? {} : { allowCommands: extra.allowCommands }),
+    ...(extra.changes === undefined ? {} : { changes: extra.changes }),
   });
   return { code: result.code, refusedProjectTask: result.refusedProjectTask, ran, toolResults };
 }
@@ -133,4 +139,30 @@ it("--allow-tests lets only tests and builds through, not other code such as nod
   expect(result.ran).toEqual([]);
   expect(result.refusedProjectTask).toBe(false);
   expect(result.code).toBe(3);
+});
+
+/** The write epoch as another live agent on this project sees it: nobody wrote, the TUI is open (F4). */
+function anotherAgentLive(): SharedWritesView {
+  const snapshot = { epochs: {}, ownBumps: 0 };
+  return {
+    bump: async () => undefined,
+    snapshot: async () => snapshot,
+    observe: async () => ({ advanced: false, snapshot }),
+    otherAgents: async () => [{ client: "tui", since: 1_000 }],
+  };
+}
+
+it("-p refuses a project test without --allow-tests whether or not another freevibe agent is on the project (F4 changes nothing here)", async () => {
+  for (const changes of [createChangeTracker(), createChangeTracker({ shared: anotherAgentLive() })]) {
+    const result = await writeThenTest({ write: false, changes });
+    expect(result.ran).toEqual([]);
+    expect(result.refusedProjectTask).toBe(true);
+    expect(result.toolResults.join("\n")).toContain(PROJECT_TASK_REFUSAL);
+  }
+});
+
+it("-p --allow-tests still runs it while another agent works on the project (F4)", async () => {
+  const result = await writeThenTest({ write: false, allowTests: true, changes: createChangeTracker({ shared: anotherAgentLive() }) });
+  expect(result.ran).toEqual(["npm test"]);
+  expect(result.refusedProjectTask).toBe(false);
 });

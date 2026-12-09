@@ -123,6 +123,11 @@ function makeLease(options: FakeSandboxOptions, lost: () => LostReason | undefin
   return leases.mint(lease as unknown as SandboxLease);
 }
 
+/** A minted fake lease alone, for tests that build the real executor around a fake engine (S1-R3-03). */
+export function fakeSandboxLease(options: FakeSandboxOptions, lost: () => LostReason | undefined): SandboxLease {
+  return makeLease(options, lost);
+}
+
 /** Builds a fake SandboxExecutor with controls. Every option has a safe default (grade auto, quiescent). */
 export function fakeSandboxExecutor(options: FakeSandboxOptions = {}): FakeSandbox {
   let lostReason: LostReason | undefined;
@@ -147,6 +152,7 @@ export function fakeSandboxExecutor(options: FakeSandboxOptions = {}): FakeSandb
       return outcome ? outcome(request) : ranOk();
     },
     quiescent: () => quiescent,
+    whileQuiescent: async <T>(work: () => Promise<T>) => (quiescent ? { ok: true, value: await work() } : { ok: false }),
     stop: async () => {
       stops += 1;
     },

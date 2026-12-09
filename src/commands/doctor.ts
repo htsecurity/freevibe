@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import { totalmem } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { Catalog, LocalModel, Tool, ToolCategory } from "../catalog/schema.js";
+import type { Catalog, LocalModel, Localized, Tool, ToolCategory } from "../catalog/schema.js";
 import { findTarget } from "../configure/registry.js";
 import { tr } from "../lib/lang.js";
 import { freevibePaths } from "../lib/paths.js";
@@ -25,9 +25,19 @@ export type CheckStatus = "ok" | "warn" | "fail" | "info";
 
 export interface Check {
   status: CheckStatus;
+  /** In the process's language (the CLI prints it). */
   label: string;
   fix?: string;
+  /** Both languages, for a client that picks its own (Sistema › Diagnóstico, D28). */
+  labelText?: Localized;
+  fixText?: Localized;
+  /** Marks the gateway line, which a running web daemon answers for itself. */
+  id?: "gateway";
 }
+
+/** A label in the process's language plus both languages (D28). */
+const said = (text: Localized): Pick<Check, "label" | "labelText"> => ({ label: tr(text), labelText: text });
+const fixed = (text: Localized): Pick<Check, "fix" | "fixText"> => ({ fix: tr(text), fixText: text });
 
 interface KnownProgram {
   bin: string;
@@ -70,7 +80,7 @@ export function nodeCheck(version: string = process.versions.node): Check {
     ? { status: "ok", label: `Node.js ${version}` }
     : {
         status: "fail",
-        label: tr({ en: `Node.js ${version} is too old (freevibe needs ${MIN_NODE_MAJOR} or newer)`, es: `Node.js ${version} es demasiado antiguo (freevibe necesita la ${MIN_NODE_MAJOR} o superior)` }),
+        ...said({ en: `Node.js ${version} is too old (freevibe needs ${MIN_NODE_MAJOR} or newer)`, es: `Node.js ${version} es demasiado antiguo (freevibe necesita la ${MIN_NODE_MAJOR} o superior)` }),
         fix: "https://nodejs.org/en/download",
       };
 }
@@ -80,10 +90,10 @@ export function modeCheck(path: string, mode: number, expected: number): Check {
   const actual = mode & 0o777;
   const octal = (value: number): string => value.toString(8);
   return actual === expected
-    ? { status: "ok", label: tr({ en: `${path} is private (${octal(actual)})`, es: `${path} es privado (${octal(actual)})` }) }
+    ? { status: "ok", ...said({ en: `${path} is private (${octal(actual)})`, es: `${path} es privado (${octal(actual)})` }) }
     : {
         status: "warn",
-        label: tr({ en: `${path} has permissions ${octal(actual)}, expected ${octal(expected)}`, es: `${path} tiene permisos ${octal(actual)}, deberían ser ${octal(expected)}` }),
+        ...said({ en: `${path} has permissions ${octal(actual)}, expected ${octal(expected)}`, es: `${path} tiene permisos ${octal(actual)}, deberían ser ${octal(expected)}` }),
         fix: `chmod ${octal(expected)} "${path}"`,
       };
 }
@@ -98,7 +108,7 @@ export async function permissionChecks(home: string, keysFile: string, platform:
 async function gitChecks(): Promise<Check[]> {
   const git = await findExecutable("git");
   if (!git) {
-    return [{ status: "warn", label: tr({ en: "git is not installed", es: "git no está instalado" }), fix: "https://git-scm.com/downloads" }];
+    return [{ status: "warn", ...said({ en: "git is not installed", es: "git no está instalado" }), fix: "https://git-scm.com/downloads" }];
   }
   const name = await promisify(execFile)(git, ["config", "--get", "user.name"], { timeout: GIT_TIMEOUT_MS })
     .then((result) => result.stdout.trim())
@@ -106,8 +116,8 @@ async function gitChecks(): Promise<Check[]> {
   return [
     { status: "ok", label: `git ${c.gray(git)}` },
     name
-      ? { status: "ok", label: tr({ en: `git user.name: ${name}`, es: `git user.name: ${name}` }) }
-      : { status: "warn", label: tr({ en: "git has no user.name yet", es: "git aún no tiene user.name" }), fix: tr({ en: 'git config --global user.name "Your Name"', es: 'git config --global user.name "Tu Nombre"' }) },
+      ? { status: "ok", ...said({ en: `git user.name: ${name}`, es: `git user.name: ${name}` }) }
+      : { status: "warn", ...said({ en: "git has no user.name yet", es: "git aún no tiene user.name" }), ...fixed({ en: 'git config --global user.name "Your Name"', es: 'git config --global user.name "Tu Nombre"' }) },
   ];
 }
 
@@ -115,7 +125,7 @@ async function systemChecks(): Promise<Check[]> {
   const npm = await findExecutable("npm");
   return [
     nodeCheck(),
-    npm ? { status: "ok", label: `npm ${c.gray(npm)}` } : { status: "warn", label: tr({ en: "npm not found", es: "no se encuentra npm" }), fix: "https://nodejs.org/en/download" },
+    npm ? { status: "ok", label: `npm ${c.gray(npm)}` } : { status: "warn", ...said({ en: "npm not found", es: "no se encuentra npm" }), fix: "https://nodejs.org/en/download" },
     ...(await gitChecks()),
   ];
 }
@@ -158,14 +168,14 @@ async function editorChecks(catalog: Catalog | undefined): Promise<Check[]> {
   const editors = await installedPrograms(programList(KNOWN_EDITORS, catalog, ["ide"]));
   return editors.length > 0
     ? [{ status: "ok", label: editors.join(", ") }]
-    : [{ status: "warn", label: tr({ en: "No code editor found", es: "No se ha encontrado ningún editor de código" }), fix: "freevibe ide" }];
+    : [{ status: "warn", ...said({ en: "No code editor found", es: "No se ha encontrado ningún editor de código" }), fix: "freevibe ide" }];
 }
 
 async function agentChecks(catalog: Catalog | undefined): Promise<Check[]> {
   const agents = await installedPrograms(programList(KNOWN_AGENTS, catalog, ["agent-cli"]));
   return agents.length > 0
     ? [{ status: "ok", label: agents.join(", ") }]
-    : [{ status: "info", label: tr({ en: "No coding agent installed (optional)", es: "No hay ningún agente de código instalado (opcional)" }), fix: "freevibe tools agents" }];
+    : [{ status: "info", ...said({ en: "No coding agent installed (optional)", es: "No hay ningún agente de código instalado (opcional)" }), fix: "freevibe tools agents" }];
 }
 
 /** "qwen3.5" for "qwen3.5:9b"; undefined when the id has no tag of its own. */
@@ -190,13 +200,15 @@ export function recommendationCheck(
   if (configured && sameTier(configured)) return [];
   const installedFit = installed.find((name) => sameModel(name, recommended.id)) ?? installed.find(sameTier);
   const best = installedFit === undefined ? recommended : (catalogEntryFor(installedFit, localModels) ?? recommended);
-  const label = tr({ en: `Best fit for your ${memoryGb} GB of RAM: ${best.name}`, es: `Lo mejor para tus ${memoryGb} GB de RAM: ${best.name}` });
-  if (installedFit !== undefined) return [{ status: "info", label: `${label} ${c.gray(tr({ en: "(already installed)", es: "(ya instalado)" }))}`, fix: "freevibe setup" }];
+  const label: Localized = { en: `Best fit for your ${memoryGb} GB of RAM: ${best.name}`, es: `Lo mejor para tus ${memoryGb} GB de RAM: ${best.name}` };
+  if (installedFit !== undefined) return [{ status: "info", ...said({ en: `${label.en} ${c.gray("(already installed)")}`, es: `${label.es} ${c.gray("(ya instalado)")}` }), fix: "freevibe setup" }];
   // Ollama's `family:latest` may be this same tag; matching it needs registry digests, so only say it may be.
   const family = familyOf(recommended.id);
   const alias = family === undefined ? undefined : installed.find((name) => sameModel(name, family));
-  const maybe = alias === undefined ? "" : ` ${c.gray(tr({ en: `(you have ${alias}, which may already be this model)`, es: `(tienes ${alias}, que puede que ya sea este modelo)` }))}`;
-  return [{ status: "info", label: `${label}${maybe}`, fix: `ollama pull ${recommended.id}` }];
+  const maybe: Localized = alias === undefined
+    ? { en: "", es: "" }
+    : { en: ` ${c.gray(`(you have ${alias}, which may already be this model)`)}`, es: ` ${c.gray(`(tienes ${alias}, que puede que ya sea este modelo)`)}` };
+  return [{ status: "info", ...said({ en: `${label.en}${maybe.en}`, es: `${label.es}${maybe.es}` }), fix: `ollama pull ${recommended.id}` }];
 }
 
 async function ollamaChecks(runtime: Runtime | undefined): Promise<Check[]> {
@@ -209,8 +221,8 @@ async function ollamaChecks(runtime: Runtime | undefined): Promise<Check[]> {
     const installed = await findExecutable("ollama");
     return [
       installed
-        ? { status: "warn", label: tr({ en: "Ollama is installed but not running", es: "Ollama está instalado pero no está funcionando" }), fix: tr({ en: "open the Ollama app or run: ollama serve", es: "abre la app de Ollama o ejecuta: ollama serve" }) }
-        : { status: "info", label: tr({ en: "Ollama is not installed (optional, for local models)", es: "Ollama no está instalado (opcional, para modelos locales)" }), fix: "https://ollama.com/download" },
+        ? { status: "warn", ...said({ en: "Ollama is installed but not running", es: "Ollama está instalado pero no está funcionando" }), ...fixed({ en: "open the Ollama app or run: ollama serve", es: "abre la app de Ollama o ejecuta: ollama serve" }) }
+        : { status: "info", ...said({ en: "Ollama is not installed (optional, for local models)", es: "Ollama no está instalado (opcional, para modelos locales)" }), fix: "https://ollama.com/download" },
       ...recommendation,
     ];
   }
@@ -218,13 +230,13 @@ async function ollamaChecks(runtime: Runtime | undefined): Promise<Check[]> {
   const configured = runtime?.config.localModel;
   const checks: Check[] = [
     names.length > 0
-      ? { status: "ok", label: tr({ en: `Ollama is running with ${names.length} model(s): ${names.join(", ")}`, es: `Ollama funciona con ${names.length} modelo(s): ${names.join(", ")}` }) }
-      : { status: "warn", label: tr({ en: "Ollama is running but has no models", es: "Ollama funciona pero no tiene modelos" }), ...(recommended ? { fix: `ollama pull ${recommended.id}` } : {}) },
+      ? { status: "ok", ...said({ en: `Ollama is running with ${names.length} model(s): ${names.join(", ")}`, es: `Ollama funciona con ${names.length} modelo(s): ${names.join(", ")}` }) }
+      : { status: "warn", ...said({ en: "Ollama is running but has no models", es: "Ollama funciona pero no tiene modelos" }), ...(recommended ? { fix: `ollama pull ${recommended.id}` } : {}) },
   ];
   if (configured && !names.some((name) => sameModel(name, configured))) {
-    checks.push({ status: "warn", label: tr({ en: `Your local model ${configured} is not installed`, es: `Tu modelo local ${configured} no está instalado` }), fix: `ollama pull ${configured}` });
+    checks.push({ status: "warn", ...said({ en: `Your local model ${configured} is not installed`, es: `Tu modelo local ${configured} no está instalado` }), fix: `ollama pull ${configured}` });
   } else if (!configured && names.length > 0) {
-    checks.push({ status: "info", label: tr({ en: "No local model chosen for freevibe/local", es: "No has elegido modelo local para freevibe/local" }), fix: "freevibe setup" });
+    checks.push({ status: "info", ...said({ en: "No local model chosen for freevibe/local", es: "No has elegido modelo local para freevibe/local" }), fix: "freevibe setup" });
   }
   return [...checks, ...recommendation];
 }
@@ -235,11 +247,11 @@ async function freevibeChecks(runtime: Runtime | undefined): Promise<Check[]> {
   const ready = readyProviders(runtime);
   return [
     version
-      ? { status: "ok", label: tr({ en: `Gateway running (v${version})`, es: `Gateway funcionando (v${version})` }) }
-      : { status: "info", label: tr({ en: "Gateway not running", es: "El gateway no está funcionando" }), fix: "freevibe start" },
+      ? { status: "ok", id: "gateway", ...said({ en: `Gateway running (v${version})`, es: `Gateway funcionando (v${version})` }) }
+      : { status: "info", id: "gateway", ...said({ en: "Gateway not running", es: "El gateway no está funcionando" }), fix: "freevibe start" },
     ready.length > 0
-      ? { status: "ok", label: tr({ en: `${ready.length} provider(s) ready: ${ready.map((p) => p.name).join(", ")}`, es: `${ready.length} proveedor(es) listo(s): ${ready.map((p) => p.name).join(", ")}` }) }
-      : { status: "warn", label: tr({ en: "No provider is set up yet", es: "Aún no hay proveedores configurados" }), fix: "freevibe setup" },
+      ? { status: "ok", ...said({ en: `${ready.length} provider(s) ready: ${ready.map((p) => p.name).join(", ")}`, es: `${ready.length} proveedor(es) listo(s): ${ready.map((p) => p.name).join(", ")}` }) }
+      : { status: "warn", ...said({ en: "No provider is set up yet", es: "Aún no hay proveedores configurados" }), fix: "freevibe setup" },
   ];
 }
 
@@ -260,11 +272,17 @@ async function loadRuntimeCheck(): Promise<{ runtime: Runtime | undefined; check
     return { runtime: await loadRuntime(), checks: [] };
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    return { runtime: undefined, checks: [{ status: "fail", label: tr({ en: `Could not load freevibe's data: ${message}`, es: `No se pueden cargar los datos de freevibe: ${message}` }), fix: "freevibe update" }] };
+    return { runtime: undefined, checks: [{ status: "fail", ...said({ en: `Could not load freevibe's data: ${message}`, es: `No se pueden cargar los datos de freevibe: ${message}` }), fix: "freevibe update" }] };
   }
 }
 
-async function runDoctor(): Promise<number> {
+export interface DoctorSection {
+  readonly title: Localized;
+  readonly checks: readonly Check[];
+}
+
+/** Every check of `freevibe doctor`, by section (also Sistema › Diagnóstico in the web). */
+export async function doctorSections(): Promise<readonly DoctorSection[]> {
   const paths = freevibePaths();
   const { runtime, checks: loadChecks } = await loadRuntimeCheck();
   const catalog = runtime?.catalog;
@@ -276,12 +294,19 @@ async function runDoctor(): Promise<number> {
     freevibeChecks(runtime),
     permissionChecks(paths.home, paths.keys),
   ]);
-  printChecks(tr({ en: "Your computer", es: "Tu ordenador" }), system);
-  printChecks(tr({ en: "Editors", es: "Editores" }), editors);
-  printChecks(tr({ en: "Coding agents", es: "Agentes de código" }), agents);
-  printChecks(tr({ en: "Local AI (Ollama)", es: "IA local (Ollama)" }), local);
-  printChecks("freevibe", [...loadChecks, ...own, ...perms]);
-  const all = [...loadChecks, ...system, ...editors, ...agents, ...local, ...own, ...perms];
+  return [
+    { title: { en: "Your computer", es: "Tu ordenador" }, checks: system },
+    { title: { en: "Editors", es: "Editores" }, checks: editors },
+    { title: { en: "Coding agents", es: "Agentes de código" }, checks: agents },
+    { title: { en: "Local AI (Ollama)", es: "IA local (Ollama)" }, checks: local },
+    { title: { en: "freevibe", es: "freevibe" }, checks: [...loadChecks, ...own, ...perms] },
+  ];
+}
+
+async function runDoctor(): Promise<number> {
+  const sections = await doctorSections();
+  for (const section of sections) printChecks(tr(section.title), section.checks);
+  const all = sections.flatMap((section) => section.checks);
   const failures = all.filter((check) => check.status === "fail").length;
   const warnings = all.filter((check) => check.status === "warn").length;
   out.line();

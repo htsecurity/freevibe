@@ -104,6 +104,8 @@ function envKnown(args) {
     return true;
 }
 const staysInProject = (args) => !args.some(argumentLeavesProject);
+/** A word leaves the project (absolute, `~`, `..` anywhere in a value): the Full card's reason (full-reasons.ts). */
+export const leavesProject = (args) => args.some(argumentLeavesProject);
 /** `pip list --outdated` and index options reach the package index. */
 const PIP_NETWORK_FLAGS = /^(-o|--outdated|-u|--uptodate|-i|--index-url|--extra-index-url|-f|--find-links)(=|$)/u;
 function gitKnown(args) {

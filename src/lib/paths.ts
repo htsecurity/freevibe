@@ -25,6 +25,8 @@ export interface FreevibePaths {
   sandboxes: string;
   /** Re-downloadable data such as the public model market list. */
   cache: string;
+  /** Cross-process presence markers, write epochs and session-writer locks (web spec §10.1). */
+  locks: string;
 }
 
 /**
@@ -56,6 +58,7 @@ export function freevibePaths(): FreevibePaths {
     inputHistory: join(home, "history"),
     sandboxes: join(home, "sandboxes"),
     cache: join(home, "cache"),
+    locks: join(home, "locks"),
   };
 }
 

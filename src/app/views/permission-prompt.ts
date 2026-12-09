@@ -1,27 +1,38 @@
+import { isAfterChanges, isDangerous, offersSessionGrant, type PermissionChoice } from "../../agent/permissions/prompt-rules.js";
+import type { CardSpec } from "../../agent/service/card-spec.js";
+import { idnUnicodeHost, permissionCard } from "../../agent/service/cards.js";
+import { COMMON_COPY, PERMISSION_COPY, WEB_COPY } from "../../agent/service/copy.js";
+import { PERMISSION_KEY_GUARD_MS } from "../../agent/service/prompt-guard.js";
 import type { AnswerOrigin, DiffLine, FileDiff, PermissionRequest } from "../../agent/types.js";
 import { joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
-import { hasInvisible, revealInvisible } from "../../lib/sanitize.js";
+import { revealInvisible } from "../../lib/sanitize.js";
 import type { ChoiceOption, ChoicePrompt } from "../../tui/screen.js";
 import { spaces } from "../../tui/theme.js";
 import { textWidth } from "../../tui/width.js";
 import { padCells, truncateCells, wrapExact } from "../../tui/wrap.js";
-import { boxInner, count, dotted, label, localized, MAX_MODEL, modelName, prose, proseLabel, SPACE, unreachable, type ModelFacts, type ViewContext } from "./format.js";
+import { boxInner, cardText, count, dotted, label, localized, MAX_MODEL, modelName, prose, proseLabel, SPACE, unreachable, type ModelFacts, type ViewContext } from "./format.js";
 
 /**
  * Permission prompts (spec §5.2, §7.4). Security-critical (T5):
  * - the command, the working folder, the model's "why", the target path and every diff line pass
  *   revealInvisible, never stripTerminal or safeLabel, and are never truncated (box rows wrap
  *   losslessly). stripTerminal would hide the rest of a line after `ESC ]` (A15.4);
- * - the view decides "danger" itself and fails closed: a red classification, the classifier's own
- *   invisible flag, or any invisible character (newlines and tabs included, A15.4) in the command,
- *   folder or why turns the box red and removes the session grant, whatever `grantable` says;
+ * - "danger" is decided by the core rules (agent/permissions/prompt-rules.ts, SC-14), which fail closed:
+ *   a red classification, the classifier's own invisible flag, or any invisible character (newlines and
+ *   tabs included, A15.4) in the command, folder or why turns the box red and removes the session
+ *   grant, whatever `grantable` says; the loop re-checks a session answer with the same rules;
  * - A16.4: when the full box does not fit the terminal (`!region.fits(frame)`), S15 commits
  *   `permissionScrollback()` first and opens the compact prompt, whose height does not depend on the
  *   command, the why or the diff (`placePermissionPrompt` does both).
+ * - Web spec D7: the options (values, order, labels), the default, the cancel value, the tone and the
+ *   key guard come from the shared CardSpec (agent/service/cards.ts), and every word from
+ *   agent/service/copy.ts, so the TUI and the web offer the same answers. The command, folder, why and
+ *   diff are drawn here from the request, never from the card.
  */
 
-/** What the user chose; S15 maps it to a PermissionDecision ("deny-tell" opens the note input). */
-export type PermissionChoice = "allow" | "allow-session" | "deny" | "deny-tell" | "show-diff";
+/** What the user chose (S15 maps it to a PermissionDecision); the rules live in the core (SC-14). */
+export type { PermissionChoice } from "../../agent/permissions/prompt-rules.js";
+export { isAfterChanges, isDangerous, offersSessionGrant } from "../../agent/permissions/prompt-rules.js";
 
 export type PromptLayout = "full" | "compact";
 
@@ -31,49 +42,19 @@ export interface PermissionPromptOptions {
   readonly requesterFacts?: ModelFacts;
   /** §5.3: the once-per-session sentence on the first command prompt. */
   readonly firstCommand?: boolean;
+  /** F4: the other agent's client, named on the dirty card (service/cards.ts otherAgentName). */
+  readonly otherAgentClient?: string;
 }
 
-/** §5.2: pending type-ahead is discarded and keys are ignored this long. */
-export const PERMISSION_KEY_GUARD_MS = 250;
+/** §5.2: pending type-ahead is discarded and keys are ignored this long (shared with the web, §5.4). */
+export { PERMISSION_KEY_GUARD_MS };
 
 type CommandRequest = Extract<PermissionRequest, { kind: "command" }>;
 type FileRequest = Extract<PermissionRequest, { kind: "file" }>;
 type WebRequest = Extract<PermissionRequest, { kind: "web" }>;
 
-/** A diff line hides something when it holds an invisible character other than a tab (code indentation). */
-function lineHides(line: DiffLine): boolean {
-  return hasInvisible(line.text.replaceAll("\t", ""));
-}
-
-/** Red box and no session grant (§7.4). Fails closed: the view re-checks every shown string. */
-export function isDangerous(request: PermissionRequest): boolean {
-  switch (request.kind) {
-    case "command":
-      return (
-        request.classification.level === "red" ||
-        request.classification.invisible ||
-        hasInvisible(request.command) ||
-        hasInvisible(request.cwd) ||
-        (request.why !== undefined && hasInvisible(request.why))
-      );
-    case "file":
-      return hasInvisible(request.diff.path) || request.diff.lines.some(lineHides);
-    case "web":
-      return hasInvisible(request.url) || hasInvisible(request.host) || (request.redirectFrom !== undefined && hasInvisible(request.redirectFrom));
-    default:
-      return unreachable(request);
-  }
-}
-
-/** Option 2 ("no volver a preguntar") is offered only when every rule allows it (§5.2). */
-export function offersSessionGrant(request: PermissionRequest): boolean {
-  if (isDangerous(request)) return false;
-  if (request.kind === "file" || request.kind === "web") return true;
-  const { classification } = request;
-  return classification.grantable && !classification.compound && (classification.level === "other" || classification.level === "auto");
-}
-
-const quoted = (text: SafeText): SafeText => uiFormat({ en: "“{t}”", es: "«{t}»" }, { t: text });
+const quoted = (text: SafeText): SafeText => uiFormat(PERMISSION_COPY.quoted, { t: text });
+const TITLE_SEPARATOR = (): SafeText => ui(COMMON_COPY.titleSeparator);
 
 /**
  * `lo pide: kilo › Beam Contributor`: the provider and the model's display name (modelName, as the status
@@ -82,8 +63,8 @@ const quoted = (text: SafeText): SafeText => uiFormat({ en: "“{t}”", es: "«
 function askedBy(origin: AnswerOrigin, ctx: ViewContext, facts: ModelFacts | undefined): SafeText {
   const { theme } = ctx;
   const name = modelName(origin.served ?? origin.model, facts, MAX_MODEL);
-  const model = origin.served !== undefined ? name : joinSafe([name, SPACE(), theme.style.textMuted(ui({ en: "(requested)", es: "(pedido)" }))]);
-  return uiFormat({ en: "asked by: {o}", es: "lo pide: {o}" }, { o: joinSafe([label(origin.provider), SPACE(), theme.glyph.prompt, SPACE(), model]) });
+  const model = origin.served !== undefined ? name : joinSafe([name, SPACE(), theme.style.textMuted(ui(PERMISSION_COPY.requestedModel))]);
+  return uiFormat(PERMISSION_COPY.askedBy, { o: joinSafe([label(origin.provider), SPACE(), theme.glyph.prompt, SPACE(), model]) });
 }
 
 function hintFor(request: PermissionRequest, options: number): SafeText {
@@ -91,27 +72,43 @@ function hintFor(request: PermissionRequest, options: number): SafeText {
   return request.kind === "file" ? joinSafe([keys, ui({ en: " · d = see the whole change", es: " · d = ver el cambio completo" })]) : keys;
 }
 
-function prompt(request: PermissionRequest, title: SafeText, body: readonly SafeText[], options: readonly ChoiceOption<PermissionChoice>[]): ChoicePrompt<PermissionChoice> {
+/** The card's structure, with labels drawn by `label` (the card's own words unless the TUI words them differently). */
+function prompt(
+  request: PermissionRequest,
+  card: CardSpec,
+  title: SafeText,
+  body: readonly SafeText[],
+  label: (option: CardSpec["options"][number]) => SafeText,
+): ChoicePrompt<PermissionChoice> {
+  const options = card.options.map((option): ChoiceOption<PermissionChoice> => ({ label: label(option), value: option.value as PermissionChoice }));
   return {
     title,
     body,
     options,
-    initialIndex: 0,
-    cancelValue: "deny",
-    tone: isDangerous(request) ? "danger" : "normal",
-    keyGuardMs: PERMISSION_KEY_GUARD_MS,
+    initialIndex: Math.max(0, card.options.findIndex((option) => option.value === card.defaultValue)),
+    cancelValue: card.cancelValue as PermissionChoice,
+    tone: card.tone === "danger" ? "danger" : "normal",
+    keyGuardMs: card.keyGuardMs,
     hint: hintFor(request, options.length),
     ...(request.kind === "file" ? { extraKeys: { d: "show-diff" as const } } : {}),
   };
 }
 
+/**
+ * A card option's label: the card's static copy words (cards.ts never fills a permission label), wrapped
+ * at word breaks to the box. Short labels come out unchanged.
+ */
+function cardLabel(option: CardSpec["options"][number], ctx: ViewContext): SafeText {
+  return proseLabel(cardText(option.label), ctx);
+}
+
 /* ───────────────────────── Commands ───────────────────────── */
 
 function commandTitle(request: CommandRequest, ctx: ViewContext): SafeText {
-  const base = ui({ en: "Run command", es: "Ejecutar comando" });
+  const base = ui(PERMISSION_COPY.commandTitle);
   const g = ctx.theme.glyph;
-  if (isDangerous(request)) return joinSafe([base, ui({ en: " · ", es: " · " }), g.fail, ui({ en: " DANGEROUS", es: " PELIGROSO" })]);
-  if (request.classification.level === "amber") return joinSafe([base, ui({ en: " · ", es: " · " }), g.warn, ui({ en: " CAREFUL", es: " CUIDADO" })]);
+  if (isDangerous(request)) return joinSafe([base, TITLE_SEPARATOR(), g.fail, SPACE(), ui(PERMISSION_COPY.dangerousTag)]);
+  if (request.classification.level === "amber") return joinSafe([base, TITLE_SEPARATOR(), g.warn, SPACE(), ui(PERMISSION_COPY.carefulTag)]);
   return base;
 }
 
@@ -136,120 +133,80 @@ function warningLines(request: CommandRequest, ctx: ViewContext): SafeText[] {
   const paint = red ? theme.style.danger : theme.style.warning;
   const reasons = classification.reasons.map((reason) => paint(joinSafe([mark, SPACE(), localized(reason)])));
   const hidden = isDangerous(request) && !red
-    ? [theme.style.danger(joinSafe([theme.glyph.fail, SPACE(), ui({ en: "It has invisible, control or line-break characters, shown as ⟨U+…⟩.", es: "Tiene caracteres invisibles, de control o saltos de línea, mostrados como ⟨U+…⟩." })]))]
+    ? [theme.style.danger(joinSafe([theme.glyph.fail, SPACE(), ui(PERMISSION_COPY.commandInvisible)]))]
     : [];
-  const project = classification.runsProjectCode ? [ui({ en: "Runs project code, which the model can change.", es: "Ejecuta código del proyecto, que el modelo puede cambiar." })] : [];
-  const noGrant = offersSessionGrant(request) ? [] : [ui({ en: "This command can't be allowed for the whole session.", es: "Esta orden no se puede permitir para toda la sesión." })];
+  const project = classification.runsProjectCode ? [ui(PERMISSION_COPY.runsProjectCode)] : [];
+  const noGrant = offersSessionGrant(request) ? [] : [ui(PERMISSION_COPY.noSessionGrant)];
   return [...reasons, ...hidden, ...project, ...noGrant].flatMap((text) => prose(text, ctx));
 }
 
-const FIRST_COMMAND = {
-  en: "An approved command runs with your permissions and can read or change anything you can. freevibe does not sandbox commands.",
-  es: "Un comando aprobado se ejecuta con tus permisos y puede leer o cambiar cualquier cosa a la que tú tengas acceso. freevibe no aísla los comandos.",
-} as const;
-
-function tellOption(ctx: ViewContext): ChoiceOption<PermissionChoice> {
-  return { label: proseLabel(ui({ en: "No, and tell it what to do differently", es: "No, y explicarle qué hacer distinto" }), ctx), value: "deny-tell" };
-}
-
-function commandOptions(request: CommandRequest, layout: PromptLayout, ctx: ViewContext): ChoiceOption<PermissionChoice>[] {
-  const tell = tellOption(ctx);
-  if (isDangerous(request)) {
-    return [
-      { label: ui({ en: "No (recommended)", es: "No (recomendado)" }), value: "deny" },
-      { label: ui({ en: "Yes, this time only", es: "Sí, solo esta vez" }), value: "allow" },
-      tell,
-    ];
-  }
-  const yes: ChoiceOption<PermissionChoice> = { label: ui({ en: "Yes", es: "Sí" }), value: "allow" };
-  if (!offersSessionGrant(request)) return [yes, tell];
-  const session = layout === "full"
-    ? sessionLabel(request, ctx)
-    : proseLabel(ui({ en: "Yes, and don't ask again for this exact command this session", es: "Sí, y no volver a preguntar por este comando exacto en esta sesión" }), ctx);
-  return [yes, { label: session, value: "allow-session" }, tell];
+/** The command options: the card's, except that the full layout quotes the exact command in the session grant. */
+function commandLabel(option: CardSpec["options"][number], request: CommandRequest, layout: PromptLayout, ctx: ViewContext): SafeText {
+  if (option.value === "allow-session" && !isAfterChanges(request) && layout === "full") return sessionLabel(request, ctx);
+  return cardLabel(option, ctx);
 }
 
 /** The grant quotes the exact command; when it doesn't fit one row, our words wrap at word breaks and the command keeps its own rows. */
 function sessionLabel(request: CommandRequest, ctx: ViewContext): SafeText {
   const command = quoted(revealInvisible(request.command));
-  const whole = uiFormat({ en: "Yes, and don't ask again for {c} this session", es: "Sí, y no volver a preguntar por {c} en esta sesión" }, { c: command });
+  const whole = uiFormat(PERMISSION_COPY.commandSessionQuoted, { c: command });
   if (textWidth(whole) <= boxInner(ctx) - 5) return whole;
-  const lead = proseLabel(ui({ en: "Yes, and don't ask again this session for:", es: "Sí, y no volver a preguntar en esta sesión por:" }), ctx);
+  const lead = proseLabel(ui(PERMISSION_COPY.commandSessionLead), ctx);
   return joinSafe([lead, command], ui({ en: "\n", es: "\n" }));
 }
 
 function whyLine(why: string): SafeText {
-  return uiFormat({ en: "The model says: “{w}”", es: "El modelo dice: «{w}»" }, { w: revealInvisible(why) });
-}
-
-/** The dirty card (Auto on the host, after the AI wrote something): No first, then once, then the session. */
-export const isAfterChanges = (request: CommandRequest): boolean => request.afterChanges === true && !isDangerous(request);
-
-const AFTER_CHANGES_TITLE = { en: "Run the code the AI just wrote?", es: "¿Ejecutar el código que acaba de escribir la IA?" } as const;
-
-const AFTER_CHANGES_BODY = {
-  en: "This test or build runs the code the AI wrote in this session, on this computer, with your account's access. Review the changes first, or use /sandbox to run it isolated.",
-  es: "Este test o build ejecuta el código que la IA ha escrito en esta sesión, en este ordenador y con el acceso de tu cuenta. Revisa antes los cambios, o usa /sandbox para ejecutarlo aislado.",
-} as const;
-
-function afterChangesOptions(ctx: ViewContext): ChoiceOption<PermissionChoice>[] {
-  return [
-    { label: ui({ en: "No", es: "No" }), value: "deny" },
-    { label: ui({ en: "Yes, this time only", es: "Sí, solo esta vez" }), value: "allow" },
-    { label: proseLabel(ui({ en: "Yes for this session, I understand the risk", es: "Sí durante esta sesión, entiendo el riesgo" }), ctx), value: "allow-session" },
-  ];
+  return uiFormat(PERMISSION_COPY.why, { w: revealInvisible(why) });
 }
 
 function commandPrompt(request: CommandRequest, ctx: ViewContext, options: PermissionPromptOptions): ChoicePrompt<PermissionChoice> {
   const layout = options.layout ?? "full";
+  const card = permissionCard(request, { firstCommand: options.firstCommand === true, ...(options.otherAgentClient !== undefined ? { otherAgentClient: options.otherAgentClient } : {}) });
+  const label = (option: CardSpec["options"][number]): SafeText => commandLabel(option, request, layout, ctx);
   const head = layout === "full"
     ? [ctx.theme.style.bold(revealInvisible(request.command)), ...whereLines(request, ctx), ...(request.why !== undefined ? [whyLine(request.why)] : [])]
     : [...prose(ctx.theme.style.warning(ui({ en: "long command: review it above", es: "comando largo: revísalo arriba" })), ctx), ...whereLines(request, ctx)];
   const requested = prose(ctx.theme.style.textMuted(askedBy(request.requestedBy, ctx, options.requesterFacts)), ctx);
   if (isAfterChanges(request)) {
-    const warning = prose(ctx.theme.style.warning(joinSafe([ctx.theme.glyph.warn, SPACE(), ui(AFTER_CHANGES_BODY)])), ctx);
-    return prompt(request, ui(AFTER_CHANGES_TITLE), [...head, ...requested, ...warning], afterChangesOptions(ctx));
+    // The card's own warnings (the dirty-card body, and the other-agent line, F4): sanitized like any card text.
+    const warning = card.body.flatMap((line) => prose(ctx.theme.style.warning(joinSafe([ctx.theme.glyph.warn, SPACE(), cardText(line)])), ctx));
+    return prompt(request, card, cardText(card.title), [...head, ...requested, ...warning], label);
   }
-  const first = options.firstCommand ? prose(ctx.theme.style.textMuted(ui(FIRST_COMMAND)), ctx) : [];
-  return prompt(request, commandTitle(request, ctx), [...head, ...requested, ...warningLines(request, ctx), ...first], commandOptions(request, layout, ctx));
+  const first = options.firstCommand ? prose(ctx.theme.style.textMuted(ui(PERMISSION_COPY.firstCommand)), ctx) : [];
+  return prompt(request, card, commandTitle(request, ctx), [...head, ...requested, ...warningLines(request, ctx), ...first], label);
 }
 
 /* ───────────────────────── Web addresses (web_fetch) ───────────────────────── */
 
-const WEB_TITLE = { en: "Open this web address?", es: "¿Abrir esta dirección web?" } as const;
-
-const WEB_RISK = {
-  en: "The address itself can carry data from the project out of this computer, to whoever runs that site. Allow it only if you trust it.",
-  es: "La propia dirección puede llevar datos del proyecto fuera de tu ordenador, a quien gestione esa web. Permítelo solo si confías en ella.",
-} as const;
-
-function webOptions(request: WebRequest, ctx: ViewContext): ChoiceOption<PermissionChoice>[] {
-  const no: ChoiceOption<PermissionChoice> = { label: ui({ en: "No", es: "No" }), value: "deny" };
-  const once: ChoiceOption<PermissionChoice> = { label: ui({ en: "Yes, this time only", es: "Sí, solo esta vez" }), value: "allow" };
-  if (!offersSessionGrant(request)) return [no, once];
-  const host = revealInvisible(request.host);
-  const session = proseLabel(uiFormat({ en: "Yes for {h} this session", es: "Sí para {h} durante esta sesión" }, { h: host }), ctx);
-  return [no, once, { label: session, value: "allow-session" }];
+/** The card's labels; option 3 names the host, drawn through revealInvisible like the address. */
+function webLabel(option: CardSpec["options"][number], request: WebRequest, ctx: ViewContext): SafeText {
+  if (option.value !== "allow-session") return cardLabel(option, ctx);
+  return proseLabel(uiFormat(WEB_COPY.session, { h: revealInvisible(request.host) }), ctx);
 }
 
 function redirectLine(from: string): SafeText {
-  return uiFormat({ en: "A page sent it here: {f}", es: "Una página la ha redirigido aquí: {f}" }, { f: revealInvisible(from) });
+  return uiFormat(WEB_COPY.redirect, { f: revealInvisible(from) });
 }
 
 /** No first and on Esc (cancel-first); the whole URL as it will be fetched, never cut. */
 function webPrompt(request: WebRequest, ctx: ViewContext, options: PermissionPromptOptions): ChoicePrompt<PermissionChoice> {
   const { theme } = ctx;
+  const card = permissionCard(request);
   const address = (options.layout ?? "full") === "full"
     ? [theme.style.bold(revealInvisible(request.url))]
-    : prose(theme.style.warning(ui({ en: "long address: review it above", es: "dirección larga: revísala arriba" })), ctx);
-  const host = uiFormat({ en: "site: {h}", es: "web: {h}" }, { h: revealInvisible(request.host) });
+    : prose(theme.style.warning(ui(WEB_COPY.longAddress)), ctx);
+  const host = uiFormat(WEB_COPY.site, { h: revealInvisible(request.host) });
+  // F8: a punycode host may imitate another site; its Unicode form is shown and the session option is gone.
+  const unicode = idnUnicodeHost(request.host);
+  const idn = unicode !== undefined ? prose(theme.style.warning(joinSafe([theme.glyph.warn, SPACE(), uiFormat(WEB_COPY.idn, { u: revealInvisible(unicode) })])), ctx) : [];
   const from = request.redirectFrom !== undefined ? prose(redirectLine(request.redirectFrom), ctx) : [];
   const requested = prose(theme.style.textMuted(askedBy(request.requestedBy, ctx, options.requesterFacts)), ctx);
-  const risk = prose(theme.style.warning(joinSafe([theme.glyph.warn, SPACE(), ui(WEB_RISK)])), ctx);
+  const risk = prose(theme.style.warning(joinSafe([theme.glyph.warn, SPACE(), ui(WEB_COPY.risk)])), ctx);
   const hidden = isDangerous(request)
-    ? prose(theme.style.danger(joinSafe([theme.glyph.fail, SPACE(), ui({ en: "It has invisible or control characters, shown as ⟨U+…⟩.", es: "Tiene caracteres invisibles o de control, mostrados como ⟨U+…⟩." })])), ctx)
+    ? prose(theme.style.danger(joinSafe([theme.glyph.fail, SPACE(), ui(PERMISSION_COPY.fileInvisible)])), ctx)
     : [];
-  return prompt(request, ui(WEB_TITLE), [...address, host, ...from, ...requested, ...risk, ...hidden], webOptions(request, ctx));
+  const title = isDangerous(request) ? joinSafe([ui(WEB_COPY.title), TITLE_SEPARATOR(), theme.glyph.fail, SPACE(), ui(PERMISSION_COPY.invisibleTag)]) : ui(WEB_COPY.title);
+  return prompt(request, card, title, [...address, host, ...idn, ...from, ...requested, ...risk, ...hidden], (option) => webLabel(option, request, ctx));
 }
 
 /* ───────────────────────── File changes ───────────────────────── */
@@ -304,26 +261,20 @@ function changeCounts(diff: FileDiff, ctx: ViewContext): SafeText {
   return joinSafe([ctx.theme.style.success(uiFormat({ en: "+{n}", es: "+{n}" }, { n: count(diff.added) })), SPACE(), ctx.theme.style.danger(uiFormat({ en: "−{n}", es: "−{n}" }, { n: count(diff.removed) }))]);
 }
 
-function fileOptions(request: FileRequest, ctx: ViewContext): ChoiceOption<PermissionChoice>[] {
-  const yes: ChoiceOption<PermissionChoice> = { label: ui({ en: "Yes", es: "Sí" }), value: "allow" };
-  const tell = tellOption(ctx);
-  if (!offersSessionGrant(request)) return [yes, tell];
-  return [yes, { label: proseLabel(ui({ en: "Yes, and don't ask again about file changes this session", es: "Sí, y no volver a preguntar por cambios de archivos en esta sesión" }), ctx), value: "allow-session" }, tell];
-}
-
 function filePrompt(request: FileRequest, ctx: ViewContext, options: PermissionPromptOptions): ChoicePrompt<PermissionChoice> {
   const { diff } = request;
   const { theme } = ctx;
   const danger = isDangerous(request);
-  const base = diff.isNewFile ? ui({ en: "Create file", es: "Crear archivo" }) : ui({ en: "Change file", es: "Cambiar archivo" });
-  const title = danger ? joinSafe([base, ui({ en: " · ", es: " · " }), theme.glyph.fail, ui({ en: " INVISIBLE CHARACTERS", es: " CARACTERES INVISIBLES" })]) : base;
+  const card = permissionCard(request);
+  const base = diff.isNewFile ? ui(PERMISSION_COPY.createFileTitle) : ui(PERMISSION_COPY.changeFileTitle);
+  const title = danger ? joinSafe([base, TITLE_SEPARATOR(), theme.glyph.fail, SPACE(), ui(PERMISSION_COPY.invisibleTag)]) : base;
   const head = dotted([theme.style.bold(revealInvisible(diff.path)), changeCounts(diff, ctx), theme.style.textMuted(askedBy(request.requestedBy, ctx, options.requesterFacts))]);
   const body = (options.layout ?? "full") === "full" ? diffRows(diff, ctx, { width: boxInner(ctx) }) : prose(theme.style.warning(ui({ en: "long change: review it above", es: "cambio largo: revísalo arriba" })), ctx);
   const warning = danger
-    ? prose(theme.style.danger(joinSafe([theme.glyph.fail, SPACE(), ui({ en: "It has invisible or control characters, shown as ⟨U+…⟩.", es: "Tiene caracteres invisibles o de control, mostrados como ⟨U+…⟩." })])), ctx)
+    ? prose(theme.style.danger(joinSafe([theme.glyph.fail, SPACE(), ui(PERMISSION_COPY.fileInvisible)])), ctx)
     : [];
-  const question = diff.isNewFile ? ui({ en: "Create this file?", es: "¿Crear este archivo?" }) : ui({ en: "Apply this change?", es: "¿Aplicar este cambio?" });
-  return prompt(request, title, [head, ...body, ...warning, question], fileOptions(request, ctx));
+  const question = diff.isNewFile ? ui(PERMISSION_COPY.createQuestion) : ui(PERMISSION_COPY.changeQuestion);
+  return prompt(request, card, title, [head, ...body, ...warning, question], (option) => cardLabel(option, ctx));
 }
 
 /* ───────────────────────── Public API ───────────────────────── */
@@ -353,7 +304,7 @@ export function permissionScrollback(request: PermissionRequest, ctx: ViewContex
   if (request.kind === "file") return fullDiffLines(request.diff, ctx);
   const gap = ctx.theme.style.textFaint(ctx.theme.glyph.gap);
   if (request.kind === "web") {
-    const title = ctx.theme.style.bold(ui({ en: "Web address to approve (in full):", es: "Dirección web que se pide abrir (completa):" }));
+    const title = ctx.theme.style.bold(ui(WEB_COPY.scrollbackTitle));
     const lines = [title, revealInvisible(request.url), ...(request.redirectFrom !== undefined ? [redirectLine(request.redirectFrom)] : [])];
     return lines.flatMap((line) => wrapExact(line, ctx.width, gap));
   }

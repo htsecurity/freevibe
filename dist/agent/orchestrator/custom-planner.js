@@ -425,8 +425,9 @@ export async function buildCustomPlan(ctx, req) {
         now,
     });
     const data = buildDataPlan(ctx, models, cleanedReq, now);
-    // The plan's own advisor is fast, cheap (or free) and measured: the right model to explain it.
-    const plannerModel = req.plannerModel ?? data.result.assignments.advisor;
+    // The plan's own advisor is fast, cheap (or free) and measured: the right model to explain it, once the
+    // session's privacy hook has kept it private or local. No hook: only an explicit planner model is asked.
+    const plannerModel = req.planner ? req.planner(req.plannerModel ?? data.result.assignments.advisor) : req.plannerModel;
     const refined = await refineWithLlm({ ...cleanedReq, ...(plannerModel ? { plannerModel } : {}) }, data);
     return refined ?? data.result;
 }

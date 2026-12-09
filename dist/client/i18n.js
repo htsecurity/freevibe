@@ -1,0 +1,166 @@
+/**
+ * The page language (P80, P86, D28): es-ES first. The choice is kept in this browser
+ * (`localStorage["freevibe.lang"]`) and, with an app session, saved to `config.lang` so the TUI and `-p`
+ * follow it; without one the panel follows freevibe's language from `/meta`, then the browser's. Switching re-renders every text without a reload: static markup through `data-i18n*`,
+ * runtime text through stored I18N parts, and everything else through `onLangChange` listeners.
+ */
+import { hasAppSession, planePut } from "./api.js";
+import { checks } from "./envelope.js";
+import { formatDuration, formatElapsed } from "./format.js";
+import { isMessageKey, translate } from "./i18n-strings.js";
+import { storageGet, storageSet } from "./storage.js";
+export const LANG_KEY = "freevibe.lang";
+let current = "es";
+let providerName = (id) => id;
+const listeners = [];
+const savedListeners = [];
+export function lang() {
+    return current;
+}
+function storedLang() {
+    const value = storageGet(LANG_KEY);
+    return value === "es" || value === "en" ? value : undefined;
+}
+function browserLang() {
+    const languages = navigator.languages.length > 0 ? navigator.languages : [navigator.language];
+    return String(languages[0] ?? "es").toLowerCase().startsWith("en") ? "en" : "es";
+}
+/** Picks the language at boot: this browser's choice, then freevibe's (`/meta`), then the browser's. */
+export function initLang(fromServer) {
+    current = storedLang() ?? fromServer ?? browserLang();
+}
+export function t(key, vars) {
+    return translate(current, key, vars);
+}
+/** The provider names the status knows, for `{provider}` variables. */
+export function setProviderNames(lookup) {
+    providerName = lookup;
+}
+function resolveVars(vars) {
+    if (vars === undefined)
+        return undefined;
+    const out = {};
+    for (const [name, value] of Object.entries(vars)) {
+        if (typeof value === "string" || typeof value === "number")
+            out[name] = value;
+        else if ("durationMs" in value)
+            out[name] = formatDuration(value.durationMs, t);
+        else if ("elapsedMs" in value)
+            out[name] = formatElapsed(value.elapsedMs, current);
+        else
+            out[name] = providerName(value.provider);
+    }
+    return out;
+}
+export function part(key, vars) {
+    return vars ? [key, vars] : [key];
+}
+export function partsText(parts, separator = ", ") {
+    return parts.map(([key, vars]) => t(key, resolveVars(vars))).join(separator);
+}
+/** Sets text built from I18N parts and remembers them, so a language switch re-renders it. */
+export function setLocalText(node, parts, separator = ", ") {
+    node.dataset.i18nParts = JSON.stringify(parts);
+    node.dataset.i18nSep = separator;
+    node.textContent = partsText(parts, separator);
+}
+export function clearLocalText(node) {
+    delete node.dataset.i18nParts;
+    delete node.dataset.i18nSep;
+    node.textContent = "";
+}
+/** Stored parts are our own JSON, but are checked like any other DOM-held value. */
+function readParts(raw) {
+    let data;
+    try {
+        data = JSON.parse(raw ?? "[]");
+    }
+    catch {
+        return [];
+    }
+    if (!Array.isArray(data))
+        return [];
+    return data.flatMap((entry) => {
+        if (!Array.isArray(entry) || typeof entry[0] !== "string" || !isMessageKey(entry[0]))
+            return [];
+        const vars = entry[1];
+        return typeof vars === "object" && vars !== null ? [[entry[0], vars]] : [[entry[0]]];
+    });
+}
+/** Re-renders every text built from I18N parts (a language switch, or provider names that just arrived). */
+export function refreshLocalText() {
+    for (const node of document.querySelectorAll("[data-i18n-parts]")) {
+        const text = partsText(readParts(node.dataset.i18nParts), node.dataset.i18nSep ?? ", ");
+        if (node.textContent !== text)
+            node.textContent = text;
+    }
+}
+function keyText(key) {
+    return key !== undefined && isMessageKey(key) ? t(key) : undefined;
+}
+/** Static markup: `data-i18n` (text), `data-i18n-aria` (aria-label), `data-i18n-ph` (placeholder). */
+export function applyStaticText(root = document) {
+    document.documentElement.lang = current === "es" ? "es-ES" : "en";
+    document.title = t("docTitle");
+    for (const node of root.querySelectorAll("[data-i18n]")) {
+        const text = keyText(node.dataset.i18n);
+        if (text !== undefined)
+            node.textContent = text;
+    }
+    for (const node of root.querySelectorAll("[data-i18n-aria]")) {
+        const text = keyText(node.dataset.i18nAria);
+        if (text !== undefined)
+            node.setAttribute("aria-label", text);
+    }
+    for (const node of root.querySelectorAll("[data-i18n-ph]")) {
+        const text = keyText(node.dataset.i18nPh);
+        if (text !== undefined)
+            node.setAttribute("placeholder", text);
+    }
+    for (const button of root.querySelectorAll("[data-lang]"))
+        button.setAttribute("aria-pressed", String(button.dataset.lang === current));
+}
+export function onLangChange(listener) {
+    listeners.push(listener);
+}
+/** Told whether a switch was saved as freevibe's language (`false`: only this browser changed). */
+export function onLangSaved(listener) {
+    savedListeners.push(listener);
+}
+function notifySaved(saved) {
+    for (const listener of savedListeners)
+        listener(saved);
+}
+function switchTo(value) {
+    current = value;
+    applyStaticText();
+    refreshLocalText();
+    for (const listener of listeners)
+        listener();
+}
+/**
+ * The language picked here (ES/EN buttons, Ajustes › General): kept in this browser and, with an app
+ * session, saved as freevibe's language (`PUT /app/api/settings`, P80). The page switches at once; a
+ * failed save leaves the server's language as it was, says so through `onLangSaved` (S4-R2-05), and the
+ * next switch tries again.
+ */
+export function setLang(value) {
+    if (value !== "es" && value !== "en")
+        return;
+    storageSet(LANG_KEY, value);
+    switchTo(value);
+    if (!hasAppSession())
+        return;
+    planePut("/app/api/settings", { lang: value }, checks.any).then((result) => notifySaved(result.ok), () => notifySaved(false));
+}
+/** freevibe's own language (`/meta`), followed only while this browser has no choice of its own. */
+export function adoptServerLang(value) {
+    if (storedLang() === undefined && value !== current)
+        switchTo(value);
+}
+/** Localized text from the wire (`{es, en}`), in the current language. */
+export function localized(value) {
+    if (value === undefined)
+        return "";
+    return (current === "es" ? value.es : value.en) || value.en || value.es || "";
+}

@@ -3,7 +3,7 @@ import { redactSecrets } from "../lib/keys.js";
 import { tr } from "../lib/lang.js";
 import { loadRuntime } from "../lib/runtime.js";
 import { c, out } from "../lib/term.js";
-import { isOllamaBaseUrl, listOllamaModels, ollamaOriginOf, sameModel } from "../providers/ollama.js";
+import { isOllamaBaseUrl, listOllamaModels, LOCAL_OTHER_USER, ollamaOriginOf, sameModel } from "../providers/ollama.js";
 import { probeProvider, probeVerdict } from "../providers/probe.js";
 import { findProvider, readyAccess, readyProviders } from "../providers/readiness.js";
 import { flagBool } from "./types.js";
@@ -11,6 +11,13 @@ const CLOUD_CHAT_TIMEOUT_MS = 30_000;
 /** Local models may need a while to load into memory on the first request. */
 const LOCAL_CHAT_TIMEOUT_MS = 180_000;
 const CHAT_MAX_TOKENS = 5;
+/** A detail freevibe writes: the terminal's text in its language, plus both for the web. */
+function ownDetail(text) {
+    return { detail: tr(text), detailText: text };
+}
+function modelCount(count) {
+    return count === 1 ? { en: "1 model", es: "1 modelo" } : { en: `${count} models`, es: `${count} modelos` };
+}
 export function chatVerdict(status) {
     if (status >= 200 && status < 300)
         return "ok";
@@ -46,15 +53,18 @@ async function checkLocal(provider, access, localModel, options) {
             provider,
             verdict: "error",
             latencyMs,
-            detail: tr({ en: `model ${localModel} is not installed (ollama pull ${localModel})`, es: `el modelo ${localModel} no está instalado (ollama pull ${localModel})` }),
+            ...ownDetail({ en: `model ${localModel} is not installed (ollama pull ${localModel})`, es: `el modelo ${localModel} no está instalado (ollama pull ${localModel})` }),
         };
     }
     return { provider, verdict: "ok", latencyMs, detail: localModel };
 }
-async function checkProvider(provider, runtime, options) {
+export async function checkProvider(provider, runtime, options) {
+    // SC-24: a listener another user owns is never probed (readyAccess refuses it); say why instead of "not set up".
+    if (runtime.otherUserLocal?.has(provider.id))
+        return { provider, verdict: "error", latencyMs: 0, ...ownDetail(LOCAL_OTHER_USER) };
     const access = readyAccess(provider, runtime);
     if (!access)
-        return { provider, verdict: "error", latencyMs: 0, detail: tr({ en: "not set up", es: "sin configurar" }) };
+        return { provider, verdict: "error", latencyMs: 0, ...ownDetail({ en: "not set up", es: "sin configurar" }) };
     if (provider.kind === "local" && runtime.config.localModel)
         return checkLocal(provider, access, runtime.config.localModel, options);
     const result = await probeProvider(provider, access, options);
@@ -62,10 +72,10 @@ async function checkProvider(provider, runtime, options) {
         provider,
         verdict: probeVerdict(result),
         latencyMs: result.latencyMs,
-        ...(result.error ? { detail: result.error } : result.modelIds ? { detail: tr({ en: `${result.modelIds.length} models`, es: `${result.modelIds.length} modelos` }) } : {}),
+        ...(result.error ? { detail: result.error } : result.modelIds ? ownDetail(modelCount(result.modelIds.length)) : {}),
     };
 }
-function chatModel(provider, runtime) {
+export function chatModel(provider, runtime) {
     return provider.kind === "local" ? runtime.config.localModel : provider.models[0]?.id;
 }
 /** Sends one tiny chat completion (max_tokens 5). This spends a few tokens of quota. */

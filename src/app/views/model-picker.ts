@@ -1,6 +1,7 @@
 import { joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
 import type { ChoiceOption, ChoicePrompt } from "../../tui/screen.js";
 import type { PrivacyClass } from "../../usage/types.js";
+import { AGENT_ROUTES, isAgentRoute, type AgentRoute } from "../../agent/gateway/agent-routes.js";
 import { count, dotted, label, MAX_MODEL, privacyBadge, unreachable, type ViewContext } from "./format.js";
 
 /**
@@ -9,12 +10,7 @@ import { count, dotted, label, MAX_MODEL, privacyBadge, unreachable, type ViewCo
  * `herramientas sin confirmar`. Each row shows privacy, key state and the last latency.
  */
 
-export const AGENT_ROUTES = ["freevibe/agent", "freevibe/agent-fast", "freevibe/agent-reasoning", "freevibe/agent-private", "freevibe/agent-local"] as const;
-export type AgentRoute = (typeof AGENT_ROUTES)[number];
-
-export function isAgentRoute(value: string): value is AgentRoute {
-  return (AGENT_ROUTES as readonly string[]).includes(value);
-}
+export { AGENT_ROUTES, isAgentRoute, type AgentRoute } from "../../agent/gateway/agent-routes.js";
 
 /** The name a person sees for a route (welcome header, footer before the first answer). */
 export function routeName(route: AgentRoute): SafeText {

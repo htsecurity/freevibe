@@ -77,3 +77,19 @@ Inside the app, in order:
 7. `/sandbox vm-stop` — stops the VM when done.
 
 Warnings: in host mode any install, `git clone/push`, `curl` or web tool prints a yellow "sin sandbox" line before it runs.
+
+## Web acceptance (manual, web spec §11 S9)
+
+Zero cost, on this Mac. `pnpm parity:s9` lists each step until it has been run.
+
+1. `node dist/cli.js start`, then `node dist/cli.js web`: the browser opens signed in.
+2. Open a temp project with the native folder dialog; use the keyless free provider or a local Ollama.
+3. Approve one file edit and one command; reload the page while a card is open (the card is still there).
+4. Turn the sandbox on (real Colima), run `npm test` inside, look at the diff, apply, turn it off.
+5. Run `node dist/cli.js` on the same project: it prints the "también está abierto" line, and the web refuses a second agent there.
+
+Two-user test (F19), from a second macOS account:
+
+1. While freevibe runs, bind `[::1]:4141` (`python3 -m http.server 4141 --bind ::1`): it is refused. Stop freevibe, bind it again, then `node dist/cli.js web` from the first account refuses to open the browser.
+2. Bind `127.0.0.1:11434` with a fake Ollama: its model is not listed as local in the first account's model picker.
+3. While freevibe is down, serve a page that registers a Service Worker on port 4141; start freevibe again and load the app once: the worker is gone after that navigation.

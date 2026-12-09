@@ -30,7 +30,7 @@ async function boot(overrides: Parameters<typeof testConfig>[0] = {}, keys = key
     log: (line) => logs.push(line),
     headersTimeoutMs: 400,
     firstDataTimeoutMs: 300,
-    dashboardHtml: '<html><head><meta name="freevibe-token" content="{{FREEVIBE_TOKEN}}"><script nonce="{{NONCE}}"></script></head></html>',
+    dashboardHtml: '<html><head><!--fv:meta--><script type="module" src="/app/static/{{V}}/boot.js"></script></head></html>',
   });
 }
 
@@ -320,15 +320,17 @@ describe("security", () => {
     expect(preflight.headers.get("access-control-allow-origin")).toBe("http://localhost:5173");
   });
 
-  it("serves the dashboard with the token, a nonce and a strict CSP", async () => {
+  it("serves the shell with the token when no app plane is mounted, under the SC-7 CSP", async () => {
     await boot();
     const response = await fetch(`http://127.0.0.1:${gateway.port}/`);
     const html = await response.text();
-    expect(html).toContain(`content="${TOKEN}"`);
-    expect(html).not.toContain("{{NONCE}}");
+    expect(html).toContain(`<meta name="fv-gateway-token" content="${TOKEN}">`);
+    expect(html).not.toContain("{{");
+    expect(html).toMatch(/src="\/app\/static\/[A-Za-z0-9_-]{22}\/boot\.js"/);
     const csp = response.headers.get("content-security-policy") ?? "";
     expect(csp).toContain("default-src 'none'");
-    expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("require-trusted-types-for 'script'");
     expect(response.headers.get("x-frame-options")).toBe("DENY");
   });
 

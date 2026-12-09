@@ -15,6 +15,10 @@ import { createSessionStore } from "../agent/session-store.js";
 import { flagBool, flagString } from "../commands/types.js";
 import { getLang } from "../lib/lang.js";
 import { freevibePaths } from "../lib/paths.js";
+import { markProject } from "../lib/project-presence.js";
+import { sharedWrites } from "../lib/write-epoch.js";
+import { headlessEpochFailure, lateEpochFailureSink } from "./epoch-failure.js";
+import { createChangeTracker } from "../agent/permissions/changes.js";
 import { safeLabel, stripTerminal } from "../lib/sanitize.js";
 import { ui } from "../lib/safe-text.js";
 import { out } from "../lib/term.js";
@@ -26,8 +30,11 @@ import { createTerminal } from "../tui/terminal.js";
 import { readAppState, modeFor, trustProject } from "./app-state.js";
 import { AppController, hostExecutorFor, viewContext } from "./controller.js";
 import { chooseFirstLanguage } from "./first-language.js";
+import { webPanelLineFor } from "./presence-line.js";
+import { sandboxInUse, sessionInOtherProcess } from "./views/in-use.js";
 import { createProjectFolder, inspectFolder } from "./trust.js";
-import { firstRunPrompt, homeFolderPrompt, nextTimeLine, refusedFolderLines } from "./views/first-run.js";
+import { FOLDER_COPY } from "../agent/service/copy.js";
+import { chatOnlyPrompt, firstRunPrompt, homeFolderPrompt, nextTimeLine, refusedFolderPrompt } from "./views/first-run.js";
 import { webAccessFlags } from "./web-flags.js";
 export function useLineMode(plain, saved, env = process.env, platform = process.platform, input = process.stdin) {
     const legacyWindows = platform === "win32" && !env.WT_SESSION && env.TERM_PROGRAM !== "vscode" && env.ConEmuANSI !== "ON";
@@ -47,21 +54,13 @@ async function selectFolder(screen, first) {
         choice = await screen.choose(homeFolderPrompt(ctx));
     }
     else {
-        choice = await screen.choose({
-            title: ui({ en: "This folder is protected", es: "Esta carpeta está protegida" }),
-            body: refusedFolderLines(first.reason, ctx),
-            options: [
-                { label: ui({ en: "Create a project folder", es: "Crea una carpeta para el proyecto" }), value: "create" },
-                { label: ui({ en: "Continue with chat only", es: "Continuar en modo solo chat" }), value: "stay" },
-                { label: ui({ en: "Quit", es: "Salir" }), value: "exit" },
-            ], initialIndex: 2, cancelValue: "exit", tone: "danger",
-        });
+        choice = await screen.choose(refusedFolderPrompt(first.reason, ctx));
     }
     if (choice === "exit")
         return undefined;
     if (choice === "stay")
         return { folder: first, chatOnly: first.kind === "refused" };
-    const name = await screen.readLine(ui({ en: "Project folder name:", es: "Nombre de la carpeta del proyecto:" }));
+    const name = await screen.readLine(ui(FOLDER_COPY.folderName));
     if (!name)
         return undefined;
     const root = await createProjectFolder(name);
@@ -123,12 +122,21 @@ export async function runApp(context) {
         }
         if (web.warning !== undefined)
             process.stderr.write(`! ${web.warning}\n`);
-        const gateway = await startEmbeddedGateway({ local: { numCtx: current.localNumCtx, thinking: current.thinking } });
+        // D11: -p marks the project (the web panel will not start agent work on it meanwhile) and never refuses.
+        const presence = await markProject(first.root, "headless");
+        const webLine = await webPanelLineFor(first.root, presence.agentId);
+        if (webLine)
+            out.error(webLine);
+        const gateway = await startEmbeddedGateway({ local: { numCtx: current.localNumCtx, thinking: current.thinking } }).catch(async (error) => {
+            await presence.release();
+            throw error;
+        });
         const stop = () => abort.abort();
         process.on("SIGINT", stop);
         process.on("SIGTERM", stop);
         let writer;
         let sandboxSession;
+        let changes;
         try {
             let executor;
             let autoApproval;
@@ -140,9 +148,12 @@ export async function runApp(context) {
                     fresh: sandboxFresh,
                     signal: abort.signal,
                 });
+                if (!sandboxSession.ok && "inUse" in sandboxSession)
+                    return fail(sandboxInUse());
                 if (!sandboxSession.ok)
                     return fail(ui({ en: "Could not start the persistent sandbox VM.", es: "No se pudo iniciar la VM persistente del sandbox." }));
                 executor = sandboxSession.executor;
+                await presence.update({ sandbox: true });
                 autoApproval = createSandboxCommandAutoApproval({ isMintedExecutor, isMintedLease });
             }
             else {
@@ -152,6 +163,8 @@ export async function runApp(context) {
             const store = createSessionStore({ redactor: { redact } });
             const previous = continueLast ? await store.latest(first.root) : undefined;
             const resumed = previous ? await store.resume(previous.id, { projectRoot: first.root, markLedgerStale: () => { } }) : undefined;
+            if (resumed?.ok === false && resumed.reason === "other-process")
+                return fail(sessionInOtherProcess());
             writer = resumed?.ok ? resumed.writer : store.start(first.root);
             let text = "";
             const json = flagBool(flags, "json");
@@ -171,10 +184,15 @@ export async function runApp(context) {
             // The app's role choice (saved roles, else the live optimizer); -p runs the coder (free unless opted in).
             const roleInput = { runtime: gateway.runtime(), liveModels, ...(gateway.localInfo() ? { localInfo: gateway.localInfo() } : {}), state: current };
             const architect = headlessRoles(roleInput).architect;
+            // F4: -p's writes bump the project's epoch; the finally waits for the last bump before the marker goes.
+            // S3-R1-04: a failed bump is one redacted stderr line; the local note still counts.
+            const onError = headlessEpochFailure((line) => { process.stderr.write(line); }, redact);
+            changes = createChangeTracker({ shared: sharedWrites(first.root, presence.agentId, "headless", { onError }) });
             const result = await runHeadless({
                 executor, gateway, prompt, liveModels, fallback: { liveModels, prefs, ...(architect ? { architect } : {}) }, lang: getLang(), mode: mode ?? (sandbox ? "auto-edit" : current.mode), model: headlessSessionModel({ ...roleInput, ...(model ? { flag: model } : {}), projectModel: current.projectModels[first.root] }),
                 allowEdits: sandbox ? true : flagBool(flags, "allow-edits"), allowCommands: context.allowCommands, allowWeb: web.allowWeb, ...(web.allowWebHosts ? { allowWebHosts: web.allowWebHosts } : {}), allowTests: flagBool(flags, "allow-tests"), signal: abort.signal,
                 ...(autoApproval ? { autoApproval } : {}),
+                changes,
                 stepCap: current.stepCap, shell: resolveShell({ override: current.shell }), history: resumed?.ok ? resumed.session.entries : undefined, writer,
                 ...(current.budgetUsd !== undefined ? { budgetUsd: current.budgetUsd } : {}),
                 ...(current.maxStepUsd !== undefined ? { maxStepUsd: current.maxStepUsd } : {}),
@@ -208,7 +226,7 @@ export async function runApp(context) {
             process.off("SIGINT", stop);
             process.off("SIGTERM", stop);
             try {
-                await writer?.flush();
+                await writer?.release();
             }
             finally {
                 try {
@@ -216,7 +234,13 @@ export async function runApp(context) {
                         await sandboxSession.close();
                 }
                 finally {
-                    await gateway.close();
+                    try {
+                        await gateway.close();
+                    }
+                    finally {
+                        await changes?.settled();
+                        await presence.release();
+                    }
                 }
             }
         }
@@ -225,6 +249,7 @@ export async function runApp(context) {
     let temporary;
     let controller;
     let gateway;
+    let presence;
     const stop = () => { controller?.stop(); screen.stop(); };
     process.on("SIGTERM", stop);
     process.on("SIGINT", stop);
@@ -245,12 +270,7 @@ export async function runApp(context) {
                 folder: displayRoot,
                 ...(keyless ? { keyless: { name: keyless.name, hourlyLimit: hour?.limit, sharedNetwork: hour?.scope === "ip", mayTrain: keyless.privacy.trainsOnFreeTier !== "no" } } : {}),
             }, viewContext(screen));
-            const confirm = selected.chatOnly ? {
-                ...prompt,
-                body: [ui({ en: "Files and commands are disabled here. Sending a message may share it with a cloud provider.", es: "Aquí no se permiten archivos ni comandos. Si envías un mensaje, puede llegar a un proveedor en la nube." })],
-                options: [{ label: ui({ en: "Continue with chat only", es: "Continuar en modo solo chat" }), value: "trust" }, { label: ui({ en: "Quit", es: "Salir" }), value: "exit" }],
-                initialIndex: 1,
-            } : { ...prompt, initialIndex: 0 };
+            const confirm = selected.chatOnly ? chatOnlyPrompt(prompt) : prompt;
             if (await screen.choose(confirm) !== "trust")
                 return 0;
             if (!selected.chatOnly)
@@ -258,11 +278,23 @@ export async function runApp(context) {
         }
         if (selected.chatOnly)
             temporary = await mkdtemp(join(tmpdir(), "freevibe-chat-"));
+        else {
+            // D11: the TUI marks the project and never refuses; it says so when the web panel has it open too.
+            presence = await markProject(displayRoot, "tui");
+            const webLine = await webPanelLineFor(displayRoot, presence.agentId);
+            if (webLine)
+                screen.commit([webLine]);
+        }
         const root = temporary ?? displayRoot;
+        // S3-R1-04: a failed bump becomes a notice line once the controller exists.
+        const epochFailures = lateEpochFailureSink();
         controller = new AppController({ gateway, screen, root, displayRoot, chatOnly: selected.chatOnly,
             subfolder: selected.folder.kind !== "refused" && selected.folder.subfolder,
             state: current, mode, model, continueLast, sandbox, sandboxNet, sandboxFresh,
+            ...(presence ? { sharedWrites: sharedWrites(displayRoot, presence.agentId, "tui", { onError: epochFailures.onError }) } : {}),
         });
+        const reporting = controller;
+        epochFailures.bind((error) => { reporting.reportEpochFailure(error); });
         await controller.run();
         return 0;
     }
@@ -287,8 +319,13 @@ export async function runApp(context) {
                     await gateway?.close();
                 }
                 finally {
-                    if (temporary)
-                        await rm(temporary, { recursive: true, force: true });
+                    try {
+                        await presence?.release();
+                    }
+                    finally {
+                        if (temporary)
+                            await rm(temporary, { recursive: true, force: true });
+                    }
                 }
             }
         }

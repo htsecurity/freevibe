@@ -32,6 +32,12 @@ const GROUP_LABEL: Readonly<Record<ToolGroup, Localized>> = {
   models: { en: "Local models (Ollama)", es: "Modelos locales (Ollama)" },
 };
 
+/** The title of a catalog tool category, in the words of `freevibe tools` (the web's Herramientas too). */
+export function toolCategoryLabel(category: ToolCategory): Localized {
+  const group = TOOL_GROUPS.find((item) => TOOL_CATEGORY[item] === category);
+  return group !== undefined ? GROUP_LABEL[group] : { en: category, es: category };
+}
+
 export function isToolGroup(value: string): value is ToolGroup {
   return (TOOL_GROUPS as readonly string[]).includes(value);
 }

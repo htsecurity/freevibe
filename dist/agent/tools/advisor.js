@@ -201,3 +201,29 @@ export function createAskAdvisorTool(deps) {
         },
     };
 }
+/**
+ * `inner` with every request billed like a consult (the /plan-uso planner, web spec §3.4 T-PEND-5): the
+ * events are read to their end, billed through the meter (billConsult), reported, then replayed. The
+ * caller decides beforehand whether the request may go out (reachableModels, billingBlocks).
+ */
+export function billedTransport(inner, options) {
+    return {
+        async *send(request, signal) {
+            const now = options.now ?? Date.now;
+            const startedAt = now();
+            const events = [];
+            for await (const event of inner.send(request, signal))
+                events.push(event);
+            const read = await readConsult(replay(events), request.model);
+            const promptChars = request.messages.reduce((sum, message) => sum + (typeof message.content === "string" ? message.content.length : 0), 0);
+            const billed = billConsult(options.billing(), read, estimateTokens(promptChars));
+            if (billed !== undefined) {
+                options.onRequestDone({ type: "request-done", origin: splitRef(read.model), ...billed.counts, estimated: billed.estimated, reasoningChars: read.reasoningChars, latencyMs: Math.max(0, now() - startedAt) });
+            }
+            yield* events;
+        },
+    };
+}
+async function* replay(events) {
+    yield* events;
+}

@@ -16,7 +16,7 @@ function exhaustedState(bench) {
 export function providerState(input) {
     const { availability, provider, now } = input;
     if (!availability.available)
-        return { kind: availability.reason === "disabled" ? "disabled" : "no-key" };
+        return { kind: availability.reason === "disabled" || availability.reason === "other-user" ? "disabled" : "no-key" };
     if (provider.kind === "local" && input.local && !input.local.running)
         return { kind: "not-running" };
     if (provider.kind === "local" && input.local && !input.local.model)

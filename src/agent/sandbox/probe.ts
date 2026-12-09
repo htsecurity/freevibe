@@ -14,7 +14,7 @@ import { UNATTENDED_GATE_PASSED } from "./gate.js";
 import { createHostSpawner } from "./host-spawn.js";
 import { createMintRegistry } from "./minted.js";
 import {
-  CGROUP_CHECK, containerMountsMatch, dedicatedShareMatches, firewallMatches, forwardingDisabled, FS_CHECK, IDENTITY_CHECK, networkCheck,
+  CGROUP_CHECK, checkNetworkClosed, containerMountsMatch, dedicatedShareMatches, firewallMatches, forwardingDisabled, FS_CHECK, IDENTITY_CHECK, isTcpPort, vmConnectTargets,
 } from "./probe-checks.js";
 import type { LostReason, ProbeItemId, ProbeItemResult, ProbeReport, SandboxLease, VmIdentity } from "./types.js";
 
@@ -37,6 +37,8 @@ export function controlForLease(lease: SandboxLease): Control | undefined {
 export interface SandboxProbeOptions {
   readonly projectRoot: string;
   readonly gatewayPort: number;
+  /** SC-15: more host ports the sandbox must not reach (the web app's port). A bad port fails P7. */
+  readonly extraClosedPorts?: readonly number[];
   readonly expectedEngineId?: string;
   readonly signal?: AbortSignal;
 }
@@ -89,8 +91,8 @@ function probeRunner(docker: DockerCli, image: ImageInspect, workspace: string, 
   };
 }
 
-async function checkVmConnects(colima: Colima, port: number): Promise<boolean> {
-  const targets = ["1.1.1.1/443", `192.168.5.2/${port}`, "192.168.5.2/11434"];
+async function checkVmConnects(colima: Colima, port: number, extraClosedPorts: readonly number[]): Promise<boolean> {
+  const targets = vmConnectTargets(port, extraClosedPorts);
   const check = 'timeout 3 bash -c "</dev/tcp/$1" 2>/dev/null; status=$?; test "$status" = 1 || test "$status" = 124';
   const results = await Promise.all(targets.map((target) => colima.ssh(["bash", "-c", check, "freevibe-probe", target])));
   return results.every((result) => result.ok);
@@ -136,7 +138,8 @@ export async function probeSandbox(options: SandboxProbeOptions): Promise<ProbeR
   const items: ProbeItemResult[] = [];
   if (!hostPlatform(process.platform)) return { ok: false, items, failure: { kind: "no-engine" } };
   if (process.arch !== "arm64") return { ok: false, items, failure: { kind: "unsupported-arch", arch: "x64" } };
-  if (!Number.isInteger(options.gatewayPort) || options.gatewayPort < 1 || options.gatewayPort > 65_535) {
+  const extraClosedPorts = options.extraClosedPorts ?? [];
+  if (![options.gatewayPort, ...extraClosedPorts].every(isTcpPort)) {
     return { ok: false, items, failure: { kind: "probe", item: "P7" } };
   }
   const workRoot = freevibeWorkRoot();
@@ -207,7 +210,7 @@ export async function probeSandbox(options: SandboxProbeOptions): Promise<ProbeR
     });
     await checked("P5", async () => (await runner.run(IDENTITY_CHECK))?.trim().replace(/\s+/g, " ") === "1000 CapEff: 0000000000000000 NoNewPrivs: 1 Seccomp: 2");
     await checked("P6", async () => containerMountsMatch(await runner.run(FS_CHECK) ?? "", Boolean(colima)));
-    await checked("P7", async () => await runner.run(networkCheck(options.gatewayPort)) !== undefined);
+    await checked("P7", () => checkNetworkClosed((command) => runner.run(command), options.gatewayPort, extraClosedPorts));
     await checked("P8", async () => {
       const output = await runner.run("tr '\\0' '\\n' </proc/1/environ | cut -d= -f1 | sort", { canary: true });
       const keys = ["FORCE_COLOR", "FREEVIBE_AGENT", "FREEVIBE_CMD", "GIT_PAGER", "GIT_TERMINAL_PROMPT", "HOME", "HOSTNAME", "NODE_VERSION", "NO_COLOR", "PAGER", "PATH", "YARN_VERSION", "npm_config_cache"];
@@ -220,7 +223,7 @@ export async function probeSandbox(options: SandboxProbeOptions): Promise<ProbeR
     if (colima) {
       await checked("P13", async () => {
         const firewall = await colima.ssh(["sudo", "nft", "list", "table", "inet", "freevibe"]);
-        return firewall.ok && firewallMatches(firewall.value) && await checkVmConnects(colima, options.gatewayPort);
+        return firewall.ok && firewallMatches(firewall.value) && await checkVmConnects(colima, options.gatewayPort, extraClosedPorts);
       });
       await checked("P14", async () => vm !== undefined && await forwardingDisabled(colima, vm.hostagentPid));
     }

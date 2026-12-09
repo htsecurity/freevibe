@@ -236,6 +236,7 @@ function segmentOk(segment: GrammarSegment, afterPipe: boolean, state: ChainStat
 
 /** Whether Full mode's closed grammar accepts this raw bash command in this project. */
 export function acceptsFullGrammar(command: string, project: GrammarProject): boolean {
+  if (project.holdsFreevibeHome()) return false;
   const chain = scanCommand(command);
   if (chain === undefined) return false;
   const segments = chain.flatMap((pipeline) => pipeline.map((segment, i) => ({ segment, afterPipe: i > 0 })));

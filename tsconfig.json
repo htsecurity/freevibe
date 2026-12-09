@@ -3,8 +3,12 @@
     "target": "ES2023",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "lib": ["ES2023"],
-    "types": ["node"],
+    "lib": [
+      "ES2023"
+    ],
+    "types": [
+      "node"
+    ],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
@@ -19,5 +23,13 @@
     "outDir": "dist",
     "rootDir": "."
   },
-  "include": ["src", "scripts", "tests", "vitest.config.ts"]
+  "include": [
+    "src",
+    "scripts",
+    "tests",
+    "vitest.config.ts"
+  ],
+  "exclude": [
+    "tests/e2e"
+  ]
 }

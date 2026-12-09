@@ -1,0 +1,186 @@
+/* The sandbox switch, its failure card and the apply review (web spec §7.1, §7.3, §7.5). Colours are tokens only. */
+.proj-composer { position: relative; }
+#ctl-where { cursor: pointer; }
+#ctl-where:hover { background: var(--hover-menu); }
+#ctl-where[data-where="host"]:hover { background: var(--tint-danger); }
+#ctl-where[data-where="sandbox"] { border-color: var(--accent); background: var(--tint-accent); }
+#ctl-where[data-state="opening"] { border-style: dashed; border-color: var(--accent); }
+#ctl-where[data-state="opening"] .ctl-value { color: var(--accent); }
+.proj-composer .where-menu { position: absolute; top: auto; bottom: calc(100% + 6px); left: auto; right: 0; min-width: 280px; max-width: min(380px, calc(100vw - 32px)); }
+.where-item { align-items: flex-start; padding-top: 8px; padding-bottom: 8px; }
+.where-item .ic { margin-top: 2px; }
+.where-item-text { display: grid; gap: 2px; min-width: 0; }
+.where-item-label { font-weight: 600; }
+.where-item-note { font-size: 12px; color: var(--muted); }
+.where-item[data-place="host"] .where-item-label { color: var(--danger); }
+.where-action { border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); margin-top: 4px; }
+.where-action .ic { visibility: visible; color: var(--muted); }
+
+.sbx-card { display: grid; gap: 8px; margin-bottom: 8px; padding: 12px 14px; max-height: min(40vh, 360px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--danger); border-left-width: 4px; border-radius: 12px; background: var(--surface); }
+.sbx-card-title { margin: 0; font-weight: 600; }
+.sbx-card-text { margin: 0; color: var(--text); }
+/* The action row stays inside the card, with room below it, however long the text above (S9a-R2-08). */
+.sbx-card { padding-bottom: 0; }
+.sbx-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; position: sticky; bottom: 0; padding: 8px 0 12px; background: var(--surface); }
+.sbx-install { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sbx-install-hint { font-size: 13px; color: var(--muted); }
+.sbx-install-cmd { padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+
+/* One scroller at every width (S9a-R1-11 phones, S9a-R2-03 desktop): the review list is the pinned cards'
+   content, not a second scroller, and the card's answer area is sticky at the bottom of that one scroller with
+   the surface token behind it, so Cancelar and the apply options stay inside the cards' box however long the
+   list is. The pinned block is the whole answer area (options, message, key hint). The scroll padding keeps a
+   box reached by Tab clear of it. */
+.apply-review { display: grid; gap: 10px; }
+.pcard[data-kind="confirm/sandbox-apply"] .pcard-foot { position: sticky; bottom: 0; z-index: 1; padding: 8px 0 0; background: var(--surface); border-top: 1px solid var(--line); }
+.pcard[data-kind="confirm/sandbox-apply"] { padding-bottom: 0; }
+.pcard[data-kind="confirm/sandbox-apply"] .pcard-hint { padding-bottom: 12px; }
+/* S9a-R3-03: about the compact foot's height, and never more than half the box (a Tab stop stays visible). */
+#proj-cards:has(.pcard[data-kind="confirm/sandbox-apply"]) { scroll-padding-bottom: min(160px, 50%); }
+.apply-group { display: grid; gap: 4px; }
+.apply-group-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.apply-group[data-group="blocked"] .apply-group-title { color: var(--danger); }
+.apply-group[data-group="flagged"] .apply-group-title { color: var(--gold); }
+.apply-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.apply-row { display: grid; gap: 2px; padding: 4px 8px; border-radius: 8px; }
+.apply-row[data-group="blocked"] { background: var(--tint-danger); }
+.apply-row[data-group="flagged"] { background: var(--tint-gold); }
+.apply-row-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+label.apply-row-head { cursor: pointer; }
+.apply-box { width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+.apply-path { display: inline-flex; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.apply-kind { color: var(--muted); font-family: var(--font-mono); }
+.apply-path code { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+.apply-reasons { margin: 0 0 0 24px; font-size: 12px; color: var(--muted); }
+.apply-risky { margin: 2px 0 0 24px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.apply-run-line { margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.apply-mark-all { justify-self: start; font: inherit; font-size: 12px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--text); cursor: pointer; }
+
+@media (max-width: 639px) {
+  .proj-composer .where-menu { left: 0; right: 0; min-width: 0; max-width: none; width: auto; }
+  /* The where pill takes its own row on a phone, so "Dónde trabaja" and its value stay on one line each (S9a-R2-08). */
+  #ctl-where { flex: 1 1 100%; justify-content: flex-start; min-width: 0; }
+  #ctl-where .ctl-label { flex: none; white-space: nowrap; }
+  #ctl-where .ctl-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .apply-box { width: 22px; height: 22px; }
+  label.apply-row-head { min-height: 44px; }
+  .apply-mark-all { min-height: 44px; }
+  .sbx-card-actions .link-btn { min-height: 44px; display: inline-flex; align-items: center; }
+  /* Like the pinned cards: the composer's controls stay on screen (owner rule §12). */
+  .sbx-card { max-height: 32vh; }
+  /* A short phone (iPhone SE): the card scrolls under its pinned action row; a rule marks where the row starts. */
+  @media (max-height: 739px) { .sbx-card-actions { border-top: 1px solid var(--line); } }
+  /* While the failure card is pinned above the composer the transcript gives up its phone minimum, so Modo,
+     Esfuerzo, Modelo and Dónde trabaja stay on screen instead of below the fold (owner rule §12). A pending
+     card keeps S5-R1-03's 48 px strip (project.css); the folded header leaves the room (§13 join). */
+  .page-project:has(#sbx-card:not([hidden])) .log { min-height: 0; }
+}
+
+/* On a laptop the review card gives the transcript a strip back (S9a-R2-03): the cards' box shrinks to leave
+   it, so the last line of the conversation stays readable above the card. */
+@media (min-width: 640px) {
+  .page-project:has(#proj-cards .pcard[data-kind="confirm/sandbox-apply"]) .log { min-height: 96px; }
+  /* The cards' box gives way first, so the strip above and the composer's controls below both stay on screen. */
+  .page-project:has(#proj-cards .pcard[data-kind="confirm/sandbox-apply"]) #proj-dock { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .page-project:has(#proj-cards .pcard[data-kind="confirm/sandbox-apply"]) #proj-dock > * { flex: none; }
+  .page-project:has(#proj-cards .pcard[data-kind="confirm/sandbox-apply"]) #proj-cards { flex: 0 1 auto; min-height: 200px; }
+}
+/* A short laptop screen (1280x720): a smaller strip, so the list keeps two rows readable above the answer area. */
+@media (min-width: 640px) and (max-height: 799px) {
+  .page-project:has(#proj-cards .pcard[data-kind="confirm/sandbox-apply"]) .log { min-height: 64px; }
+}
+
+/* permission/web (F8): the host key large; the address whole, its query marked apart. */
+.pcard-host { margin: 0 0 6px; font-family: var(--font-mono); font-size: 17px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.pcard-query { background: var(--tint-gold); color: var(--text); border-radius: 3px; }
+
+/* An apply option with nothing ticked for it (S9a-R1-03): shown, worded as what to do, not choosable. */
+.pcard-opt:disabled { opacity: 0.6; cursor: default; }
+.pcard-opt:disabled:hover { background: var(--surface); }
+
+/* S9b: the sandbox panel (P56 P59 P61 P62 P63 P66) and the security view (P67), in the tool panel's frame. */
+.sbx-panel .tp-body { gap: 14px; }
+.sbx-sec { display: grid; gap: 8px; }
+.sbx-sec-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.sbx-facts { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.sbx-fact { display: contents; }
+.sbx-fact dt { font-size: 13px; color: var(--muted); }
+.sbx-fact dd { margin: 0; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
+.sbx-fact[data-tone="warn"] dd { color: var(--gold); }
+.sbx-fact[data-tone="danger"] dd, .sbx-fact[data-tone="error"] dd { color: var(--danger); }
+.sbx-fact[data-tone="ok"] dd { color: var(--accent); }
+.sbx-fact[data-tone="host"] dd { color: var(--danger); }
+.sbx-net { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; }
+.sbx-net-input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.sbx-change { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 4px 8px; border-radius: 8px; }
+.sbx-change[data-group="blocked"] { background: var(--tint-danger); }
+.sbx-change[data-group="flagged"] { background: var(--tint-gold); }
+.sbx-change-path { min-width: 0; font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+.sbx-change-meta { font-size: 12px; color: var(--muted); }
+.sbx-chip { display: inline-flex; align-items: center; min-height: 20px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--muted); }
+.sbx-chip[data-group="blocked"] { border-color: var(--danger); color: var(--danger); }
+.sbx-chip[data-group="flagged"] { border-color: var(--gold); color: var(--gold); }
+.sbx-chip[data-group="deleted"] { border-style: dashed; }
+.sbx-exec { display: flex; flex-wrap: wrap; gap: 8px; }
+.sbx-exec .text-input { flex: 1 1 200px; min-width: 0; font-family: var(--font-mono); }
+/* S9B-R1-05: a long last command never pushes the panel sideways: one clipped line, the whole of it in the tooltip. */
+.sbx-sec { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.sbx-rerun { justify-self: start; max-width: 100%; }
+.sbx-rerun-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sbx-advanced { border-top: 1px solid var(--line); padding-top: 10px; }
+.sbx-advanced > summary { cursor: pointer; font-weight: 600; }
+.sbx-advanced[open] > summary { margin-bottom: 8px; }
+.sbx-advanced .sbx-sec-title { margin-top: 12px; }
+.sbx-isolates { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+.sbx-warn { margin: 0; padding: 8px 10px; border: 1px solid var(--danger); border-left-width: 4px; border-radius: 8px; background: var(--tint-danger); color: var(--text); }
+.sbx-confirm:empty { display: none; }
+.sbx-details { font-size: 13px; color: var(--muted); }
+.sbx-details > summary { cursor: pointer; }
+.sbx-card-note { margin: 0; font-size: 13px; color: var(--muted); }
+button.loc-chip { font: inherit; font-size: 12px; cursor: pointer; background: transparent; }
+button.loc-chip:hover { background: var(--hover-menu); }
+#ctl-where[data-avail="loading"] .ctl-value { color: var(--muted); }
+#ctl-where[data-avail="none"] .ctl-value::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; vertical-align: middle; border-radius: 50%; background: var(--gold); }
+#ctl-where[data-state="lost"] { border-color: var(--gold); background: var(--tint-gold); }
+.apply-row-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.apply-row-top > .apply-row-head { flex: 1; }
+.apply-diff { margin-left: 24px; }
+.apply-diff-toggle { flex: none; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; }
+.apply-diff .diff { max-height: 240px; overflow: auto; }
+.pcard-asker { margin-top: 4px; }
+@media (max-width: 639px) {
+  .apply-diff-toggle { min-height: 44px; }
+  .sbx-net { min-height: 44px; }
+  .sbx-advanced > summary, .sbx-details > summary { min-height: 44px; display: flex; align-items: center; }
+  #sec-privacy { display: inline-flex; align-items: center; min-height: 44px; }
+}
+.sbx-card-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+/* On a phone the sandbox panel drops from the top and stops above the composer, so Modo, Esfuerzo, Modelo
+   and Dónde trabaja stay on screen and usable while it is open (owner rule §12). */
+@media (max-width: 639px) {
+  .tool-panel.sbx-panel { top: 0; bottom: auto; max-height: 52vh; border-top: 0; border-bottom: 1px solid var(--line); border-radius: 0 0 16px 16px; }
+}
+
+/* S9a-R3-03: the pinned answer area of a long sandbox card is compact, so a whole file row shows at rest
+   above it. */
+:is(.pcard[data-kind="confirm/sandbox-apply"], .pcard[data-kind="confirm/sandbox-reset"]) .pcard-options { gap: 4px; }
+:is(.pcard[data-kind="confirm/sandbox-apply"], .pcard[data-kind="confirm/sandbox-reset"]) .pcard-foot { gap: 6px; }
+@media (min-width: 640px) {
+  :is(.pcard[data-kind="confirm/sandbox-apply"], .pcard[data-kind="confirm/sandbox-reset"]) .pcard-opt { min-height: 32px; padding: 4px 10px; }
+  .pcard[data-kind="confirm/sandbox-apply"] .pcard-hint { padding-bottom: 6px; }
+}
+@media (max-width: 639px) {
+  /* A phone has no keys to hint at; Cancelar and the apply options share rows two by two. */
+  :is(.pcard[data-kind="confirm/sandbox-apply"], .pcard[data-kind="confirm/sandbox-reset"]) .pcard-hint { display: none; }
+  :is(.pcard[data-kind="confirm/sandbox-apply"], .pcard[data-kind="confirm/sandbox-reset"]) .pcard-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.pcard[data-kind="confirm/sandbox-apply"], .pcard[data-kind="confirm/sandbox-reset"]) .pcard-opt { font-size: 13px; padding: 4px 8px; }
+  .pcard[data-kind="confirm/sandbox-apply"] .pcard-foot { padding-top: 4px; padding-bottom: 8px; }
+  :is(.pcard[data-kind="confirm/sandbox-apply"], .pcard[data-kind="confirm/sandbox-reset"]) .pcard-opt:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .apply-row { padding: 2px 6px; }
+  .apply-review { gap: 6px; }
+  .apply-group { gap: 2px; }
+}
+/* Between a phone and a wide screen the panel overlays the conversation: it stops above the composer too. */
+@media (min-width: 640px) and (max-width: 1099px) {
+  .tool-panel.sbx-panel { bottom: auto; max-height: 58vh; border-bottom: 1px solid var(--line); border-radius: 0 0 0 16px; }
+}

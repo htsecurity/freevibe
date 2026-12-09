@@ -315,6 +315,9 @@ declare const sandboxExecutorBrand: unique symbol;
  * object that merely says kind: "sandbox" (and runs on the host) can never reach
  * SandboxCommandAutoApproval.
  */
+/** What SandboxExecutor.whileQuiescent gives back: the work's value, or `ok: false` when it never ran. */
+export type QuiescentRun<T> = { readonly ok: true; readonly value: T } | { readonly ok: false };
+
 export interface SandboxExecutor extends ExecutorCommon {
   readonly [sandboxExecutorBrand]: "SandboxExecutor";
   readonly kind: "sandbox";
@@ -335,6 +338,12 @@ export interface SandboxExecutor extends ExecutorCommon {
    * container start (containers have no restart policy). Host file tools run only while this is true.
    */
   quiescent(): boolean;
+  /**
+   * Runs `work` while nothing in the VM can write the copy (S1 review R2-01): no command of this executor
+   * starts until `work` settles, none is running, and the engine has just listed no container labelled
+   * with this sandbox id. `ok: false` (and `work` never runs) when that cannot be confirmed in time.
+   */
+  whileQuiescent<T>(work: () => Promise<T>): Promise<QuiescentRun<T>>;
   /** `docker kill` of the running command container, if any. Resolves when the engine confirms. */
   stop(): Promise<void>;
   /**
@@ -428,7 +437,15 @@ export type FlagReason =
   /** Named by the real project's install-time scripts or git-hook configs (husky, simple-git-hooks, lint-staged). */
   | "called-by-hook"
   /** Build and tool configs that tools or editor extensions run as code. */
-  | "tool-config";
+  | "tool-config"
+  /** J0 shape rows (parser-free, from the entry's own path and first bytes): named like a githooks(5) hook. */
+  | "git-hook-name"
+  /** J0 shape row: a segment starts with a dot (an empty `.gitkeep` / `.keep` excepted). */
+  | "dot-path"
+  /** J0 shape row: a script extension, or content starting with `#!`. */
+  | "script"
+  /** J0 shape row: a config file at the root or next to a package manifest. */
+  | "project-config";
 
 /** Blocked: listed, never selectable, never written. Enter shows the content read-only. */
 export type BlockReason =
@@ -449,7 +466,9 @@ export type BlockReason =
   | "short-name"
   | "real-path-symlink"
   | "too-large"
-  | "ignored";
+  | "ignored"
+  /** The review could not gather every fact it needs (a cap, an unreadable folder or ignore file, an untrusted baseline): every change is blocked. */
+  | "review-incomplete";
 
 export interface ChangeEntry {
   /** Quarantine index: apply addresses entries by index, never by a name chosen inside the sandbox. */

@@ -1,4 +1,4 @@
-import { customProviderSchema, type CustomProviderConfig, updateConfig } from "../lib/config.js";
+import { CUSTOM_BASE_URL_MESSAGES, customBaseUrlProblem, customProviderSchema, type CustomProviderConfig, updateConfigWith } from "../lib/config.js";
 import { setStoredKey } from "../lib/keys.js";
 import { tr } from "../lib/lang.js";
 import { loadRuntime } from "../lib/runtime.js";
@@ -31,6 +31,11 @@ async function connectCustomApi(): Promise<number> {
   const protocol = protoInput === "anthropic" ? "anthropic" : "openai";
   const tierInput = (await ask(tr({ en: "Tier (free / paid / local) [paid]:", es: "Plan (free / paid / local) [paid]:" }), "paid")).trim().toLowerCase();
   const tier = tierInput === "free" || tierInput === "local" ? tierInput : "paid";
+  const problem = customBaseUrlProblem(baseUrl, tier);
+  if (problem) {
+    out.error(tr(CUSTOM_BASE_URL_MESSAGES[problem]));
+    return 2;
+  }
   const key = (await askSecret(tr({ en: "API key (Enter if none required):", es: "API key (Enter si no requiere clave):" }))).trim();
   const keyEnv = key ? defaultEnvName(id) : undefined;
   if (key && keyEnv) await setStoredKey(keyEnv, key);
@@ -56,9 +61,10 @@ async function connectCustomApi(): Promise<number> {
     })),
   });
 
-  await updateConfig({
-    customProviders: [...(await loadRuntime()).config.customProviders.filter((item) => item.id !== id), custom],
-  });
+  await updateConfigWith((current) => ({
+    ...current,
+    customProviders: [...current.customProviders.filter((item) => item.id !== id), custom],
+  }));
   out.ok(tr({
     en: `Connected ${name} (${id}) with ${modelIds.length} model(s). Use ${id}/${modelIds[0]} or assign it in /roles.`,
     es: `Conectado ${name} (${id}) con ${modelIds.length} modelo(s). Usa ${id}/${modelIds[0]} o asígnalo en /roles.`,

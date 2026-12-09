@@ -237,6 +237,18 @@ function noteCommand(changes, classification, context, info) {
     else if (plainTask(classification) && context.executor.kind === "host" && (info?.answered === true || context.mode === "full"))
         changes.approved();
 }
+/**
+ * The policy's decision, with other processes' writes seen first (F4): only when the tracker sees other
+ * processes and its answer decides this command (a project task Auto would run unasked while clean) does
+ * it look at the shared write epoch and the presence markers, so other commands cost no extra file reads.
+ */
+async function changeAwareDecision(changes, decide) {
+    if (changes === undefined)
+        return decide(undefined);
+    if (changes.crossProcess && decide(false).kind === "run" && decide(true).kind !== "run")
+        await changes.refresh();
+    return decide(changes.changed());
+}
 export function createRunCommandTool(options) {
     const hostShell = classifierShellFor(options.shell.kind);
     const hostGrammar = grammarShell(options.shell);
@@ -250,11 +262,11 @@ export function createRunCommandTool(options) {
     };
     const prepare = async (args, context, requestedBy) => {
         const classification = classify(args.command, context);
-        const projectChanged = options.changes?.changed();
-        const decision = commandDecision({
+        const decide = (projectChanged) => commandDecision({
             context, command: args.command, classification, grants: options.grants, autoApproval: options.autoApproval,
             ...(projectChanged === undefined ? {} : { projectChanged }),
         });
+        const decision = await changeAwareDecision(options.changes, decide);
         if (decision.kind === "refuse")
             return { name: "run_command", args, refusal: decision.reason };
         if (decision.kind === "run")
@@ -270,6 +282,7 @@ export function createRunCommandTool(options) {
             classification: forPrompt(classification, [args.why ?? "", cwd]),
             requestedBy,
             ...(decision.afterChanges === true ? { afterChanges: true } : {}),
+            ...(decision.afterChanges === true && options.changes?.otherAgent() !== undefined ? { otherAgent: true } : {}),
         };
         return { name: "run_command", args, permission };
     };

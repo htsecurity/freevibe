@@ -1,3 +1,5 @@
+import { quotaCard } from "../../agent/service/cards.js";
+import { PERMISSION_COPY, QUOTA_COPY } from "../../agent/service/copy.js";
 import { joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { textWidth } from "../../tui/width.js";
 import { wrapText } from "../../tui/wrap.js";
@@ -21,41 +23,54 @@ function rowLines(row, ctx, inner) {
 function waitLine(model, ctx) {
     const t = clock(model.waitUntil.at, ctx.timeZone);
     return model.waitUntil.basis === "provider"
-        ? uiFormat({ en: "Free use comes back at {t} (the provider said so).", es: "La IA gratis vuelve a las {t} (lo dice el proveedor)." }, { t })
-        : uiFormat({ en: "freevibe retries at {t} (the provider doesn't publish when it resets).", es: "freevibe reintenta a las {t} (el proveedor no publica cuándo se reinicia)." }, { t });
+        ? uiFormat(QUOTA_COPY.waitProvider, { t })
+        : uiFormat(QUOTA_COPY.waitFreevibe, { t });
 }
-function options(model, ctx) {
+/** The TUI words of one card option: our templates, filled with sanitized names and the local clock. */
+function optionLabel(value, model, ctx) {
     const t = clock(model.waitUntil.at, ctx.timeZone);
     const names = model.addKeySuggestions.slice(0, 2).map((name) => label(name));
-    const add = names.length > 0
-        ? uiFormat({ en: "Add another free AI now ({n}, about 2 min)", es: "Añadir otra IA gratis ahora ({n}, unos 2 min)" }, { n: joinSafe(names, ui({ en: " or ", es: " o " })) })
-        : ui({ en: "Add another free AI now (about 2 min)", es: "Añadir otra IA gratis ahora (unos 2 min)" });
-    const local = model.localModel !== undefined
-        ? [{ label: uiFormat({ en: "Continue with your local model (Ollama · {m})", es: "Seguir con tu modelo local (Ollama · {m})" }, { m: label(model.localModel) }), value: { kind: "use-local" } }].map((option) => ({ ...option, label: proseLabel(option.label, ctx) }))
-        : [];
-    return [
-        { label: proseLabel(uiFormat({ en: "Wait until {t} and continue on its own", es: "Esperar hasta las {t} y seguir solo" }, { t }), ctx), value: { kind: "wait-until", at: model.waitUntil.at } },
-        { label: proseLabel(add, ctx), value: { kind: "add-key" } },
-        ...local,
-        { label: ui({ en: "Stop here", es: "Parar aquí" }), value: { kind: "stop" } },
-    ];
+    switch (value) {
+        case "wait-until":
+            return proseLabel(uiFormat(QUOTA_COPY.waitOption, { t }), ctx);
+        case "add-key":
+            return proseLabel(names.length > 0 ? uiFormat(QUOTA_COPY.addKeyNamed, { n: joinSafe(names, ui(QUOTA_COPY.or)) }) : ui(QUOTA_COPY.addKey), ctx);
+        case "use-local":
+            return proseLabel(uiFormat(QUOTA_COPY.useLocal, { m: label(model.localModel ?? "") }), ctx);
+        default:
+            return ui(QUOTA_COPY.stopHere);
+    }
+}
+function answerFor(value, model) {
+    switch (value) {
+        case "wait-until": return { kind: "wait-until", at: model.waitUntil.at };
+        case "add-key": return { kind: "add-key" };
+        case "use-local": return { kind: "use-local" };
+        default: return { kind: "stop" };
+    }
+}
+function options(model, ctx) {
+    const card = quotaCard(model, ctx.timeZone);
+    return {
+        options: card.options.map((option) => ({ label: optionLabel(option.value, model, ctx), value: answerFor(option.value, model) })),
+        initialIndex: Math.max(0, card.options.findIndex((option) => option.value === card.defaultValue)),
+        cancelValue: answerFor(card.cancelValue, model),
+    };
 }
 export function quotaCardPrompt(model, ctx) {
     const inner = Math.max(1, ctx.width - 4);
     const rows = model.rows.flatMap((row) => rowLines(row, ctx, inner));
     return {
-        title: uiFormat({ en: "Free AI available right now ran out for {m}", es: "Se acabó la IA gratis disponible ahora mismo para {m}" }, { m: uiFormat({ en: "“{m}”", es: "«{m}»" }, { m: modelName(model.model) }) }),
+        title: uiFormat(QUOTA_COPY.title, { m: uiFormat(PERMISSION_COPY.quoted, { t: modelName(model.model) }) }),
         body: [
             ...rows,
             ...[
                 waitLine(model, ctx),
-                ui({ en: "Your task is saved: nothing is lost.", es: "Tu tarea está guardada: no se pierde nada." }),
-                ctx.theme.style.textMuted(ui({ en: "* counts only what goes through freevibe.", es: "* solo cuenta lo que pasa por freevibe." })),
+                ui(QUOTA_COPY.saved),
+                ctx.theme.style.textMuted(ui(QUOTA_COPY.ownCounts)),
             ].flatMap((text) => prose(text, ctx)),
         ],
-        options: options(model, ctx),
-        initialIndex: 0,
-        cancelValue: { kind: "stop" },
+        ...options(model, ctx),
         tone: "normal",
     };
 }

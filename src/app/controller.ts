@@ -1,64 +1,85 @@
+import type { ApplyReviewOutcome } from "../agent/service/sandbox-apply.js";
+import { buildStatusSnapshot, factsFor, type StatusInput, type StatusSnapshot } from "../agent/service/status.js";
+import { transcriptFromHistory, type TranscriptItem } from "../agent/service/transcript.js";
 import type { EmbeddedGateway } from "../agent/gateway/embedded.js";
-import { createAgentSession, DEFAULT_MODEL, type AgentSession } from "../agent/loop.js";
+import type { AgentSession } from "../agent/loop.js";
 import { DEFAULT_MAX_STEP_USD, gatewayModelProfile, gatewayModelTargets, type SessionTarget } from "../agent/session-window.js";
 import { createSessionStore, type SessionWriter } from "../agent/session-store.js";
 import { createHostExecutor } from "../agent/exec/host-executor.js";
 import { classifierShellFor, resolveShell } from "../agent/exec/shell.js";
-import { classifyCommand } from "../agent/permissions/classify.js";
-import { deniedByName, checkDenied, createDenyContext } from "../agent/fs/deny.js";
-import { confinePath } from "../agent/fs/confine.js";
-import { readHardened, looksBinary } from "../agent/tools/read-file.js";
-import { createUndoJournal } from "../agent/undo.js";
+import type { createUndoJournal } from "../agent/undo.js";
 import { createSecretSet } from "../agent/fs/secret-set.js";
-import { entryChars, estimateTokens } from "../agent/context.js";
 import { autoAssignRoles, resolveRoleModel, type AgentRole, type RoleAssignments } from "../agent/orchestrator/roles.js";
+import { appStartCoder } from "../agent/orchestrator/session-roles.js";
 import { assignRolesFromLive, type LiveRolePreferences } from "../agent/orchestrator/live-scoring.js";
-import { gatewayPrivacyInput, refPrivacy } from "../agent/model-privacy.js";
+import { gatewayPrivacyInput } from "../agent/model-privacy.js";
 import { advisorCandidates, isPinnedModel } from "../agent/orchestrator/fallback-chain.js";
-import { createChangeTracker, historyMayHaveChanged } from "../agent/permissions/changes.js";
-import { costOfCall, gatewayFreeCheck, sessionSetup, webTools } from "../agent/session-setup.js";
-import { stickySessionId } from "../agent/sticky-session.js";
+import { type ChangeTracker, type OtherAgent, type SharedWritesView } from "../agent/permissions/changes.js";
+import { costOfCall, gatewayFreeCheck, webTools } from "../agent/session-setup.js";
+import { openAgentSession, openingModeFor, sessionModelFor } from "../agent/service/session-factory.js";
+import { createAgentService, type AgentService } from "../agent/service/agent-service.js";
+import { ActivityAbortedError, ServiceClosedError } from "../agent/service/activity.js";
+import { RestartFailedError, type ResumeOutcome } from "../agent/service/session-lifecycle.js";
+import type { Localized } from "../catalog/schema.js";
+import { otherAgentName, type QuotaCardFacts } from "../agent/service/cards.js";
+import { TUI_CLIENT, type PendingPrompt } from "../agent/service/prompt-broker.js";
+import type { ActivityKind, ServiceEvent } from "../agent/service/service-event.js";
 import { discoverAllReadyModels, type LiveModelInfo } from "../providers/live-catalog.js";
 import { freevibePaths } from "../lib/paths.js";
 import { createSandboxCommandAutoApproval } from "../agent/permissions/policy.js";
 import { isMintedExecutor } from "../agent/sandbox/executor.js";
-import { openPersistentSandbox } from "../agent/sandbox/manager.js";
 import { isMintedLease } from "../agent/sandbox/probe.js";
 import type { OpenSandboxResult } from "../agent/sandbox/session.js";
 import { createAskAdvisorTool } from "../agent/tools/advisor.js";
 import { createRunSubtaskTool } from "../agent/tools/subtask.js";
 import type { WebHostPolicy } from "../agent/tools/web.js";
-import { createHostGrants, isDocsHost } from "../agent/tools/web-hosts.js";
+import { isDocsHost } from "../agent/tools/web-hosts.js";
 import { subtaskChildRunner, turnEndingAsk } from "../agent/subtask-child.js";
 import { createSpendCheckpoint, createSpendMeter, reachableModels, savedCeiling, type Billing, type SpendMeter } from "../agent/spend.js";
-import { loopNoticeOf } from "../agent/history.js";
 import { SessionStatsTracker } from "../agent/stats.js";
-import type { AgentEvent, AgentHost, AnswerOrigin, EffortLevel, FileDiff, HistoryEntry, LoopAnswer, LoopQuestion, Notice, PermissionDecision, PermissionMode, PermissionRequest, Tool, TurnSummary } from "../agent/types.js";
+import type { AgentEvent, AgentHost, AnswerOrigin, EffortLevel, HistoryEntry, LoopAnswer, LoopQuestion, Notice, PermissionDecision, PermissionMode, PermissionRequest, Redactor, Tool, TurnSummary } from "../agent/types.js";
 import type { HostExecutor } from "../agent/sandbox/types.js";
 import type { Command } from "../commands/types.js";
 import { allProviderEnvNames } from "../gateway/targets.js";
-import { getLang, shouldOfferSpanish } from "../lib/lang.js";
+import { getLang, shouldOfferSpanish, tr } from "../lib/lang.js";
+import { collectAttachments } from "../agent/service/attachments.js";
+import type { GoalResult, SpendingPort } from "../agent/service/spending-control.js";
+import { createAdvisorPort, type AdvisorResult } from "../agent/service/advisor-control.js";
+import type { ActionResult } from "../agent/service/action-result.js";
+import { consentFor } from "../agent/service/consent.js";
+import { buildPlan } from "../agent/service/plan-build.js";
+import type { PlanChange, PlanPort, PlanRequest, PlanResult } from "../agent/service/plan-control.js";
+import { runUserShell } from "../agent/service/shell.js";
+import { WRITE_EPOCH_COPY } from "../agent/service/copy-notices.js";
+import { epochFailureReason } from "./epoch-failure.js";
+import { GRANTS_CLEARED_NOTICE, OUTSIDE_COMPUTER_NOTICE, PERMISSION_COPY, QUEUE_COPY, SANDBOX_COPY, sandboxFailureText } from "../agent/service/copy.js";
 import { stripTerminal } from "../lib/sanitize.js";
 import { EMPTY_SAFE, ui, uiFormat, type SafeText } from "../lib/safe-text.js";
 import { readyProviders, hasKey } from "../providers/readiness.js";
 import { renderMarkdown } from "../tui/markdown.js";
-import { EMPTY_LIVE, type InputOptions, type Screen } from "../tui/screen.js";
+import { EMPTY_LIVE, type InputOptions, type InputResult, type Screen } from "../tui/screen.js";
 import type { RichScreen } from "../tui/rich-screen.js";
 import { createTheme, themeOptions } from "../tui/theme.js";
 import type { PrivacyClass } from "../usage/types.js";
 import { VERSION } from "../version.js";
-import { hostModeAfterSandbox, nextMode, updateAppState, type AppState } from "./app-state.js";
+import { sandboxInUse, sessionInOtherProcess } from "./views/in-use.js";
+import { updateAppState, type AppState } from "./app-state.js";
 import { openInputHistory } from "./input-history.js";
 import { classifyInput, completeSlash, completeFile, unknownCommandText } from "./slash.js";
+import type { SessionToolsPort } from "../agent/service/session-tools.js";
+import { TOOLS_COPY } from "../agent/service/copy-tools.js";
+import { entryChars, estimateTokens } from "../agent/context.js";
 import { startStatusTicker } from "./status-ticker.js";
 import { suspendCommand } from "./suspend.js";
 import { helperModels, type HelperModels } from "./helper-models.js";
-import { TypeAheadQueue, type TurnOutcome } from "./type-ahead.js";
-import { appUsageRows } from "./usage.js";
+import { queuePreviews, type TurnOutcome } from "./type-ahead.js";
+import { appUsageRows, statusMeters } from "./usage.js";
 import { footerLines } from "./views/footer.js";
-import { indented, label as safeLabel, modelName, quotaOf, type ModelFacts, type ViewContext } from "./views/format.js";
+import { indented, label as safeLabel, modelName, unreachable, type ModelFacts, type ViewContext } from "./views/format.js";
 import { fullDiffLines, permissionPrompt, permissionScrollback, placePermissionPrompt, type PermissionChoice } from "./views/permission-prompt.js";
 import { quotaCardPrompt } from "./views/quota-card.js";
+import { applyReviewLines } from "./views/apply-review.js";
+import { cardPrompt } from "./views/card-prompt.js";
 import { answerChanged, answerLines, answerTag, answerWidth, countdownStatus, eventLines, noticeLines, privacyNoticeOnce, questionPrompt, thinkingStatus, thoughtBlockLines, userLines, waitingStatus, writingStatus } from "./views/turn.js";
 import { MAX_OUTPUT_TAIL, toolCardLines, type ToolCard } from "./views/tool-card.js";
 import { welcomeLines } from "./views/welcome.js";
@@ -66,6 +87,7 @@ import { handoffLines } from "./views/handoff.js";
 import { EMPTY_HANDOFF, handoffOf, noteCommand, noteFiles, noteObjective, previousSession, recentSession, seedHandoff, type HandoffState } from "./handoff.js";
 import { runSlash } from "./commands/index.js";
 import { autoHostNotice } from "./commands/mode.js";
+import { keyOffers } from "./commands/model-select.js";
 import { AnswerPrinter, type Thought } from "./answer-printer.js";
 import { gitBranch } from "./git-branch.js";
 
@@ -83,6 +105,8 @@ export interface ControllerOptions {
   readonly sandbox?: boolean;
   readonly sandboxNet?: "online" | "offline";
   readonly sandboxFresh?: boolean;
+  /** The project's cross-process write epoch (lib/write-epoch.ts), from this run's presence marker (F4). */
+  readonly sharedWrites?: SharedWritesView;
 }
 
 export function viewContext(screen: Screen): ViewContext {
@@ -102,7 +126,11 @@ function rich(screen: Screen): screen is RichScreen {
   return "chooseFitted" in screen;
 }
 
+/** The quota card's retry when the provider named no reset time (freevibe's own wait). */
+const QUOTA_RETRY_MS = 60_000;
 const NO_APPROVAL = Object.freeze({ approved: false, diffShown: false });
+/** A sandbox failure sentence is one short line of our own words; this only bounds it. */
+const MAX_FAILURE_LINE = 300;
 
 export class AppController {
   readonly screen: Screen;
@@ -116,22 +144,21 @@ export class AppController {
   writer: SessionWriter | undefined;
   journal: ReturnType<typeof createUndoJournal> | undefined;
   store: ReturnType<typeof createSessionStore>;
-  rawCommandOutput = "";
   lastSandboxCommand: string | undefined;
-  sandboxSession: Extract<OpenSandboxResult, { ok: true }> | undefined;
+  /** The open sandbox session (the service's switch owns it, S9), or undefined on the host. */
+  get sandboxSession(): Extract<OpenSandboxResult, { ok: true }> | undefined {
+    return this.service.sandbox.current();
+  }
   /** One spend counter and ceiling for the whole app run: every session it opens (reopen, subtasks, advisor) bills it. */
   readonly spend: SpendMeter;
-  /** What the AI wrote since the user last let the project's code run (permissions/changes.ts); shared by every session of the run. */
-  readonly #changes = createChangeTracker();
   /** Session stats; its cost total is the spend meter's, so /estadisticas and the footer agree. */
   readonly stats: SessionStatsTracker;
   /** Every live model of every connected API (prices included), refreshed when the session opens. */
   liveModels: readonly LiveModelInfo[] = [];
-  readonly changed = new Map<string, TurnSummary["filesChanged"][number]>();
-  readonly diffs = new Map<string, FileDiff>();
   pendingNote: string | undefined;
   stopped = false;
-  #active: AbortController | undefined;
+  /** The broker prompt this TUI is drawing now: closed elsewhere (another client, abort), its card is dismissed. */
+  #shownPrompt: string | undefined;
   #status: SafeText | undefined;
   /** What the spinner is timing (thinking or waiting for a provider); render() turns it into the status with a live clock. */
   #phase: { readonly kind: "thinking"; readonly since: number } | { readonly kind: "waiting"; readonly since: number; readonly target: { readonly provider: string; readonly model: string } } | undefined;
@@ -156,8 +183,13 @@ export class AppController {
   /** Orders the scrollback of a turn: thought line, answer text, then tool cards (answer-printer.ts). */
   #printer: AnswerPrinter;
   #webWarned = false;
-  /** Hosts web_fetch may reach this session ("Sí para <host> durante esta sesión"), parent and subtasks alike. */
-  readonly #webGrants = createHostGrants();
+  /**
+   * The shared session seam (agent/service/agent-service.ts): every permission and question is a broker
+   * prompt this controller renders; core events reach it raw through `local`, remote clients redacted.
+   */
+  readonly service: AgentService;
+  /** The project's secrets (the store's redactor): what the service redacts with before a session exists. */
+  #secrets: Redactor;
   /** Providers whose privacy notice was already printed this session (one notice each). */
   #privacyNoticed: ReadonlySet<string> = new Set<string>();
   #shellNetWarned = false;
@@ -165,10 +197,8 @@ export class AppController {
   #handoff: HandoffState = EMPTY_HANDOFF;
   /** The status line shows a tool call being written (cleared when the answer or the call ends). */
   #writing = false;
-  /** The session's mode is the auto-edit a sandbox start picked by itself, not one the user chose. */
-  #modeFromSandbox = false;
-  /** Messages typed while a turn ran (type-ahead), sent in order as the next inputs. */
-  readonly #queued = new TypeAheadQueue();
+  /** Runs one input (the loop body): set by run(); the service's input queue calls it for each input in turn. */
+  #dispatchInput: ((text: string) => Promise<void>) | undefined;
   /** The input box's options (history, completion, keys), shared by readInput and the type-ahead composer. */
   #inputOptions: InputOptions | undefined;
   /** Queued messages held back after a turn that did not finish; the next input box opens with them. */
@@ -191,7 +221,83 @@ export class AppController {
       commit: (lines) => this.commit(...lines),
       now: () => Date.now(),
     });
-    this.store = createSessionStore({ redactor: createSecretSet({ projectRoot: this.root, globalSecrets: this.gateway.secrets() }) });
+    this.#secrets = createSecretSet({ projectRoot: this.root, globalSecrets: this.gateway.secrets() });
+    this.store = createSessionStore({ redactor: this.#secrets });
+    this.service = createAgentService({
+      scope: { kind: "project", pid: this.root },
+      redactor: () => this.session?.redactor ?? this.#secrets,
+      timeZone: this.timeZone,
+      quotaFacts: (question, now) => this.#quotaFacts(question, now),
+      session: () => this.writer?.id,
+      // One ChangeTracker for the whole run, owned by the service: every session it opens shares it.
+      changes: options.sharedWrites ? { shared: options.sharedWrites } : {},
+      sessions: {
+        root: this.root,
+        chatOnly: this.chatOnly,
+        open: (history, writer, preserveGrants) => this.#openSession(history, writer, preserveGrants),
+        current: () => (this.session ? { id: this.writer?.id, history: this.session.history() } : undefined),
+        store: () => this.store,
+        restart: () => this.#restartGateway(),
+        enterSandbox: () => this.enterSandbox({ fresh: this.options.sandboxFresh, network: this.options.sandboxNet }),
+      },
+      dispatch: (text) => this.#dispatch(text),
+      drainFacts: () => ({ writes: this.#tracker.writes(), shellOnHost: this.sandboxSession === undefined }),
+      modes: {
+        current: () => this.session?.mode(),
+        // A mode the user picks (/modo, Shift+Tab, /ajustes) is theirs: it survives leaving the sandbox.
+        apply: (mode) => { this.session.setMode(mode); },
+        executor: () => (this.sandboxSession === undefined ? "host" : "sandbox"),
+        chatOnly: this.chatOnly,
+        clearGrants: () => {
+          const cleared = this.session.grants.list().length;
+          this.session.grants.clear();
+          return cleared;
+        },
+      },
+      models: {
+        current: () => this.session?.model(),
+        live: () => this.liveModels,
+        offers: () => keyOffers(this, Date.now()),
+        runtime: () => this.gateway.runtime(),
+        apply: (ref, pin) => this.#applyModel(ref, pin),
+        localReady: () => this.gateway.localInfo()?.capabilities.includes("tools") ?? false,
+      },
+      snapshot: () => (this.session ? this.#statusSnapshot(this.#meters(Date.now())) : undefined),
+      tools: this.#toolsPort(),
+      spending: this.#spendingPort(),
+      plans: this.#planPort(),
+      advisor: createAdvisorPort({
+        open: () => this.session !== undefined,
+        sessionModel: () => this.session.model(),
+        advisorRole: () => this.resolveRole("advisor"),
+        runtime: () => this.gateway.runtime(),
+        seams: () => ({ privacyOf: gatewayPrivacyInput(this.gateway).privacyOf, localInfo: this.gateway.localInfo() }),
+        transport: this.gateway.transport,
+        billing: () => this.billing(),
+        stats: { recordRequestDone: (event, role) => this.stats.recordRequestDone(event, role), observeEvent: (event) => this.stats.observeEvent(event) },
+        activity: (work) => this.activity(work, "advisor"),
+      }),
+      // Sandbox open and apply, shared with the web: the service's switch owns the open sandbox (S9).
+      sandbox: {
+        root: this.root, chatOnly: this.chatOnly, gatewayPort: () => this.gateway.port(),
+        session: {
+          reopen: () => this.open(this.session?.history() ?? [], this.writer, true),
+          savedNetwork: () => this.state.sandboxNetwork,
+          savedMode: () => this.state.mode,
+          explicitMode: () => this.options.mode !== undefined,
+        },
+      },
+      local: {
+        onAgentEvent: (event) => this.#renderEvent(event),
+        onServiceEvent: (event) => this.#onServiceEvent(event),
+        onPrompt: (prompt) => { void this.#showPrompt(prompt); },
+      },
+    });
+  }
+
+  /** What the AI wrote since the user last let the project's code run (permissions/changes.ts): the service's one tracker. */
+  get #tracker(): ChangeTracker {
+    return this.service.changes;
   }
 
   view(): ViewContext {
@@ -264,66 +370,50 @@ export class AppController {
     return this.roleAssignments()[role];
   }
 
+  /** The coder a new session starts on, and the one /roles names: never an automatic paid one without a cap (S7-R2-04, S7-R3-04, appStartCoder). */
+  startCoder(): string | undefined {
+    const localInfo = this.gateway.localInfo();
+    return appStartCoder({ runtime: this.gateway.runtime(), liveModels: this.liveModels, ...(localInfo ? { localInfo } : {}), state: this.state, coder: this.resolveRole("coder") });
+  }
+
   sandboxState(): "online" | "offline" | undefined {
     if (!this.sandboxSession) return undefined;
     return this.sandboxSession.networkMode() === "bridge" ? "online" : "offline";
   }
 
   async enterSandbox(opts: { readonly fresh?: boolean; readonly network?: "online" | "offline" } = {}): Promise<boolean> {
-    if (this.chatOnly) {
-      this.commit(ui({ en: "Sandbox requires a project folder.", es: "El sandbox requiere una carpeta de proyecto." }));
-      return false;
+    const sandbox = this.service.sandbox;
+    if (sandbox.current() !== undefined) {
+      if (!opts.network) return true;
+      const changed = await sandbox.setNetwork(opts.network);
+      // Fail closed: the sandbox keeps its current network and the caller must not save the change.
+      if (changed.status === "network-refused") this.commit(this.#networkRefusal(opts.network));
+      return changed.status === "applied";
     }
-    if (this.sandboxSession) {
-      if (opts.network) {
-        const mode = opts.network === "online" ? "bridge" : "none";
-        if (!(await this.sandboxSession.setNetwork(mode))) {
-          // Fail closed: the sandbox keeps its current network and the caller must not save the change.
-          this.commit(this.#networkRefusal(opts.network));
-          return false;
-        }
-        await this.open(this.session?.history() ?? [], this.writer, true);
-      }
-      return true;
+    // §0.2-8: the open runs as the service's sandbox-open activity (stop() aborts a slow VM start) with its progress events.
+    const entered = await sandbox.enter({ ...(opts.network ? { network: opts.network } : {}), ...(opts.fresh === undefined ? {} : { fresh: opts.fresh }) });
+    switch (entered.status) {
+      case "entered":
+        if (entered.requested === "online" && entered.network !== "online") this.commit(this.#networkRefusal("online"));
+        this.render();
+        return true;
+      case "already": return true;
+      case "in-use": this.commit(sandboxInUse()); return false;
+      // §7.3: one sentence per failure kind (copy-sandbox.ts), shared with the web; freevibe's own values only.
+      case "failed": this.commit(safeLabel(tr(sandboxFailureText(entered.failure)), MAX_FAILURE_LINE)); return false;
+      case "refused": if (entered.reason === "chat-only") this.commit(ui(SANDBOX_COPY.requiresProject)); return false;
+      case "cancelled": return false;
     }
-    const netMode = opts.network ?? this.state.sandboxNetwork;
-    const opened = await openPersistentSandbox({
-      projectRoot: this.root,
-      gatewayPort: this.gateway.port(),
-      network: netMode === "online" ? "bridge" : "none",
-      fresh: opts.fresh,
-    });
-    if (!opened.ok) {
-      this.commit(uiFormat({ en: "Could not start sandbox VM ({k}). Make sure Docker/Colima is installed and running.", es: "No se pudo abrir la VM del sandbox ({k}). Comprueba que Docker/Colima esté instalado." }, { k: safeLabel(opened.failure.kind, 40) }));
-      return false;
-    }
-    this.sandboxSession = opened;
-    if (netMode === "online" && opened.networkMode() !== "bridge") this.commit(this.#networkRefusal("online"));
-    await this.open(this.session?.history() ?? [], this.writer, true);
-    this.render();
-    return true;
   }
 
   #networkRefusal(requested: "online" | "offline"): SafeText {
-    return requested === "online"
-      ? ui({
-          en: "The sandbox stays offline: internet needs freevibe's own VM with its firewall (Colima on Apple silicon), which is not available or did not apply.",
-          es: "El sandbox sigue sin internet: la red necesita la VM propia de freevibe con su cortafuegos (Colima en Apple silicon), que no está disponible o no se pudo aplicar.",
-        })
-      : ui({ en: "Could not switch the sandbox network; it was left as it was.", es: "No se pudo cambiar la red del sandbox; se ha dejado como estaba." });
+    return requested === "online" ? ui(SANDBOX_COPY.offline) : ui(SANDBOX_COPY.networkUnchanged);
   }
 
+  /** Through the service's switch and mode rules (S9): host mode, grants cleared on Manual, reopen, the Auto notice. */
   async exitSandbox(): Promise<void> {
-    if (!this.sandboxSession) return;
-    const prev = this.sandboxSession;
-    this.sandboxSession = undefined;
-    await prev.close();
-    const hostMode = hostModeAfterSandbox(this.session.mode(), { sandboxDefault: this.#modeFromSandbox, saved: this.state.mode });
-    this.#modeFromSandbox = false;
-    this.session.setMode(hostMode);
-    await this.open(this.session?.history() ?? [], this.writer, true);
-    this.#noticeAutoMode();
-    this.render();
+    const left = await this.service.sandbox.exit();
+    if (left.status === "left") this.render();
   }
 
   /** The spend meter with prices: what advisor (the tool and the /advisor command) and subtask requests bill. */
@@ -331,27 +421,64 @@ export class AppController {
     return { meter: this.spend, ...gatewayFreeCheck(this.gateway, () => this.liveModels) };
   }
 
-  /** A mode the user picks (/modo, Shift+Tab) is theirs: it survives leaving the sandbox. */
+  /**
+   * A mode the user picked here (/modo after its own Full card, /ajustes): through the service, the only
+   * path to change the mode (§1.4); applied at once, with the Auto notice as a service event.
+   */
   setSessionMode(mode: PermissionMode): void {
-    const before = this.session.mode();
-    this.#modeFromSandbox = false;
-    this.session.setMode(mode);
-    if (before !== "auto") this.#noticeAutoMode();
+    void this.service.setMode(mode, TUI_CLIENT);
     this.render();
   }
 
-  /** Auto turned on outside the sandbox (here, Shift+Tab, /modo, /ajustes, a saved default, leaving the sandbox): one notice line. */
+  /** Auto at startup or after leaving the sandbox: the service decides whether `notice auto-host` is due. */
   #noticeAutoMode(): void {
-    if (this.chatOnly || this.sandboxSession !== undefined || this.session.mode() !== "auto") return;
-    this.commit(...indented(this.#theme.style.warning(autoHostNotice()), this.view()));
+    this.service.announceMode();
   }
 
   commit(...lines: readonly SafeText[]): void { this.screen.commit(lines); }
   error(error: unknown): void { this.commit(safeLabel(this.session?.redactor.redact(error instanceof Error ? error.message : String(error)) ?? "Unable to start the session.")); }
 
+  /** /sandbox aplicar: the service's review and its `confirm/sandbox-apply` card (§7.5, the web's same card). */
+  reviewSandboxApply(): Promise<ApplyReviewOutcome> {
+    return this.service.sandbox.review();
+  }
+
   /** Files reached the project outside the agent's tools (/sandbox aplicar): Auto on the host asks before the next task. */
   noteProjectChanged(): void {
-    this.#changes.note();
+    this.#tracker.note();
+  }
+
+  /** A write-epoch bump failed (S3-R1-04): one redacted warning line; the local note still counted. */
+  reportEpochFailure(error: unknown): void {
+    const reason = epochFailureReason(error, (text) => (this.session?.redactor ?? this.#secrets).redact(text));
+    this.commit(...indented(this.#theme.style.warning(uiFormat(WRITE_EPOCH_COPY.failed, { r: safeLabel(reason) })), this.view()));
+  }
+
+  /** Every write-epoch bump started so far is on disk (F2: a project write waits for it). */
+  projectWritesSettled(): Promise<void> {
+    return this.#tracker.settled();
+  }
+
+  /** The session tools' pieces (agent/service/session-tools.ts): this run's journal, grants, stats and views of them. */
+  #toolsPort(): SessionToolsPort {
+    return {
+      chatOnly: this.chatOnly,
+      executor: () => (this.sandboxSession === undefined ? "host" : "sandbox"),
+      journal: () => this.journal,
+      grants: () => this.session?.grants,
+      compact: (signal) => this.session.compact(signal),
+      historyTokens: () => estimateTokens((this.session?.history() ?? []).reduce((sum, item) => sum + entryChars(item), 0)),
+      contextWindow: () => this.gateway.localWindow(),
+      stats: () => this.stats.snapshot({ effort: this.state.effort, budgetUsd: this.state.budgetUsd }),
+      security: () => {
+        const lease = this.sandboxSession?.executor.lease;
+        return this.sandboxSession ? { kind: "sandbox", tier: lease?.tier ?? "unknown", grade: lease?.grade ?? "attended", network: this.sandboxSession.networkMode() } : { kind: "host" };
+      },
+      loops: () => ({ autoAdvisor: this.state.autoAdvisor, ...(this.resolveRole("advisor") !== undefined ? { advisorModel: this.resolveRole("advisor") } : {}) }),
+      completeFile: (text, cursor) => completeFile(this.root, text, cursor),
+      thoughts: () => this.#printer.thoughts,
+      runActivity: (kind, work) => this.activity(work, kind),
+    };
   }
 
   /** Advisor and subtask models, kept local on a local-only session and private on /privado (helper-models.ts). */
@@ -362,6 +489,11 @@ export class AppController {
     });
   }
 
+  /** The /plan-uso planner model, kept within the session's privacy like every helper (§0.2-6). */
+  plannerModel(candidate: string | undefined): string | undefined {
+    return this.#helperModels().planner(candidate);
+  }
+
   /** The loop's ordered advisors for `coder` (other vendors first), within the session's privacy class. */
   #loopAdvisors(coder: string): readonly string[] {
     const candidates = advisorCandidates({ coder, liveModels: this.liveModels, advisor: this.resolveRole("advisor"), prefs: this.#livePrefs(), ...gatewayPrivacyInput(this.gateway) });
@@ -370,7 +502,7 @@ export class AppController {
 
   /** web_fetch: docs hosts and this session's approved hosts unasked; any other host, redirect hops included, gets the card. */
   #webHosts(): WebHostPolicy {
-    return { permits: (host) => isDocsHost(host) || this.#webGrants.has(host), ask: (request) => this.permission(request) };
+    return { permits: (host) => isDocsHost(host) || this.service.allowsWebHost(host), ask: (request) => this.permission(request) };
   }
 
   #buildExtraTools(executor: HostExecutor | NonNullable<AppController["sandboxSession"]>["executor"]): readonly Tool<unknown>[] {
@@ -405,7 +537,7 @@ export class AppController {
           lang: getLang(),
           shell: resolveShell({ override: this.state.shell }),
           ...(this.session?.grants ? { grants: this.session.grants } : {}),
-          changes: this.#changes,
+          changes: this.#tracker,
           ...(executor.kind === "sandbox" ? { autoApproval: createSandboxCommandAutoApproval({ isMintedExecutor, isMintedLease }) } : {}),
           bench: this.gateway.bench,
           window: (target) => this.sessionWindow(target), freeModel: (model) => this.sessionModelFree(model), paidModel: billing.paidModel,
@@ -413,7 +545,7 @@ export class AppController {
           extraTools: webTools(onlineEnabled, webHosts),
           spend: this.spend, costOf: costOfCall,
           // The $5 card for a subtask's spend; «Parar» ends the whole turn, like Esc.
-          spendCheckpoint: { checkpoint: this.#spendCheckpoint, ask: turnEndingAsk((question) => this.question(question), () => this.#active?.abort()) },
+          spendCheckpoint: { checkpoint: this.#spendCheckpoint, ask: turnEndingAsk((question) => this.question(question), () => this.service.abort()) },
           askPermission: (req) => this.permission(req),
           onEvent: (event) => {
             if (event.type === "request-done") this.stats.recordRequestDone(event, "subtask");
@@ -435,100 +567,111 @@ export class AppController {
     return { preference: this.state.tierPreference, ...(this.state.budgetUsd !== undefined ? { budgetUsd: this.state.budgetUsd } : {}), wantsCheapPremium: true, efforts: [this.state.effort] };
   }
 
-  async open(history: readonly HistoryEntry[] = [], writer?: SessionWriter, preserveGrants = false): Promise<void> {
+  /** Opens a session through the service, whose rules decide what a new session forgets (§1.4). */
+  open(history: readonly HistoryEntry[] = [], writer?: SessionWriter, preserveGrants = false): Promise<void> {
+    return this.service.openSession(history, writer, preserveGrants);
+  }
+
+  /** The service's SessionPort.open: builds and installs the AgentSession (executor, models, tools). */
+  async #openSession(history: readonly HistoryEntry[], writer: SessionWriter | undefined, preserveGrants: boolean): Promise<void> {
     const previous = this.session;
     const priorWriter = this.writer;
     const executor = this.sandboxSession ? this.sandboxSession.executor : await hostExecutorFor(this);
+    // SC-24 / F9: a local listener another user started since the gateway started is never local or private.
+    await this.gateway.recheckLocalOwners();
     // Refresh every live model of the connected APIs so role choice and prices are real.
     this.liveModels = await this.discoverModels().catch(() => this.liveModels);
     const autoApproval = this.sandboxSession
       ? createSandboxCommandAutoApproval({ isMintedExecutor, isMintedLease })
       : undefined;
-    // Full is for one session: /nuevo and /reanudar start again in ask.
-    const priorMode = previous?.mode() === "full" && !preserveGrants ? "ask" : previous?.mode();
-    const mode = priorMode ?? this.options.mode ?? (this.sandboxSession ? "auto-edit" : this.state.mode);
-    // "Yes for this session, I understand the risk" ends with the session, like the grants (/nuevo, /reanudar).
-    if (!preserveGrants) {
-      this.#changes.forgetRisk();
-      this.#webGrants.clear();
-    }
-    if (!previous) this.#modeFromSandbox = this.options.mode === undefined && this.sandboxSession !== undefined;
-    const model = previous?.model() ?? this.options.model ?? this.state.projectModels[this.root] ?? this.resolveRole("coder") ?? DEFAULT_MODEL;
-    const deny = this.chatOnly ? undefined : await createDenyContext(executor.root);
-    const journal = deny && executor.kind === "host" ? createUndoJournal({ root: executor.root, deny }) : undefined;
-    const currentWriter = this.chatOnly ? undefined : writer ?? this.store.start(this.root);
-    const host: AgentHost = { emit: (event) => this.emit(event), askPermission: (request) => this.permission(request), ask: (question) => this.question(question) };
+    const mode = openingModeFor({ previous: previous?.mode(), preserveGrants, explicit: this.options.mode, sandbox: this.sandboxSession !== undefined, saved: this.state.mode });
+    const model = sessionModelFor({ previous: previous?.model(), explicit: this.options.model, projectModel: this.state.projectModels[this.root], coder: this.startCoder() });
+    const host: AgentHost = this.service.host;
     // The saved ceiling is the meter's (a plan saved with budgetUsd takes effect on reopen); the spend carries on.
     this.spend.setLimit(savedCeiling(this.state.budgetUsd));
-    // The same setup as `-p` (agent/session-setup.ts): window, prices, privacy, fallback chain, the spend meter.
-    const setup = sessionSetup({
-      gateway: this.gateway,
-      windowModels: () => this.liveModels,
-      spend: this.spend,
+    // The same setup as `-p` (agent/service/session-factory.ts): window, prices, privacy, fallback chain, the spend meter.
+    const opened = await openAgentSession({
+      executor,
       chatOnly: this.chatOnly,
-      maxStepUsd: () => this.maxStepUsd(),
-      fallback: {
-        liveModels: () => this.liveModels,
-        prefs: () => this.#livePrefs(),
-        architect: () => this.resolveRole("architect"),
-        sessionModel: () => next.model(),
+      startWriter: () => this.store.start(this.root),
+      setup: {
+        gateway: this.gateway,
+        windowModels: () => this.liveModels,
+        spend: this.spend,
+        chatOnly: this.chatOnly,
+        maxStepUsd: () => this.maxStepUsd(),
+        fallback: { liveModels: () => this.liveModels, prefs: () => this.#livePrefs(), architect: () => this.resolveRole("architect") },
       },
-    });
-    const next = await createAgentSession({
-      ...setup,
-      executor, host, lang: getLang(), mode, model, history, writer: currentWriter, changes: this.#changes,
-      stepCap: this.state.stepCap, shell: resolveShell({ override: this.state.shell }),
-      grants: preserveGrants ? previous?.grants : undefined, undo: journal,
-      effort: this.state.effort,
-      ...(autoApproval ? { autoApproval } : {}),
-      extraTools: this.#buildExtraTools(executor),
-      advisorModel: this.state.autoAdvisor ? this.#helperModels().advisor : undefined,
+      options: {
+        host, lang: getLang(), mode, model, changes: this.#tracker,
+        stepCap: this.state.stepCap, shell: resolveShell({ override: this.state.shell }),
+        grants: preserveGrants ? previous?.grants : undefined,
+        effort: this.state.effort,
+        ...(autoApproval ? { autoApproval } : {}),
+        extraTools: this.#buildExtraTools(executor),
+        advisorModel: this.state.autoAdvisor ? this.#helperModels().advisor : undefined,
+        premiumNotice: { shown: () => this.#premiumNoticeShown, markShown: () => { this.#premiumNoticeShown = true; } },
+        spendCheckpoint: this.#spendCheckpoint,
+        chatOnly: this.chatOnly,
+      },
       // The loop's advisors (other vendors first) stay within the session's privacy, like every helper.
-      advisorModels: this.state.autoAdvisor ? () => this.#loopAdvisors(next.model()) : undefined,
-      premiumNotice: { shown: () => this.#premiumNoticeShown, markShown: () => { this.#premiumNoticeShown = true; } },
-      sessionId: stickySessionId(currentWriter),
-      spendCheckpoint: this.#spendCheckpoint,
-      chatOnly: this.chatOnly,
-    });
+      late: (session) => ({ advisorModels: this.state.autoAdvisor ? () => this.#loopAdvisors(session().model()) : undefined }),
+    }, { history, writer });
+    const next = opened.session;
+    const currentWriter = opened.writer;
+    const journal = opened.journal;
     this.stats.setBaselineModel(this.resolveRole("architect") ?? this.resolveRole("coder"));
     previous?.close();
     this.session = next;
     if (history.length === 0) this.#handoff = EMPTY_HANDOFF;
     this.writer = currentWriter;
     this.journal = journal;
-    if (priorWriter !== currentWriter) await priorWriter?.flush();
+    if (priorWriter !== currentWriter) await priorWriter?.release();
   }
 
+  /** /reanudar: the service resumes (and marks the tracker when that session's AI wrote); the TUI replays it. */
   async resume(id: string): Promise<boolean> {
-    if (this.chatOnly) return false;
-    const resumed = await this.store.resume(id, { projectRoot: this.root, markLedgerStale: () => { /* open creates a fresh ledger */ } });
-    if (!resumed.ok) return false;
-    this.changed.clear();
-    this.diffs.clear();
-    this.pendingNote = undefined;
-    // A resumed session whose AI wrote files: those files are on disk, so Auto asks before running them.
-    if (historyMayHaveChanged(resumed.session.entries)) this.#changes.note();
-    await this.open(resumed.session.entries, resumed.writer);
-    const firstUser = resumed.session.entries.find((entry) => entry.role === "user");
-    this.#handoff = seedHandoff(resumed.session.handoff, firstUser?.role === "user" ? firstUser.text : "");
-    for (const entry of resumed.session.entries) {
-      const loop = loopNoticeOf(entry);
-      if (loop !== undefined) this.commit(...noticeLines({ kind: "loop-detected", ...loop }, this.view()));
-      else if (entry.role === "user") this.commit(...userLines(this.session.redactor.redact(entry.text), this.view()));
-      if (entry.role === "assistant" && entry.text) {
-        const rows = renderMarkdown(stripTerminal(this.session.redactor.redact(entry.text)), this.#theme, () => answerWidth(this.view()));
-        this.commit(...answerLines(rows, true, this.view()));
-      }
+    return this.#showResumed(await this.service.resume(id));
+  }
+
+  #showResumed(outcome: ResumeOutcome): boolean {
+    if (outcome.status !== "resumed") {
+      if (outcome.status === "refused" && outcome.code === "other-process") this.commit(sessionInOtherProcess());
+      return false;
     }
-    if (resumed.session.handoff) this.commit(EMPTY_SAFE, ...handoffLines(resumed.session.handoff, this.view()));
+    this.pendingNote = undefined;
+    const { entries, handoff } = outcome.session;
+    const firstUser = entries.find((entry) => entry.role === "user");
+    this.#handoff = seedHandoff(handoff, firstUser?.role === "user" ? firstUser.text : "");
+    for (const item of transcriptFromHistory(entries, this.session.redactor, handoff)) this.#replay(item);
     return true;
+  }
+
+  /** One resumed transcript item (agent/service/transcript.ts: already redacted and stripped). */
+  #replay(item: TranscriptItem): void {
+    switch (item.kind) {
+      case "notice":
+        this.commit(...noticeLines(item.notice, this.view()));
+        return;
+      case "user":
+        this.commit(...userLines(item.text, this.view()));
+        return;
+      case "assistant": {
+        const rows = renderMarkdown(stripTerminal(item.text), this.#theme, () => answerWidth(this.view()));
+        this.commit(...answerLines(rows, true, this.view()));
+        return;
+      }
+      case "handoff":
+        this.commit(EMPTY_SAFE, ...handoffLines(item.handoff, this.view()));
+        return;
+      default:
+        unreachable(item);
+    }
   }
 
   /** `-c` and `/continuar`: resumes this project's newest session other than the one being written. */
   async continueLatest(): Promise<boolean> {
-    if (this.chatOnly) return false;
-    const previous = previousSession(await this.store.list(this.root), this.writer?.id);
-    return previous ? this.resume(previous.id) : false;
+    return this.#showResumed(await this.service.continueLatest());
   }
 
   /** Stores the turn-end handoff block in the session file (display only; never sent to the model). */
@@ -537,9 +680,17 @@ export class AppController {
     this.writer?.recordHandoff(handoffOf(this.#handoff, summary.stoppedBy)).catch((error: unknown) => this.error(error));
   }
 
+  /** Through the service: now when idle, else after the running activity (§1.4 requestRestart). */
   async restartGateway(): Promise<void> {
+    this.service.requestRestart("settings");
+    await this.service.restarted();
+  }
+
+  /** The service's SessionPort.restart: the gateway, the secrets and the store are rebuilt, then the session reopens. */
+  async #restartGateway(): Promise<void> {
     await this.gateway.restart({ numCtx: this.state.localNumCtx, thinking: this.state.thinking });
-    this.store = createSessionStore({ redactor: createSecretSet({ projectRoot: this.root, globalSecrets: this.gateway.secrets() }) });
+    this.#secrets = createSecretSet({ projectRoot: this.root, globalSecrets: this.gateway.secrets() });
+    this.store = createSessionStore({ redactor: this.#secrets });
     await this.open(this.session.history(), this.writer, true);
     this.#localWindowRequested = false;
   }
@@ -555,30 +706,75 @@ export class AppController {
    * automatic coder) clears the pin instead, so later role or strategy changes still apply on open.
    */
   async chooseModel(model: string, options: { readonly pin?: boolean } = {}): Promise<void> {
+    // The TUI's /modelo and /roles drew the price card themselves: the service applies at once.
+    await this.service.setModel(model, TUI_CLIENT, options);
+  }
+
+  /** The service's ModelPort.apply: switches the session and keeps (or clears) this project's pin. */
+  async #applyModel(model: string, pin: boolean): Promise<void> {
     this.session.setModel(model);
-    const pin = options.pin ?? true;
     const pinned = (models: Readonly<Record<string, string>>): Record<string, string> =>
       pin ? { ...models, [this.root]: model } : Object.fromEntries(Object.entries(models).filter(([root]) => root !== this.root));
     if (!this.chatOnly) this.state = await updateAppState((state) => ({ ...state, projectModels: pinned(state.projectModels) }));
     this.render();
   }
 
-  async setEffort(effort: EffortLevel): Promise<void> {
-    this.session.setEffort(effort);
-    this.state = await updateAppState((state) => ({ ...state, effort }));
+  /** §1.6: through the service's spending rules (spending-control.ts). */
+  async setEffort(effort: EffortLevel): Promise<void> { await this.service.setEffort(effort); this.render(); }
+
+  async setBudget(budgetUsd: number | undefined): Promise<void> { await this.service.setBudget(budgetUsd); this.render(); }
+
+  async setGoal(goal: string | undefined): Promise<GoalResult> {
+    const result = await this.service.setGoal(goal, TUI_CLIENT);
     this.render();
+    return result;
   }
 
-  async setBudget(budgetUsd: number | undefined): Promise<void> {
-    const ceiling = savedCeiling(budgetUsd);
-    this.spend.setLimit(ceiling);
-    this.state = await updateAppState((state) => ({ ...state, budgetUsd: ceiling }));
-    this.render();
+  /** §1.6: `/advisor <pregunta>` through the service (advisor-control.ts). */
+  askAdvisor(question: string): Promise<AdvisorResult> { return this.service.askAdvisor(question); }
+
+  /** §1.6: /privado through the service (private-control.ts). */
+  setPrivate(): Promise<ActionResult> { return this.service.setPrivate(TUI_CLIENT); }
+
+  /** §1.6: /plan-uso through the service (plan-control.ts). */
+  plan(request: PlanRequest): Promise<PlanResult> { return this.service.plan(request); }
+
+  applyPlan(planId: string): Promise<ActionResult> { return this.service.applyPlan(planId, TUI_CLIENT); }
+
+  /** The service's PlanPort: the planner within the session's privacy, then the TUI's apply steps. */
+  #planPort(): PlanPort {
+    return {
+      open: () => this.session !== undefined,
+      build: (request, signal) => buildPlan({
+        runtime: () => this.gateway.runtime(), localInfo: () => this.gateway.localInfo(), transport: this.gateway.transport,
+        planner: (candidate) => this.plannerModel(candidate), liveModels: () => this.liveModels, marketCacheDir: freevibePaths().cache,
+        lang: getLang, preference: () => this.state.tierPreference, budgetUsd: () => this.state.budgetUsd,
+        // §3.4 T-PEND-5: the paid rule and the meter, as every helper request.
+        spending: { billing: () => this.billing(), head: () => this.session.model(), onRequestDone: (event) => this.stats.recordRequestDone(event, "planner") },
+      }, request, signal),
+      paidCoder: (plan) => plan.assignments.coder !== undefined
+        && consentFor(plan.assignments.coder, this.liveModels, this.gateway.runtime(), keyOffers(this, Date.now())).kind !== "none",
+      apply: (change) => this.#applyPlanChange(change),
+    };
   }
 
-  async setGoal(goal: string | undefined): Promise<void> {
-    this.state = await updateAppState((state) => ({ ...state, goal }));
-    this.render();
+  async #applyPlanChange(change: PlanChange): Promise<void> {
+    this.state = await updateAppState((state) => ({ ...state, ...change }));
+    this.session.setEffort(change.effort);
+    if (change.budgetUsd !== undefined) this.spend.setLimit(savedCeiling(change.budgetUsd));
+    if (change.roleModels.coder) await this.chooseModel(change.roleModels.coder);
+    else await this.open(this.session.history(), this.writer, true);
+  }
+
+  /** The service's SpendingPort: the session's effort and the meter's ceiling go live, then app.json is saved. */
+  #spendingPort(): SpendingPort {
+    return {
+      open: () => this.session !== undefined,
+      applyEffort: (effort) => this.session.setEffort(effort),
+      applyLimit: (ceiling) => this.spend.setLimit(ceiling),
+      spent: () => this.spend.spent(),
+      save: async (change) => { this.state = await updateAppState((state) => ({ ...state, ...change })); },
+    };
   }
 
   /** The last thoughts of this session, collapsed in the scrollback and expandable with Ctrl+T. */
@@ -588,19 +784,17 @@ export class AppController {
 
   /** `/pensamiento [n]` and Ctrl+T: the last thought (n=1) or an older one, 1-based from the end. */
   showThought(n = 1): void {
-    const thoughts = this.thoughts;
-    const total = thoughts.length;
-    if (total === 0) {
-      this.commit(ui({ en: "No thinking in this session yet (reasoning models only).", es: "Aún no hay pensamientos en esta sesión (solo modelos con razonamiento)." }));
-      return;
-    }
-    const index = Math.min(Math.max(1, n), total);
-    const thought = thoughts[total - index];
-    if (!thought) return;
-    this.commit(...thoughtBlockLines(index, total, this.session.redactor.redact(stripTerminal(thought.text)), this.view()));
+    const thought = this.service.thoughts(n);
+    if (thought === undefined) { this.commit(ui(TOOLS_COPY.noThoughts)); return; }
+    this.commit(...thoughtBlockLines(thought.index, thought.total, thought.text, this.view()));
   }
 
+  /** A core event for the transcript: through the service, which renders it here raw and streams it redacted. */
   emit(event: AgentEvent): void {
+    this.service.host.emit(event);
+  }
+
+  #renderEvent(event: AgentEvent): void {
     this.stats.observeEvent(event);
     const ctx = this.view();
     if (event.type === "text") {
@@ -663,11 +857,8 @@ export class AppController {
       }
       if (card) {
         this.commit(...toolCardLines({ ...card, state: { kind: "finished", result: event.result, declined: event.declined, ...this.#approval } }, ctx));
-        if (event.result.diff) this.diffs.set(event.result.diff.path, event.result.diff);
-        if (card.call.name === "run_command" && !event.declined) {
-          this.rawCommandOutput = event.result.fullOutput ?? event.result.content;
-          if (this.sandboxSession && event.result.command) this.lastSandboxCommand = event.result.command.text;
-        }
+        // The changed files, diffs and last output are the service's session record (S6).
+        if (card.call.name === "run_command" && !event.declined && this.sandboxSession && event.result.command) this.lastSandboxCommand = event.result.command.text;
       }
     } else {
       if (event.type === "request-done" && this.#writing) {
@@ -684,7 +875,6 @@ export class AppController {
       if (event.type === "notice") this.#notice = event.notice;
       if (event.type === "turn-end") {
         this.#summary = event.summary;
-        for (const file of event.summary.filesChanged) this.changed.set(file.path, file);
         this.#recordHandoff(event.summary);
         this.commit(EMPTY_SAFE, ...eventLines(event, ctx), EMPTY_SAFE);
       } else {
@@ -697,45 +887,39 @@ export class AppController {
   render(): void {
     if (!this.session) return;
     const ctx = this.view();
-    const shown = this.#latest ? { provider: this.#latest.origin.provider, model: this.#latest.origin.served ?? this.#latest.origin.model } : undefined;
-    const facts = shown ? this.#factsFor(shown.provider, shown.model) : this.#factsFor(undefined, this.session.model());
-    const limit = this.#contextLimit(facts);
-    const meters = appUsageRows(this.gateway, ctx.now, ctx.timeZone).filter((row) => row.usage.state.kind === "ready").flatMap(({ provider, usage }) => usage.meters.slice(0, 1).map((meter) => ({ provider: usage.provider, meter, quota: quotaOf(provider, meter) })));
+    const meters = this.#meters(ctx.now);
     const pending = this.session.redactor.redact(stripTerminal(this.#printer.partial));
     const visible = pending.length > this.#holdBack ? stripTerminal(pending.slice(0, -this.#holdBack)) : undefined;
     this.screen.setLive({
       stream: this.#printer.pending(visible), status: this.#liveStatus(ctx.now), spinning: this.#spinning,
-      queue: this.#queued.previews(),
+      queue: queuePreviews(this.service.queued()),
       popup: [...this.#cards.values()].flatMap((card) => toolCardLines(card, ctx)).slice(-8),
-      footer: footerLines({ last: this.#latest, model: this.session.model(), ...(facts ? { facts } : {}),
-        context: { estimate: estimateTokens(this.session.history().reduce((sum, item) => sum + entryChars(item), 0)), limit },
-        turnRequests: this.#requests, meters, mode: this.session.mode(), chatOnly: this.chatOnly,
-        sandbox: this.sandboxState(),
-        effort: this.state.effort,
-        sessionCostUsd: this.spend.spent(),
-        budgetUsd: this.spend.limit(),
-        running: this.#active !== undefined, notice: this.#notice, stoppedBy: this.#summary?.stoppedBy,
-      }, ctx),
+      footer: footerLines(this.#statusSnapshot(meters), ctx),
     });
   }
 
-  /**
-   * The window the footer's context meter fills. A model on this machine runs with the local num_ctx,
-   * so it never uses the catalog's context (a market match of the same id); until num_ctx is read the
-   * meter shows only the estimate. Other models use the window the loop prunes against (the session
-   * model's, capped at 200k free / 128k paid), else the catalog's context, else the local window.
-   */
-  #contextLimit(facts: ModelFacts | undefined): number | undefined {
-    if (this.#runsLocally()) return this.gateway.localWindow();
-    const model = this.session.model();
-    const target = { model, ...(this.#latest ? { lastProvider: this.#latest.origin.provider } : {}) };
-    return this.sessionWindow(target) ?? facts?.contextLength ?? this.#factsFor(undefined, model)?.contextLength ?? this.gateway.localWindow();
+  /** The first meter of every ready provider (the footer's quota row). */
+  #meters(now: number): StatusInput["meters"] {
+    return statusMeters(this.gateway, now, this.timeZone);
   }
 
-  /** The last answer came from this machine; before any answer, the session model itself is local (its own id). */
-  #runsLocally(): boolean {
-    if (this.#latest) return this.#latest.privacy === "local";
-    return refPrivacy(this.session.model(), this.gateway.runtime()) === "local";
+  /** The footer's inputs as the shared status snapshot (agent/service/status.ts), the data the web gets too. */
+  #statusSnapshot(meters: StatusInput["meters"]): StatusSnapshot {
+    return buildStatusSnapshot({
+      sessionModel: this.session.model(), ...(this.#latest ? { last: this.#latest } : {}), liveModels: this.liveModels, runtime: this.gateway.runtime(),
+      ...this.#localWindow(), sessionWindow: (target) => this.sessionWindow(target), history: this.session.history(),
+      turnRequests: this.#requests, meters, mode: this.session.mode(), chatOnly: this.chatOnly,
+      sandbox: this.sandboxState(),
+      effort: this.state.effort,
+      sessionCostUsd: this.spend.spent(),
+      budgetUsd: this.spend.limit(),
+      running: this.service.activity() !== undefined, notice: this.#notice, stoppedBy: this.#summary?.stoppedBy,
+    });
+  }
+
+  #localWindow(): { readonly localWindow?: number } {
+    const window = this.gateway.localWindow();
+    return window === undefined ? {} : { localWindow: window };
   }
 
   /** Live facts of a `provider/model` ref (the stats rows), looked up like the status bar: provider and model apart. */
@@ -744,20 +928,9 @@ export class AppController {
     return slash > 0 ? this.#factsFor(ref.slice(0, slash), ref.slice(slash + 1)) : this.#factsFor(undefined, ref);
   }
 
-  /**
-   * Live facts (display name, price, context) of a model: by `provider/model` ref, else by the bare
-   * model id. Unknown models get none, so no price is ever invented (a guessed one carries `~`).
-   */
+  /** Live facts (display name, price, context) of a model (status.ts factsFor). */
   #factsFor(provider: string | undefined, model: string): ModelFacts | undefined {
-    const ref = provider !== undefined ? `${provider}/${model}` : model;
-    const live = this.liveModels.find((item) => item.ref === ref)
-      ?? this.liveModels.find((item) => item.modelId === model && (provider === undefined || item.providerId === provider));
-    if (!live) return undefined;
-    return {
-      name: live.displayName, isFree: live.isFree, inputPer1M: live.inputPer1M, outputPer1M: live.outputPer1M,
-      ...(live.priceGuessed ? { priceGuessed: true } : {}),
-      ...(live.contextLength !== undefined ? { contextLength: live.contextLength } : {}),
-    };
+    return factsFor(this.liveModels, provider, model);
   }
 
   /** The spinner's status with the elapsed time of the current phase (the 1 s ticker keeps it counting). */
@@ -776,19 +949,101 @@ export class AppController {
 
   /** Host mode warning: this command leaves the computer and is NOT sandboxed. */
   #warnOutsideComputer(ctx: ViewContext): void {
-    const text = ui({
-      en: "! No sandbox: this command runs on your computer and can send data out. Isolate it with /sandbox.",
-      es: "! Sin sandbox: este comando se ejecuta en tu ordenador y puede enviar datos fuera. Aíslalo con /sandbox.",
-    });
-    this.commit(...indented(ctx.theme.style.yellow(text), ctx));
+    this.commit(...indented(ctx.theme.style.yellow(ui(OUTSIDE_COMPUTER_NOTICE)), ctx));
   }
 
-  async permission(request: PermissionRequest): Promise<PermissionDecision> {
+  /** Asks through the service (the broker validates the answer); #showPrompt draws it. */
+  permission(request: PermissionRequest): Promise<PermissionDecision> {
+    return this.service.host.askPermission(request);
+  }
+
+  question(question: LoopQuestion): Promise<LoopAnswer> {
+    return this.service.host.ask(question);
+  }
+
+  /** The quota card's facts, computed once by the service with its clock (the card's time is what wait-until resumes at). */
+  #quotaFacts(question: Extract<LoopQuestion, { readonly kind: "quota" }>, now: number): QuotaCardFacts {
+    const rows = appUsageRows(this.gateway, now, this.timeZone);
+    const localModel = question.localAvailable ? this.gateway.runtime().config.localModel : undefined;
+    return {
+      model: this.session.model(),
+      waitUntil: { at: question.resetsAt ?? now + QUOTA_RETRY_MS, basis: question.resetsAt === undefined ? "freevibe" : "provider" },
+      ...(localModel !== undefined ? { localModel } : {}),
+      addKeySuggestions: rows.filter(({ usage }) => usage.state.kind === "no-key").map(({ usage }) => usage.name),
+    };
+  }
+
+  #onServiceEvent(event: ServiceEvent): void {
+    if (event.type === "action" && event.kind === "open-keys") this.#needsKeys = true;
+    // Auto turned on outside the sandbox (Shift+Tab, /modo, /ajustes, startup, leaving the sandbox): one notice line.
+    if (event.type === "notice" && event.notice.kind === "auto-host") this.commit(...indented(this.#theme.style.warning(autoHostNotice()), this.view()));
+    // Manual cleared the session's command grants (/modo manual, Shift+Tab, /ajustes): the same line /modo always printed.
+    if (event.type === "notice" && event.notice.kind === "grants-cleared") this.commit(ui(GRANTS_CLEARED_NOTICE));
+    // Queued input back in the input box, with the sentence that says why (F15 or an unfinished turn).
+    if (event.type === "held-draft") this.#holdDraft(event.text, event.reason === "shell-after-write" ? ui(QUEUE_COPY.shellHeld) : ui(QUEUE_COPY.held));
+    // A line every client gets (a consent another client opened whose apply failed, a failed restart): redacted, styled by tone.
+    if (event.type === "info") this.commit(...indented(this.#infoLine(event.tone, event.text), this.view()));
+    // A prompt this TUI draws was answered by another client or cancelled (abort): no dead card stays up.
+    if (event.type === "prompt-closed" && event.id === this.#shownPrompt) {
+      this.#shownPrompt = undefined;
+      this.screen.cancelPrompt?.();
+    }
+  }
+
+  /** An `info` event's text in the interface language: redacted again (input-queue's line is raw), terminal-safe. */
+  #infoLine(tone: "ok" | "warn" | "error", text: Localized): SafeText {
+    const clean = safeLabel((this.session?.redactor ?? this.#secrets).redact(tr(text)), Number.POSITIVE_INFINITY);
+    const style = this.#theme.style;
+    return tone === "error" ? style.danger(clean) : tone === "warn" ? style.warning(clean) : style.success(clean);
+  }
+
+  /** The TUI's renderer for `prompt-open`: draws the raw prompt with the existing views and answers as TUI_CLIENT. */
+  async #showPrompt(prompt: PendingPrompt): Promise<void> {
+    this.#shownPrompt = prompt.id;
+    try {
+      const answer = await this.#chooseAnswer(prompt).finally(() => {
+        if (this.#shownPrompt === prompt.id) this.#shownPrompt = undefined;
+      });
+      const result = answer === undefined ? undefined : this.service.answer(prompt.id, answer, TUI_CLIENT);
+      if (result === undefined || !result.ok) {
+        // A refused answer did not approve anything: the tool card must not say it did.
+        this.#approval = NO_APPROVAL;
+        this.service.cancelPrompt(prompt.id);
+      }
+    } catch (error: unknown) {
+      this.service.cancelPrompt(prompt.id);
+      this.error(error);
+    }
+  }
+
+  /** The answer the user picked, or undefined to cancel (stopped, aborted, or a kind this view does not draw). */
+  async #chooseAnswer(prompt: PendingPrompt): Promise<{ readonly value: string; readonly note?: string } | undefined> {
+    const { request, question, quota, otherAgent } = prompt.detail ?? {};
+    if (request !== undefined) return this.#choosePermission(request, otherAgent);
+    if (this.stopped || this.service.activityAborted()) return undefined;
+    if (question?.kind === "quota" && quota !== undefined) {
+      const ctx = this.view();
+      const choice = await this.screen.choose(quotaCardPrompt({ ...quota, rows: appUsageRows(this.gateway, ctx.now, ctx.timeZone) }, ctx));
+      return { value: choice.kind };
+    }
+    if (question !== undefined && question.kind !== "quota") {
+      const choice = await this.screen.choose(questionPrompt(question, this.view()));
+      if (choice !== "tell") return { value: choice };
+      return { value: choice, note: await this.screen.readLine(ui(PERMISSION_COPY.notePrompt)) };
+    }
+    // The sandbox apply review (§7.5, F5): the files and why each is held back, then the card.
+    if (prompt.detail?.applyReview !== undefined) this.commit(...applyReviewLines(prompt.detail.applyReview));
+    // Any other kind (a consent another client asked for): drawn from its card (§1.6 cardPrompt).
+    if (prompt.kind.startsWith("consent/") || prompt.kind.startsWith("confirm/")) return { value: await this.screen.choose(cardPrompt(prompt.card)) };
+    return undefined;
+  }
+
+  async #choosePermission(request: PermissionRequest, otherAgent?: OtherAgent): Promise<{ readonly value: string; readonly note?: string } | undefined> {
     this.#printer.endStep();
     if (!this.sandboxSession && request.kind === "command" && request.classification.network) {
       this.#warnOutsideComputer(this.view());
     }
-    if (this.stopped || this.#active?.signal.aborted) return { kind: "deny" };
+    if (this.stopped || this.service.activityAborted()) return undefined;
     // The tool card skips the diff only when the whole diff already went to the scrollback.
     let diffShown = false;
     for (;;) {
@@ -796,7 +1051,10 @@ export class AppController {
       // «lo pide:» names the model as the status line does (its live display name).
       const asker = request.requestedBy;
       const requesterFacts = this.#factsFor(asker.provider, asker.served ?? asker.model);
-      const options = requesterFacts ? { requesterFacts } : {};
+      const options = {
+        ...(otherAgent ? { otherAgentClient: otherAgentName(otherAgent.client) } : {}),
+        ...(requesterFacts ? { requesterFacts } : {}),
+      };
       let choose: Promise<PermissionChoice>;
       if (rich(screen)) {
         choose = screen.chooseFitted((fits) => {
@@ -813,43 +1071,25 @@ export class AppController {
       switch (answer) {
         case "allow": case "allow-session":
           this.#approval = { approved: true, diffShown };
-          if (answer === "allow-session" && request.kind === "web") this.#webGrants.add(request.host);
-          return { kind: answer };
-        case "deny": return { kind: "deny" };
-        case "deny-tell": return { kind: "deny", note: await this.screen.readLine(ui({ en: "What should the AI do instead?", es: "¿Qué debería hacer la IA en su lugar?" })) };
+          return { value: answer };
+        case "deny": return { value: answer };
+        case "deny-tell": return { value: answer, note: await this.screen.readLine(ui(PERMISSION_COPY.notePrompt)) };
         case "show-diff": if (request.kind === "file") { this.commit(...fullDiffLines(request.diff, this.view())); diffShown = true; } break;
       }
     }
   }
 
-  async question(question: LoopQuestion): Promise<LoopAnswer> {
-    if (this.stopped || this.#active?.signal.aborted) return { kind: "stop" };
-    if (question.kind === "quota") {
-      const ctx = this.view();
-      const rows = appUsageRows(this.gateway, ctx.now, ctx.timeZone);
-      const answer = await this.screen.choose(quotaCardPrompt({
-        model: this.session.model(), rows,
-        waitUntil: { at: question.resetsAt ?? Date.now() + 60_000, basis: question.resetsAt === undefined ? "freevibe" : "provider" },
-        localModel: question.localAvailable ? this.gateway.runtime().config.localModel : undefined,
-        addKeySuggestions: rows.filter(({ usage }) => usage.state.kind === "no-key").map(({ usage }) => usage.name),
-      }, ctx));
-      if (answer.kind === "add-key") { this.#needsKeys = true; return { kind: "stop" }; }
-      return answer;
-    }
-    const answer = await this.screen.choose(questionPrompt(question, this.view()));
-    if (answer !== "tell") return { kind: answer };
-    const note = await this.screen.readLine(ui({ en: "What should the AI do instead?", es: "¿Qué debería hacer la IA en su lugar?" }));
-    return note ? { kind: "tell", note } : { kind: "stop" };
-  }
-
-  async activity<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
-    const abort = new AbortController();
-    this.#active = abort;
-    const cancel = this.screen.onInterrupt(() => abort.abort());
-    const stopTicker = this.screen.kind === "rich" ? startStatusTicker(() => this.render(), () => this.#spinning) : () => undefined;
-    this.render();
-    try { return await run(abort.signal); }
-    finally { stopTicker(); cancel(); this.#active = undefined; this.#spinning = false; this.#status = undefined; this.#phase = undefined; this.render(); }
+  /** Runs `run` as the service's one activity (§1.4); Esc goes through service.abort(), the web's /abort path too. */
+  async activity<T>(run: (signal: AbortSignal) => Promise<T>, kind: ActivityKind = "turn"): Promise<T> {
+    try {
+      return await this.service.runActivity(kind, async (signal) => {
+        const cancel = this.screen.onInterrupt(() => this.service.abort());
+        const stopTicker = this.screen.kind === "rich" ? startStatusTicker(() => this.render(), () => this.#spinning) : () => undefined;
+        this.render();
+        try { return await run(signal); }
+        finally { stopTicker(); cancel(); this.#spinning = false; this.#status = undefined; this.#phase = undefined; }
+      });
+    } finally { this.render(); }
   }
 
   async turn(text: string): Promise<void> {
@@ -876,20 +1116,30 @@ export class AppController {
       });
     } finally {
       stopTypeAhead();
-      this.#holdQueued(outcome);
+      this.service.endTurn(outcome);
     }
     if (this.#needsKeys) { this.#needsKeys = false; await runSlash(this, "/claves", ""); }
   }
 
-  /** After Esc, a denied prompt or an error, queued messages wait in the input box instead of running. */
-  #holdQueued(outcome: TurnOutcome): void {
-    const held = this.#queued.holdAfter(outcome);
-    if (held === undefined) return;
-    this.#heldDraft = this.#heldDraft === undefined ? held : `${this.#heldDraft}\n${held}`;
-    this.commit(this.#theme.style.dim(ui({
-      en: "Queued messages were not sent: they are back in the input box to edit, send or delete.",
-      es: "Los mensajes en cola no se han enviado: están en el cuadro de texto para editarlos, enviarlos o borrarlos.",
-    })));
+  /** Queued text goes back to the input box as a draft, with the sentence that says why. */
+  #holdDraft(draft: string, why: SafeText): void {
+    this.#heldDraft = this.#heldDraft === undefined ? draft : `${this.#heldDraft}\n${draft}`;
+    this.commit(this.#theme.style.dim(why));
+  }
+
+  /** The input box, opened with any held draft. Queued input never reaches it: the service drains it (§1.4, F15). */
+  async #readInput(options: InputOptions): Promise<InputResult> {
+    const held = this.#heldDraft;
+    this.#heldDraft = undefined;
+    return this.screen.readInput(held === undefined ? options : { ...options, initialText: held });
+  }
+
+  /** One input from the service's queue (any client's): the loop body, after the TUI stopped nothing more runs. */
+  async #dispatch(text: string): Promise<void> {
+    if (this.stopped) return;
+    if (!this.#dispatchInput) throw new Error("The terminal is not reading input yet.");
+    this.render();
+    await this.#dispatchInput(text);
   }
 
   /**
@@ -903,60 +1153,43 @@ export class AppController {
       ...options,
       placeholder: ui({ en: "Type the next message · Enter queues it", es: "Escribe el siguiente mensaje · Enter lo pone en cola" }),
     }, (text) => {
-      this.#queued.push(text);
+      // While the turn runs the service queues it (one activity); it drains after the turn (§1.4).
+      this.service.input(text, TUI_CLIENT);
       this.render();
     });
   }
 
   async attachments(text: string): Promise<string[]> {
-    const blocks: string[] = [];
-    let remaining = 50_000;
-    const deny = await createDenyContext(this.root);
-    for (const match of text.matchAll(/(?:^|\s)@(?:"([^"\n]+)"|([^\s]+))/g)) {
-      const file = match[1] ?? match[2];
-      if (!file || remaining === 0) continue;
-      const target = await confinePath(this.root, file);
-      if (!target.ok || await checkDenied(deny, target)) {
-        this.commit(uiFormat({ en: "Could not attach {path}.", es: "No se pudo adjuntar {path}." }, { path: safeLabel(file) }));
-        continue;
-      }
-      const read = await readHardened(target.real, remaining);
-      if (!read.ok || looksBinary(read.file.bytes)) {
-        this.commit(uiFormat({ en: "Could not attach {path}.", es: "No se pudo adjuntar {path}." }, { path: safeLabel(file) }));
-        continue;
-      }
-      remaining -= read.file.bytes.length;
-      blocks.push(`User-attached file ${safeLabel(target.rel)}:\n${this.session.redactor.redact(stripTerminal(read.file.bytes.toString("utf8")))}`);
-    }
-    return blocks;
+    const attached = await collectAttachments(text, { root: this.root, redactor: this.session.redactor });
+    for (const file of attached.failed) this.commit(uiFormat({ en: "Could not attach {path}.", es: "No se pudo adjuntar {path}." }, { path: safeLabel(file) }));
+    return [...attached.blocks];
   }
 
   async shell(command: string): Promise<void> {
     if (!command) return;
-    if (this.chatOnly) { this.commit(ui({ en: "Chat only in this folder.", es: "Solo chat en esta carpeta." })); return; }
-    const executor = this.session.executor;
-    if (this.sandboxSession) this.lastSandboxCommand = command;
-    const result = await this.activity((signal) => executor.run({ command, cwd: executor.root, signal, timeoutMs: 120_000 }));
-    if (result.kind !== "ran") { this.commit(ui({ en: "The command did not run.", es: "El comando no se ejecutó." })); return; }
-    this.session.redactor.refresh();
-    this.rawCommandOutput = this.session.redactor.redactCommandOutput(stripTerminal(result.result.output));
-    this.commit(stripTerminal(this.rawCommandOutput));
-    const classification = classifyCommand(command, { root: executor.root, shell: classifierShellFor(resolveShell({ override: this.state.shell }).kind) });
-    if (!this.sandboxSession && classification.network && !this.#shellNetWarned) {
+    const executor = this.session?.executor;
+    if (!this.chatOnly && this.sandboxSession) this.lastSandboxCommand = command;
+    const outcome = await runUserShell({
+      command, executor, redactor: this.session?.redactor, chatOnly: this.chatOnly,
+      classifierShell: classifierShellFor(resolveShell({ override: this.state.shell }).kind),
+      activity: (work) => this.activity(work, "shell"),
+    });
+    if (outcome.kind === "chat-only") { this.commit(ui({ en: "Chat only in this folder.", es: "Solo chat en esta carpeta." })); return; }
+    if (outcome.kind === "not-run") { this.commit(ui({ en: "The command did not run.", es: "El comando no se ejecutó." })); return; }
+    this.service.noteOutput(outcome.output);
+    this.commit(stripTerminal(outcome.output));
+    if (!this.sandboxSession && outcome.network && !this.#shellNetWarned) {
       this.#shellNetWarned = true;
       this.#warnOutsideComputer(this.view());
     }
-    const safe = classification.level === "auto" && !classification.compound && !classification.invisible && !deniedByName(command) && !/[~$*?[\]{}]/u.test(command);
-    if (safe) this.pendingNote = `User ran this command: ${this.session.redactor.redact(command)}\nRedacted output:\n${this.rawCommandOutput.slice(0, 8_000)}`;
+    if (outcome.note !== undefined) this.pendingNote = outcome.note;
     else this.commit(ui({ en: "Output stays out of the model context because it may contain secrets.", es: "No se envía al modelo porque puede contener secretos." }));
   }
 
   async run(): Promise<void> {
-    if (this.options.sandbox) {
-      await this.enterSandbox({ fresh: this.options.sandboxFresh, network: this.options.sandboxNet });
-    }
-    if (!this.session) await this.open();
-    const continued = this.options.continueLast === true && await this.continueLatest();
+    // The TUI announces the mode itself, after its welcome lines (#noticeAutoMode below).
+    const started = await this.service.start({ enterSandbox: this.options.sandbox === true, continueLast: this.options.continueLast === true, announce: false });
+    const continued = this.#showResumed(started.resumed);
     const lastSession = continued || this.chatOnly ? undefined : recentSession(previousSession(await this.store.list(this.root), this.writer?.id), Date.now());
     const context = this.view();
     const runtime = this.gateway.runtime();
@@ -999,12 +1232,35 @@ export class AppController {
     this.#noticeAutoMode();
     const history = this.chatOnly ? undefined : await openInputHistory(this.root);
     const clearResize = this.screen.onResize(() => this.render());
+    this.#dispatchInput = async (text) => {
+      const parsed = classifyInput(text);
+      try {
+        await history?.record(this.session.redactor.redact(text));
+        if (parsed.kind === "slash") {
+          if (parsed.known) await runSlash(this, parsed.name, parsed.arg);
+          else if (parsed.name === "/") await runSlash(this, "/ayuda", "");
+          else this.commit(unknownCommandText(parsed.name));
+        } else if (parsed.kind === "shell") await this.shell(parsed.command);
+        else {
+          await this.#offerSpanish(parsed.text);
+          await this.turn(parsed.text);
+        }
+      } catch (error) {
+        // Stopped before its activity (S3-R3-01): the held-draft line already says why. A failed restart
+        // (S3-R3-02) was already printed from its `info` event. The TUI closing (S3-R3-03) is no error.
+        if (!(error instanceof ActivityAbortedError) && !(error instanceof RestartFailedError) && !(error instanceof ServiceClosedError)) this.error(error);
+      }
+    };
     try {
       while (!this.stopped) {
+        // Anything queued while no input ran (an activity started directly) drains before the input box opens.
+        await this.service.drainQueued();
+        if (this.stopped) break;
         this.render();
         const options: InputOptions = { placeholder: ui({ en: "Ask for a task, @file or type / for commands ", es: "Escribe tu tarea, @archivo o / para comandos " }), history: history?.entries() ?? [], complete: (text, cursor) => completeSlash(text, cursor) ?? (!this.chatOnly ? completeFile(this.root, text, cursor) : undefined),
           onShiftTab: () => {
-            this.setSessionMode(nextMode(this.session.mode()));
+            this.service.cycleMode();
+            this.render();
           },
           onKey: (key) => {
             if (key.type === "key" && key.ctrl && key.name === "t") {
@@ -1015,25 +1271,13 @@ export class AppController {
           },
         };
         this.#inputOptions = options;
-        const held = this.#heldDraft;
-        this.#heldDraft = undefined;
-        const input = await this.#queued.next(() => this.screen.readInput(held === undefined ? options : { ...options, initialText: held }));
+        const input = await this.#readInput(options);
         if (input.kind === "exit" || this.stopped) break;
-        const parsed = classifyInput(input.text);
-        try {
-          await history?.record(this.session.redactor.redact(input.text));
-          if (parsed.kind === "slash") {
-            if (parsed.known) await runSlash(this, parsed.name, parsed.arg);
-            else if (parsed.name === "/") await runSlash(this, "/ayuda", "");
-            else this.commit(unknownCommandText(parsed.name));
-          } else if (parsed.kind === "shell") await this.shell(parsed.command);
-          else {
-            await this.#offerSpanish(parsed.text);
-            await this.turn(parsed.text);
-          }
-        } catch (error) { this.error(error); }
+        // Through the service: it runs now, then drains what was typed meanwhile, in order (§1.4).
+        this.service.input(input.text, TUI_CLIENT);
+        await this.service.idle();
       }
-    } finally { clearResize(); }
+    } finally { clearResize(); this.#dispatchInput = undefined; }
   }
 
   /** Once ever: the interface is English and the user writes Spanish prose. */
@@ -1043,12 +1287,13 @@ export class AppController {
     this.state = await updateAppState((state) => ({ ...state, spanishOffered: true }));
   }
 
-  stop(): void { this.stopped = true; this.#active?.abort(); }
+  stop(): void { this.stopped = true; this.service.abort(); }
   async close(): Promise<void> {
     this.stop();
+    await this.service.close();
     this.session?.close();
-    await this.sandboxSession?.close().catch(() => undefined);
+    await this.service.sandbox.shutdown();
     this.screen.setLive(EMPTY_LIVE);
-    await this.writer?.flush();
+    await this.writer?.release();
   }
 }

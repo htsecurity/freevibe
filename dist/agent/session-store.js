@@ -35,6 +35,7 @@ import { z } from "zod";
 import { ensureDir, isNotFound } from "../lib/fsx.js";
 import { freevibePaths } from "../lib/paths.js";
 import { REDACTED } from "./fs/secret-set.js";
+import { acquireSessionLock } from "./session-lock.js";
 export const SESSION_RETENTION_DAYS = 30;
 export const SESSION_RETENTION_MS = SESSION_RETENTION_DAYS * 24 * 60 * 60 * 1_000;
 export const SESSION_DIR_MODE = 0o700;
@@ -456,9 +457,19 @@ async function touchSession(file, at) {
 function createWriter(setup) {
     let chain = Promise.resolve();
     let file = setup.meta === undefined ? "created" : "absent";
+    let release = setup.held;
+    const holdLock = async () => {
+        if (release)
+            return;
+        const taken = await setup.lock();
+        if (!taken.ok)
+            throw new Error("Another freevibe process is writing this session.");
+        release = taken.release;
+    };
     const enqueue = (record) => {
         const run = chain.then(async () => {
             await setup.prepare();
+            await holdLock();
             const head = setup.meta === undefined ? "" : setup.serialize(setup.meta);
             const text = setup.serialize(record);
             const opened = file === "absent" ? await openCreated(setup.file) : await openRegular(setup.file, APPEND_FLAGS);
@@ -478,6 +489,12 @@ function createWriter(setup) {
             ...(handoff.failing ? { failing: { command: handoff.failing.command, error: handoff.failing.error } } : {}),
         }),
         flush: () => chain,
+        release: async () => {
+            await chain;
+            const held = release;
+            release = undefined;
+            await held?.();
+        },
     };
 }
 /* ───────────────────────── Folder helpers ───────────────────────── */
@@ -555,19 +572,29 @@ async function resumeSession(context, id, options) {
         return first;
     if (!ownsProject(first.meta, options.projectRoot))
         return { ok: false, reason: "other-project" };
+    // RF-6: never touch (or append to) a session another live process is writing.
+    const lock = await context.lock(id);
+    if (!lock.ok)
+        return { ok: false, reason: "other-process" };
+    const result = await touchAndReload(context, id, first, options);
+    if (!result.ok) {
+        await lock.release();
+        return result;
+    }
+    options.markLedgerStale();
+    const { prepare, serialize, now } = context;
+    const writer = createWriter({ id, projectRoot: options.projectRoot, file: context.fileOf(id), prepare, serialize, now, lock: () => context.lock(id), held: lock.release });
+    return { ok: true, session: result.session, writer };
+}
+async function touchAndReload(context, id, first, options) {
     const touched = await touchSession(context.fileOf(id), new Date(context.now())).catch((error) => (isNotFound(error) ? "not-found" : "unreadable"));
     if (touched === "not-found" || touched === "unreadable")
         return { ok: false, reason: touched };
     // A newline may have turned a complete unterminated record into a live one: return what is on disk.
     const result = touched ? await context.load(id) : first;
-    if (!result.ok)
-        return result;
-    if (!ownsProject(result.meta, options.projectRoot))
+    if (result.ok && !ownsProject(result.meta, options.projectRoot))
         return { ok: false, reason: "other-project" };
-    options.markLedgerStale();
-    const { prepare, serialize, now } = context;
-    const writer = createWriter({ id, projectRoot: options.projectRoot, file: context.fileOf(id), prepare, serialize, now });
-    return { ok: true, session: result.session, writer };
+    return result;
 }
 async function listSessions(context, dir, projectRoot) {
     const summaries = await mapLimit(await sessionIdsIn(dir), LIST_CONCURRENCY, async (id) => {
@@ -585,6 +612,7 @@ export function createSessionStore(options) {
     const redact = (text) => options.redactor.redact(text);
     const dir = () => options.dir ?? freevibePaths().sessions;
     const fileOf = (id) => join(dir(), `${id}${SESSION_SUFFIX}`);
+    const lockDir = () => options.lockDir ?? (options.dir !== undefined ? join(options.dir, ".locks") : join(freevibePaths().locks, "sessions"));
     const context = {
         now,
         fileOf,
@@ -595,12 +623,13 @@ export function createSessionStore(options) {
             await ensureDir(dir(), SESSION_DIR_MODE);
         },
         serialize: (record) => `${JSON.stringify(redactRecord(record, redact))}\n`,
+        lock: (id) => acquireSessionLock(lockDir(), id),
     };
     const store = {
         start: (projectRoot, id = newSessionId(new Date(now()))) => {
             const valid = sessionIdSchema.parse(id);
             const meta = { type: "meta", v: 1, id: valid, projectRoot, rootHash: projectRootHash(projectRoot), createdAt: now() };
-            return createWriter({ id: valid, projectRoot, file: fileOf(valid), meta, prepare: context.prepare, serialize: context.serialize, now });
+            return createWriter({ id: valid, projectRoot, file: fileOf(valid), meta, prepare: context.prepare, serialize: context.serialize, now, lock: () => context.lock(valid) });
         },
         load: async (id) => {
             const result = await context.load(id);

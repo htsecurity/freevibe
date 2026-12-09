@@ -4,10 +4,11 @@ import { startGateway } from "../../gateway/server.js";
 import { candidatesForModels, providerEnvNames } from "../../gateway/targets.js";
 import { marketReasoningEfforts } from "../../gateway/effort.js";
 import { lastMarketIndex, lastModelCapabilities } from "../../providers/live-catalog.js";
-import { setUsageSource } from "../../gateway/usage.js";
 import { newToken } from "../../lib/config.js";
 import { freevibePaths } from "../../lib/paths.js";
+import { listenerOwner } from "../../lib/loopback-owner.js";
 import { loadRuntime } from "../../lib/runtime.js";
+import { otherUserLocalProviders } from "../../providers/local-owner.js";
 import { stripTerminal } from "../../lib/sanitize.js";
 import { VERSION } from "../../version.js";
 import { LoopbackTransport } from "../client/loopback.js";
@@ -18,6 +19,13 @@ import { createUpstreamInterceptor } from "./interceptor.js";
 import { ollamaLoopbackOrigin, ollamaRunningWindow, showOllamaModel } from "./ollama-live.js";
 import { resolveNumCtx } from "./ollama-native.js";
 const LONG_BENCH = 10 * 60_000;
+const sameMembers = (a, b) => a.size === b.size && [...a].every((id) => b.has(id));
+/** The runtime with `otherUserLocal` replaced (absent when empty, as loadRuntime builds it). */
+function withOtherUserLocal(runtime, otherUserLocal) {
+    const rest = { ...runtime };
+    delete rest.otherUserLocal;
+    return otherUserLocal.size > 0 ? { ...rest, otherUserLocal } : rest;
+}
 function credentialsChanged(key, before, after) {
     const providerId = key.slice(2).split("/", 1)[0];
     const provider = after.catalog.providers.find(({ id }) => id === providerId);
@@ -49,7 +57,7 @@ export async function startEmbeddedGateway(options = {}) {
     let window;
     let sessionRoutes = {};
     const start = async (runtime, localSettings, carried) => {
-        const provider = runtime.catalog.providers.find(({ kind, id }) => kind === "local" && !runtime.config.disabledProviders.includes(id));
+        const provider = runtime.catalog.providers.find(({ kind, id }) => kind === "local" && !runtime.config.disabledProviders.includes(id) && !runtime.otherUserLocal?.has(id));
         const localBase = provider && ollamaLoopbackOrigin(provider.baseUrl) ? provider.baseUrl : undefined;
         const localModel = runtime.config.localModel;
         const show = localBase && localModel ? await showOllamaModel(localBase, localModel, upstreamFetch) : undefined;
@@ -62,7 +70,6 @@ export async function startEmbeddedGateway(options = {}) {
         };
         const localProviders = new Set(runtime.catalog.providers.filter(({ kind }) => kind === "local").map(({ id }) => id));
         const usagePath = options.usagePath === false ? undefined : options.usagePath ?? freevibePaths().usage;
-        setUsageSource("app");
         const gateway = await startGateway({
             ...context,
             reasoningEfforts: marketReasoningEfforts(lastMarketIndex),
@@ -71,6 +78,7 @@ export async function startEmbeddedGateway(options = {}) {
             clock,
             fetchImpl: interceptor.fetch,
             dashboardHtml: "",
+            usageSource: "app",
             log,
             ...(usagePath === undefined ? {} : { usagePath }),
         });
@@ -168,6 +176,27 @@ export async function startEmbeddedGateway(options = {}) {
                 settings = local;
                 window = undefined;
                 await old.gateway.close();
+            }
+            finally {
+                release?.();
+            }
+        },
+        async recheckLocalOwners() {
+            const owner = options.owner ?? (options.load ? undefined : listenerOwner);
+            if (!owner)
+                return false;
+            const release = await lock.acquire(lifecycleSignal);
+            try {
+                if (closed)
+                    return false;
+                const old = state;
+                const others = await otherUserLocalProviders(old.runtime.catalog, owner);
+                if (sameMembers(others, old.runtime.otherUserLocal ?? new Set()))
+                    return false;
+                state = await start(withOtherUserLocal(old.runtime, others), settings, { entries: old.gateway.cooldowns.active(), previous: old.runtime });
+                window = undefined;
+                await old.gateway.close();
+                return true;
             }
             finally {
                 release?.();

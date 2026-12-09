@@ -1,10 +1,15 @@
+import type { CardSpec } from "../../agent/service/card-spec.js";
+import { paidModelCard, unknownPriceCard } from "../../agent/service/cards.js";
+import { CONFIRM_COPY, PAID_COPY } from "../../agent/service/copy.js";
+import { consentFor, mayCharge } from "../../agent/service/consent.js";
+import { paidCardFacts, unknownPriceFacts } from "../../agent/service/model-facts.js";
+import { modelSearchText, routeSearchText } from "../../agent/service/model-search.js";
 import type { Provider } from "../../catalog/schema.js";
-import { providerAvailability } from "../../gateway/targets.js";
 import { EMPTY_SAFE, joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
 import { openUrl as openInBrowser } from "../../lib/term.js";
 import type { MarketIndex } from "../../models/market.js";
-import { isOpenRouterBase } from "../../providers/key-check.js";
-import { lastMarketIndex, marketModelsFor, type LiveModelInfo } from "../../providers/live-catalog.js";
+import { keyOffersFor, openRouterToConnect as openRouterToConnectIn } from "../../agent/service/key-offers.js";
+import { lastMarketIndex, type LiveModelInfo } from "../../providers/live-catalog.js";
 import { hasKey, readyProviders } from "../../providers/readiness.js";
 import type { ChoiceOption, Screen } from "../../tui/screen.js";
 import type { SearchChoiceItem } from "../../tui/search-select.js";
@@ -13,8 +18,8 @@ import { textWidth } from "../../tui/width.js";
 import { truncateCells } from "../../tui/wrap.js";
 import { privacyOf } from "../../usage/view.js";
 import type { AppController } from "../controller.js";
-import { groupOf, recommendModels, type RecommendationGroup } from "../model-recommendations.js";
-import { count, label as safeLabel, type ViewContext } from "../views/format.js";
+import { recommendModels, type RecommendationGroup } from "../model-recommendations.js";
+import { cardText, count, label as safeLabel, unreachable, type ViewContext } from "../views/format.js";
 import { columnLayout, displayNames, modelColumns, modelColumnsHeader, priceText, type ColumnLayout } from "../views/model-columns.js";
 import { AGENT_ROUTES, isAgentRoute, modelPickerPrompt, routeName, type PickerModel } from "../views/model-picker.js";
 import { connectProviderKey, type ConnectApp, type ConnectDeps } from "./connect.js";
@@ -48,8 +53,6 @@ const OPTION_PREFIX_W = 5;
 const CHOICE_CHROME = 12;
 /** Below this width the group label moves under the name, so the row still fits. */
 const GROUP_COLUMN_MIN_WIDTH = 60;
-/** Measured score from which a model answers to "best", "top" in the search. */
-const TOP_SCORE = 50;
 const SEARCH_ROW_CHROME = 6;
 const MAX_VISIBLE = 12;
 const MIN_NAME_W = 10;
@@ -60,20 +63,20 @@ interface Offer {
   readonly needsConnect: boolean;
 }
 
-function openRouterToConnect(app: ModelSelectApp): Provider | undefined {
-  const runtime = app.gateway.runtime();
-  const provider = runtime.catalog.providers.find((item) => item.kind === "cloud" && isOpenRouterBase(item.baseUrl) && item.keyEnv !== undefined);
-  if (!provider) return undefined;
-  const availability = providerAvailability(provider, runtime);
-  return !availability.available && availability.reason === "missing_key" ? provider : undefined;
+function openRouterToConnect(app: Pick<ModelSelectApp, "gateway">): Provider | undefined {
+  return openRouterToConnectIn(app.gateway.runtime());
 }
 
-/** Paid OpenRouter models from the public list, offered with "connect OpenRouter and activate". */
+/**
+ * Paid OpenRouter models from the public list while OpenRouter has no key: /modelo offers them with
+ * "connect OpenRouter and activate", and the service's setModel answers `needs-key` for them.
+ */
+export function keyOffers(app: Pick<ModelSelectApp, "gateway">, now: number, market: () => MarketIndex | undefined = lastMarketIndex): LiveModelInfo[] {
+  return keyOffersFor(app.gateway.runtime(), now, market);
+}
+
 function connectOffers(app: ModelSelectApp, deps: ModelSelectDeps, now: number): Offer[] {
-  const provider = openRouterToConnect(app);
-  const market = provider ? (deps.market ?? lastMarketIndex)() : undefined;
-  if (!provider || !market) return [];
-  return marketModelsFor(provider, market, now).filter((model) => !model.isFree).map((model) => ({ model, needsConnect: true }));
+  return keyOffers(app, now, deps.market).map((model) => ({ model, needsConnect: true }));
 }
 
 function groupLabel(group: RecommendationGroup, app: ModelSelectApp): SafeText {
@@ -144,18 +147,11 @@ async function recommendedPage(app: ModelSelectApp, offers: readonly Offer[], li
 }
 
 function searchItem(model: LiveModelInfo, name: string, layout: ColumnLayout, current: string, app: ModelSelectApp): SearchChoiceItem<string | undefined> {
-  const priceWords = model.isFree ? "free gratis 0$" : groupOf(model) === "cheap" ? "paid pago cheap barato baratos" : "paid pago flagship premium";
-  const extra = [
-    model.isChinese ? "chinese chino chinos" : "",
-    model.isNew ? "new nuevo nuevos recent reciente" : "",
-    model.coding >= TOP_SCORE && model.capabilitySource !== "none" ? "best mejor mejores top frontier" : "",
-    model.reasoning ? "reasoning razonamiento razona thinking" : "",
-  ].join(" ");
   return {
     value: model.ref,
     label: safeLabel(name, 80),
     right: modelColumns(model, layout, model.ref === current, app.view()),
-    searchText: `${model.ref} ${name} ${model.providerId} ${model.providerName} ${model.vendor} ${priceWords} ${extra}`.toLowerCase(),
+    searchText: modelSearchText(model, name),
   };
 }
 
@@ -171,7 +167,7 @@ async function searchPage(app: ModelSelectApp, live: readonly LiveModelInfo[], q
     value: route,
     label: route === current ? joinSafe([style.accent(routeName(route)), spaces(1), style.accent(ui({ en: "(current)", es: "(actual)" }))]) : style.accent(routeName(route)),
     right: style.dim(ui({ en: "automatic route", es: "ruta automática" })),
-    searchText: `${route} auto automatico rapido razonamiento privado local`,
+    searchText: routeSearchText(route),
   }));
   const items = [...routes, ...live.map((model) => searchItem(model, names.get(model.ref) ?? model.displayName, layout, current, app))];
   return app.screen.searchChoose<string | undefined>({
@@ -185,69 +181,57 @@ async function searchPage(app: ModelSelectApp, live: readonly LiveModelInfo[], q
   });
 }
 
-function pricingUrl(provider: Provider | undefined, model: LiveModelInfo): string | undefined {
-  if (!provider) return undefined;
-  if (isOpenRouterBase(provider.baseUrl)) return `https://openrouter.ai/${model.modelId.replace(/:[a-z0-9-]+$/iu, "")}`;
-  return provider.urls.limits ?? provider.urls.docs;
-}
-
-interface ConsentCard {
+/** The TUI rendering of a consent card: its own sanitized title and body, and the pricing URL it opens. */
+interface ConsentView {
   readonly title: SafeText;
   readonly body: readonly SafeText[];
-  readonly activateLabel: SafeText;
   readonly url?: string;
 }
 
-/** Activate / open the pricing page / cancel; true when the user agrees. */
-async function askToActivate(app: PaidConsentApp, card: ConsentCard, deps: ModelSelectDeps): Promise<boolean> {
-  const options: ChoiceOption<string | undefined>[] = [
-    { label: card.activateLabel, value: ACTIVATE },
-    ...(card.url ? [{ label: ui({ en: "Open the pricing page", es: "Abrir página de tarifas" }), value: PRICING }] : []),
-    { label: ui({ en: "Cancel", es: "Cancelar" }), value: undefined },
-  ];
+/**
+ * Activate / open the pricing page / cancel; true when the user agrees. The options and the default come
+ * from the shared card (cards.ts paidModelCard/unknownPriceCard, web spec D7); the card's pricing link is a
+ * TUI option that opens the page and asks again.
+ */
+async function askToActivate(app: PaidConsentApp, card: CardSpec, view: ConsentView, deps: ModelSelectDeps): Promise<boolean> {
+  const value = (option: string): string | undefined => (option === card.cancelValue ? undefined : option);
+  const answers = card.options.map((option): ChoiceOption<string | undefined> => ({ label: cardText(option.label), value: value(option.value) }));
+  const pricing: ChoiceOption<string | undefined>[] = view.url ? [{ label: ui(PAID_COPY.pricingPage), value: PRICING }] : [];
+  const options = [...answers.slice(0, -1), ...pricing, ...answers.slice(-1)];
+  const initialIndex = Math.max(0, options.findIndex((option) => option.value === value(card.defaultValue)));
   for (;;) {
-    const action = await app.screen.choose<string | undefined>({ title: card.title, body: card.body, options, initialIndex: 0, cancelValue: undefined, tone: "normal", hint: ui({ en: "↑↓ Enter · Esc cancel", es: "↑↓ Enter · Esc cancelar" }) });
-    if (action !== PRICING || !card.url) return action === ACTIVATE;
-    await (deps.openUrl ?? openInBrowser)(card.url);
+    const action = await app.screen.choose<string | undefined>({ title: view.title, body: view.body, options, initialIndex, cancelValue: undefined, tone: "normal", hint: ui(CONFIRM_COPY.pickerHint) });
+    if (action !== PRICING || !view.url) return action === ACTIVATE;
+    await (deps.openUrl ?? openInBrowser)(view.url);
   }
 }
 
 /** "¿Usar X con saldo de pago? $in / $out por 1 M" — true when the user agrees. */
 async function consent(app: PaidConsentApp, offer: Offer, deps: ModelSelectDeps): Promise<boolean> {
   const { model } = offer;
-  const provider = app.gateway.runtime().catalog.providers.find((item) => item.id === model.providerId);
-  const url = pricingUrl(provider, model);
-  return askToActivate(app, {
-    title: uiFormat({ en: "Use {m} with paid credit?", es: "¿Usar {m} con saldo de pago?" }, { m: safeLabel(model.displayName, 60) }),
+  const facts = paidCardFacts(app.gateway.runtime(), model, offer.needsConnect);
+  const url = facts.pricingUrl;
+  const card = paidModelCard(facts);
+  return askToActivate(app, card, {
+    title: uiFormat(PAID_COPY.title, { m: safeLabel(model.displayName, 60) }),
     body: [
-      uiFormat({ en: "{in} / {out} per 1M tokens (input / output) · {p}. Rates may change.", es: "{in} / {out} por 1 M de tokens (entrada / salida) · {p}. La tarifa puede variar." }, {
-        in: safeLabel(priceText(model.inputPer1M), 12), out: safeLabel(priceText(model.outputPer1M), 12), p: safeLabel(model.providerName, 40),
-      }),
-      ...(offer.needsConnect ? [ui({ en: "Needs an OpenRouter key with credit. Saved for this project.", es: "Necesita una clave de OpenRouter con saldo. La elección se guarda para este proyecto." })] : []),
+      uiFormat(PAID_COPY.price, { in: safeLabel(priceText(model.inputPer1M), 12), out: safeLabel(priceText(model.outputPer1M), 12), p: safeLabel(model.providerName, 40) }),
+      ...(offer.needsConnect ? [ui(PAID_COPY.needsConnect)] : []),
     ],
-    activateLabel: offer.needsConnect ? ui({ en: "Connect OpenRouter and activate", es: "Conectar OpenRouter y activar" }) : ui({ en: "Activate paid model", es: "Activar modelo de pago" }),
     ...(url ? { url } : {}),
   }, deps);
 }
 
-/** A typed id the live list does not show: free only when the provider gives everything away. */
-function mayCharge(provider: Provider, ref: string): boolean {
-  if (provider.kind === "local" || /:free$/iu.test(ref)) return false;
-  return !(provider.tier === "free" && provider.freeFilter === "all");
-}
-
 /** Consent for a typed model whose price is unknown; true when the user agrees. */
 async function consentUnknownPrice(app: PaidConsentApp, provider: Provider, ref: string, deps: ModelSelectDeps): Promise<boolean> {
-  const modelId = ref.slice(provider.id.length + 1);
-  const url = isOpenRouterBase(provider.baseUrl) ? `https://openrouter.ai/${modelId.replace(/:[a-z0-9-]+$/iu, "")}` : provider.urls.limits ?? provider.urls.docs;
-  return askToActivate(app, {
-    title: uiFormat({ en: "Use {m}? Its price is unknown", es: "¿Usar {m}? No sé su precio" }, { m: safeLabel(modelId, 60) }),
-    body: [uiFormat({
-      en: "It is not in the live list, so its rate cannot be shown. It may be charged to your {p} credit.",
-      es: "No está en la lista en vivo, así que no puedo mostrar su tarifa. Puede cobrarse de tu saldo en {p}.",
-    }, { p: safeLabel(provider.name, 40) })],
-    activateLabel: ui({ en: "Activate anyway", es: "Activar igualmente" }),
-    url,
+  const facts = unknownPriceFacts(provider, ref);
+  const { modelId } = facts;
+  const url = facts.pricingUrl;
+  const card = unknownPriceCard(facts);
+  return askToActivate(app, card, {
+    title: uiFormat(PAID_COPY.unknownTitle, { m: safeLabel(modelId, 60) }),
+    body: [uiFormat(PAID_COPY.unknownBody, { p: safeLabel(provider.name, 40) })],
+    ...(url ? { url } : {}),
   }, deps);
 }
 
@@ -258,13 +242,20 @@ async function consentUnknownPrice(app: PaidConsentApp, provider: Provider, ref:
  * serves it. True when the session may switch.
  */
 export async function confirmPaidSwitch(app: PaidConsentApp, ref: string, live: readonly LiveModelInfo[], deps: ModelSelectDeps = {}): Promise<boolean> {
-  if (isAgentRoute(ref)) return true;
-  const known = live.find((model) => model.ref === ref);
-  if (known) return known.isFree || consent(app, { model: known, needsConnect: false }, deps);
-  const slash = ref.indexOf("/");
-  const provider = slash > 0 ? app.gateway.runtime().catalog.providers.find((item) => item.id === ref.slice(0, slash)) : undefined;
-  if (!provider) return false;
-  return !mayCharge(provider, ref) || consentUnknownPrice(app, provider, ref, deps);
+  const need = consentFor(ref, live, app.gateway.runtime());
+  switch (need.kind) {
+    case "none":
+      return true;
+    case "paid":
+      return consent(app, { model: need.model, needsConnect: false }, deps);
+    case "unknown-price":
+      return consentUnknownPrice(app, need.provider, ref, deps);
+    case "needs-key":
+    case "refused":
+      return false;
+    default:
+      return unreachable(need);
+  }
 }
 
 /** An explicit <ready-provider>/<model-id> that the live list does not show yet. */

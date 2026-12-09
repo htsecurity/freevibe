@@ -7,9 +7,9 @@
   </picture>
 </p>
 
-<h3 align="center">Todas las IA gratis para programar, en un solo programa.</h3>
+<h3 align="center">Todas las IA gratis para programar, en un solo&nbsp;programa.</h3>
 <p align="center">Un agente de código para tu terminal, como Claude Code, que empieza con modelos gratis y solo usa los de pago cuando tú&nbsp;lo&nbsp;dices.</p>
-<p align="center"><b>Sin cuenta. Sin clave. Sin tarjeta.</b> Un comando y ya programas con IA.</p>
+<p align="center"><b>Sin cuenta. Sin clave. Sin tarjeta.</b> Un comando y ya programas con&nbsp;IA.</p>
 
 <p align="center">
   <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Última versión" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
@@ -32,7 +32,7 @@ npx github:htsecurity/freevibe
 </p>
 
 > [!NOTE]
-> **Vista previa v0.2.0.** Los comandos que apruebas se ejecutan en tu ordenador, salvo que uses el sandbox (Mac con Apple silicon y Colima).
+> **Vista previa v0.3.0.** Los comandos que apruebas se ejecutan en tu ordenador, salvo que uses el sandbox (Mac con Apple silicon y Colima).
 
 ## Novedades de la v0.2
 
@@ -80,6 +80,10 @@ npx github:htsecurity/freevibe
 
 ## Mira el tutorial
 
+<a href="https://github.com/htsecurity/freevibe/releases/tag/v0.3.0"><img src="docs/media/v0.3/thumbnail-es.jpg" width="100%" alt="Miniatura del vídeo promocional de freevibe v0.3. Abre la página de la versión v0.3.0, donde se reproduce el vídeo."></a>
+
+<p align="center"><a href="https://github.com/htsecurity/freevibe/releases/tag/v0.3.0">▶ freevibe v0.3 en 56 s (con sonido)</a></p>
+
 https://github.com/user-attachments/assets/a9ae7003-71a5-4bbe-80d9-4bb693de321d
 
 <sub>Este fragmento dura 1:00, con sonido.</sub>
@@ -125,6 +129,16 @@ npm install -g github:htsecurity/freevibe
 Instala [Ollama](https://ollama.com), escribe `/local` para elegir un modelo y luego `/privacidad` → **Usar solo Ollama**. La búsqueda web y las páginas web siguen usando internet.
 
 </details>
+
+## App web
+
+El mismo agente en tu navegador: tus proyectos, las tarjetas de aprobación y Modo, Esfuerzo, Modelo y dónde trabaja, siempre a la vista. Solo escucha en 127.0.0.1 y tus claves se quedan en tu ordenador.
+
+```bash
+npx github:htsecurity/freevibe web
+```
+
+<p align="center"><a href="docs/media/v0.3/web-app.png"><img src="docs/media/v0.3/web-app.png" width="100%" alt="La app web de freevibe: un proyecto abierto, con su modo, modelo, esfuerzo y dónde trabaja encima de la caja de la tarea"></a></p>
 
 ## Así se ve
 
@@ -260,6 +274,7 @@ Escribe `/` para verlos y `/ayuda todo` para la lista completa. Pulsa Enter para
 | `freevibe app` | Abre la app de terminal |
 | `freevibe setup` | Configura paso a paso los proveedores de IA gratis |
 | `freevibe connect` | Conecta cualquier API del mercado (Anthropic, OpenAI, custom...) |
+| `freevibe web` | Abre el panel web en el navegador |
 | `freevibe start` | Arranca el gateway en segundo plano |
 | `freevibe stop` | Para el gateway en segundo plano |
 | `freevibe status` | Muestra qué proveedores gratis están listos y el uso de hoy |

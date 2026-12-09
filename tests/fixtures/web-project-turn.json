@@ -1,0 +1,854 @@
+{
+ "frames": [
+  {
+   "seq": 2,
+   "at": 1796710639602,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "activity",
+    "kind": "turn",
+    "state": "start"
+   }
+  },
+  {
+   "seq": 3,
+   "at": 1796710639602,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "user-message",
+    "text": "crea hola",
+    "clientMsgId": "c1"
+   }
+  },
+  {
+   "seq": 4,
+   "at": 1796710639604,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "step-start",
+     "step": 1
+    }
+   }
+  },
+  {
+   "seq": 5,
+   "at": 1796710639614,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "attempt",
+     "n": 1,
+     "provider": "alpha",
+     "model": "alpha-coder"
+    }
+   }
+  },
+  {
+   "seq": 6,
+   "at": 1796710639618,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "served-model",
+     "provider": "alpha",
+     "model": "alpha-coder",
+     "served": "mock"
+    }
+   }
+  },
+  {
+   "seq": 7,
+   "at": 1796710639619,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "upstream",
+     "provider": "alpha",
+     "model": "alpha-coder",
+     "status": 200
+    }
+   }
+  },
+  {
+   "seq": 8,
+   "at": 1796710639620,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "answer",
+     "origin": {
+      "provider": "alpha",
+      "model": "alpha-coder"
+     },
+     "privacy": "unknown"
+    }
+   }
+  },
+  {
+   "seq": 9,
+   "at": 1796710639622,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "tool-progress",
+     "index": 0,
+     "name": "write_file",
+     "chars": 38,
+     "path": "hola.txt"
+    }
+   }
+  },
+  {
+   "seq": 10,
+   "at": 1796710639623,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "request-done",
+     "origin": {
+      "provider": "alpha",
+      "model": "alpha-coder",
+      "served": "mock"
+     },
+     "promptTokens": 7,
+     "completionTokens": 3,
+     "cachedTokens": 0,
+     "estimated": false,
+     "reasoningChars": 0,
+     "latencyMs": 17
+    }
+   }
+  },
+  {
+   "seq": 11,
+   "at": 1796710639624,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "tool-start",
+     "call": {
+      "id": "fver5n0lx",
+      "name": "write_file",
+      "args": "{\"path\":\"hola.txt\",\"content\":\"hola\\n\"}"
+     },
+     "name": "write_file"
+    }
+   }
+  },
+  {
+   "seq": 12,
+   "at": 1796710639627,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "prompt-open",
+    "prompt": {
+     "id": "qLD3BMhvwj3XxBwNzSPvJg",
+     "kind": "permission/file",
+     "scope": {
+      "kind": "project",
+      "pid": "5a550cb36c95ad85"
+     },
+     "lifetime": "turn",
+     "card": {
+      "title": {
+       "en": "Create file",
+       "es": "Crear archivo"
+      },
+      "body": [
+       {
+        "en": "Create this file?",
+        "es": "¿Crear este archivo?"
+       }
+      ],
+      "tone": "normal",
+      "options": [
+       {
+        "value": "allow",
+        "label": {
+         "en": "Yes",
+         "es": "Sí"
+        }
+       },
+       {
+        "value": "allow-session",
+        "label": {
+         "en": "Yes, and don't ask again about file changes this session",
+         "es": "Sí, y no volver a preguntar por cambios de archivos en esta sesión"
+        },
+        "requires": "full-diff"
+       },
+       {
+        "value": "deny-tell",
+        "label": {
+         "en": "No, and tell it what to do differently",
+         "es": "No, y explicarle qué hacer distinto"
+        },
+        "note": {
+         "prompt": {
+          "en": "What should the AI do instead?",
+          "es": "¿Qué debería hacer la IA en su lugar?"
+         },
+         "required": false
+        }
+       }
+      ],
+      "defaultValue": "allow",
+      "cancelValue": "deny",
+      "keyGuardMs": 250
+     },
+     "detail": {
+      "request": {
+       "kind": "file",
+       "tool": "write_file",
+       "diff": {
+        "path": "hola.txt",
+        "added": 1,
+        "removed": 0,
+        "isNewFile": true,
+        "lines": [
+         {
+          "kind": "add",
+          "line": 1,
+          "text": "hola"
+         }
+        ]
+       },
+       "requestedBy": {
+        "provider": "alpha",
+        "model": "alpha-coder",
+        "served": "mock"
+       }
+      }
+     },
+     "createdAt": 1796710639626
+    }
+   }
+  },
+  {
+   "seq": 13,
+   "at": 1796710639930,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "prompt-closed",
+    "id": "qLD3BMhvwj3XxBwNzSPvJg",
+    "value": "allow",
+    "by": "client"
+   }
+  },
+  {
+   "seq": 14,
+   "at": 1796710639930,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "status",
+    "status": {
+     "last": {
+      "origin": {
+       "provider": "alpha",
+       "model": "alpha-coder"
+      },
+      "privacy": "unknown"
+     },
+     "model": "alpha/alpha-coder",
+     "context": {
+      "estimate": 29
+     },
+     "turnRequests": 1,
+     "meters": [],
+     "mode": "ask",
+     "chatOnly": false,
+     "running": true,
+     "effort": "medium",
+     "sessionCostUsd": 0.000016
+    }
+   }
+  },
+  {
+   "seq": 15,
+   "at": 1796710639933,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "tool-end",
+     "callId": "fver5n0lx",
+     "name": "write_file",
+     "result": {
+      "content": "Created hola.txt (1 lines).",
+      "ok": true,
+      "summary": {
+       "es": "+1 −0",
+       "en": "+1 −0"
+      },
+      "diff": {
+       "path": "hola.txt",
+       "added": 1,
+       "removed": 0,
+       "isNewFile": true,
+       "lines": [
+        {
+         "kind": "add",
+         "line": 1,
+         "text": "hola"
+        }
+       ]
+      }
+     },
+     "declined": false
+    }
+   }
+  },
+  {
+   "seq": 16,
+   "at": 1796710639934,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "step-start",
+     "step": 2
+    }
+   }
+  },
+  {
+   "seq": 17,
+   "at": 1796710639935,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "attempt",
+     "n": 1,
+     "provider": "alpha",
+     "model": "alpha-coder"
+    }
+   }
+  },
+  {
+   "seq": 18,
+   "at": 1796710639936,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "served-model",
+     "provider": "alpha",
+     "model": "alpha-coder",
+     "served": "mock"
+    }
+   }
+  },
+  {
+   "seq": 19,
+   "at": 1796710639936,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "upstream",
+     "provider": "alpha",
+     "model": "alpha-coder",
+     "status": 200
+    }
+   }
+  },
+  {
+   "seq": 20,
+   "at": 1796710639936,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "answer",
+     "origin": {
+      "provider": "alpha",
+      "model": "alpha-coder"
+     },
+     "privacy": "unknown"
+    }
+   }
+  },
+  {
+   "seq": 21,
+   "at": 1796710639936,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "tool-progress",
+     "index": 0,
+     "name": "run_command",
+     "chars": 37
+    }
+   }
+  },
+  {
+   "seq": 22,
+   "at": 1796710639936,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "request-done",
+     "origin": {
+      "provider": "alpha",
+      "model": "alpha-coder",
+      "served": "mock"
+     },
+     "promptTokens": 7,
+     "completionTokens": 3,
+     "cachedTokens": 0,
+     "estimated": false,
+     "reasoningChars": 0,
+     "latencyMs": 2
+    }
+   }
+  },
+  {
+   "seq": 23,
+   "at": 1796710639937,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "tool-start",
+     "call": {
+      "id": "fv0gfqk3i",
+      "name": "run_command",
+      "args": "{\"command\":\"npm test\",\"why\":\"probar\"}"
+     },
+     "name": "run_command"
+    }
+   }
+  },
+  {
+   "seq": 24,
+   "at": 1796710639942,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "prompt-open",
+    "prompt": {
+     "id": "VIAcjJgM3kbzlzlH_ytZag",
+     "kind": "permission/command",
+     "scope": {
+      "kind": "project",
+      "pid": "5a550cb36c95ad85"
+     },
+     "lifetime": "turn",
+     "card": {
+      "title": {
+       "en": "Run command",
+       "es": "Ejecutar comando"
+      },
+      "body": [
+       {
+        "en": "Runs project code, which the model can change.",
+        "es": "Ejecuta código del proyecto, que el modelo puede cambiar."
+       }
+      ],
+      "tone": "normal",
+      "options": [
+       {
+        "value": "allow",
+        "label": {
+         "en": "Yes",
+         "es": "Sí"
+        }
+       },
+       {
+        "value": "allow-session",
+        "label": {
+         "en": "Yes, and don't ask again for this exact command this session",
+         "es": "Sí, y no volver a preguntar por este comando exacto en esta sesión"
+        }
+       },
+       {
+        "value": "deny-tell",
+        "label": {
+         "en": "No, and tell it what to do differently",
+         "es": "No, y explicarle qué hacer distinto"
+        },
+        "note": {
+         "prompt": {
+          "en": "What should the AI do instead?",
+          "es": "¿Qué debería hacer la IA en su lugar?"
+         },
+         "required": false
+        }
+       }
+      ],
+      "defaultValue": "allow",
+      "cancelValue": "deny",
+      "keyGuardMs": 250
+     },
+     "detail": {
+      "request": {
+       "kind": "command",
+       "command": "npm test",
+       "cwd": "~/proyectos/app",
+       "shell": "bash",
+       "timeoutSeconds": 120,
+       "why": "probar",
+       "classification": {
+        "level": "other",
+        "compound": false,
+        "reasons": [],
+        "runsProjectCode": true,
+        "invisible": false,
+        "grantable": true,
+        "parts": [
+         {
+          "text": "npm test",
+          "auto": false,
+          "changesDir": false
+         }
+        ],
+        "network": false,
+        "runsHiddenCommand": false,
+        "projectTask": true,
+        "knownLocal": true,
+        "fullGrammar": false
+       },
+       "requestedBy": {
+        "provider": "alpha",
+        "model": "alpha-coder",
+        "served": "mock"
+       }
+      }
+     },
+     "createdAt": 1796710639942
+    }
+   }
+  },
+  {
+   "seq": 25,
+   "at": 1796710640245,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "prompt-closed",
+    "id": "VIAcjJgM3kbzlzlH_ytZag",
+    "value": "allow",
+    "by": "client"
+   }
+  },
+  {
+   "seq": 26,
+   "at": 1796710640246,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "status",
+    "status": {
+     "last": {
+      "origin": {
+       "provider": "alpha",
+       "model": "alpha-coder"
+      },
+      "privacy": "unknown"
+     },
+     "model": "alpha/alpha-coder",
+     "context": {
+      "estimate": 64
+     },
+     "turnRequests": 2,
+     "meters": [],
+     "mode": "ask",
+     "chatOnly": false,
+     "running": true,
+     "effort": "medium",
+     "sessionCostUsd": 0.000032
+    }
+   }
+  },
+  {
+   "seq": 27,
+   "at": 1796710640377,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "tool-output",
+     "callId": "fv0gfqk3i",
+     "line": ""
+    }
+   }
+  },
+  {
+   "seq": 28,
+   "at": 1796710640377,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "tool-output",
+     "callId": "fv0gfqk3i",
+     "line": "> test"
+    }
+   }
+  },
+  {
+   "seq": 29,
+   "at": 1796710640377,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "tool-output",
+     "callId": "fv0gfqk3i",
+     "line": "> echo ok"
+    }
+   }
+  },
+  {
+   "seq": 30,
+   "at": 1796710640377,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "tool-output",
+     "callId": "fv0gfqk3i",
+     "line": ""
+    }
+   }
+  },
+  {
+   "seq": 31,
+   "at": 1796710640381,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "tool-output",
+     "callId": "fv0gfqk3i",
+     "line": "ok"
+    }
+   }
+  },
+  {
+   "seq": 32,
+   "at": 1796710640386,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "tool-end",
+     "callId": "fv0gfqk3i",
+     "name": "run_command",
+     "result": {
+      "content": "exit 0 · 0.1 s\n\n> test\n> echo ok\n\nok\n",
+      "ok": true,
+      "summary": {
+       "es": "salida 0 · 0,1 s",
+       "en": "exit 0 · 0.1 s"
+      },
+      "fullOutput": "\n> test\n> echo ok\n\nok\n",
+      "command": {
+       "text": "npm test",
+       "exitCode": 0,
+       "ms": 136
+      }
+     },
+     "declined": false
+    }
+   }
+  },
+  {
+   "seq": 33,
+   "at": 1796710640386,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "step-start",
+     "step": 3
+    }
+   }
+  },
+  {
+   "seq": 34,
+   "at": 1796710640387,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "attempt",
+     "n": 1,
+     "provider": "alpha",
+     "model": "alpha-coder"
+    }
+   }
+  },
+  {
+   "seq": 35,
+   "at": 1796710640387,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "served-model",
+     "provider": "alpha",
+     "model": "alpha-coder",
+     "served": "mock"
+    }
+   }
+  },
+  {
+   "seq": 36,
+   "at": 1796710640387,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "upstream",
+     "provider": "alpha",
+     "model": "alpha-coder",
+     "status": 200
+    }
+   }
+  },
+  {
+   "seq": 37,
+   "at": 1796710640388,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "answer",
+     "origin": {
+      "provider": "alpha",
+      "model": "alpha-coder"
+     },
+     "privacy": "unknown"
+    }
+   }
+  },
+  {
+   "seq": 38,
+   "at": 1796710640388,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "request-done",
+     "origin": {
+      "provider": "alpha",
+      "model": "alpha-coder",
+      "served": "mock"
+     },
+     "promptTokens": 7,
+     "completionTokens": 3,
+     "cachedTokens": 0,
+     "estimated": false,
+     "reasoningChars": 0,
+     "latencyMs": 2
+    }
+   }
+  },
+  {
+   "seq": 39,
+   "at": 1796710640389,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "text",
+    "text": "Listo **ya**."
+   }
+  },
+  {
+   "seq": 40,
+   "at": 1796710640389,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "agent",
+    "event": {
+     "type": "turn-end",
+     "summary": {
+      "requests": 3,
+      "byProvider": {
+       "alpha": 3
+      },
+      "filesChanged": [
+       {
+        "path": "hola.txt",
+        "added": 1,
+        "removed": 0
+       }
+      ],
+      "commandsRun": 1,
+      "ms": 786,
+      "stoppedBy": "done"
+     }
+    }
+   }
+  },
+  {
+   "seq": 41,
+   "at": 1796710640390,
+   "session": "20261208-061719-60eeb9bc",
+   "e": {
+    "type": "activity",
+    "kind": "turn",
+    "state": "end"
+   }
+  }
+ ],
+ "state": {
+  "pid": "5a550cb36c95ad85",
+  "name": "app",
+  "displayPath": "~/proyectos/app",
+  "chatOnly": false,
+  "snapshot": {
+   "last": {
+    "origin": {
+     "provider": "alpha",
+     "model": "alpha-coder"
+    },
+    "privacy": "unknown"
+   },
+   "model": "alpha/alpha-coder",
+   "context": {
+    "estimate": 87
+   },
+   "turnRequests": 3,
+   "meters": [],
+   "mode": "ask",
+   "chatOnly": false,
+   "running": false,
+   "effort": "medium",
+   "sessionCostUsd": 0.000048,
+   "stoppedBy": "done"
+  },
+  "session": {
+   "id": "20261208-061719-60eeb9bc",
+   "resumed": false
+  },
+  "transcript": [
+   {
+    "id": "h0",
+    "kind": "user",
+    "text": "crea hola"
+   },
+   {
+    "id": "h5",
+    "kind": "assistant",
+    "text": "Listo **ya**.",
+    "origin": {
+     "provider": "alpha",
+     "model": "alpha-coder",
+     "served": "mock"
+    }
+   }
+  ],
+  "pending": [],
+  "queue": [],
+  "lastSeq": 41
+ }
+}

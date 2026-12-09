@@ -1,3 +1,4 @@
+import { TYPING_KEY_GUARD_MS, TYPING_PAUSE_MS } from "../agent/service/prompt-guard.js";
 import { EMPTY_SAFE, joinSafe, ui, uiFormat } from "../lib/safe-text.js";
 import { stripTerminal } from "../lib/sanitize.js";
 import { createEditor, editorKey, renderEditor } from "./editor.js";
@@ -14,10 +15,6 @@ const PALETTE_ROWS = 7;
 const QUEUE_ROWS = 3;
 /** Editor rows of the background composer while a turn runs. */
 const BACKGROUND_EDITOR_ROWS = 2;
-/** A key in the type-ahead composer this recently means the user is still typing when a prompt opens. */
-const TYPING_PAUSE_MS = 1_500;
-/** Key guard of a permission prompt that opens mid-typing (the usual one is 250 ms). */
-const TYPING_KEY_GUARD_MS = 1_000;
 export function createRichScreen(terminal) {
     const theme = createTheme(terminal.themeOptions("rich"));
     const region = createLiveRegion(terminal);
@@ -167,6 +164,7 @@ export function createRichScreen(terminal) {
             let movedBody = false;
             const finish = (value) => { active = undefined; redraw(); resolve(value); };
             active = {
+                prompt: true,
                 cancel: () => finish(current.cancelValue),
                 keys(events) {
                     const next = selectEvents(current, state, events, performance.now());
@@ -443,6 +441,7 @@ export function createRichScreen(terminal) {
                 let editor = createEditor();
                 const finish = (text) => { active = undefined; redraw(); resolve(text); };
                 active = {
+                    prompt: true,
                     cancel: () => finish(),
                     keys(events) {
                         for (const event of events) {
@@ -471,6 +470,8 @@ export function createRichScreen(terminal) {
         },
         async suspend() { stop(); },
         resume: start,
+        cancelPrompt() { if (active?.prompt)
+            active.cancel(); },
         onInterrupt(handler) { interrupts.add(handler); return () => { interrupts.delete(handler); }; },
         onResize(handler) { resizes.add(handler); return () => { resizes.delete(handler); }; },
     };

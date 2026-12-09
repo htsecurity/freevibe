@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { ensureDir, readTextIfExists, writeFileAtomic } from "../lib/fsx.js";
 import { freevibePaths } from "../lib/paths.js";
+import { withFileLock } from "../lib/process-lock.js";
 /** Range of the /ajustes step cost, in USD per premium request. */
 export const MIN_STEP_USD = 0.05;
 export const MAX_STEP_USD = 20;
+/** Web spec §6.1: at most 20 recent projects. */
+export const RECENT_PROJECTS_MAX = 20;
 const roleAssignmentsSchema = z.object({
     architect: z.string().optional(),
     coder: z.string().optional(),
@@ -33,27 +36,31 @@ const appSchema = z.object({
     /** "¿Prefieres la interfaz en español?" was shown once; never again. */
     spanishOffered: z.boolean().default(false),
     roleModels: roleAssignmentsSchema,
+    /** Folders the web panel opened, newest first (web spec §6.1 Recientes; trust stays in trustedFolders). */
+    recentProjects: z.array(z.object({ root: z.string().min(1), openedAt: z.number() })).max(RECENT_PROJECTS_MAX).optional(),
+    /** D22: `!` commands from the browser (Ajustes › Agente); on unless set to false (parity). */
+    webShell: z.boolean().optional(),
+    /** The web onboarding (§5.7) was finished or skipped once. */
+    webOnboarded: z.boolean().optional(),
 });
-/** The modes that can be saved and cycled with Shift+Tab. Full is session-only and needs its own confirmation. */
-export const PERMISSION_MODES = ["ask", "auto-edit", "auto", "plan"];
-/** Shift+Tab: the next saved mode. Full is not in the cycle, so from full the next mode is ask. */
-export function nextMode(current) {
-    return PERMISSION_MODES[(PERMISSION_MODES.findIndex((mode) => mode === current) + 1) % PERMISSION_MODES.length] ?? "ask";
-}
+export { hostModeAfterSandbox, modeFor, nextMode, PERMISSION_MODES } from "./modes.js";
 export async function readAppState() {
     const text = await readTextIfExists(freevibePaths().appState);
     return appSchema.parse(text === undefined ? {} : JSON.parse(text));
 }
-// Serialize updates within this process so a trust save and a preference change from the same
-// session cannot overwrite each other. Every update loads the latest file before applying a patch.
+// Serialize updates within this process (in order) and, through a lock file, with every other freevibe
+// process (the TUI, the web daemon), so a trust save and a preference change cannot overwrite each other.
+// Every update loads the latest file, under the lock, before applying its change.
 let pending = Promise.resolve();
 export function updateAppState(change) {
     const paths = freevibePaths();
     const update = pending.then(async () => {
-        const state = appSchema.parse(change(await readAppState()));
         await ensureDir(paths.home, 0o700);
-        await writeFileAtomic(paths.appState, `${JSON.stringify(state, null, 2)}\n`, 0o600);
-        return state;
+        return withFileLock(paths.appState, async () => {
+            const state = appSchema.parse(change(await readAppState()));
+            await writeFileAtomic(paths.appState, `${JSON.stringify(state, null, 2)}\n`, 0o600);
+            return state;
+        });
     });
     pending = update.catch(() => undefined);
     return update;
@@ -64,32 +71,4 @@ export function trustProject(root) {
         privacyAck: true,
         trustedFolders: { ...state.trustedFolders, [root]: true },
     }));
-}
-/** A saved mode by its English or Spanish name. Full is not here: it is session-only (see /modo). */
-export function modeFor(value) {
-    switch (value?.toLowerCase()) {
-        case "ask":
-        case "preguntar":
-        case "manual": return "ask";
-        case "edit":
-        case "editar":
-        case "auto-edit": return "auto-edit";
-        case "auto":
-        case "automatico":
-        case "automático": return "auto";
-        case "plan": return "plan";
-        default: return undefined;
-    }
-}
-/**
- * The mode a session keeps when the sandbox closes. The auto-edit the sandbox picked by itself (no
- * mode chosen by the user) does not follow the session back to the host: it returns to the saved mode.
- * Full drops to ask: on the host it needs its own confirmation (/modo completo).
- */
-export function hostModeAfterSandbox(current, options) {
-    if (current === "full")
-        return "ask";
-    if (options.sandboxDefault && current === "auto-edit")
-        return options.saved;
-    return current;
 }

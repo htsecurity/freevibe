@@ -24,6 +24,11 @@ const GROUP_LABEL = {
     hosting: { en: "Free hosting & services", es: "Hosting y servicios gratis" },
     models: { en: "Local models (Ollama)", es: "Modelos locales (Ollama)" },
 };
+/** The title of a catalog tool category, in the words of `freevibe tools` (the web's Herramientas too). */
+export function toolCategoryLabel(category) {
+    const group = TOOL_GROUPS.find((item) => TOOL_CATEGORY[item] === category);
+    return group !== undefined ? GROUP_LABEL[group] : { en: category, es: category };
+}
 export function isToolGroup(value) {
     return TOOL_GROUPS.includes(value);
 }

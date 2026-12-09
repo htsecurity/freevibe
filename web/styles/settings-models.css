@@ -1,0 +1,29 @@
+/* S7 settings (Ajustes › Modelos roles, plan, catalog; Ajustes › IA local). Every colour is a theme token. */
+#strategy-title { margin-top: 20px; }
+.role-row .row-desc { flex: 1 1 200px; }
+.role-pick { flex: 0 1 300px; min-width: 0; }
+.role-pick .select-wrap { width: 100%; }
+.plan-form { display: grid; gap: 8px; margin-top: 12px; max-width: 560px; }
+.plan-form .text-input { width: 100%; }
+.ms-advisor-answer { display: grid; gap: 4px; margin-top: 10px; max-width: 560px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.ms-advisor-model { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.ms-advisor-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ms-advisor-answer[data-tone="error"] .ms-advisor-text { color: var(--danger); }
+.plan-card .rows { margin: 10px 0 8px; }
+.plan-card .row-label { flex-basis: 110px; }
+.plan-totals { color: var(--text); }
+.group-note[data-tone="error"] { color: var(--danger); }
+.group-note:empty { display: none; }
+.local-row .row-value { flex: 0 1 240px; }
+.local-pull { display: grid; gap: 6px; margin-top: 12px; max-width: 560px; }
+.local-pull-text { margin: 0; font-size: 14px; color: var(--text); }
+.local-pull[data-state="failed"] .local-pull-text { color: var(--danger); }
+.local-pull-bar { width: 100%; height: 8px; border: 0; border-radius: 999px; overflow: hidden; background: var(--raised); accent-color: var(--accent); appearance: none; }
+.local-pull-bar::-webkit-progress-bar { background: var(--raised); border-radius: 999px; }
+.local-pull-bar::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+.local-pull-bar::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+.local-pull[data-state="failed"] .local-pull-bar { display: none; }
+#local-ctx-form { max-width: 360px; margin-top: 8px; }
+.page-settings .check-row { min-height: 44px; margin-top: 8px; font-size: 14px; }
+#local-think, .ms-agent-switch { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+/* Below 900px the role selects take the full row and the think box gets a 44 px hit area: responsive.css. */

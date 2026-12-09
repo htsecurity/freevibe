@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { LocalModel } from "../catalog/schema.js";
 import type { FetchLike } from "../gateway/upstream.js";
 import { tr } from "../lib/lang.js";
+import { loopbackHost, urlPort } from "../lib/loopback.js";
+import { listenerOwner, type OwnerCheck } from "../lib/loopback-owner.js";
 import { hasNoControl } from "../lib/sanitize.js";
 
 export const OLLAMA_ORIGIN = "http://127.0.0.1:11434";
@@ -38,6 +40,26 @@ export interface OllamaOptions {
   fetchImpl?: FetchLike;
   timeoutMs?: number;
   origin?: string;
+  /** SC-24: who owns the loopback listener (tests inject it). */
+  owner?: OwnerCheck;
+}
+
+/** SC-24: shown when the Ollama port belongs to another user of this computer (spec §5.8 local.otherUser). */
+export const LOCAL_OTHER_USER = {
+  en: "This local service belongs to another user of this computer; freevibe will not treat it as yours.",
+  es: "Este servicio local pertenece a otro usuario del equipo; freevibe no le enviará nada como si fuera tuyo.",
+} as const;
+
+/** True when another user of this computer owns the loopback listener at `origin`. */
+async function servedByOtherUser(origin: string, owner: OwnerCheck): Promise<boolean> {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
+  }
+  const host = loopbackHost(url);
+  return host !== undefined && (await owner(host, urlPort(url))) === "other";
 }
 
 /** True when a provider base URL points at a local Ollama server (loopback, port 11434). */
@@ -70,6 +92,7 @@ export function parseOllamaTags(body: unknown): OllamaModel[] | undefined {
 export async function listOllamaModels(options: OllamaOptions = {}): Promise<OllamaStatus> {
   const fetchImpl = options.fetchImpl ?? fetch;
   const origin = options.origin ?? OLLAMA_ORIGIN;
+  if (await servedByOtherUser(origin, options.owner ?? listenerOwner)) return { running: false, error: tr(LOCAL_OTHER_USER) };
   try {
     const response = await fetchImpl(`${origin}/api/tags`, {
       method: "GET",

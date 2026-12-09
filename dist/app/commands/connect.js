@@ -1,9 +1,12 @@
 import { formatUsd } from "../../agent/orchestrator/pricing.js";
-import { customProviderSchema, updateConfig } from "../../lib/config.js";
+import { CUSTOM_BASE_URL_MESSAGES, customBaseUrlProblem, customProviderSchema, loadConfig, updateConfigWith } from "../../lib/config.js";
 import { setStoredKey } from "../../lib/keys.js";
 import { ui, uiFormat } from "../../lib/safe-text.js";
 import { openUrl as openInBrowser } from "../../lib/term.js";
 import { verifyProviderKey } from "../../providers/key-check.js";
+import { customNameClash, customNameContext, customProviderId, customProviderKeyEnv } from "../../providers/custom-names.js";
+import { keyReachesOtherUser } from "../../providers/local-owner.js";
+import { LOCAL_OTHER_USER } from "../../providers/ollama.js";
 import { clearLiveCatalogCache } from "../../providers/live-catalog.js";
 import { accessFromValues, keyPatternMatches, plausibleKey, saveProviderValues } from "../../providers/onboard.js";
 import { connectPickerOptions, CUSTOM_API, unknownProviderText } from "../views/connect-picker.js";
@@ -29,6 +32,14 @@ export function creditLines(credit) {
             : []),
     ];
     return lines;
+}
+/** D23's refusal, in the current language (static property reads keep it a known string). */
+function baseUrlProblemText(problem) {
+    if (problem === "invalid")
+        return ui(CUSTOM_BASE_URL_MESSAGES.invalid);
+    if (problem === "needs-https")
+        return ui(CUSTOM_BASE_URL_MESSAGES["needs-https"]);
+    return ui(CUSTOM_BASE_URL_MESSAGES["local-needs-loopback"]);
 }
 function reasonOf(check) {
     return safeLabel(check.error ?? (check.status !== undefined ? `HTTP ${check.status}` : "?"), 160);
@@ -85,6 +96,13 @@ async function readExtras(app, provider) {
 async function retry(app, title) {
     return (await select(app, title, [{ label: ui({ en: "Try another key", es: "Probar otra clave" }), value: true }])) === true;
 }
+/** SC-24: a key is never sent to a loopback port another user of this computer owns (the web's Conectar does the same). */
+async function refusedForOtherUser(app, provider, access, deps) {
+    const other = app.gateway.runtime().otherUserLocal?.has(provider.id) === true || await keyReachesOtherUser(provider, access, deps.owner);
+    if (other)
+        app.commit(app.view().theme.style.red(ui(LOCAL_OTHER_USER)));
+    return other;
+}
 /**
  * Opens the provider's key page, reads the key, checks it with the typed values and saves it only
  * when it works (or the provider cannot be reached). A rejected key is never saved: the user may
@@ -97,6 +115,8 @@ export async function connectProviderKey(app, provider, deps = {}) {
         app.commit(uiFormat({ en: "{p} works without an API key.", es: "{p} funciona sin clave API." }, { p: safeLabel(provider.name, 40) }));
         return "skipped";
     }
+    if (await refusedForOtherUser(app, provider, undefined, deps))
+        return "skipped";
     app.commit(uiFormat({ en: "Get your {p} key here: {url}", es: "Consigue tu clave de {p} aquí: {url}" }, { p: safeLabel(provider.name, 40), url: style.bold(safeLabel(provider.urls.keys, 120)) }));
     if (await (deps.openUrl ?? openInBrowser)(provider.urls.keys))
         app.commit(style.dim(ui({ en: "(opened in your browser)", es: "(abierta en tu navegador)" })));
@@ -111,7 +131,7 @@ export async function connectProviderKey(app, provider, deps = {}) {
             return "skipped";
         const values = { ...extras, [keyEnv]: key };
         const access = accessFromValues(provider, values, app.gateway.runtime().config);
-        if (!access)
+        if (!access || await refusedForOtherUser(app, provider, access, deps))
             return "skipped";
         app.commit(style.dim(ui({ en: "Checking the key…", es: "Comprobando la clave…" })));
         const secrets = provider.extraEnv.filter((extra) => extra.secret).map((extra) => extras[extra.name] ?? "");
@@ -135,11 +155,21 @@ export async function connectProviderKey(app, provider, deps = {}) {
 }
 /** Any OpenAI- or Anthropic-compatible endpoint, saved as a custom provider. */
 export async function connectCustomApi(app) {
-    const runtime = app.gateway.runtime();
     const name = (await app.screen.readLine(ui({ en: "Provider display name (e.g. Fireworks, LM Studio):", es: "Nombre del proveedor (ej. Fireworks, LM Studio):" })))?.trim();
     if (!name)
         return;
-    const id = name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "custom-api";
+    // S8-R2-10: a name whose id or key variable another provider already has would replace it; say so instead.
+    // The custom APIs come from the config on disk, not the runtime loaded at start: the web may have saved one
+    // since (S8-R3-01).
+    const names = async () => {
+        const loaded = app.gateway.runtime().config.customProviders;
+        const saved = (await loadConfig()).customProviders.filter((custom) => !loaded.some((known) => known.id === custom.id));
+        return customNameContext(app.gateway.runtime().catalog, [...loaded, ...saved]);
+    };
+    const idClash = customNameClash(name, false, await names());
+    if (idClash)
+        return app.commit(localized(idClash));
+    const id = customProviderId(name);
     const baseUrl = (await app.screen.readLine(ui({ en: "Base URL (e.g. https://api.fireworks.ai/inference/v1):", es: "Base URL (ej. https://api.fireworks.ai/inference/v1):" })))?.trim();
     if (!baseUrl || !/^https?:\/\/\S+$/.test(baseUrl)) {
         app.commit(ui({ en: "Base URL must start with http:// or https://", es: "La Base URL debe empezar por http:// o https://" }));
@@ -158,6 +188,11 @@ export async function connectCustomApi(app) {
     ]);
     if (!tier)
         return;
+    const problem = customBaseUrlProblem(baseUrl, tier);
+    if (problem) {
+        app.commit(baseUrlProblemText(problem));
+        return;
+    }
     const key = (await app.screen.readLine(ui({ en: "API key (leave empty if none needed):", es: "API key (deja vacío si no necesita):" }), { secret: true }))?.trim();
     const rawModels = (await app.screen.readLine(ui({ en: "Model IDs (comma-separated):", es: "IDs de modelos (separados por coma):" })))?.trim();
     const modelIds = (rawModels ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -165,7 +200,11 @@ export async function connectCustomApi(app) {
         app.commit(ui({ en: "Enter at least one model ID.", es: "Introduce al menos un ID de modelo." }));
         return;
     }
-    const keyEnv = key ? `${id.replace(/[^a-z0-9]+/gi, "_").toUpperCase()}_API_KEY` : undefined;
+    // Checked again right before anything is written: the prompts above take a while.
+    const keyClash = customNameClash(name, key !== undefined && key !== "", await names());
+    if (keyClash)
+        return app.commit(localized(keyClash));
+    const keyEnv = key ? customProviderKeyEnv(id) : undefined;
     if (key && keyEnv)
         await setStoredKey(keyEnv, key);
     const custom = customProviderSchema.parse({
@@ -175,7 +214,8 @@ export async function connectCustomApi(app) {
             tags: ["coder", "tools", ...(m.toLowerCase().includes("mini") || m.toLowerCase().includes("flash") || m.toLowerCase().includes("haiku") ? ["fast"] : [])],
         })),
     });
-    await updateConfig({ customProviders: [...runtime.config.customProviders.filter((c) => c.id !== id), custom] });
+    // Added to the list read under the config lock, so a provider another window saved meanwhile is kept.
+    await updateConfigWith((current) => ({ ...current, customProviders: [...current.customProviders.filter((c) => c.id !== id), custom] }));
     clearLiveCatalogCache();
     await app.restartGateway();
     app.commit(uiFormat({ en: "✓ Connected {n} ({id}) with {c} model(s). Roles updated automatically.", es: "✓ Conectado {n} ({id}) con {c} modelo(s). Roles actualizados automáticamente." }, { n: safeLabel(name, 40), id: safeLabel(id, 30), c: count(modelIds.length) }));

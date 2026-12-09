@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startGateway } from "../src/gateway/server.js";
-import { UsageStore, localDay, setUsageSource } from "../src/gateway/usage.js";
+import { UsageStore, localDay } from "../src/gateway/usage.js";
 import { EventLog, eventFileName, serializeEvent } from "../src/usage/event-log.js";
 import { chatJson, replyJson, startMockUpstream, testCatalog, testConfig, keysFor } from "./helpers/fixtures.js";
 
@@ -16,11 +16,9 @@ let usagePath: string;
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "fv-usage-store-"));
   usagePath = join(dir, "usage.json");
-  setUsageSource("daemon");
 });
 
 afterEach(async () => {
-  setUsageSource("daemon");
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -55,8 +53,7 @@ describe("UsageStore", () => {
   it("writes req events to <dir>/usage/<UTC day>.jsonl with the process source, and never touches usage.json", async () => {
     await writeFile(usagePath, JSON.stringify({ rows: [{ day: localDay(Date.now()), provider: "old", model: "x", requests: 9, ok: 9, rateLimited: 0, failed: 0, promptTokens: 0, completionTokens: 0 }] }));
     const before = await readFile(usagePath, "utf8");
-    setUsageSource("app");
-    const store = new UsageStore(usagePath);
+    const store = new UsageStore(usagePath, Date.now, "app");
     await store.load();
     store.record("alpha", "a", "ok");
     await store.flush();

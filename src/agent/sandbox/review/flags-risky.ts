@@ -4,15 +4,17 @@
  * (install-time scripts, env-like ignore lines) and a cut is marked, so the cue can't be pushed out of
  * view by harmless lines ahead of it. Pure.
  */
+import { parse as parseYaml } from "yaml";
 import type { FlagReason } from "../types.js";
-import { objectAt, parseObject, type JsonObject } from "./flags-hooks.js";
+import { HOOK_CONFIG_KEYS, INSTALL_SCRIPTS as INSTALL_SCRIPT_NAMES, objectAt, parseObject, type JsonObject } from "./flags-hooks.js";
 import { sniffGitConfig } from "./flags-sniff.js";
 
 export const MAX_RISKY_LINES = 20;
 export const MAX_RISKY_LINE_LENGTH = 200;
 
-const INSTALL_SCRIPTS = new Set(["preinstall", "install", "postinstall", "prepare", "preprepare", "postprepare", "prepublish", "dependencies"]);
-const PACKAGE_RISKY_KEYS = ["bin", "main", "packageManager", "workspaces", "overrides", "resolutions", "husky", "simple-git-hooks", "pre-commit", "lint-staged"];
+const INSTALL_SCRIPTS: ReadonlySet<string> = new Set(INSTALL_SCRIPT_NAMES);
+/** Run-time keys, then the hook-manager keys the hook table reads (top-level part of `config.ghooks` is `config`; `pnpm.*` has its own lines). */
+const PACKAGE_RISKY_KEYS = [...new Set(["bin", "main", "packageManager", "workspaces", "overrides", "resolutions", ...HOOK_CONFIG_KEYS.filter((key) => !key.startsWith("pnpm.")).map((key) => key.split(".")[0] ?? key)])];
 const DEPENDENCY_MAPS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
 /**
  * Dependency specs that don't come from the registry by version: §15.9.2's `git:`, `file:`, `link:`,
@@ -58,11 +60,23 @@ function nestedKeyLines(base: JsonObject, copy: JsonObject, key: string, label: 
   return keys.flatMap((sub) => keyLine(label(sub), before[sub], after[sub]));
 }
 
-/** package.json / composer.json: install-time scripts first, then run-time keys, other scripts, pnpm settings, risky specs. */
-function manifestRiskyLines(baseText: string, copyText: string): string[] {
-  const copy = parseObject(copyText);
+/** pnpm's other manifests (package.yaml / .yml / .json5) as JSON text: YAML reads both (flow style is JSON5's object syntax). */
+function otherManifestJson(text: string): string | undefined {
+  try {
+    const parsed: unknown = parseYaml(text);
+    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? JSON.stringify(parsed) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const OTHER_MANIFESTS: ReadonlySet<string> = new Set(["package.yaml", "package.yml", "package.json5"]);
+
+/** package.json / composer.json (and pnpm's other formats): install-time scripts first, then run-time keys, other scripts, pnpm settings, risky specs. */
+function manifestRiskyLines(baseText: string, copyText: string, other = false): string[] {
+  const copy = parseObject(other ? otherManifestJson(copyText) : copyText);
   if (copy === undefined) return addedLines(baseText, copyText);
-  const base = parseObject(baseText) ?? {};
+  const base = parseObject(other ? otherManifestJson(baseText) : baseText) ?? {};
   const installScripts = nestedKeyLines(base, copy, "scripts", (sub) => sub, (sub) => INSTALL_SCRIPTS.has(sub));
   const topLevel = PACKAGE_RISKY_KEYS.flatMap((key) => keyLine(key, base[key], copy[key]));
   const otherScripts = nestedKeyLines(base, copy, "scripts", (sub) => sub, (sub) => !INSTALL_SCRIPTS.has(sub));
@@ -88,7 +102,10 @@ export interface RiskInput {
   readonly key: string;
   readonly base: string;
   readonly copy: string;
-  readonly hooks: ReadonlyMap<string, readonly string[]>;
+  /** The hook lines that name this path (flags-hooks.ts hookLinesFor). */
+  readonly hookLines: readonly string[];
+  /** The hook folders this path lies below (flags-hooks.ts hookFolderLines). */
+  readonly hookFolderLines?: readonly string[];
 }
 
 export function riskyLinesFor(flag: FlagReason, input: RiskInput): readonly string[] {
@@ -96,6 +113,7 @@ export function riskyLinesFor(flag: FlagReason, input: RiskInput): readonly stri
   const baseName = key.split("/").pop() ?? "";
   switch (flag) {
     case "package-manifest":
+      if (OTHER_MANIFESTS.has(baseName)) return manifestRiskyLines(base, copy, true);
       return baseName === "package.json" || baseName === "composer.json" ? manifestRiskyLines(base, copy) : [];
     case "lockfile":
       return addedLines(base, copy).filter((line) => LOCKFILE_RISKY.test(line));
@@ -106,9 +124,9 @@ export function riskyLinesFor(flag: FlagReason, input: RiskInput): readonly stri
     case "ignore-file":
       return ignoreFileLines(base, copy);
     case "called-by-hook":
-      return input.hooks.get(key) ?? [];
+      return [...input.hookLines, ...(input.hookFolderLines ?? [])];
     case "tool-config":
-      return key.endsWith("prisma/schema.prisma") ? addedLines(base, copy).filter((line) => PRISMA_PROVIDER.test(line)) : [];
+      return key.endsWith(".prisma") ? addedLines(base, copy).filter((line) => PRISMA_PROVIDER.test(line)) : [];
     default:
       return [];
   }

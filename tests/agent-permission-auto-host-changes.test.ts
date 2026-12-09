@@ -11,6 +11,7 @@ import { createChangeTracker, historyMayHaveChanged } from "../src/agent/permiss
 import { classifyCommand } from "../src/agent/permissions/classify.js";
 import { createGrantStore } from "../src/agent/permissions/grants.js";
 import { commandDecision } from "../src/agent/permissions/policy.js";
+import { offeredPermissionValues } from "../src/agent/permissions/prompt-rules.js";
 import type { HostExecutor } from "../src/agent/sandbox/types.js";
 import { createFileLedger } from "../src/agent/tools/file-ledger.js";
 import { createToolRegistry, runToolCall, type CallEnv } from "../src/agent/tools/index.js";
@@ -353,5 +354,44 @@ describe("Auto on the host: the dirty card through a session", () => {
   it("Auto-edit keeps its usual command prompt (no dirty card)", async () => {
     const { prompts } = await run([[WRITE, TEST]], "deny", "auto-edit");
     expect(commandPrompts(prompts)).toEqual(["npm test"]);
+  });
+});
+
+describe("Auto on the host and other agents (F4, through the real tools)", () => {
+  const sharedWith = (state: { epoch: number; others: { client: "tui" | "headless" | "web"; since: number }[] }) => ({
+    bump: async () => { state.epoch += 0; },
+    snapshot: async () => ({ epochs: { root: state.epoch }, ownBumps: 0 }),
+    observe: async (base: { epochs: Readonly<Record<string, number>>; ownBumps: number }) => ({ advanced: state.epoch > (base.epochs.root ?? 0), snapshot: { epochs: { root: state.epoch }, ownBumps: 0 } }),
+    otherAgents: async () => [...state.others],
+  });
+
+  it("asks before npm test, without option 3, while another agent works on the folder", async () => {
+    const state = { epoch: 0, others: [{ client: "tui" as const, since: 1 }] };
+    const tracker = createChangeTracker({ shared: sharedWith(state) });
+    const { prompts } = await promptsFor([NPM_TEST], { tracker });
+    expect(prompts).toHaveLength(1);
+    const request = prompts[0];
+    expect(request).toMatchObject({ kind: "command", afterChanges: true, otherAgent: true });
+    expect(request && offeredPermissionValues(request)).toEqual(["deny", "allow"]);
+  });
+
+  it("asks before npm test after another agent wrote, even after the risk was accepted, and keeps option 3", async () => {
+    const state = { epoch: 0, others: [] as { client: "tui" | "headless" | "web"; since: number }[] };
+    const tracker = createChangeTracker({ shared: sharedWith(state) });
+    await tracker.settled();
+    tracker.acceptRisk();
+    state.epoch = 1;
+    const { prompts } = await promptsFor([NPM_TEST], { tracker });
+    expect(prompts).toHaveLength(1);
+    const request = prompts[0];
+    expect(request).toMatchObject({ kind: "command", afterChanges: true });
+    expect(request && "otherAgent" in request).toBe(false);
+    expect(request && offeredPermissionValues(request)).toEqual(["deny", "allow", "allow-session"]);
+  });
+
+  it("runs npm test unasked when nobody else wrote or works there", async () => {
+    const tracker = createChangeTracker({ shared: sharedWith({ epoch: 3, others: [] }) });
+    const { prompts } = await promptsFor([NPM_TEST], { tracker });
+    expect(prompts).toEqual([]);
   });
 });

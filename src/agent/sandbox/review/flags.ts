@@ -16,7 +16,7 @@ import type { Localized } from "../../../catalog/schema.js";
 import { deniedByName } from "../../fs/deny.js";
 import { canonical, canonicalKey, foldComponent, type CanonicalComponent } from "../canonical.js";
 import type { BlockReason, ChangeKind, FlagReason } from "../types.js";
-import { hasStartScript, hookIndex, type RealProjectFiles } from "./flags-hooks.js";
+import { hasStartScript, hookFolderLines, hookLinesFor, hookModel, type HookModel, type RealProjectFiles } from "./flags-hooks.js";
 import { capLines, riskyLinesFor, textOf, type RiskInput } from "./flags-risky.js";
 import {
   COPY_IN_EXCLUDED,
@@ -29,10 +29,14 @@ import {
   matchesAny,
 } from "./flags-rules.js";
 import { hasExecutableMagic, isBinaryContent, sniffGitConfig } from "./flags-sniff.js";
+import { isMediaEntry } from "./flags-media.js";
+import { SHAPE_FLAGS, shapeFlags } from "./flags-shape.js";
 
-export type { HookFile, RealProjectFiles } from "./flags-hooks.js";
+export type { HookFile, LinkTarget, RealProjectFiles } from "./flags-hooks.js";
 export { MAX_RISKY_LINES, MAX_RISKY_LINE_LENGTH } from "./flags-risky.js";
 export { hasExecutableMagic, isBinaryContent, sniffGitConfig, type GitConfigSniff } from "./flags-sniff.js";
+export { hasMediaMagic, isMediaEntry, MEDIA_EXTENSIONS } from "./flags-media.js";
+export { GIT_HOOK_NAMES, SHAPE_FLAGS } from "./flags-shape.js";
 
 /* ───────────────────────── Limits ───────────────────────── */
 
@@ -61,6 +65,7 @@ export const BLOCK_LABELS: Readonly<Record<BlockReason, Localized>> = {
   "real-path-symlink": { es: "la carpeta de destino es un enlace en tu proyecto", en: "the target folder is a link in your project" },
   "too-large": { es: "demasiado grande para revisarlo", en: "too large to review" },
   ignored: { es: "ignorado por git", en: "ignored by git" },
+  "review-incomplete": { es: "freevibe no pudo leer todo tu proyecto para revisarlo: no se aplica nada", en: "freevibe couldn't read your whole project to review it, so nothing is applied" },
 };
 
 export const FLAG_LABELS: Readonly<Record<FlagReason, Localized>> = {
@@ -78,6 +83,10 @@ export const FLAG_LABELS: Readonly<Record<FlagReason, Localized>> = {
   "runs-on-host": { es: "tu ordenador lo ejecuta como programa (o con npm start)", en: "your computer runs it as a program (or with npm start)" },
   "called-by-hook": { es: "lo ejecuta un script que corre solo al instalar o al hacer commit", en: "a script that runs on its own on install or commit runs it" },
   "tool-config": { es: "tus herramientas y las extensiones del editor lo ejecutan como código", en: "your tools and editor extensions run it as code" },
+  "git-hook-name": { es: "tiene nombre de hook de git: git lo ejecuta solo si está en tu carpeta de hooks", en: "named like a git hook: git runs it on its own if it is in your hooks folder" },
+  "dot-path": { es: "archivo o carpeta oculta: tus herramientas y tu editor leen ahí su configuración", en: "hidden file or folder: your tools and editor read their settings there" },
+  script: { es: "script: tus hooks o tus tareas pueden ejecutarlo", en: "script: your hooks or tasks can run it" },
+  "project-config": { es: "configuración del proyecto: puede cambiar lo que ejecutan tus herramientas", en: "project settings: can change what your tools run" },
 };
 
 /** Group headers ({N} is a count). */
@@ -86,12 +95,13 @@ export const DELETION_GROUP_LABEL: Localized = { es: "La IA borró {N} archivos"
 /** One block per entry: the first reason in §15.9.2 table order wins. */
 export const BLOCK_PRECEDENCE: readonly BlockReason[] = [
   "git-dir", "git-metadata", "deny-list", "launcher", "host-autorun", "excluded-path", "executable-format",
-  "symlink", "special-file", "name-collision", "short-name", "real-path-symlink", "too-large", "ignored",
+  "symlink", "special-file", "name-collision", "short-name", "real-path-symlink", "too-large", "ignored", "review-incomplete",
 ];
 
 const FLAG_ORDER: readonly FlagReason[] = [
   "deletion", "binary", "package-manifest", "lockfile", "build-runner", "ci", "editor-autorun", "git-adjacent",
   "ignore-file", "instructions", "exec-bit", "runs-on-host", "called-by-hook", "tool-config",
+  "git-hook-name", "dot-path", "script", "project-config",
 ];
 
 /* ───────────────────────── Inputs and result ───────────────────────── */
@@ -148,6 +158,11 @@ export interface FlagContext {
   readonly isIgnored: (relPath: string) => boolean;
   readonly realFiles: RealProjectFiles;
   readonly platform?: NodeJS.Platform;
+  /**
+   * The caller could not gather every fact above (a listing cap, an unreadable folder or ignore file, an
+   * untrusted baseline): every change is blocked `review-incomplete`, after any block of its own.
+   */
+  readonly incomplete?: boolean;
 }
 
 export interface FlagVerdict {
@@ -159,6 +174,11 @@ export interface FlagVerdict {
   readonly riskyLines: readonly string[];
   /** For `name-collision`: the other spelling, the `{other}` of its label. ChangeEntry has no slot for it. */
   readonly collidesWith: string | undefined;
+  /**
+   * J0 media floor (flags-media.ts): a real image, font or audio/video file by its own path, first bytes and
+   * mode alone. The group is media only when there is also no block and no flag.
+   */
+  readonly media: boolean;
 }
 
 /* ───────────────────────── Merged tree ───────────────────────── */
@@ -229,7 +249,7 @@ function otherSpelling(tree: MergedTree, relPath: string, platform: NodeJS.Platf
 interface Prepared {
   readonly tree: MergedTree;
   readonly gitLike: ReadonlySet<string>;
-  readonly hooks: ReadonlyMap<string, readonly string[]>;
+  readonly hooks: HookModel;
   readonly hasStart: boolean;
   /** The real listing's paths exactly as spelled, `/`-joined. */
   readonly realSpellings: ReadonlySet<string>;
@@ -245,6 +265,8 @@ interface ChangeFacts {
   readonly segments: readonly string[];
   readonly parts: readonly CanonicalComponent[];
   readonly binary: boolean;
+  /** J0: media(entry), from the entry alone. */
+  readonly media: boolean;
 }
 
 /** A leading separator or drive letter: never a project path (over-blocking). */
@@ -304,6 +326,7 @@ function blockChecks(facts: ChangeFacts, prepared: Prepared): Readonly<Record<Bl
     "real-path-symlink": () => real.linkInPath || real.type === "symlink",
     "too-large": () => tooLarge(facts),
     ignored: () => change.kind === "added" && ignoredAnySpelling(facts, prepared),
+    "review-incomplete": () => prepared.context.incomplete === true,
   };
 }
 
@@ -312,9 +335,11 @@ function flagChecks(facts: ChangeFacts, prepared: Prepared, copyText: string): R
   const present = change.kind !== "deleted";
   const byName = (flag: FlagReason): boolean => matchesAny(FLAG_RULES[flag] ?? [], segments);
   const execBits = (mode: number | null): boolean => ((mode ?? 0) & 0o111) !== 0;
+  const shapes = new Set(present ? shapeFlags({ segments, content: change.content, childrenOf: (folder) => prepared.tree.children.get(folder) ?? new Set<string>() }) : []);
   return {
     deletion: () => change.kind === "deleted",
-    binary: () => present && change.copyType === "file" && facts.binary,
+    // J0: a real media file is not flagged `binary` (its group says when it runs).
+    binary: () => present && change.copyType === "file" && facts.binary && !facts.media,
     "package-manifest": () => byName("package-manifest"),
     lockfile: () => byName("lockfile"),
     "build-runner": () => byName("build-runner"),
@@ -325,8 +350,15 @@ function flagChecks(facts: ChangeFacts, prepared: Prepared, copyText: string): R
     instructions: () => byName("instructions"),
     "exec-bit": () => present && execBits(change.copyMode) && !execBits(change.baseMode),
     "runs-on-host": () => (change.kind === "modified" && execBits(real.mode)) || (present && key === "server.js" && !prepared.hasStart),
-    "called-by-hook": () => prepared.hooks.has(key),
+    // J0 §2.4: an unreadable source no longer flags every change (the card's sentence names it).
+    "called-by-hook": () =>
+      hookLinesFor(prepared.hooks, key, change.path).length > 0 ||
+      (present && hookFolderLines(prepared.context.realFiles, change.path, prepared.hooks).length > 0),
     "tool-config": () => byName("tool-config"),
+    "git-hook-name": () => present && shapes.has("git-hook-name"),
+    "dot-path": () => present && shapes.has("dot-path"),
+    script: () => present && shapes.has("script"),
+    "project-config": () => present && shapes.has("project-config"),
   };
 }
 
@@ -335,7 +367,9 @@ function factsOf(change: FlagChange, platform: NodeJS.Platform): ChangeFacts {
   const parts = raw.map((segment) => canonical(segment, platform));
   const binary = change.content === undefined ? change.copyType === "file" : isBinaryContent(change.content);
   const key = canonicalKey(change.path, platform);
-  return { change, real: change.real, key, spelled: raw.join("/"), segments: parts.map((part) => part.name), parts, binary };
+  const segments = parts.map((part) => part.name);
+  const media = change.kind !== "deleted" && change.copyType === "file" && isMediaEntry(segments, change.content, change.copyMode);
+  return { change, real: change.real, key, spelled: raw.join("/"), segments, parts, binary, media };
 }
 
 /** Text to sniff and diff; "" over the text cap (such an entry is blocked `too-large` or flagged `binary`). */
@@ -355,11 +389,19 @@ function classifyOne(change: FlagChange, prepared: Prepared): FlagVerdict {
   const block = BLOCK_PRECEDENCE.find((reason) => blocks[reason]());
   const copyText = reviewText(change.content);
   const checks = flagChecks(facts, prepared, copyText);
-  const flags = FLAG_ORDER.filter((reason) => checks[reason]());
-  const input: RiskInput = { key: facts.key, base: reviewText(change.baseContent), copy: copyText, hooks: prepared.hooks };
+  const raised = FLAG_ORDER.filter((reason) => checks[reason]());
+  // §2.3 item 3: the shape reasons show only when no table or model reason does.
+  const flags = raised.some((flag) => !SHAPE_FLAGS.has(flag)) ? raised.filter((flag) => !SHAPE_FLAGS.has(flag)) : raised;
+  const input: RiskInput = {
+    key: facts.key,
+    base: reviewText(change.baseContent),
+    copy: copyText,
+    hookLines: hookLinesFor(prepared.hooks, facts.key, change.path),
+    hookFolderLines: hookFolderLines(prepared.context.realFiles, change.path, prepared.hooks),
+  };
   const riskyLines = capLines(flags.flatMap((flag) => riskyLinesFor(flag, input)));
   const collidesWith = block === "name-collision" ? collisionPartner(change, prepared) : undefined;
-  return { path: change.path, block, flags, riskyLines, collidesWith };
+  return { path: change.path, block, flags, riskyLines, collidesWith, media: facts.media };
 }
 
 /**
@@ -369,10 +411,11 @@ function classifyOne(change: FlagChange, prepared: Prepared): FlagVerdict {
 export function classifyChanges(changes: readonly FlagChange[], context: FlagContext): readonly FlagVerdict[] {
   const platform = context.platform ?? process.platform;
   const tree = buildMergedTree(context.realListing, changes, platform);
+  const hooks = hookModel(context.realFiles, platform);
   const prepared: Prepared = {
     tree,
     gitLike: gitLikeFolders(tree),
-    hooks: hookIndex(context.realFiles, platform),
+    hooks,
     hasStart: hasStartScript(context.realFiles.packageJson),
     realSpellings: new Set(context.realListing.map((entry) => rawSegments(entry.path).join("/"))),
     context,

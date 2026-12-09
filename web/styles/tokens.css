@@ -1,0 +1,128 @@
+/* Fonts, colour tokens (dark default, light redefines each) and base rules. Every colour comes from here. */
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 500; font-display: swap; src: url("/assets/fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("/assets/fonts/dm-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "DM Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("/assets/fonts/dm-mono-latin-500-normal.woff2") format("woff2"); }
+
+/* Colour tokens: dark is the brand default; the light block below redefines every one of them. */
+:root {
+  color-scheme: dark;
+  --bg: #131116;
+  --side: #0f0d12;
+  --surface: #1c1921;
+  --raised: #26222c;
+  --line: #2f2a37;
+  --text: #ece8f1;
+  --muted: #9d95a7;
+  --accent: #b57bff;
+  --accent-strong: #c99bff;
+  --on-accent: #170a22;
+  --gold: #f0c05a;
+  --danger: #ff8f7e;
+  --scrim: color-mix(in srgb, var(--side) 72%, transparent);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #fbfafc;
+    --side: #f3f1f6;
+    --surface: #ffffff;
+    --raised: #eeebf2;
+    --line: #e4e0ea;
+    --text: #1d1a22;
+    --muted: #6b6475;
+    --accent: #7a2fd1;
+    --accent-strong: #6421b3;
+    --on-accent: #ffffff;
+    /* Darker than the brief's #a86b00, which reads at 4.2:1 on --bg; this one passes 4.5:1 on every surface. */
+    --gold: #8a5800;
+    --danger: #c2410c;
+    --scrim: color-mix(in srgb, var(--text) 32%, transparent);
+  }
+}
+/*
+ * Ajustes › General › Tema (S8-R2-03): an explicit choice (<html data-theme>, saved as freevibe.theme) beats
+ * the system's scheme. These two blocks repeat the ones above value for value (a test keeps them equal).
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #131116;
+  --side: #0f0d12;
+  --surface: #1c1921;
+  --raised: #26222c;
+  --line: #2f2a37;
+  --text: #ece8f1;
+  --muted: #9d95a7;
+  --accent: #b57bff;
+  --accent-strong: #c99bff;
+  --on-accent: #170a22;
+  --gold: #f0c05a;
+  --danger: #ff8f7e;
+  --scrim: color-mix(in srgb, var(--side) 72%, transparent);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fbfafc;
+  --side: #f3f1f6;
+  --surface: #ffffff;
+  --raised: #eeebf2;
+  --line: #e4e0ea;
+  --text: #1d1a22;
+  --muted: #6b6475;
+  --accent: #7a2fd1;
+  --accent-strong: #6421b3;
+  --on-accent: #ffffff;
+  --gold: #8a5800;
+  --danger: #c2410c;
+  --scrim: color-mix(in srgb, var(--text) 32%, transparent);
+}
+:root {
+  /* Derived tints, always computed from the scheme's own tokens. */
+  --tint-accent: color-mix(in srgb, var(--accent) 14%, transparent);
+  --tint-gold: color-mix(in srgb, var(--gold) 12%, transparent);
+  --tint-danger: color-mix(in srgb, var(--danger) 10%, transparent);
+  --hover-menu: color-mix(in srgb, var(--text) 8%, var(--raised));
+
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-brand: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --side-w: 260px;
+  --top-h: 52px;
+  --col: 760px;
+  --radius: 8px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; height: 100%; }
+body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: var(--bg); color: var(--text);
+  font-family: var(--font-ui); font-size: 15px; line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:hover { color: var(--accent-strong); }
+code, kbd, pre { font-family: var(--font-mono); }
+button, select, textarea, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled, select:disabled { cursor: not-allowed; opacity: 0.5; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/*
+ * Every scroller (and every page) is a containing block, so an absolute .sr-only span inside it stays in
+ * that scroller's overflow. With none, the span was placed against the initial containing block and
+ * stretched the document past the app shell, where a scroll into view left a blank screen (S4-R2-04).
+ */
+.page, .settings, .log, .set-nav, .side-scroll { position: relative; }
+.ic { display: inline-flex; width: 18px; height: 18px; flex: none; }
+.ic svg { width: 100%; height: 100%; }
+
+.skip {
+  position: absolute; left: 12px; top: -64px; z-index: 50;
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px;
+  background: var(--accent); color: var(--on-accent); border-radius: var(--radius); font-weight: 600; text-decoration: none;
+}
+.skip:focus { top: 12px; color: var(--on-accent); }
+

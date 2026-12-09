@@ -1,5 +1,6 @@
 import { EMPTY_SAFE, joinSafe, ui, uiFormat } from "../lib/safe-text.js";
 import { stripTerminal } from "../lib/sanitize.js";
+import { matchesQuery, searchTokens } from "../agent/service/model-search.js";
 import { drawBox } from "./select-list.js";
 import { spaces } from "./theme.js";
 import { textWidth } from "./width.js";
@@ -8,10 +9,9 @@ export function openSearchSelect(initialQuery = "") {
     return { query: initialQuery.replace(/[\r\n\t]+/g, " ").trim(), index: 0, scroll: 0 };
 }
 export function filterSearchItems(items, query) {
-    const tokens = query.trim().toLowerCase().split(/\s+/u).filter(Boolean);
-    if (tokens.length === 0)
+    if (searchTokens(query).length === 0)
         return items;
-    return items.filter((item) => tokens.every((tok) => item.searchText.includes(tok)));
+    return items.filter((item) => matchesQuery(item.searchText, query));
 }
 function clampScroll(index, scroll, visible, total) {
     if (total <= visible)

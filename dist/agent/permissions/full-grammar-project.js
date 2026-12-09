@@ -6,8 +6,10 @@
  * unreadable, oversized or invalid file means no scripts or targets, so the task asks.
  */
 import { lstatSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { freevibeHome } from "../../lib/paths.js";
 import { isInsideRoot } from "../fs/confine.js";
 import { ownsGitRepository } from "./full-grammar-git.js";
 import { MAKE_TARGET } from "./full-grammar-tasks.js";
@@ -104,6 +106,23 @@ function entryKindUnder(realRoot, relative) {
         return error instanceof Error && "code" in error && MISSING_CODES.has(String(error.code)) ? "missing" : "other";
     }
 }
+function realOrSelf(target) {
+    try {
+        return realpathSync.native(target);
+    }
+    catch {
+        return target;
+    }
+}
+/**
+ * freevibe's home at or under `realRoot`: the active home (FREEVIBE_HOME or ~/.freevibe) and the default
+ * ~/.freevibe, each as given and by realpath, compared folded when the file system ignores case.
+ */
+function holdsHomeUnder(realRoot, fold) {
+    const norm = (target) => (fold ? target.toLowerCase() : target);
+    const homes = [freevibeHome(), path.join(homedir(), ".freevibe")].flatMap((home) => [path.resolve(home), realOrSelf(home)]);
+    return homes.some((home) => isInsideRoot(norm(realRoot), norm(home)));
+}
 /**
  * On Windows a `:` makes a drive path (`C:/x`, or `C:x`, relative to drive C's own current folder) or an
  * NTFS stream (`a.txt:s`), and `\` is a separator the folder checks here do not split on: such a word
@@ -126,6 +145,11 @@ export function diskGrammarProject(root, platform = process.platform, env = proc
         catch {
             return undefined;
         }
+    });
+    const foldCase = platform === "darwin" || platform === "win32";
+    const holdsHome = memo(() => {
+        const base = realRoot();
+        return base === undefined || holdsHomeUnder(base, foldCase);
     });
     const scripts = memo(() => readScripts(root));
     const targets = memo(() => readMakeTargets(root));
@@ -151,6 +175,7 @@ export function diskGrammarProject(root, platform = process.platform, env = proc
             return base === undefined ? "other" : entryKindUnder(base, relative);
         },
         ownsGitRepository: ownsGit,
-        foldCase: platform === "darwin" || platform === "win32",
+        foldCase,
+        holdsFreevibeHome: holdsHome,
     };
 }

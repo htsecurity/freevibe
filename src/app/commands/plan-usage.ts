@@ -1,5 +1,7 @@
+import { CONFIRM_COPY } from "../../agent/service/copy.js";
 import { buildCustomPlan, type CustomPlanResult } from "../../agent/orchestrator/custom-planner.js";
-import type { TierPreference } from "../../agent/orchestrator/roles.js";
+import { quickPlanPrompt } from "../../agent/service/plan-build.js";
+import { planChange } from "../../agent/service/plan-control.js";
 import { getLang } from "../../lib/lang.js";
 import { freevibePaths } from "../../lib/paths.js";
 import { EMPTY_SAFE, ui } from "../../lib/safe-text.js";
@@ -10,7 +12,7 @@ import { planCardLines } from "../views/plan-card.js";
 import { confirm, select, type DialogApp } from "./dialogs.js";
 
 /** The part of the app /plan-uso uses, so tests can drive it with fakes. */
-export type PlanUsageApp = DialogApp & Pick<AppController, "commit" | "view" | "chooseModel" | "setEffort" | "setBudget" | "activity" | "open" | "writer" | "liveModels"> & {
+export type PlanUsageApp = DialogApp & Pick<AppController, "commit" | "view" | "chooseModel" | "setEffort" | "setBudget" | "activity" | "open" | "writer" | "liveModels" | "plannerModel"> & {
   state: AppState;
   readonly screen: Pick<Screen, "choose" | "readLine">;
   readonly gateway: Pick<AppController["gateway"], "runtime" | "localInfo" | "transport">;
@@ -21,17 +23,7 @@ async function save(app: PlanUsageApp, change: Partial<AppState>): Promise<void>
   app.state = await updateAppState((state) => ({ ...state, ...change }));
 }
 
-/** What the quick plan asks the planner for: the saved strategy (and cap), in words its parser reads. */
-const QUICK_PROMPTS: Readonly<Record<TierPreference, string>> = {
-  balanced: "coding session",
-  "free-first": "only free models",
-  "best-quality": "best quality",
-};
-
-export function quickPlanPrompt(preference: TierPreference, budgetUsd?: number): string {
-  const base = QUICK_PROMPTS[preference];
-  return budgetUsd !== undefined ? `${base}, under ${budgetUsd}$` : base;
-}
+export { quickPlanPrompt } from "../../agent/service/plan-build.js";
 
 /**
  * Roles, effort and (when the plan has one) the budget cap go live in the session. A plan without a
@@ -40,13 +32,8 @@ export function quickPlanPrompt(preference: TierPreference, budgetUsd?: number):
  * as another strategy to the prompt parser).
  */
 async function applyPlan(app: PlanUsageApp, plan: CustomPlanResult, quick: boolean): Promise<void> {
-  await save(app, {
-    roleModels: plan.assignments,
-    effort: plan.effort,
-    ...(quick ? {} : { tierPreference: plan.preference }),
-    autoAdvisor: true,
-    autoSubtasks: true,
-  });
+  // The shared rule (plan-control.ts): a plan without a budget has no budgetUsd, so the saved cap stays.
+  await save(app, planChange(plan, quick));
   await app.setEffort(plan.effort);
   if (plan.budgetUsd !== undefined) await app.setBudget(plan.budgetUsd);
   if (plan.assignments.coder) await app.chooseModel(plan.assignments.coder);
@@ -95,16 +82,14 @@ export async function usagePlanCommand(app: PlanUsageApp, arg: string): Promise<
     lang: getLang(),
     localInfo: app.gateway.localInfo(),
     // The quick plan promises no wait: the data optimizer alone, no planner model call.
-    ...(quick ? {} : { transport: app.gateway.transport }),
+    ...(quick ? {} : { transport: app.gateway.transport, planner: (candidate: string | undefined) => app.plannerModel(candidate) }),
     ...(liveModels ? { liveModels } : {}),
     marketCacheDir: freevibePaths().cache,
     signal,
-  }));
+  }), "plan");
   const byRef = new Map(app.liveModels.map((m) => [m.ref, m]));
   const newNames = plan.newModels.map((ref) => byRef.get(ref)?.displayName ?? ref.split("/").at(-1) ?? ref);
   app.commit(EMPTY_SAFE, ...planCardLines(plan, newNames, ctx), EMPTY_SAFE);
-  const question = plan.budgetUsd !== undefined
-    ? ui({ en: "Apply this plan (roles + effort + budget)?", es: "¿Aplicar este plan (roles + esfuerzo + presupuesto)?" })
-    : ui({ en: "Apply this plan (roles + effort)?", es: "¿Aplicar este plan (roles + esfuerzo)?" });
+  const question = plan.budgetUsd !== undefined ? ui(CONFIRM_COPY.planApplyBudgetTitle) : ui(CONFIRM_COPY.planApplyTitle);
   if (await confirm(app, question)) await applyPlan(app, plan, quick);
 }

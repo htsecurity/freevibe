@@ -21,16 +21,27 @@ export function ownOrigins(port: number): Set<string> {
   return new Set([`http://127.0.0.1:${port}`, `http://localhost:${port}`, `http://[::1]:${port}`]);
 }
 
-export function checkHostAndOrigin(req: IncomingMessage, config: Pick<UserConfig, "port" | "allowedOrigins">): Verdict {
+/** Step 2 of the request pipeline (web spec §3.2): the Host must be a loopback name with this port. */
+export function checkHost(req: IncomingMessage, config: Pick<UserConfig, "port">): Verdict {
   const host = req.headers.host?.toLowerCase();
   if (!host || !allowedHosts(config.port).has(host)) {
     return { ok: false, status: 421, message: "freevibe only answers on 127.0.0.1 / localhost." };
   }
+  return { ok: true };
+}
+
+/** The gateway plane's Origin rule (never used for `/app/*`, which has its own, web spec §3.2 step 3.5). */
+export function checkOrigin(req: IncomingMessage, config: Pick<UserConfig, "port" | "allowedOrigins">): Verdict {
   const origin = req.headers.origin;
   if (origin !== undefined && !isAllowedOrigin(origin, config)) {
     return { ok: false, status: 403, message: `Origin ${origin} is not allowed. Add it to allowedOrigins in ~/.freevibe/config.json if you trust it.` };
   }
   return { ok: true };
+}
+
+export function checkHostAndOrigin(req: IncomingMessage, config: Pick<UserConfig, "port" | "allowedOrigins">): Verdict {
+  const host = checkHost(req, config);
+  return host.ok ? checkOrigin(req, config) : host;
 }
 
 export function isAllowedOrigin(origin: string, config: Pick<UserConfig, "port" | "allowedOrigins">): boolean {

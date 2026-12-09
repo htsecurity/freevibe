@@ -1,14 +1,12 @@
 import { joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
+import { AGENT_ROUTES, isAgentRoute } from "../../agent/gateway/agent-routes.js";
 import { count, dotted, label, MAX_MODEL, privacyBadge, unreachable } from "./format.js";
 /**
  * `/modelo` (spec §9, §2.3): the five agent routes first (Automático recommended), then
  * `provider/model` rows from ready providers, tools-tagged first, others marked
  * `herramientas sin confirmar`. Each row shows privacy, key state and the last latency.
  */
-export const AGENT_ROUTES = ["freevibe/agent", "freevibe/agent-fast", "freevibe/agent-reasoning", "freevibe/agent-private", "freevibe/agent-local"];
-export function isAgentRoute(value) {
-    return AGENT_ROUTES.includes(value);
-}
+export { AGENT_ROUTES, isAgentRoute } from "../../agent/gateway/agent-routes.js";
 /** The name a person sees for a route (welcome header, footer before the first answer). */
 export function routeName(route) {
     switch (route) {

@@ -7,9 +7,9 @@
   </picture>
 </p>
 
-<h3 align="center">Every free AI for coding, in one program.</h3>
+<h3 align="center">Every free AI for coding, in one&nbsp;program.</h3>
 <p align="center">A coding agent for your terminal, like Claude Code, that starts on free models and uses paid ones only when you&nbsp;say&nbsp;so.</p>
-<p align="center"><b>No account. No key. No card.</b> One command and you are coding with AI.</p>
+<p align="center"><b>No account. No key. No card.</b> One command and you are coding with&nbsp;AI.</p>
 
 <p align="center">
   <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
@@ -20,7 +20,7 @@
   <a href="https://youtu.be/KeApv_OvuEQ"><img alt="Video tutorial on YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
 </p>
 
-<p align="center"><a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v02">What's new</a> | <a href="#see-it">Screenshots</a> | <a href="#faq">FAQ</a></p>
+<p align="center"><a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v02">What's new</a> | <a href="#see-it">Screenshots</a>&nbsp;|&#8288;&nbsp;<a href="#faq">FAQ</a></p>
 
 ```bash
 npx github:htsecurity/freevibe
@@ -32,7 +32,7 @@ npx github:htsecurity/freevibe
 </p>
 
 > [!NOTE]
-> **v0.2.0 preview.** Commands you approve run on your computer unless you use the sandbox (Apple silicon Mac with Colima).
+> **v0.3.0 preview.** Commands you approve run on your computer unless you use the sandbox (Apple silicon Mac with Colima).
 
 ## What's new in v0.2
 
@@ -80,6 +80,10 @@ npx github:htsecurity/freevibe
 
 ## Watch the tutorial
 
+<a href="https://github.com/htsecurity/freevibe/releases/tag/v0.3.0"><img src="docs/media/v0.3/thumbnail-en.jpg" width="100%" alt="freevibe v0.3 promo video thumbnail. Opens the v0.3.0 release page, where the video plays."></a>
+
+<p align="center"><a href="https://github.com/htsecurity/freevibe/releases/tag/v0.3.0">▶ freevibe v0.3 in 56 s (sound on)</a></p>
+
 https://github.com/user-attachments/assets/823e9dc4-e649-4e4f-8a15-68e099f1527d
 
 <sub>This clip runs 1:00, sound on.</sub>
@@ -125,6 +129,16 @@ npm install -g github:htsecurity/freevibe
 Install [Ollama](https://ollama.com), type `/local` to pick a model, then `/privacy` → **Use Ollama only**. Web search and web pages still use the internet.
 
 </details>
+
+## Web app
+
+The same agent in your browser: your projects, the approval cards, and Mode, Effort, Model and where it runs, always in view. It listens only on 127.0.0.1, and your keys stay on your computer.
+
+```bash
+npx github:htsecurity/freevibe web
+```
+
+<p align="center"><a href="docs/media/v0.3/web-app.png"><img src="docs/media/v0.3/web-app.png" width="100%" alt="The freevibe web app: a project open, with its mode, model, effort and where it runs shown above the task box"></a></p>
 
 ## See it
 
@@ -260,6 +274,7 @@ Type `/` to see them all, and `/help all` for the full list. Press Enter to queu
 | `freevibe app` | Open the terminal app |
 | `freevibe setup` | Set up free AI providers step by step |
 | `freevibe connect` | Connect any built-in or custom OpenAI/Anthropic API |
+| `freevibe web` | Open the web panel in your browser |
 | `freevibe start` | Start the gateway in the background |
 | `freevibe stop` | Stop the background gateway |
 | `freevibe status` | Show which free providers are ready and today's usage |

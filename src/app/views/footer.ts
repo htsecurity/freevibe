@@ -1,39 +1,19 @@
-import type { Quota } from "../../catalog/schema.js";
-import type { AnswerOrigin, EffortLevel, Notice, PermissionMode, TurnSummary } from "../../agent/types.js";
+import type { StatusMeter, StatusSnapshot } from "../../agent/service/status.js";
+import { NOTICE_COPY } from "../../agent/service/copy.js";
+import type { Notice, PermissionMode, TurnSummary } from "../../agent/types.js";
 import { formatUsd } from "../../agent/orchestrator/pricing.js";
 import { joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
 import { repeatGlyph } from "../../tui/theme.js";
 import { textWidth } from "../../tui/width.js";
 import { truncateCells } from "../../tui/wrap.js";
-import type { Meter, PrivacyClass } from "../../usage/types.js";
-import { clock, compact, count, isAliasModel, label, meterText, modelBadge, SEP, SPACE, unreachable, type ModelFacts, type ViewContext } from "./format.js";
+import type { PrivacyClass } from "../../usage/types.js";
+import { clock, compact, count, isAliasModel, label, meterText, modelBadge, SEP, SPACE, unreachable, type ViewContext } from "./format.js";
 import { isAgentRoute, routeName } from "./model-picker.js";
 import { styledEffort } from "./stats-panel.js";
 
-export interface FooterMeter {
-  readonly provider: string;
-  readonly meter: Meter;
-  readonly quota?: Quota;
-}
-
-export interface FooterModel {
-  readonly last?: { readonly origin: AnswerOrigin; readonly privacy: PrivacyClass };
-  readonly model: string;
-  /** Live facts (display name, price) of the model the line names: the last answer's, else `model`. */
-  readonly facts?: ModelFacts;
-  readonly context?: { readonly estimate: number; readonly limit?: number };
-  readonly turnRequests: number;
-  readonly meters: readonly FooterMeter[];
-  readonly mode: PermissionMode;
-  readonly chatOnly: boolean;
-  readonly sandbox?: "online" | "offline";
-  readonly effort?: EffortLevel;
-  readonly sessionCostUsd?: number;
-  readonly budgetUsd?: number;
-  readonly running: boolean;
-  readonly notice?: Notice;
-  readonly stoppedBy?: TurnSummary["stoppedBy"];
-}
+/** The footer renders the shared status snapshot (agent/service/status.ts), the same data the web gets. */
+export type FooterMeter = StatusMeter;
+export type FooterModel = StatusSnapshot;
 
 const MAX_METERS = 2;
 
@@ -76,7 +56,7 @@ export function footerNotice(notice: Notice, ctx: ViewContext): SafeText | undef
     case "escalated":
       return style.warning(ui({ en: "stronger model", es: "modelo más potente" }));
     case "advisor-unavailable":
-      return style.warning(uiFormat({ en: "advisor unavailable ({r})", es: "asesor no disponible ({r})" }, { r: label(notice.reason, 12) }));
+      return style.warning(uiFormat(NOTICE_COPY.advisorUnavailable, { r: label(notice.reason, 12) }));
     case "premium-window":
     case "no-tools-used":
     case "suggest-model-switch":

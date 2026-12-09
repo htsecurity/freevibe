@@ -1,0 +1,113 @@
+/* S8: Proveedores actions, the Conectar and custom API dialogs, Ajustes › Privacidad/Agente/Herramientas/
+   Sistema, onboarding, Ayuda and the closed screen. Colours come from tokens.css only. */
+.key-input { -webkit-text-security: disc; font-family: var(--font-mono); }
+.prov-admin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.prov-admin .set-actions { margin: 0; }
+.tag[data-privacy="local"], .tag[data-privacy="no-training"] { border-color: var(--accent); color: var(--accent); }
+.tag[data-privacy="may-train"] { border-color: var(--gold); background: var(--tint-gold); color: var(--text); }
+.tag[data-privacy="unknown"] { color: var(--muted); }
+.prov-link { margin-left: 12px; }
+#prov-actions { margin: 12px 0; }
+#prov-test-rows .row[data-verdict="ok"] .row-value { color: var(--accent); }
+#prov-test-rows .row[data-verdict="rejected"] .row-value, #prov-test-rows .row[data-verdict="error"] .row-value { color: var(--danger); }
+
+.fv-dialog {
+  width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto;
+  padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); font-family: var(--font-ui);
+}
+.fv-dialog::backdrop { background: var(--scrim); }
+.dialog-title { margin: 0 0 12px; font-family: var(--font-brand); font-size: 20px; font-weight: 600; }
+.dialog-title:focus { outline: none; }
+.dialog-fields { display: grid; gap: 6px; margin: 12px 0; }
+.dialog-fields .field-label { margin-top: 6px; }
+.fv-dialog .set-actions { justify-content: flex-end; }
+
+.check { display: flex; align-items: flex-start; gap: 10px; margin: 8px 0; line-height: 1.4; cursor: pointer; }
+.check input { margin-top: 3px; accent-color: var(--accent); }
+.num-input { max-width: 120px; }
+.warn-note { color: var(--text); padding: 8px 12px; border-left: 3px solid var(--gold); background: var(--tint-gold); border-radius: 6px; }
+.btn-danger { border-color: var(--danger); color: var(--danger); }
+.btn-danger:hover:not(:disabled) { background: var(--tint-danger); }
+.card-confirm[data-tone="careful"] { border-color: var(--gold); }
+
+.diff { flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
+.diff > * { max-width: 100%; min-width: 0; }
+.diff .row-label { overflow-wrap: anywhere; }
+.diff-after, .diff-before {
+  margin: 0; padding: 10px 12px; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--raised); font: 12px/1.5 var(--font-mono);
+}
+.diff-before { color: var(--muted); }
+.diff-label { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.tool-group + .tool-group { margin-top: 12px; }
+.tool-card { flex-wrap: wrap; }
+.tool-card .row-label { margin: 0; font-size: 14px; }
+.tool-card .set-actions { margin-left: auto; }
+.help-group + .help-group { margin-top: 10px; }
+.help-cmd { gap: 10px; }
+.help-name { font-family: var(--font-mono); }
+.help-alias + .help-alias { margin-left: 8px; }
+.steps { margin: 8px 0; padding-left: 20px; line-height: 1.6; }
+.doctor-section .row[data-check="fail"] .row-label { color: var(--danger); }
+.doctor-section .row[data-check="warn"] .row-label { color: var(--text); }
+.doctor-section .row[data-check="ok"] .row-label::before { content: "✓ "; color: var(--accent); }
+/* A doctor label can carry a long path (the freevibe folder, keys.env): it wraps instead of widening the page. */
+.doctor-section .row-label, .doctor-section .row-desc { min-width: 0; overflow-wrap: anywhere; }
+.audit .row-value { font-size: 12px; overflow-wrap: anywhere; }
+/* Up to 200 lines: the list scrolls in its own box, so «Apagar freevibe» below it stays near (polish F4). */
+.audit { max-height: min(480px, 60vh); overflow-y: auto; overscroll-behavior: contain; }
+
+.welcome-choice { flex-wrap: wrap; gap: 10px; }
+.welcome-choice .btn { min-width: 260px; text-align: left; }
+/* The local card's Descargar Ollama / Comprobar line sits under its choice at its natural width. */
+.welcome-choice .set-actions { flex-basis: 100%; align-items: center; flex-wrap: wrap; }
+.welcome-choice .set-actions .btn { min-width: 0; width: auto; }
+
+.keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 8px 0 16px; }
+.keys dd { margin: 0; color: var(--muted); }
+kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; font: 12px var(--font-mono); background: var(--raised); }
+.set-help { margin-top: 16px; }
+
+.closed { max-width: var(--col); margin: 18vh auto 0; padding: 0 20px; text-align: center; }
+.closed h1 { font-family: var(--font-brand); }
+.closed .entry-cmd { padding: 6px 12px; }
+#privacy-rows .prov-link { margin-left: 0; }
+#privacy-rows a + a { margin-left: 16px; }
+/* In the page's flow under the top bar (S8-R2-08): it never covers a page's own buttons, at any width. */
+.offer {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: calc(100% - 40px); max-width: var(--col); margin: 0 auto 8px;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+}
+.offer > span { flex: 1 1 200px; }
+@media (width < 900px) {
+  /* Six pages no longer fit one row on a phone: the links wrap instead of scrolling out of view. */
+  .set-nav .set-links { flex-wrap: wrap; overflow-x: visible; }
+  .set-help { display: none; }
+  .welcome-choice .btn { min-width: 0; width: 100%; }
+  .fv-dialog { padding: 18px; }
+}
+/* Narrow screens: the label is the tap target of a check (44 px), and dialog links get the same height. */
+@media (max-width: 500px) {
+  .check { min-height: 44px; align-items: center; }
+  .check input { width: 20px; height: 20px; margin-top: 0; }
+  #help-docs, #kd-link, #privacy-rows a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+/* Uso y cuotas (S8-R2-01): one provider per row as the TUI's /uso, with its detail folded underneath. */
+.usage-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 16px; }
+.usage-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.usage-head .row-label { flex: none; overflow-wrap: anywhere; }
+.usage-state { font-size: 13px; color: var(--muted); }
+.usage-state[data-tone="success"] { color: var(--accent); }
+.usage-state[data-tone="warning"] { color: var(--gold); }
+.usage-state[data-tone="danger"] { color: var(--danger); }
+.usage-today { font-family: var(--font-mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
+.usage-line, .usage-extra { grid-column: 1 / -1; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.usage-line { font-size: 14px; font-variant-numeric: tabular-nums; }
+.usage-extra { font-size: 13px; color: var(--muted); }
+.usage-detail { grid-column: 1 / -1; min-width: 0; font-size: 13px; color: var(--muted); }
+.usage-detail summary { width: fit-content; color: var(--accent); cursor: pointer; }
+.usage-detail ul { display: grid; gap: 2px; margin: 6px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.usage-sources { margin: 8px 0 0; }
+.usage-foot { font-size: 13px; }

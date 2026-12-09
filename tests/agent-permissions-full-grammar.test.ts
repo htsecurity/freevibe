@@ -23,6 +23,7 @@ const fake: GrammarProject = {
   hasMakeTarget: (name) => ["test", "build"].includes(name),
   realRelative: (relative) => (relative === "out" || relative.startsWith("out/") ? undefined : path.posix.normalize(relative)),
   hardLinked: () => false,
+  holdsFreevibeHome: () => false,
   ownsGitRepository: () => true,
   entryKind: (relative) => {
     const normal = path.posix.normalize(relative).replace(/\/+$/u, "") || ".";

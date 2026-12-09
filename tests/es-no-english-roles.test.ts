@@ -93,6 +93,7 @@ describe("Spanish mode shows no English role or strategy ids", () => {
         discoverModels: async () => LIVE,
         roleAssignments: () => AUTO,
         resolveRole: (role: AgentRole) => AUTO[role],
+        startCoder: () => AUTO.coder,
         open: async () => undefined,
         session: { history: () => [], model: () => "openrouter/orbit/lumen-4-flash:free" },
         gateway: { runtime: (): Runtime => ({ catalog, config: testConfig(), keys: {} }) },

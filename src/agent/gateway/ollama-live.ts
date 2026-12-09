@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FetchLike } from "../../gateway/upstream.js";
+import { loopbackHost } from "../../lib/loopback.js";
 import { sameModel } from "../../providers/ollama.js";
 import { readBodyLimited } from "./error-resets.js";
 import { isLocalOllamaModel } from "./agent-routes.js";
@@ -18,16 +19,17 @@ const runningSchema = z.object({
   models: z.array(z.object({ name: z.string(), context_length: positiveInteger.optional() })),
 });
 
+/** The plain-http loopback origin of a local Ollama base URL (`localhost` read as 127.0.0.1), else undefined. */
 export function ollamaLoopbackOrigin(baseUrl: string): string | undefined {
+  let url: URL;
   try {
-    const url = new URL(baseUrl);
-    if (url.protocol !== "http:" || url.username || url.password) return undefined;
-    if (url.hostname === "127.0.0.1" || url.hostname === "[::1]") return url.origin;
-    if (url.hostname === "localhost") return `http://127.0.0.1${url.port ? `:${url.port}` : ""}`;
+    url = new URL(baseUrl);
   } catch {
     return undefined;
   }
-  return undefined;
+  const host = loopbackHost(url);
+  if (url.protocol !== "http:" || host === undefined) return undefined;
+  return `http://${host === "::1" ? "[::1]" : host}${url.port ? `:${url.port}` : ""}`;
 }
 
 async function probe(origin: string, route: string, fetchImpl: FetchLike, model?: string): Promise<unknown> {

@@ -1,17 +1,18 @@
 import { readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { isInsideRoot } from "../agent/fs/confine.js";
+import { isShellInput } from "../agent/service/type-ahead.js";
 import { deniedByName } from "../agent/fs/deny.js";
 import { getLang, tr } from "../lib/lang.js";
 import { joinSafe, ui, uiFormat } from "../lib/safe-text.js";
 import { safeLabel } from "../lib/sanitize.js";
 import { allNames, HELP_COMMANDS } from "./views/help.js";
 export const SLASH_ALIASES = new Map(HELP_COMMANDS.flatMap((entry) => allNames(entry).map((name) => [name.toLowerCase(), entry.id])));
-/** Shown first in the palette (by command id), after an exact match. */
-const PALETTE_PRIORITY = ["/modelo", "/plan-uso", "/goal", "/maxcost", "/estadisticas", "/sandbox", "/ayuda"];
+/** Shown first in the palette (by command id), after an exact match; /meta sends the same list to the web. */
+export const PALETTE_PRIORITY = ["/modelo", "/plan-uso", "/goal", "/maxcost", "/estadisticas", "/sandbox", "/ayuda"];
 export function classifyInput(text) {
     const input = text.trim();
-    if (input.startsWith("!"))
+    if (isShellInput(input))
         return { kind: "shell", command: input.slice(1).trim() };
     // A bare "/" is an unfinished command, never a prompt for the model.
     if (input === "/")
@@ -40,13 +41,12 @@ function editDistance(a, b) {
     return previous[b.length] ?? Math.max(a.length, b.length);
 }
 /** "Did you mean /x?" for an unknown command: the closest name within two edits, current language first. */
-export function suggestCommand(name) {
+export function suggestCommand(name, lang = getLang()) {
     const typed = name.toLowerCase();
     const word = typed.slice(1);
     const limit = Math.min(MAX_SUGGEST_DISTANCE, Math.floor(word.length / 2));
     if (limit < 1)
         return undefined;
-    const lang = getLang();
     const scored = HELP_COMMANDS.flatMap((entry) => allNames(entry).map((candidate) => ({
         candidate,
         distance: editDistance(typed, candidate.toLowerCase()),
@@ -117,6 +117,7 @@ export function completeFile(root, text, cursor) {
             return [{
                     insert: /\s/u.test(target) ? `@"${target}"` : `@${target}`,
                     label: protectedName ? joinSafe([safeLabel(target, 140), ui({ en: " (protected)", es: " (protegido)" })]) : safeLabel(target, 140),
+                    ...(protectedName ? { protected: true } : {}),
                 }];
         });
         const end = cursor + (/^\S*/u.exec(text.slice(cursor))?.[0].length ?? 0);

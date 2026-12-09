@@ -1,6 +1,7 @@
 import type { SafeText } from "../lib/safe-text.js";
 import { createMarkdownStream, type MarkdownStream } from "../tui/markdown.js";
 import { wrapText } from "../tui/wrap.js";
+import { ThoughtLog, type Thought } from "../agent/service/thought-log.js";
 import type { ViewContext } from "./views/format.js";
 import { answerLines, answerWidth, thoughtSummaryLines } from "./views/turn.js";
 
@@ -11,11 +12,7 @@ import { answerLines, answerWidth, thoughtSummaryLines } from "./views/turn.js";
  * without a session, a gateway or a screen.
  */
 
-export interface Thought {
-  readonly text: string;
-  readonly chars: number;
-  readonly ms: number;
-}
+export type { Thought } from "../agent/service/thought-log.js";
 
 export interface AnswerPrinterOptions {
   readonly view: () => ViewContext;
@@ -27,15 +24,6 @@ export interface AnswerPrinterOptions {
 
 /** A thought shorter than this gets no line of its own (it is still kept for Ctrl+T). */
 export const MIN_THOUGHT_CHARS = 40;
-const MAX_THOUGHTS = 20;
-const MAX_THOUGHT_TEXT = 48_000;
-
-interface PendingThought {
-  readonly text: string;
-  readonly chars: number;
-  readonly start: number;
-  readonly end: number;
-}
 
 export class AnswerPrinter {
   readonly #options: AnswerPrinterOptions;
@@ -43,33 +31,31 @@ export class AnswerPrinter {
   #text = "";
   /** The next committed answer row opens a message (gets the `●`). */
   #first = true;
-  #thought: PendingThought | undefined;
   /** This step already printed answer text, or its thought line: later thoughts only merge. */
   #stepTextStarted = false;
   #stepThoughtShown = false;
-  #stepThoughtStored = false;
-  #thoughts: readonly Thought[] = [];
-  /** When the current request was sent: a thought's clock starts here, not at its first chunk. */
-  #requestStart: number | undefined;
+  /** The session's thoughts, by the rule both clients share (agent/service/thought-log.ts). */
+  readonly #log: ThoughtLog;
 
   constructor(options: AnswerPrinterOptions) {
     this.#options = options;
+    this.#log = new ThoughtLog(options.now);
     this.#markdown = createMarkdownStream(options.view().theme, () => answerWidth(options.view()));
   }
 
   /** The session's last thoughts, oldest first (Ctrl+T, /pensamiento). */
   get thoughts(): readonly Thought[] {
-    return this.#thoughts;
+    return this.#log.thoughts;
   }
 
   /** Characters of the thought still pending in this step (the live "thinking…" status). */
   get thinkingChars(): number {
-    return this.#thought?.chars ?? 0;
+    return this.#log.pendingChars;
   }
 
   /** When the pending thought started (its request was sent), for the live status timer; undefined when none. */
   get thinkingSince(): number | undefined {
-    return this.#thought?.start;
+    return this.#log.pendingSince;
   }
 
   /** The text still held back (a partial line), for the live region and the secret hold-back. */
@@ -79,16 +65,11 @@ export class AnswerPrinter {
 
   /** A request was sent (the loop's `attempt` event). Providers that send the whole thought in one chunk still get its time. */
   attempt(): void {
-    this.#requestStart = this.#options.now();
+    this.#log.attempt();
   }
 
   reasoning(chars: number, text: string | undefined): void {
-    const now = this.#options.now();
-    const previous = this.#thought;
-    const joined = `${previous?.text ?? ""}${text ?? ""}`.slice(-MAX_THOUGHT_TEXT);
-    const start = previous?.start ?? this.#requestStart ?? now;
-    this.#requestStart = undefined;
-    this.#thought = { text: joined, chars: (previous?.chars ?? 0) + chars, start, end: now };
+    this.#log.reasoning(chars, text);
   }
 
   /** Streamed answer text: every complete line is rendered and committed, after the step's thought. */
@@ -107,7 +88,7 @@ export class AnswerPrinter {
     this.#first = true;
     this.#stepTextStarted = false;
     this.#stepThoughtShown = false;
-    this.#stepThoughtStored = false;
+    this.#log.endStep();
   }
 
   /** The live preview: the open fence and the visible part of the partial line, laid out as committed. */
@@ -128,25 +109,10 @@ export class AnswerPrinter {
 
   /** Stores the pending thought; prints its one line only before any of the step's output. */
   #flushThought(): void {
-    const thought = this.#thought;
-    this.#thought = undefined;
-    if (thought === undefined || thought.chars <= 0) return;
-    const ms = Math.max(0, thought.end - thought.start);
-    this.#store({ text: thought.text, chars: thought.chars, ms });
+    const thought = this.#log.flush();
+    if (thought === undefined) return;
     if (this.#stepTextStarted || this.#stepThoughtShown || thought.chars < MIN_THOUGHT_CHARS) return;
     this.#stepThoughtShown = true;
-    this.#options.commit(thoughtSummaryLines(ms, thought.chars, this.#options.view()));
-  }
-
-  /** A second thought in the same step merges into the first, so one step is one thought. */
-  #store(thought: Thought): void {
-    const last = this.#thoughts.at(-1);
-    if (this.#stepThoughtStored && last !== undefined) {
-      const merged = { text: `${last.text}${thought.text}`.slice(-MAX_THOUGHT_TEXT), chars: last.chars + thought.chars, ms: last.ms + thought.ms };
-      this.#thoughts = [...this.#thoughts.slice(0, -1), merged];
-      return;
-    }
-    this.#stepThoughtStored = true;
-    this.#thoughts = [...this.#thoughts, thought].slice(-MAX_THOUGHTS);
+    this.#options.commit(thoughtSummaryLines(thought.ms, thought.chars, this.#options.view()));
   }
 }

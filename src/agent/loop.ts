@@ -39,7 +39,7 @@ import { loadInstructions, projectInstructionsBlock, type LoadedInstructions } f
 import { TurnLoopDetector } from "./loop-detector.js";
 import { createChangeTracker, type ChangeTracker } from "./permissions/changes.js";
 import { createGrantStore, type GrantStore } from "./permissions/grants.js";
-import { grantFromDecision } from "./permissions/policy.js";
+import { applySessionAnswer } from "./permissions/session-answer.js";
 import { buildSystemPrompt, detectEnvironment, type PromptEnvironment } from "./prompt.js";
 import type { SessionRoute } from "./session-route.js";
 import { DEFAULT_MAX_STEP_USD, PAID_WINDOW_CAP, type SessionTarget } from "./session-window.js";
@@ -955,16 +955,14 @@ async function answerStep(core: Core, turn: Turn): Promise<StepAnswer | End> {
 /* ───────────────────────── Running the calls ───────────────────────── */
 
 function callRunner(core: Core, turn: Turn, answer: StepAnswer, observe?: (observed: ObservedCall) => void): CallRunner {
+  // SC-14: acted on only when the card really offered the session option (session-answer.ts).
   const onAllowSession = (request: PermissionRequest): void => {
-    // "Yes for the session" on a file prompt raises ask to auto-edit; it never lowers auto or full.
-    // On the dirty card it accepts the risk: project tasks run unasked again for the run (changes.ts).
-    if (request.kind === "file") {
-      if (core.state.get().mode === "ask") core.state.update({ mode: "auto-edit" });
-    }
-    // A web host approved for the session is recorded where the card is answered (the app's HostGrants).
-    else if (request.kind === "web") return;
-    else if (request.afterChanges === true) core.changes.acceptRisk();
-    else grantFromDecision(core.grants, request, { kind: "allow-session" });
+    applySessionAnswer(request, {
+      mode: () => core.state.get().mode,
+      raiseToAutoEdit: () => core.state.update({ mode: "auto-edit" }),
+      changes: core.changes,
+      grants: core.grants,
+    });
   };
   const env = {
     registry: core.registry,

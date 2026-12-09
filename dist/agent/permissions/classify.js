@@ -21,13 +21,18 @@ import { z } from "zod";
 import { hasInvisible } from "../../lib/sanitize.js";
 import { isInsideRoot } from "../fs/confine.js";
 import { deniedByName, foldName, isEnvFileName } from "../fs/deny.js";
+import { movedHomeNames, namesMovedHome } from "./moved-home.js";
+import { braceExpandedWords, namesByPattern } from "./name-glob.js";
+import { commandsWithoutRedirects } from "./redirects.js";
+import { hasUnquotedPattern, mentionsGlobOption } from "./shell-patterns.js";
 import { namesAutorunPath, touchesAutorunPath } from "./autorun-paths.js";
 import { gitDiscardsWork } from "./git-discards.js";
 import { gitSubcommandIndex, inspectsArguments, runsCodeFromArgument } from "./code-args.js";
 import { envVerdictOf } from "./env-prefix.js";
-import { insideProjectPath, knownLocal } from "./full-allowlist.js";
+import { insideProjectPath, knownLocal, leavesProject } from "./full-allowlist.js";
 import { acceptsFullGrammar } from "./full-grammar.js";
 import { diskGrammarProject } from "./full-grammar-project.js";
+import { FULL_REASONS, fullModeReasons } from "./full-reasons.js";
 import { innerTool } from "./inner-tool.js";
 import { exposesServer } from "./serve-hosts.js";
 import { hasEvalArgument, interpreterFamily, isStdinPath, readsCodeFromStdin } from "./interpreters.js";
@@ -47,9 +52,18 @@ export const REASONS = {
         es: "toca un archivo protegido; su contenido iría al modelo",
         en: "touches a protected file; its contents would go to the model",
     },
+    wildcard: {
+        es: "usa comodines que podrían abrir un archivo protegido; su contenido iría al modelo",
+        en: "uses wildcards that could open a protected file; its contents would go to the model",
+    },
 };
-const OTHER = { level: "other", reasons: [], runsProjectCode: false, runsHiddenCommand: false, network: false, known: false };
-const HIDDEN = { ...OTHER, runsHiddenCommand: true };
+const OTHER = { level: "other", reasons: [], runsProjectCode: false, runsHiddenCommand: false, network: false, known: false, hiddenReasons: [], leavesProject: false };
+/** Facts that run hidden code of one class (its Full reason line). */
+const hidden = (facts, reason) => ({ ...facts, runsHiddenCommand: true, hiddenReasons: [...facts.hiddenReasons, reason] });
+const HIDDEN_ON_INPUT = hidden(OTHER, FULL_REASONS.codeOnInput);
+const HIDDEN_IN_ARGUMENT = hidden(OTHER, FULL_REASONS.codeInArgument);
+const HIDDEN_ENVIRONMENT = hidden(OTHER, FULL_REASONS.environment);
+const HIDDEN_COMPUTED = hidden(OTHER, FULL_REASONS.computed);
 const red = (reason) => ({ ...OTHER, level: "red", reasons: reason ? [reason] : [] });
 /** A rule that both reaches the network and installs/downloads. */
 const netAmber = (reason) => ({ ...amber(reason), network: true });
@@ -156,7 +170,7 @@ function gitFacts(args, scope) {
     const alias = configs.values.find((value) => value.toLowerCase().startsWith(`alias.${sub}=`));
     const expansion = alias?.slice(alias.indexOf("=") + 1).trim();
     const expanded = expansion === undefined ? gitSubFacts(sub, rest) : aliasFacts(expansion, rest, scope);
-    return { ...expanded, runsHiddenCommand: true };
+    return hidden(expanded, FULL_REASONS.gitConfig);
 }
 function aliasFacts(expansion, rest, scope) {
     if (expansion.startsWith("!"))
@@ -183,9 +197,12 @@ function deleteFacts(name, args) {
 /** A command line found in an argument, classified like a whole command, one level deeper. */
 function scriptFacts(script, scope) {
     if (scope.depth >= MAX_NESTING)
-        return { ...red(), runsHiddenCommand: true };
-    const parsed = bashCommands(script);
-    return { ...merge([gatherSegments(parsed.commands, { ...scope, depth: scope.depth + 1 }), ...parsed.extra]), runsHiddenCommand: true };
+        return hidden(red(), FULL_REASONS.nestedCommand);
+    const tokenized = tokenize(script);
+    const parsed = bashCommands(script, tokenized);
+    // The inner shell expands the script's own unquoted patterns (S2-R2-01).
+    const wildcard = hasUnquotedPattern(tokenized.tokens) ? [red(REASONS.wildcard)] : [];
+    return hidden(merge([gatherSegments(parsed.commands, { ...scope, depth: scope.depth + 1 }), ...parsed.extra, ...wildcard]), FULL_REASONS.nestedCommand);
 }
 /**
  * `sh -c '…'`, `bash -lc '…'`: the script is the word after the first flag holding `c`. A single-dash
@@ -196,7 +213,7 @@ function shellScriptFacts(args, scope) {
     if (at >= 0)
         return scriptFacts(args[at + 1] ?? "", scope);
     const unreadable = args.some((arg) => /^-[^-]*[cC]/.test(arg) || /^--(init-)?command/i.test(arg));
-    return unreadable ? HIDDEN : undefined;
+    return unreadable ? HIDDEN_IN_ARGUMENT : undefined;
 }
 /** `env -S '…'` / `--split-string=…`: env splits the string into a command line. */
 function envSplitFacts(args, scope) {
@@ -217,7 +234,7 @@ function otherShellFacts(name, args, scope) {
     const at = args.findIndex((arg) => POWERSHELL_COMMAND.test(arg));
     if (at >= 0)
         return scriptFacts(args.slice(at + 1).join(" "), scope);
-    return args.some((arg) => POWERSHELL_ENCODED.test(arg)) ? { ...red(), runsHiddenCommand: true } : undefined;
+    return args.some((arg) => POWERSHELL_ENCODED.test(arg)) ? hidden(red(), FULL_REASONS.codeInArgument) : undefined;
 }
 /** Every command an argument runs, or undefined when none does. */
 function nestedFacts(name, args, scope) {
@@ -231,13 +248,13 @@ function nestedFacts(name, args, scope) {
     if (name === "cmd" || family === "powershell")
         return otherShellFacts(name, args, scope);
     if (family === "deno" && (args[0] ?? "").toLowerCase() === "eval")
-        return HIDDEN;
+        return HIDDEN_IN_ARGUMENT;
     if (family !== undefined && hasEvalArgument(family, args))
-        return HIDDEN;
+        return HIDDEN_IN_ARGUMENT;
     const inner = innerTool(name, family, args);
     if (inner !== undefined && runsCodeFromArgument(inner.name, inner.args))
-        return HIDDEN;
-    return runsCodeFromArgument(name, args) ? HIDDEN : undefined;
+        return HIDDEN_IN_ARGUMENT;
+    return runsCodeFromArgument(name, args) ? HIDDEN_IN_ARGUMENT : undefined;
 }
 /** `find … -exec cmd … ;` (and -execdir, -ok, -okdir): each command it runs, one level deeper. */
 function findExecFacts(args, scope) {
@@ -245,13 +262,13 @@ function findExecFacts(args, scope) {
     if (starts.length === 0)
         return undefined;
     if (scope.depth >= MAX_NESTING)
-        return { ...red(), runsHiddenCommand: true };
+        return hidden(red(), FULL_REASONS.nestedCommand);
     const inner = { ...scope, depth: scope.depth + 1 };
     const all = starts.map((start) => {
         const end = args.findIndex((arg, i) => i >= start && (arg === ";" || arg === "+"));
         return gatherSegments([{ words: args.slice(start, end < 0 ? undefined : end), stdin: "none" }], inner);
     });
-    return { ...merge(all), runsHiddenCommand: true };
+    return hidden(merge(all), FULL_REASONS.nestedCommand);
 }
 /** `npx pkg` (or `-p pkg`): the package name without version, or undefined. */
 function npxPackage(args) {
@@ -360,7 +377,7 @@ function reachesNetwork(name, args) {
 }
 function ruleFacts(words, scope) {
     if (scope.bash && DYNAMIC_NAME.test(words[0] ?? ""))
-        return { ...red(), runsHiddenCommand: true };
+        return hidden(red(), FULL_REASONS.computed);
     const name = commandName(words[0] ?? "");
     const args = words.slice(1);
     const lowered = lower(args);
@@ -373,7 +390,7 @@ function ruleFacts(words, scope) {
     if ((name === "chmod" || name === "chown") && args.some((arg) => /^-[a-zA-Z]*R/.test(arg) || arg === "--recursive"))
         return red();
     if (name === "git")
-        return runsCodeFromArgument("git", args) ? merge([gitFacts(args, scope), HIDDEN]) : gitFacts(args, scope);
+        return runsCodeFromArgument("git", args) ? merge([gitFacts(args, scope), HIDDEN_IN_ARGUMENT]) : gitFacts(args, scope);
     if (NETWORK.has(name))
         return netAmber(REASONS.network);
     const nested = nestedFacts(name, args, scope);
@@ -390,12 +407,12 @@ const SOURCES = new Set(["source", "."]);
  */
 function stdinCodeFacts(name, args, stdin, underXargs) {
     if (SOURCES.has(name))
-        return args.some(isStdinPath) ? [HIDDEN] : [];
+        return args.some(isStdinPath) ? [HIDDEN_ON_INPUT] : [];
     const family = interpreterFamily(name);
     if (family === undefined)
-        return stdin === "pipe" && runsWhatItReads(name) ? [HIDDEN] : [];
+        return stdin === "pipe" && runsWhatItReads(name) ? [HIDDEN_ON_INPUT] : [];
     const fed = stdin !== "none" || underXargs;
-    return fed || readsCodeFromStdin(family, args) ? [HIDDEN] : [];
+    return fed || readsCodeFromStdin(family, args) ? [HIDDEN_ON_INPUT] : [];
 }
 /** Tools whose arguments are read for code here: a word bash rewrites (`$X`, `{a,b}`, `*`) could hide it. */
 function inspected(name) {
@@ -417,11 +434,12 @@ function factsFor(found, command, scope) {
     const assignments = EXPORTERS.has(name) ? [...found.assignments, ...exportedNames(args)] : found.assignments;
     const env = envVerdictOf(assignments);
     const rewritten = command.rewritten === true || found.underXargs;
-    const hidden = env === "code" || found.uncertain || (rewritten && inspected(name)) ? [HIDDEN] : [];
-    const facts = merge([ruleFacts(words, scope), ...stdinCodeFacts(name, args, command.stdin, found.underXargs), ...hidden]);
+    const fromEnvironment = env === "code" ? [HIDDEN_ENVIRONMENT] : [];
+    const computed = found.uncertain || (rewritten && inspected(name)) ? [HIDDEN_COMPUTED] : [];
+    const facts = merge([ruleFacts(words, scope), ...stdinCodeFacts(name, args, command.stdin, found.underXargs), ...fromEnvironment, ...computed]);
     const listed = CD_COMMANDS.has(name) ? cdStaysInside(args, scope.root) : knownLocal(words[0] ?? "", name, args, scope.packages);
     const known = scope.bash && env === "safe" && listed && !(rewritten && !FILE_ARGUMENTS_ONLY.has(name));
-    return { ...facts, known };
+    return { ...facts, known, leavesProject: facts.leavesProject || (!listed && leavesProject(args)) };
 }
 const CD_COMMANDS = new Set(["cd", "pushd"]);
 /**
@@ -432,12 +450,13 @@ const FILE_ARGUMENTS_ONLY = new Set(["cat", "head", "tail", "wc", "grep", "egrep
 /** A command made only of assignments (`PATH=.;`) sets shell variables the next commands inherit. */
 function assignmentOnlyFacts(command) {
     const env = envVerdictOf(command.words);
-    return env === "code" ? HIDDEN : { ...OTHER, known: env === "safe" };
+    return env === "code" ? HIDDEN_ENVIRONMENT : { ...OTHER, known: env === "safe" };
 }
 const LEVEL_ORDER = ["auto", "other", "amber", "red"];
 const higher = (a, b) => (LEVEL_ORDER.indexOf(b) > LEVEL_ORDER.indexOf(a) ? b : a);
 function merge(all) {
     const reasons = all.flatMap((facts) => facts.reasons);
+    const hiddenReasons = all.flatMap((facts) => facts.hiddenReasons);
     return {
         level: all.reduce((top, facts) => higher(top, facts.level), "other"),
         reasons: reasons.filter((reason, index) => reasons.findIndex((other) => other.es === reason.es) === index),
@@ -445,6 +464,8 @@ function merge(all) {
         runsHiddenCommand: all.some((facts) => facts.runsHiddenCommand),
         network: all.some((facts) => facts.network),
         known: all.every((facts) => facts.known),
+        hiddenReasons: hiddenReasons.filter((reason, index) => hiddenReasons.findIndex((other) => other.es === reason.es) === index),
+        leavesProject: all.some((facts) => facts.leavesProject),
     };
 }
 /* ───────────────────────── Protected paths (T3) ───────────────────────── */
@@ -456,26 +477,61 @@ const KEY_PREFIXES = ["id_rsa", "id_ed25519", "id_ecdsa"];
  */
 const KEY_SUFFIXES = [".pem", ".p12", ".pfx"];
 const PIECE_SPLIT = /[^\p{L}\p{N}._-]+/u;
+/** Names a glob, brace or variable spelling must not reach either (name-glob.ts, S2-R1-02), next to PROTECTED_NAMES and a moved home's name. */
+const PATTERN_ONLY_NAMES = [".docker", ".env"];
 /** Like PIECE_SPLIT but keeps path separators, for rules that span two segments. */
 const PATH_SPLIT = /[^\p{L}\p{N}._\-/\\]+/u;
-function isProtectedPiece(piece) {
+/** `homeNames` is movedHomeNames(), read once per command: it reads the environment on every call. */
+function isProtectedPiece(piece, homeNames) {
     const folded = foldName(piece);
     if (isEnvFileName(folded) && (folded === ".env" || folded.startsWith(".env.") || folded === "keys.env"))
         return true;
     if (KEY_SUFFIXES.some((suffix) => folded.length > suffix.length && folded.endsWith(suffix)))
         return true;
-    return PROTECTED_NAMES.has(folded) || KEY_PREFIXES.some((prefix) => folded.startsWith(prefix));
+    return PROTECTED_NAMES.has(folded) || homeNames.includes(folded) || KEY_PREFIXES.some((prefix) => folded.startsWith(prefix));
+}
+/** No character above U+007F (code units; control characters count as ASCII too). */
+function isAscii(text) {
+    for (let i = 0; i < text.length; i += 1)
+        if (text.charCodeAt(i) > 0x7f)
+            return false;
+    return true;
 }
 /** `.docker/config.json` (either separator, any case), as in the deny list's folder rules. */
 function namesDockerConfig(text) {
+    // foldName leaves ASCII as its lower case, so ASCII text without `.docker` cannot name it: skip the folding.
+    if (isAscii(text) && !text.toLowerCase().includes(".docker"))
+        return false;
     return text.split(PATH_SPLIT).some((word) => {
         const segments = word.split(/[\\/]+/).map(foldName);
         return segments.some((segment, i) => segment === ".docker" && segments[i + 1] === "config.json");
     });
 }
-/** Does any text name a protected path? Each text is cut at every character that cannot be in a file name. */
-function namesProtectedPath(texts) {
-    return texts.some((text) => text.split(PIECE_SPLIT).some((piece) => piece.length > 0 && isProtectedPiece(piece)) || namesDockerConfig(text));
+/**
+ * Does the command name a protected path? Each text is cut at every character that cannot be in a file
+ * name (a moved FREEVIBE_HOME's own name is one of the protected names, S1-R3-02); a glob, brace or
+ * variable word that could expand to one of those names counts too (name-glob.ts); moved-home.ts also
+ * resolves the words against `root` and the folders the simple commands move to (SC-21).
+ */
+function namesProtectedPath(command, segments, root, commands) {
+    const texts = [command, ...segments.flat()];
+    // Brace lists are expanded first (S2-R2-01), so `.{freevibe,x}` is checked as `.freevibe`; too many words fail closed.
+    const words = braceExpandedWords(texts);
+    if (words === undefined)
+        return true;
+    const homeNames = movedHomeNames();
+    const patternNames = [...PROTECTED_NAMES, ...PATTERN_ONLY_NAMES, ...homeNames];
+    // A long command repeats its pieces (`print`, `$1`…): each distinct piece is folded and checked once.
+    const verdicts = new Map();
+    const protectedPiece = (piece) => {
+        const known = verdicts.get(piece);
+        if (known !== undefined)
+            return known;
+        const verdict = isProtectedPiece(piece, homeNames);
+        verdicts.set(piece, verdict);
+        return verdict;
+    };
+    return words.some((word) => word.split(PIECE_SPLIT).some((piece) => piece.length > 0 && protectedPiece(piece)) || namesDockerConfig(word) || namesByPattern(word, patternNames)) || namesMovedHome(texts, segments, root, commands);
 }
 /** A download stage followed by a stage that runs code (`curl … | sh`). */
 function pipeRunsDownload(commands) {
@@ -489,7 +545,7 @@ function commandFacts(command, scope) {
     const own = found.length === 0 && command.words.length > 0 ? [assignmentOnlyFacts(command)] : found.map((each) => factsFor(each, command, scope));
     const name = commandName(found[0]?.words[0] ?? "");
     const autorun = touchesAutorunPath(name, command.words, command.outputs ?? [], scope.root) ? [OTHER] : [];
-    const computed = command.computedRedirect === true ? [{ ...red(), runsHiddenCommand: true }] : [];
+    const computed = command.computedRedirect === true ? [hidden(red(), FULL_REASONS.computed)] : [];
     return command.networkRedirect === true ? [...own, ...autorun, ...computed, netAmber(REASONS.network)] : [...own, ...autorun, ...computed];
 }
 function gatherSegments(commands, scope) {
@@ -497,13 +553,15 @@ function gatherSegments(commands, scope) {
     return merge([...perCommand, ...(pipeRunsDownload(commands) ? [red(REASONS.downloadRun)] : [])]);
 }
 /** The simple commands of a bash command line, and a hidden fact for a `$(…)` the tokenizer kept inside quotes. */
-function bashCommands(command) {
-    const tokenized = tokenize(command);
-    return { commands: simpleCommands(command, tokenized), extra: hasQuotedSubstitution(tokenized) ? [HIDDEN] : [] };
+function bashCommands(command, tokenized = tokenize(command)) {
+    return { commands: simpleCommands(command, tokenized), extra: hasQuotedSubstitution(tokenized) ? [HIDDEN_COMPUTED] : [] };
 }
-function gatherFacts(command, words, parsed, scope) {
-    const protectedPath = namesProtectedPath([command, ...words]) ? [red(REASONS.protectedFile)] : [];
-    return merge([gatherSegments(parsed.commands, scope), ...parsed.extra, ...protectedPath]);
+/** Wildcards the classifier does not expand (S2-R2-01/02): an unquoted pattern word or a glob option. */
+const wildcardFacts = (command, unquotedPattern) => unquotedPattern || mentionsGlobOption(command) ? [red(REASONS.wildcard)] : [];
+function gatherFacts(shape, parsed, scope) {
+    const { command, segments } = shape;
+    const protectedPath = namesProtectedPath(command, segments, scope.root, shape.commands) ? [red(REASONS.protectedFile)] : [];
+    return merge([gatherSegments(parsed.commands, scope), ...parsed.extra, ...protectedPath, ...wildcardFacts(command, shape.unquotedPattern ?? false)]);
 }
 /* ───────────────────────── Auto-run list (bash only) ───────────────────────── */
 /** Any of these in an argument means "ask": globs, braces, `~`, `$`, quotes and escapes (§5.3). */
@@ -582,21 +640,26 @@ function partsWithAutoRun(parts, root, eligible) {
 function classifyBash(command, options, invisible) {
     const tokenized = tokenize(command);
     const segments = tokenized.segments.map((segment) => segment.map((word) => word.value));
+    const commands = commandsWithoutRedirects(tokenized.tokens);
+    const unquotedPattern = hasUnquotedPattern(tokenized.tokens);
     const scope = { packages: options.projectPackages ?? new Set(), depth: 0, bash: true, root: options.root };
-    const facts = gatherFacts(command, segments.flat(), bashCommands(command), scope);
+    const facts = gatherFacts({ command, segments, commands, unquotedPattern }, bashCommands(command, tokenized), scope);
     const parts = partsWithAutoRun(tokenized.parts, options.root, !tokenized.compound && !invisible);
     const plain = facts.level === "other" && !facts.runsProjectCode && !facts.runsHiddenCommand;
     const level = plain && parts.length > 0 && parts.every((part) => part.auto) ? "auto" : facts.level;
     const [only] = segments;
     const task = !tokenized.compound && !invisible && segments.length === 1 && only !== undefined && isProjectTask(only);
     const grammar = options.fullGrammar === true && !invisible && acceptsFullGrammar(command, options.grammarProject ?? diskGrammarProject(options.root));
-    return { ...classified({ ...facts, level }, tokenized.compound, invisible, parts, task), fullGrammar: grammar };
+    // S9a-R1-06 (T-PEND-6): a Full classification names why Full asks; other modes keep their reason lines.
+    const full = options.fullGrammar === true ? fullModeReasons({ ...facts, level, invisible, grammar }) : [];
+    const reasons = [...facts.reasons, ...full.filter((reason) => !facts.reasons.some((other) => other.es === reason.es))];
+    return { ...classified({ ...facts, level, reasons }, tokenized.compound, invisible, parts, task), fullGrammar: grammar };
 }
 function classifyPowerShell(command, options, invisible) {
     const parsed = tokenizePowerShell(command);
     const commands = parsed.segments.map((words, i) => ({ words, stdin: i > 0 ? "pipe" : "none" }));
     const scope = { packages: options.projectPackages ?? new Set(), depth: 0, bash: false, root: options.root };
-    const facts = gatherFacts(command, parsed.segments.flat(), { commands, extra: [] }, scope);
+    const facts = gatherFacts({ command, segments: parsed.segments }, { commands, extra: [] }, scope);
     return classified({ ...facts, known: false }, parsed.compound, invisible, [], false);
 }
 /** Option 2 only for a plain, visible command whose level allows it and that runs no hidden command. */

@@ -67,6 +67,7 @@ async function fakeApp(script: readonly unknown[], search?: string | undefined, 
     discoverModels: async () => LIVE,
     roleAssignments: () => ({ ...AUTO, ...Object.fromEntries(Object.entries(app.state.roleModels).filter(([, ref]) => ref)) }),
     resolveRole: (role: AgentRole) => app.state.roleModels[role] ?? AUTO[role],
+    startCoder: () => app.state.roleModels.coder ?? AUTO.coder,
     open: async () => { log.calls.push("open"); },
     session: { history: () => [], model: () => current },
     screen: {

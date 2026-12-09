@@ -6,6 +6,7 @@
  */
 import type { TargetContext } from "../../gateway/targets.js";
 import type { LiveModelInfo } from "../../providers/live-catalog.js";
+import { sessionModelPaid } from "../session-window.js";
 import type { EffortLevel } from "../types.js";
 import type { OllamaModelInfo } from "../gateway/ollama-native.js";
 import { assignRolesFromLive } from "./live-scoring.js";
@@ -52,6 +53,62 @@ export interface SessionModelInput extends RoleInput {
   readonly flag?: string;
   /** The project's saved model (/model in the app). */
   readonly projectModel: string | undefined;
+}
+
+export interface StartCoderInput extends RoleInput {
+  /** The coder the roles resolve to now (the saved one, else the automatic choice). */
+  readonly coder: string | undefined;
+}
+
+/**
+ * Known to bill: the live list prices it as paid, or, with no live price (sessionModelPaid, the rule the
+ * session window uses), its provider's catalog tier is `paid` (anthropic, openai, deepseek, xai, and custom
+ * providers by default) or the price table knows a price above $0. A local model never is.
+ */
+function billsPerRequest(ref: string, input: RoleInput): boolean {
+  const live = input.liveModels.find((model) => model.ref === ref);
+  if (live !== undefined && live.priceUnknown !== true) return !live.isFree;
+  return sessionModelPaid({ model: ref, context: input.runtime, liveModels: input.liveModels });
+}
+
+/** The routing context without paid-tier providers, so the catalog's own scoring can only pick a free or local model. */
+function withoutPaidProviders(runtime: TargetContext): TargetContext {
+  return { ...runtime, catalog: { ...runtime.catalog, providers: runtime.catalog.providers.filter((provider) => provider.tier !== "paid") } };
+}
+
+/**
+ * The automatic coder with every paid model left out: the live optimizer with a $0 ceiling on top of the
+ * catalog's scoring over free and local providers only (whose own fallback ignores the ceiling), then the
+ * same scoring with the free-first preference over the whole catalog (S7-R4-01: a hybrid provider such as
+ * Mistral wins the saved preference's scoring again and is held back, while the keyless free Kilo coder is
+ * a free-first pick). Each candidate is checked per model with billsPerRequest. Undefined when no free
+ * coder is known.
+ */
+function freeOnlyCoder(input: RoleInput): string | undefined {
+  const runtime = withoutPaidProviders(input.runtime);
+  const state = { ...input.state, roleModels: {}, budgetUsd: 0 };
+  const freeFirst = { ...state, tierPreference: "free-first" as const };
+  const candidates = [
+    headlessRoles({ ...input, runtime, state }).coder,
+    headlessRoles({ ...input, runtime, liveModels: [], state }).coder,
+    headlessRoles({ ...input, state: freeFirst }).coder,
+    headlessRoles({ ...input, liveModels: [], state: freeFirst }).coder,
+  ];
+  return candidates.find((ref) => ref !== undefined && !billsPerRequest(ref, input));
+}
+
+/**
+ * The coder an app session (TUI and web) starts on when the project has no model of its own (S7-R2-04,
+ * S7-R3-01, D15: free to paid never silently). A saved coder role is the user's choice (its paid card was
+ * answered) and a ceiling above $0 is the opt-in to paid models; otherwise an automatic coder known to bill
+ * (billsPerRequest: live price, else catalog tier or price table) gives way to the free-only coder, else
+ * undefined (the session default). A coder nobody knows to bill (no live entry, a free or hybrid tier, no
+ * known price) is kept.
+ */
+export function appStartCoder(input: StartCoderInput): string | undefined {
+  const { coder, state } = input;
+  if (coder === undefined || state.roleModels.coder !== undefined || (state.budgetUsd ?? 0) > 0 || !billsPerRequest(coder, input)) return coder;
+  return freeOnlyCoder(input);
 }
 
 /** Free by live data, else by a `:free` id (the rule the session window uses). */

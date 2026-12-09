@@ -19,6 +19,14 @@ export const INDENT = () => ui({ en: "   ", es: "   " });
 export function label(text, max = MAX_NAME) {
     return safeLabel(text, max);
 }
+/**
+ * Card text from the shared builders (service/cards.ts, copy.ts) that is not a static literal at the call
+ * site: an option label, a body line, a title. Some are filled (a provider, a count), so it goes through
+ * safeLabel like any other text, never through ui(); one line, no length limit.
+ */
+export function cardText(text) {
+    return safeLabel(tr(text), Number.POSITIVE_INFINITY);
+}
 const KNOWN_SHORT_MODELS = {
     "claude-opus-4-6": "Opus 4.6",
     "claude-sonnet-4-6": "Sonnet 4.6",

@@ -1,0 +1,167 @@
+/* Session tools and composer controls (web spec §5.2, S6): the Modo menu and its undo toast, the slash
+   palette, the Sesión menu, the session panel (a side sheet; a bottom sheet on phones), the `!` and info
+   cards, and the mascot head. Every colour is a token from tokens.css. Loaded before responsive.css. */
+
+/* ---------- mascot head (P112) ---------- */
+.mascot-head { display: block; flex: none; image-rendering: auto; }
+.brand-head { width: 36px; height: 36px; margin-right: 8px; }
+.empty-head { width: 56px; height: 56px; margin-bottom: 6px; }
+
+/* ---------- Modo control ---------- */
+.ctl.ctl-live { cursor: pointer; }
+.ctl.ctl-live:hover { border-color: var(--accent); }
+.ctl.ctl-live[aria-expanded="true"] { border-color: var(--accent); background: var(--tint-accent); }
+.proj-composer { position: relative; }
+.proj-composer .mode-menu { top: auto; bottom: calc(100% + 4px); left: 0; min-width: 300px; width: min(440px, calc(100vw - 32px)); max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }
+.mode-item { align-items: flex-start; padding-top: 6px; padding-bottom: 6px; }
+.mode-item-text { display: grid; gap: 1px; min-width: 0; }
+.mode-item-name { font-weight: 600; }
+.mode-item-detail { font-size: 12px; color: var(--muted); }
+.mode-item[aria-checked="true"] { background: var(--tint-accent); }
+.mode-item[data-mode="full"] .mode-item-name { color: var(--gold); }
+.menu-sep { margin: 6px 4px; border: 0; border-top: 1px solid var(--line); }
+
+.mode-toast {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 4px 4px 4px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--raised); font-size: 13px;
+}
+.mode-toast-text { flex: 1; min-width: 0; font-weight: 500; }
+
+/* ---------- slash palette ---------- */
+.slash-item { display: flex; align-items: baseline; gap: 10px; min-height: 36px; padding: 6px 10px; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.slash-item[aria-selected="true"] { background: var(--tint-accent); }
+.slash-name { flex: none; font-weight: 500; }
+.slash-detail { min-width: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slash-item[data-web="terminal-only"] .slash-name { color: var(--muted); }
+.shell-hint { color: var(--danger); }
+
+/* ---------- Sesión menu ---------- */
+.proj-tools { position: relative; }
+.proj-tools .tools-menu { left: auto; right: 0; }
+
+/* ---------- session panel ---------- */
+.tool-panel {
+  position: absolute; top: 0; right: 0; bottom: 0; z-index: 25; display: flex; flex-direction: column;
+  width: min(440px, 100%); background: var(--surface); border-left: 1px solid var(--line);
+}
+/* Wide screens: the conversation makes room for the panel instead of sliding under it. */
+@media (width >= 1100px) {
+  .page-project[data-panel-open] { padding-right: min(440px, 40%); }
+}
+.tp-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px 18px; border-bottom: 1px solid var(--line); }
+.tp-title { flex: 1; min-width: 0; font-family: var(--font-brand); font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.tp-title:focus { outline: none; }
+.tp-title:focus-visible { outline: 2px solid var(--accent); }
+.tp-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 12px; padding: 14px 18px 24px; }
+.tp-note { font-size: 14px; color: var(--muted); }
+.tp-note[data-tone="warn"] { color: var(--gold); }
+.tp-note[data-tone="error"] { color: var(--danger); }
+.tp-sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.tp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tp-row {
+  display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: transparent; color: var(--text); text-align: left;
+}
+.tp-row:hover { background: var(--hover-menu); }
+.tp-row[aria-current="true"] { border-color: var(--accent); background: var(--tint-accent); }
+.tp-row[data-web="terminal-only"] .tp-row-main { color: var(--muted); }
+.tp-row-main { min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.tp-row-meta { font-size: 12px; color: var(--muted); }
+.tp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-file, .tp-grant { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.tp-file code, .tp-grant code { min-width: 0; overflow-wrap: anywhere; }
+.tp-file[data-state="changed"] .tp-row-meta, .tp-file[data-state="missing"] .tp-row-meta { color: var(--gold); }
+.tp-file[data-state="blocked"] .tp-row-meta { color: var(--danger); }
+.tp-pre { max-height: none; }
+.tp-thought { margin: 0; padding: 10px 12px; border-radius: var(--radius); background: var(--raised); font-family: var(--font-ui); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tp-meter { width: 100%; height: 8px; accent-color: var(--accent); }
+
+/* ---------- transcript: `!` and info cards ---------- */
+.shell-card .tool-name { font-family: var(--font-mono); color: var(--danger); }
+.shell-sent { font-size: 12px; color: var(--muted); }
+.shell-sent[data-tone="warn"] { color: var(--gold); }
+.info-card { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.info-title { font-size: 14px; font-weight: 600; }
+.info-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
+.info-row { display: flex; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.info-label { color: var(--muted); }
+.info-text { min-width: 0; overflow-wrap: anywhere; }
+.info-row[data-tone="warn"] .info-text { color: var(--gold); }
+.info-row[data-tone="ok"] .info-text { color: var(--accent); }
+.handoff-card { border-color: var(--accent); }
+
+/* ---------- small screens ---------- */
+@media (width < 900px) {
+  /* responsive.css pins `.menu` under the top bar; the Modo menu stays above the composer instead. */
+  .proj-composer .mode-menu { position: absolute; top: auto; bottom: calc(100% + 4px); left: 0; right: 0; width: auto; min-width: 0; max-width: none; }
+  /* The Sesión menu spans the screen under the top bar, like the other menus on small screens. */
+  .proj-tools .tools-menu { left: 16px; right: 16px; }
+  .slash-item { min-height: 44px; }
+  .tp-file, .tp-grant { min-height: 44px; }
+}
+@media (width < 640px) {
+  /* §13 join: S7's chips wrap the phone composer into three rows, so above it there is no room left for the
+     long Modo lines; on a phone the menu is a bottom sheet, like the tool panel, and scrolls to Full. */
+  .proj-composer .mode-menu {
+    position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 36; max-height: 78vh;
+    border-radius: 16px 16px 0 0;
+  }
+  .tool-panel {
+    position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 35; width: auto; max-height: 78vh;
+    border-left: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0;
+  }
+  .tp-body { padding: 12px 14px 24px; }
+  .slash-detail { white-space: normal; }
+}
+
+/* The undo overwrite card's files that changed again (P22). */
+.pcard-files { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+.pcard-files code { color: var(--text); font-family: var(--font-mono); overflow-wrap: anywhere; }
+
+/* ---------- sessions sidebar (P16, P17, S6-R1-01): conversations under each project ---------- */
+.proj-row { display: flex; align-items: center; gap: 2px; min-width: 0; border-radius: var(--radius); }
+.proj-row .proj-link { flex: 1; }
+.proj-row:hover, .proj-row:focus-within, .proj-row:has(.proj-link[aria-current="page"]) { background: var(--raised); }
+.proj-row .proj-link, .proj-row .proj-link:hover { background: transparent; }
+.proj-row .icon-btn { flex: none; width: 28px; height: 28px; }
+.proj-new { opacity: 0; }
+.proj-row:hover .proj-new, .proj-row:focus-within .proj-new, .proj-row:has(.proj-link[aria-current="page"]) .proj-new { opacity: 1; }
+@media (hover: none) { .proj-new { opacity: 1; } }
+.proj-toggle .ic { transition: transform 160ms var(--ease); transform: rotate(-90deg); }
+.proj-toggle[aria-expanded="true"] .ic { transform: none; }
+.proj-link:focus-visible, .proj-row .icon-btn:focus-visible, .side-session:focus-visible, .side-more:focus-visible { outline-offset: -2px; }
+.side-sessions { list-style: none; margin: 1px 0 6px 14px; padding: 0 0 0 8px; border-left: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
+.side-session {
+  display: flex; align-items: baseline; gap: 8px; min-width: 0; min-height: 32px; padding: 6px 8px; border-radius: var(--radius);
+  color: var(--muted); text-decoration: none; font-size: 14px;
+}
+.side-session:hover { background: var(--raised); color: var(--text); }
+.side-session[aria-current="true"] { background: var(--tint-accent); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+.side-session-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-session-when { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.side-more { min-height: 28px; padding: 2px 8px; border: 0; border-radius: var(--radius); background: transparent; color: var(--muted); font-size: 13px; text-align: left; }
+.side-more:hover { background: var(--raised); color: var(--text); }
+.side-hint { padding: 4px 8px; font-size: 13px; color: var(--muted); }
+.side-note { margin: 2px 4px 6px 22px; padding: 6px 8px; border: 1px solid var(--gold); border-radius: var(--radius); background: var(--tint-gold); color: var(--text); font-size: 13px; }
+.proj-new-btn .ic { width: 18px; height: 18px; }
+@media (width < 900px) {
+  .proj-row .icon-btn { width: 44px; height: 44px; }
+  .side-session, .side-more { min-height: 44px; align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) { .proj-toggle .ic { transition: none; } }
+
+/* ---------- thought blocks (P09, S6-R1-10): a button that opens the reasoning viewer ---------- */
+.thought-btn {
+  display: inline-flex; align-items: baseline; gap: 6px; min-height: 28px; padding: 2px 6px; margin: -2px -6px; border: 0;
+  border-radius: var(--radius); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.thought-btn:hover { background: var(--raised); color: var(--text); }
+.thought-glyph { color: var(--accent); font-style: normal; }
+@media (width < 900px) { .thought-btn { min-height: 44px; } }
+
+/* ---------- "Salida completa" on output cards (P23, S6-R1-11) ---------- */
+.out-actions { margin: 0; }
+.out-full { min-height: 30px; padding: 2px 10px; font-size: 13px; }
+.out-latest { display: none; }
+.tool[data-latest-output] .out-latest { display: block; }
+@media (width < 900px) { .out-full { min-height: 44px; } }

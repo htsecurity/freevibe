@@ -7,6 +7,17 @@
  */
 import path from "node:path";
 import { foldName } from "../fs/deny.js";
+import { movedHomeNames } from "./moved-home.js";
+/** The default home's folder name; a moved home's own names come from moved-home.ts. */
+const DEFAULT_HOME_NAME = ".freevibe";
+/**
+ * A path whose segment is freevibe's home by name: `.freevibe`, or a moved FREEVIBE_HOME's last segment
+ * (and its realpath's), folded like deny.ts, whatever the file system's case rule (asks more, never less).
+ */
+export function namesFreevibeHome(relative) {
+    const names = new Set([DEFAULT_HOME_NAME, ...movedHomeNames()]);
+    return relative.split("/").some((segment) => segment !== "" && names.has(foldName(segment)));
+}
 /** Folders whose files run on their own: git hooks and config, husky hooks, editor tasks. */
 const AUTORUN_FOLDERS = new Set([".git", ".husky", ".vscode", ".idea"]);
 /** direnv runs `.envrc` in any folder the user enters. */
@@ -77,14 +88,14 @@ export function atOrUnder(under, folder) {
 }
 /**
  * The project-relative realpath of a path operand Full may pass (relative, inside the project on disk,
- * and for a writer no autorun location, nothing under node_modules and no hard-linked file), or
- * undefined when it may not.
+ * never freevibe's home by name, and for a writer no autorun location, nothing under node_modules and no
+ * hard-linked file), or undefined when it may not.
  */
 export function resolvedPathOperand(word, project, writes) {
-    if (!isRelativePathWord(word))
+    if (!isRelativePathWord(word) || namesFreevibeHome(word.value))
         return undefined;
     const real = project.realRelative(word.value);
-    if (real === undefined)
+    if (real === undefined || namesFreevibeHome(real))
         return undefined;
     if (!writes)
         return real;

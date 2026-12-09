@@ -49,7 +49,7 @@ function exhaustedState(bench: BenchEvent): ProviderState {
 /** Rule 6: our own pause ("resting") and the provider's own reset ("exhausted") stay separate states. */
 export function providerState(input: ProviderUsageInput): ProviderState {
   const { availability, provider, now } = input;
-  if (!availability.available) return { kind: availability.reason === "disabled" ? "disabled" : "no-key" };
+  if (!availability.available) return { kind: availability.reason === "disabled" || availability.reason === "other-user" ? "disabled" : "no-key" };
   if (provider.kind === "local" && input.local && !input.local.running) return { kind: "not-running" };
   if (provider.kind === "local" && input.local && !input.local.model) return { kind: "no-local-model" };
   if (input.attention) return { kind: "attention", reason: input.attention };

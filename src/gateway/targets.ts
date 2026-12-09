@@ -16,6 +16,8 @@ export interface TargetContext {
    * request, after the user's own routes and before the catalog's; never saved anywhere.
    */
   sessionRoutes?: () => Readonly<Record<string, readonly RouteCandidate[]>>;
+  /** SC-24: local providers whose loopback listener belongs to another user of this computer; never used. */
+  otherUserLocal?: ReadonlySet<string>;
 }
 
 /** One concrete place a request can go: a provider, a model on it, and its credentials. */
@@ -28,7 +30,7 @@ export interface Target {
 
 export type Availability =
   | { available: true; baseUrl: string; apiKey: string | undefined }
-  | { available: false; reason: "disabled" | "missing_key" | "missing_setting"; missing?: string };
+  | { available: false; reason: "disabled" | "missing_key" | "missing_setting" | "other-user"; missing?: string };
 
 /** Every environment variable a provider needs: its key plus extra settings like an account id. */
 export function providerEnvNames(provider: Provider): string[] {
@@ -41,6 +43,7 @@ export function allProviderEnvNames(catalog: Catalog): string[] {
 
 export function providerAvailability(provider: Provider, ctx: TargetContext): Availability {
   if (ctx.config.disabledProviders.includes(provider.id)) return { available: false, reason: "disabled" };
+  if (ctx.otherUserLocal?.has(provider.id)) return { available: false, reason: "other-user" };
   let apiKey: string | undefined;
   if (provider.keyEnv) {
     apiKey = ctx.keys[provider.keyEnv]?.value;
@@ -155,7 +158,9 @@ export function resolveModel(requested: string, ctx: TargetContext): Resolution 
         const hint =
           availability.reason === "disabled"
             ? `It is disabled in your freevibe config.`
-            : `Missing ${availability.missing ?? "key"}. Run "freevibe keys add ${provider.id}".`;
+            : availability.reason === "other-user"
+              ? "Its local server belongs to another user of this computer."
+              : `Missing ${availability.missing ?? "key"}. Run "freevibe keys add ${provider.id}".`;
         return { ok: false, status: 400, code: "provider_not_configured", message: `${provider.name} is not set up. ${hint}` };
       }
       return {

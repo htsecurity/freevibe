@@ -17,6 +17,8 @@ interface PendingLine {
   line(value: string): void;
   interrupt(): void;
   close(): void;
+  /** A choice or one-line prompt (cancelPrompt closes it); the input box is not one. */
+  readonly prompt?: true;
 }
 
 export function createLineScreen(input: LineInput = process.stdin, output: LineOutput = process.stdout): Screen {
@@ -176,14 +178,21 @@ export function createLineScreen(input: LineInput = process.stdin, output: LineO
         },
         interrupt() { finish(prompt.cancelValue); },
         close() { finish(prompt.cancelValue); },
+        prompt: true,
       }));
     },
     readLine(prompt, options) {
       const marker = joinSafe([prompt, stripTerminal(" ")]);
-      return read(marker, (finish) => ({ line: (value) => { if (!pasting && !pasteEnded) finish(value); }, interrupt: () => finish(undefined), close: () => finish(undefined) }), options?.secret);
+      return read(marker, (finish) => ({ line: (value) => { if (!pasting && !pasteEnded) finish(value); }, interrupt: () => finish(undefined), close: () => finish(undefined), prompt: true }), options?.secret);
     },
     async suspend() { stop(); },
     resume: start,
+    cancelPrompt() {
+      if (!active?.prompt) return;
+      // The prompt was settled elsewhere: end the half-typed line so the next output starts on its own.
+      printed(ui({ en: "", es: "" }));
+      active.close();
+    },
     onInterrupt(handler) { interrupts.add(handler); return () => { interrupts.delete(handler); }; },
     onResize(handler) { resizes.add(handler); return () => { resizes.delete(handler); }; },
   };

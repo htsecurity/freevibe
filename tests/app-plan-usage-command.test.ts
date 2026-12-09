@@ -72,7 +72,7 @@ interface Log {
 }
 
 /** Answers each picker with the next scripted value (by option value). */
-async function fakeApp(script: readonly unknown[], options: { readonly line?: string; readonly state?: Partial<AppState> } = {}): Promise<{ app: PlanUsageApp; log: Log }> {
+async function fakeApp(script: readonly unknown[], options: { readonly line?: string; readonly state?: Partial<AppState>; readonly planner?: (candidate: string | undefined) => string | undefined } = {}): Promise<{ app: PlanUsageApp; log: Log }> {
   const log: Log = { committed: [], calls: [], sent: [] };
   const answers = [...script];
   const transport: Transport = {
@@ -95,6 +95,7 @@ async function fakeApp(script: readonly unknown[], options: { readonly line?: st
     open: async () => { log.calls.push("open"); },
     activity: async <T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> => run(new AbortController().signal),
     session: { history: () => [] },
+    plannerModel: options.planner ?? ((candidate) => candidate),
     gateway: { runtime: () => ctx, localInfo: () => undefined, transport },
     screen: {
       choose: async <T>(prompt: ChoicePrompt<T>): Promise<T> => {
@@ -166,5 +167,15 @@ describe("/plan-uso apply sets the budget", () => {
     await usagePlanCommand(app, "programar toda la tarde con los mejores resultados");
     expect(log.calls.some((call) => call.startsWith("budget"))).toBe(false);
     expect((await readAppState()).budgetUsd).toBe(15);
+  });
+});
+
+describe("/plan-uso planner privacy (§0.2-6)", () => {
+  it("a custom plan asks the planner model the session's privacy chose, not the plan's own advisor", async () => {
+    const asked: (string | undefined)[] = [];
+    const { app, log } = await fakeApp([false], { planner: (candidate) => { asked.push(candidate); return "freevibe/agent-private"; } });
+    await usagePlanCommand(app, "programar toda la tarde con los mejores resultados");
+    expect(asked).toHaveLength(1);
+    expect(log.sent.map((request) => request.model)).toEqual(["freevibe/agent-private"]);
   });
 });

@@ -8,9 +8,9 @@ import { heading, indented, label, labelled, SPACE, type ViewContext } from "./f
  * in both languages. Host mode is one warning line, not a red box: it is the normal state.
  */
 
-export type SecurityModel =
-  | { readonly kind: "host" }
-  | { readonly kind: "sandbox"; readonly tier: string; readonly grade: string; readonly network: "none" | "bridge" };
+import type { SecurityModel } from "../../agent/service/session-tools.js";
+
+export type { SecurityModel } from "../../agent/service/session-tools.js";
 
 interface Fact {
   readonly name: SafeText;

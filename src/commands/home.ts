@@ -20,11 +20,13 @@ export function isFirstRun(runtime: Runtime): boolean {
 export function nextSteps(gatewayRunning: boolean): NextStep[] {
   return gatewayRunning
     ? [
+        { command: "freevibe web", what: { en: "open the web panel in your browser", es: "abre el panel web en el navegador" } },
         { command: "freevibe ide", what: { en: "open a free editor wired to freevibe", es: "abre un editor gratis conectado a freevibe" } },
         { command: "freevibe configure <tool>", what: { en: "connect a coding agent (opencode, aider, …)", es: "conecta un agente (opencode, aider, …)" } },
         { command: "freevibe status", what: { en: "see providers and today's usage", es: "mira los proveedores y el uso de hoy" } },
       ]
     : [
+        { command: "freevibe web", what: { en: "open the web panel in your browser", es: "abre el panel web en el navegador" } },
         { command: "freevibe start", what: { en: "start the local gateway", es: "arranca el gateway local" } },
         { command: "freevibe ide", what: { en: "open a free editor wired to freevibe", es: "abre un editor gratis conectado a freevibe" } },
         { command: "freevibe setup", what: { en: "add more free providers", es: "añade más proveedores gratis" } },

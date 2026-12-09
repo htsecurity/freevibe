@@ -1,5 +1,6 @@
 import { freevibePaths } from "./paths.js";
 import { ensureDir, readTextIfExists, writeFileAtomic } from "./fsx.js";
+import { withFileLock } from "./process-lock.js";
 
 /**
  * API keys live in ~/.freevibe/keys.env (0600, folder 0700). Environment variables win
@@ -67,21 +68,34 @@ export async function writeStoredKeys(keys: KeyMap): Promise<void> {
   await writeFileAtomic(paths.keys, serializeEnvFile(keys), 0o600);
 }
 
+/**
+ * Read-modify-write of keys.env under a cross-process lock (the TUI, the web daemon and the CLI all
+ * write it). `change` returns the new map, or `undefined` to leave the file as it is. Not reentrant.
+ */
+export async function updateStoredKeys(change: (current: KeyMap) => KeyMap | undefined): Promise<void> {
+  const paths = freevibePaths();
+  await ensureDir(paths.home, 0o700);
+  await withFileLock(paths.keys, async () => {
+    const next = change(await readStoredKeys());
+    if (next !== undefined) await writeStoredKeys(next);
+  });
+}
+
 export async function setStoredKey(name: string, value: string): Promise<void> {
   if (!KEY_NAME.test(name)) throw new Error(`Invalid key name: ${name}`);
   const clean = value.trim();
   if (clean.length === 0) throw new Error("Empty key");
   if (/[\r\n]/.test(clean)) throw new Error("A key cannot contain line breaks");
-  const current = await readStoredKeys();
-  await writeStoredKeys({ ...current, [name]: clean });
+  await updateStoredKeys((current) => ({ ...current, [name]: clean }));
 }
 
 export async function removeStoredKey(name: string): Promise<boolean> {
-  const current = await readStoredKeys();
-  if (!(name in current)) return false;
-  const next = Object.fromEntries(Object.entries(current).filter(([key]) => key !== name));
-  await writeStoredKeys(next);
-  return true;
+  let removed = false;
+  await updateStoredKeys((current) => {
+    removed = name in current;
+    return removed ? Object.fromEntries(Object.entries(current).filter(([key]) => key !== name)) : undefined;
+  });
+  return removed;
 }
 
 export type KeySource = "env" | "file";

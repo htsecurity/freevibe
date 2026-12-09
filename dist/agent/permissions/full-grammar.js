@@ -229,6 +229,8 @@ function segmentOk(segment, afterPipe, state) {
 }
 /** Whether Full mode's closed grammar accepts this raw bash command in this project. */
 export function acceptsFullGrammar(command, project) {
+    if (project.holdsFreevibeHome())
+        return false;
     const chain = scanCommand(command);
     if (chain === undefined)
         return false;

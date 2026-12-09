@@ -1,0 +1,48 @@
+/**
+ * What the project page reads from `/app/api/meta` (web spec §2.2), loaded once per page: the card guard's
+ * times `promptGuard` (§5.4 rule 6: the constants live once, in the server's prompt-guard.ts, and are never
+ * copied into the page; cards wait for them before they open) and each mode's line `modeDetails` (P44,
+ * S6-R1-08: the TUI /modo picker's own words, never a separate web text).
+ */
+import { planeGet } from "../api.js";
+import { isRecord, localizedOf, num } from "./wire-check.js";
+let loading;
+function timesOf(data) {
+    const guard = isRecord(data.promptGuard) ? data.promptGuard : undefined;
+    const keyGuardMs = num(guard?.keyGuardMs);
+    const typingPauseMs = num(guard?.typingPauseMs);
+    const typingKeyGuardMs = num(guard?.typingKeyGuardMs);
+    if (keyGuardMs === undefined || typingPauseMs === undefined || typingKeyGuardMs === undefined)
+        return undefined;
+    return { keyGuardMs, typingPauseMs, typingKeyGuardMs };
+}
+const MODES = ["ask", "auto-edit", "auto", "plan", "full"];
+export function modeDetailsOf(value) {
+    if (!isRecord(value))
+        return undefined;
+    const entries = MODES.map((mode) => [mode, localizedOf(value[mode])]);
+    if (entries.some(([, words]) => words === undefined))
+        return undefined;
+    return Object.fromEntries(entries);
+}
+function metaOf(data) {
+    if (!isRecord(data))
+        return undefined;
+    const guard = timesOf(data);
+    const modeDetails = modeDetailsOf(data.modeDetails);
+    return { ...(guard !== undefined ? { guard } : {}), ...(modeDetails !== undefined ? { modeDetails } : {}) };
+}
+function pageMeta() {
+    loading ??= planeGet("/app/api/meta", metaOf).then((result) => {
+        if (!result.ok)
+            loading = undefined;
+        return result.ok ? result.data : undefined;
+    });
+    return loading;
+}
+export async function guardTimes() {
+    return (await pageMeta())?.guard;
+}
+export async function modeDetails() {
+    return (await pageMeta())?.modeDetails;
+}

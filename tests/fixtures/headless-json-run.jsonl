@@ -1,0 +1,8 @@
+{"type":"step-start","step":1}
+{"type":"attempt","n":1,"provider":"alpha","model":"alpha-coder"}
+{"type":"served-model","provider":"alpha","model":"alpha-coder","served":"mock"}
+{"type":"upstream","provider":"alpha","model":"alpha-coder","status":200}
+{"type":"answer","origin":{"provider":"alpha","model":"alpha-coder"},"privacy":"unknown"}
+{"type":"request-done","origin":{"provider":"alpha","model":"alpha-coder","served":"mock"},"promptTokens":7,"completionTokens":3,"cachedTokens":0,"estimated":false,"reasoningChars":0,"latencyMs":3}
+{"type":"text","text":"hola desde el mock"}
+{"type":"turn-end","summary":{"requests":1,"byProvider":{"alpha":1},"filesChanged":[],"commandsRun":0,"ms":4,"stoppedBy":"done"}}
