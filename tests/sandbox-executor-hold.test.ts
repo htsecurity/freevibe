@@ -94,7 +94,8 @@ beforeEach(() => {
   lost = undefined;
 });
 
-describe("SandboxExecutor.whileQuiescent, real wiring (S1-R3-03)", () => {
+// The sandbox runs only on Apple silicon macOS; these probes use POSIX paths, modes or names Windows lacks.
+describe.skipIf(process.platform === "win32")("SandboxExecutor.whileQuiescent, real wiring (S1-R3-03)", () => {
   it("runs the work when nothing runs and the engine lists no container", async () => {
     const executor = await newExecutor("sb-hold-quiet");
     expect(await executor.whileQuiescent(work("read"))).toEqual({ ok: true, value: "read" });

@@ -19,7 +19,7 @@ describe("app-mint.json writer", () => {
   it("writes a 0600 record that the reader accepts", async () => {
     const file = join(dir, "app-mint.json");
     await writeAppMint(record(4141), file);
-    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32") expect((await stat(file)).mode & 0o777).toBe(0o600); // Windows has no POSIX modes
     expect(await readAppMint(file)).toEqual(record(4141));
   });
 

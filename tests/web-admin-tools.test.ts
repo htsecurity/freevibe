@@ -133,7 +133,8 @@ describe("IDE: preview, then install through the editor's CLI", () => {
     expect((await target.send("POST", "/app/api/tools/ide/apply", { previewId: preview.previewId })).status).toBe(409);
   });
 
-  it("with the CLI, a yes runs the install once and records the outcome", async () => {
+  // The fake editor CLI is a POSIX shell script; Windows looks up code.cmd via PATHEXT.
+  it.skipIf(process.platform === "win32")("with the CLI, a yes runs the install once and records the outcome", async () => {
     const cli = join(dir, "bin", "code");
     await writeFile(cli, "#!/bin/sh\nexit 0\n");
     await chmod(cli, 0o755);

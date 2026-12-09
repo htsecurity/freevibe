@@ -104,7 +104,8 @@ afterEach(async () => {
 // Links and POSIX absolute paths: POSIX only (as the other link tests).
 const posixOnly = process.platform === "win32";
 
-describe("R1-01: every word of a hook or install command may name the file it runs", () => {
+// The sandbox runs only on Apple silicon macOS; these probes use POSIX paths, modes or names Windows lacks.
+describe.skipIf(process.platform === "win32")("R1-01: every word of a hook or install command may name the file it runs", () => {
   it.each([
     ["P2 a dropped extension", "node scripts/setup", "scripts/setup.js"],
     ["P2b `node .` runs index.js", "node .", "index.js"],
@@ -473,7 +474,8 @@ describe("round 4 follow-up: readers", () => {
   });
 });
 
-describe("R1-11: git keeps \\v and \\f in config values", () => {
+// The sandbox runs only on Apple silicon macOS; these probes use POSIX paths, modes or names Windows lacks.
+describe.skipIf(process.platform === "win32")("R1-11: git keeps \\v and \\f in config values", () => {
   it.each([
     ["G4 a vertical tab", "\v"],
     ["G5 a form feed", "\f"],

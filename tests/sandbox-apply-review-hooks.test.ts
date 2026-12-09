@@ -105,7 +105,8 @@ describe("hook configs and folders found anywhere (F2)", () => {
     expect(await flagsOf("scripts/check.js")).toContain("called-by-hook");
   });
 
-  it("an absolute core.hooksPath inside the project", async () => {
+  // Sandbox is macOS-only; an absolute POSIX hooksPath has no Windows form.
+  it.skipIf(process.platform === "win32")("an absolute core.hooksPath inside the project", async () => {
     await put(root, ".git/config", `[core]\n\thooksPath = ${path.join(root, "tools", "hooks")}\n`);
     await both("tools/hooks/pre-commit", "node scripts/check.js\n");
     await script("scripts/check.js");

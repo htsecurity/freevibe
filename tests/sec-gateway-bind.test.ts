@@ -171,7 +171,9 @@ describe("freevibe serve with ::1 taken", () => {
     expect(code).toBe(1);
     expect(written.join("")).toContain(`[::1]:${port}`);
     // F18: the daemon re-tightened the home before it tried to bind.
-    expect((await stat(home)).mode & 0o777).toBe(0o700);
-    expect((await stat(join(home, "keys.env"))).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32") { // Windows has no POSIX modes
+      expect((await stat(home)).mode & 0o777).toBe(0o700);
+      expect((await stat(join(home, "keys.env"))).mode & 0o777).toBe(0o600);
+    }
   });
 });

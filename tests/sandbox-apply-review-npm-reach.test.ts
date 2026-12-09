@@ -216,7 +216,8 @@ describe("workspace patterns and the root manifest read as npm reads them (R2-B1
     expect((await reviewOf("scripts/setup.js")).flags).toContain("called-by-hook");
   });
 
-  it("a pattern through an in-project folder link (glob follows it; OLD read every package.json)", async () => {
+  // Sandbox is macOS-only; folder symlinks need admin rights on Windows.
+  it.skipIf(process.platform === "win32")("a pattern through an in-project folder link (glob follows it; OLD read every package.json)", async () => {
     await both("package.json", manifest({ workspaces: ["link/*"] }));
     await both(".gitignore", "vendor/\n");
     await symlink("vendor", path.join(root, "link"));

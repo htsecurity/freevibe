@@ -5,6 +5,7 @@
  * `POST /projects/open {pid, continueLast:true}` reopens a closed project with its last conversation.
  */
 import { execFileSync } from "node:child_process";
+import { sep } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ProjectState, WelcomeWire, WireFrame } from "../src/web/protocol.js";
 import { jsonOf } from "./helpers/raw-http.js";
@@ -40,7 +41,7 @@ describe("the welcome card on /state", () => {
     const pid = await made.openTrusted("proyectos/bienvenida");
     const welcome: WelcomeWire | undefined = (await stateOf(made, pid)).welcome;
     expect(welcome).toMatchObject({
-      folder: "~/proyectos/bienvenida", git: true, branch: "principal", mode: "ask", model: "alpha/alpha-coder",
+      folder: ["~", "proyectos", "bienvenida"].join(sep), git: true, branch: "principal", mode: "ask", model: "alpha/alpha-coder",
       instructions: ["AGENTS.md"], isolated: false,
     });
     expect(welcome?.ready.length).toBeGreaterThan(0);

@@ -111,7 +111,8 @@ describe("one activity at a time in the TUI, with the type-ahead queue", () => {
     expect(run.asked).toEqual(["primera", "segunda"]);
     const second = run.output.indexOf("segunda");
     expect(second).toBeGreaterThan(run.output.indexOf("primera"));
-    expect(run.output.lastIndexOf(STATUS_LINE)).toBeGreaterThan(second);
+    // Legacy Windows consoles draw the mark as "|" (src/tui/glyphs.ts).
+    expect(Math.max(run.output.lastIndexOf(STATUS_LINE), run.output.lastIndexOf(STATUS_LINE.replace("▍", "|")))).toBeGreaterThan(second);
     expect(run.output).not.toContain(HELD);
     // The input box opened only once the queue was empty, with no draft.
     expect(run.inputs.map((options) => options.initialText)).toEqual([undefined, undefined]);

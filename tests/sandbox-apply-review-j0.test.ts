@@ -50,7 +50,8 @@ function groupOf(entries: readonly ApplyReviewEntry[], rel: string): ApplyReview
 
 const GROUPS: ReadonlySet<string> = new Set<ApplyGroup>(["blocked", "flagged", "code", "media", "deleted"]);
 
-describe("J0 replay: s9sec round 3 probes (p1–p8), exact groups", () => {
+// The sandbox runs only on Apple silicon macOS; these probes use POSIX paths, modes or names Windows lacks.
+describe.skipIf(process.platform === "win32")("J0 replay: s9sec round 3 probes (p1–p8), exact groups", () => {
   it.each(ROUND3_PROBES.map((probe) => [probe.id, probe] as const))("%s", async (_id, probe) => {
     const entries = await runProbe(probe);
     for (const entry of entries) expect(GROUPS.has(entry.group), verdict(entry)).toBe(true);
@@ -60,7 +61,8 @@ describe("J0 replay: s9sec round 3 probes (p1–p8), exact groups", () => {
   });
 });
 
-describe("J0 replay: design-review T probes and media fixtures", () => {
+// The sandbox runs only on Apple silicon macOS; these probes use POSIX paths, modes or names Windows lacks.
+describe.skipIf(process.platform === "win32")("J0 replay: design-review T probes and media fixtures", () => {
   it.each(T_AND_MEDIA_PROBES.map((probe) => [probe.id, probe] as const))("%s", async (_id, probe) => {
     const entries = await runProbe(probe);
     const target = groupOf(entries, probe.target);

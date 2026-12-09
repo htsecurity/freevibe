@@ -175,7 +175,7 @@ export async function apiRig(options: ApiRigOptions = {}): Promise<ApiRig> {
         if (value === undefined) Reflect.deleteProperty(process.env, name);
         else process.env[name] = value;
       }
-      await rm(base, { recursive: true, force: true });
+      await rm(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     },
   };
   return rig;

@@ -29,6 +29,8 @@ npx github:htsecurity/freevibe web
 
 Se abre el navegador con la sesión ya iniciada. Usa `--port` para otro puerto y `--no-open` para solo imprimir el enlace.
 
+Windows: el agente de terminal funciona como antes; la app web aún no está probada en Windows.
+
 ### English
 
 **freevibe v0.3.0 (preview).** The same agent, now in your browser too.
@@ -55,3 +57,5 @@ npx github:htsecurity/freevibe web
 ```
 
 The browser opens already signed in. Use `--port` for another port and `--no-open` to only print the link.
+
+Windows: the terminal agent works as before; the web app is not tested on Windows yet.

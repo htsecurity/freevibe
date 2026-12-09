@@ -39,7 +39,7 @@ describe("acquireProcessLock", () => {
     expect(first.ok).toBe(true);
     const second = await acquireProcessLock(file);
     expect(second).toEqual({ ok: false, holder: expect.objectContaining({ pid: process.pid, meta: { client: "tui" } }) });
-    expect(((await lstat(file)).mode & 0o777)).toBe(process.platform === "win32" ? expect.any(Number) : 0o600);
+    if (process.platform !== "win32") expect(((await lstat(file)).mode & 0o777)).toBe(0o600); // Windows has no POSIX modes
     if (first.ok) await first.lock.release();
     await expect(lstat(file)).rejects.toThrow();
     const third = await acquireProcessLock(file);

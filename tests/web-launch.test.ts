@@ -195,7 +195,7 @@ describe("openWebPanel (D6, T-SEC-A4)", () => {
     expect((await exchange(rig, code)).status).toBe(200);
   });
 
-  it("Linux: a 0600 redirect file in a 0700 folder, opened by path, deleted after the exchange", async () => {
+  it.skipIf(process.platform === "win32")("Linux: a 0600 redirect file in a 0700 folder, opened by path, deleted after the exchange", async () => {
     const rig = await boot();
     const spy = spawnSpy();
     const deps = panelDeps(rig, { opener: { platform: "linux", spawn: spy.spawn, runDir: join(dir, "run") } });

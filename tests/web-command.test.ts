@@ -5,7 +5,7 @@
  */
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { COMMANDS } from "../src/cli.js";
 import { resolveWebFolder, webCommand, webMode } from "../src/commands/web.js";
@@ -28,7 +28,7 @@ describe("freevibe web", () => {
   it("realpaths an existing folder", async () => {
     const result = await resolveWebFolder(join(dir, ".", ""));
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.folder.endsWith(dir.split("/").pop() ?? "")).toBe(true);
+    if (result.ok) expect(result.folder.endsWith(basename(dir))).toBe(true);
   });
 
   it("refuses a missing folder and a file", async () => {

@@ -14,7 +14,25 @@ export async function writeFileAtomic(path: string, content: string, mode = 0o64
   const temp = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString("hex")}.tmp`);
   await writeFile(temp, content, { encoding: "utf8", mode });
   await chmod(temp, mode).catch(() => undefined);
-  await rename(temp, path);
+  await renameWithRetry(temp, path);
+}
+
+const RENAME_RETRIES = 10;
+const RENAME_RETRY_MS = 25;
+const TRANSIENT_RENAME_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
+
+/** Windows refuses a rename over a file another handle has open for a moment (EPERM/EACCES/EBUSY); retry briefly there. */
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? "";
+      if (process.platform !== "win32" || attempt >= RENAME_RETRIES || !TRANSIENT_RENAME_CODES.has(code)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, RENAME_RETRY_MS * (attempt + 1)));
+    }
+  }
 }
 
 export async function readTextIfExists(path: string): Promise<string | undefined> {

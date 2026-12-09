@@ -4,7 +4,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { dashboardFontsDir } from "../src/gateway/server.js";
 import { ES } from "../web/i18n-strings.js";
@@ -23,7 +23,7 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-const sources = sourceFiles(WEB).map((path) => ({ name: relative(WEB, path), text: readFileSync(path, "utf8") }));
+const sources = sourceFiles(WEB).map((path) => ({ name: relative(WEB, path).split(sep).join("/"), text: readFileSync(path, "utf8") }));
 const source = (name: string): string => sources.find((file) => file.name === name)?.text ?? "";
 const allSource = sources.map((file) => file.text).join("\n");
 

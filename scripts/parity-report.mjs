@@ -20,7 +20,7 @@
  *   node scripts/parity-report.mjs [--results vitest.json] [--results e2e.json] [--slice S9] [--strict]
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
@@ -106,7 +106,7 @@ function tagged(files) {
 }
 
 /** One passing test: its file and its full title. */
-const passed = (file, title) => ({ file: relativeFile(file.startsWith("/") ? file : join(root, file)), title });
+const passed = (file, title) => ({ file: relativeFile(isAbsolute(file) ? file : join(root, file)), title });
 
 /** vitest: testResults[] (one per file) with assertionResults[] carrying a full title and a status. */
 function vitestPassing(report) {
