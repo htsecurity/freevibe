@@ -8,8 +8,12 @@ import { accessSync, constants, existsSync, realpathSync, statSync } from "node:
 import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
 import { hasInvisible } from "./sanitize.js";
-/** What makes `freevibe` a command (npm's registry still has an older freevibe, so the GitHub source). */
-export const INSTALL_COMMAND = "npm install -g github:htsecurity/freevibe";
+/**
+ * What makes `freevibe` a command. From GitHub, because npm's registry still has an older freevibe.
+ * `--install-links` is needed: without it npm 10 and 11 install a git package globally as a link to a
+ * temporary clone they then delete, so `freevibe` is "command not found" right after "added 3 packages".
+ */
+export const INSTALL_COMMAND = "npm install -g --install-links github:htsecurity/freevibe";
 /** Windows' default PATHEXT, when the variable is missing. */
 const DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
 /**

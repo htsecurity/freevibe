@@ -140,7 +140,7 @@ describe("pathFixLine (J38)", () => {
   });
 
   it("installs from GitHub, where the current version is", () => {
-    expect(INSTALL_COMMAND).toBe("npm install -g github:htsecurity/freevibe");
+    expect(INSTALL_COMMAND).toBe("npm install -g --install-links github:htsecurity/freevibe");
   });
 });
 
@@ -190,7 +190,7 @@ describe("commandHint (J38)", () => {
     const hint = commandHint({ kind: "one-shot" });
     const rows: string[] = [];
     if (hint) writeCommandHint(hint, { hint: (text) => rows.push(`hint:${text}`), line: (text) => rows.push(`line:${text}`) }, (text) => text.es);
-    expect(rows).toEqual(["hint:Para escribir solo freevibe (y usar sus comandos), instálalo una vez:", "line:    npm install -g github:htsecurity/freevibe"]);
+    expect(rows).toEqual(["hint:Para escribir solo freevibe (y usar sus comandos), instálalo una vez:", "line:    npm install -g --install-links github:htsecurity/freevibe"]);
   });
 });
 
