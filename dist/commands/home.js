@@ -4,6 +4,7 @@ import { c, out } from "../lib/term.js";
 import { VERSION } from "../version.js";
 import { readyProviders } from "../providers/readiness.js";
 import { dashboardUrl, probeGateway } from "./gateway.js";
+import { commandHint, commandState, writeCommandHint } from "../lib/command-install.js";
 /** Key-optional cloud providers can answer before the user adds a key. */
 export function isFirstRun(runtime) {
     return readyProviders(runtime).length === 0 && !runtime.config.localModel;
@@ -67,6 +68,9 @@ export const homeCommand = {
             printWelcome();
         else
             await printStatus(runtime);
+        const hint = commandHint(commandState());
+        if (hint)
+            writeCommandHint(hint, out, tr);
         return 0;
     },
 };

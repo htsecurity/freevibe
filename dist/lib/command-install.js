@@ -1,0 +1,231 @@
+/**
+ * Does typing `freevibe` in a terminal open this app (J38)? `npx github:htsecurity/freevibe`, the
+ * README's first step, runs freevibe from npm's cache and never installs the command; a global install
+ * whose bin folder is not on PATH answers "command not found". This tells the two apart, so the app can
+ * say what to type instead of leaving the user at "command not found".
+ */
+import { accessSync, constants, existsSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { posix, win32 } from "node:path";
+import { hasInvisible } from "./sanitize.js";
+/** What makes `freevibe` a command (npm's registry still has an older freevibe, so the GitHub source). */
+export const INSTALL_COMMAND = "npm install -g github:htsecurity/freevibe";
+/** Windows' default PATHEXT, when the variable is missing. */
+const DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
+/**
+ * Every shell skips a `freevibe` it cannot run (a file without the execute bit, a folder, a broken
+ * link) and goes on down PATH, so only a runnable one counts.
+ */
+function isRunnable(file, platform) {
+    try {
+        if (!statSync(file).isFile())
+            return false;
+        if (platform !== "win32")
+            accessSync(file, constants.X_OK);
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+export function processProbe() {
+    return {
+        script: process.argv[1],
+        pathEnv: process.env.PATH ?? process.env.Path,
+        pathExt: process.env.PATHEXT,
+        platform: process.platform,
+        globalPrefix: process.env.npm_config_global_prefix,
+        shell: process.env.SHELL,
+        home: homedir(),
+        runnable: (file) => isRunnable(file, process.platform),
+        realpath: realpathSync,
+    };
+}
+function pathsFor(platform) {
+    return platform === "win32" ? win32 : posix;
+}
+function safeRealpath(probe, file) {
+    try {
+        return probe.realpath(file);
+    }
+    catch {
+        return file;
+    }
+}
+const segmentsOf = (file) => file.split(/[\\/]+/).filter((part) => part.length > 0);
+/** npx keeps packages under `_npx`, pnpm dlx under `dlx`, bunx under `bunx-…`. */
+function isOneShot(segments) {
+    return segments.some((part) => part === "_npx" || part === "dlx" || part.startsWith("bunx-"));
+}
+/**
+ * A project's `node_modules/.bin` (npx puts its own cache's first on the PATH it runs freevibe with, and
+ * every folder's above it): a command found there only works inside that folder, not in a new terminal.
+ */
+function isPackageBin(dir) {
+    const segments = segmentsOf(dir);
+    return segments.at(-1) === ".bin" && segments.at(-2) === "node_modules";
+}
+/**
+ * npm (npx, `npm run`) puts its own folders first on the PATH it gives a command, the global bin folder
+ * among them for a bare `npx freevibe`, and ends them with run-script's `node-gyp-bin`. The user's own
+ * PATH is what follows the last of those.
+ */
+function isNpmPathEnd(dir) {
+    return segmentsOf(dir).at(-1) === "node-gyp-bin";
+}
+/**
+ * bash expands a leading `~` in a PATH entry (`export PATH="~/bin:$PATH"`); zsh, fish and dash do not.
+ * macOS's /bin/sh is bash; elsewhere it is often dash.
+ */
+function expandsTilde(probe) {
+    const shell = posix.basename(probe.shell ?? "");
+    return shell === "bash" || (shell === "sh" && probe.platform === "darwin");
+}
+function shellPathEntry(dir, probe) {
+    if (probe.platform === "win32" || !expandsTilde(probe) || probe.home === undefined)
+        return dir;
+    if (dir === "~")
+        return probe.home;
+    return dir.startsWith("~/") ? `${probe.home}${dir.slice(1)}` : dir;
+}
+/** The PATH a new terminal would search: without npm's own entries and project `node_modules/.bin`. */
+function userPath(probe) {
+    const entries = (probe.pathEnv ?? "").split(pathsFor(probe.platform).delimiter);
+    const npmEnd = entries.reduce((last, dir, index) => (isNpmPathEnd(dir) ? index : last), -1);
+    return entries
+        .slice(npmEnd + 1)
+        .filter((dir) => dir.length > 0 && !isPackageBin(dir))
+        .map((dir) => shellPathEntry(dir, probe));
+}
+/** The file names a shell would run for `freevibe` (npm writes freevibe.cmd and freevibe.ps1 on Windows). */
+function commandNames(probe) {
+    if (probe.platform !== "win32")
+        return ["freevibe"];
+    const extensions = (probe.pathExt ?? DEFAULT_PATHEXT).split(";").filter((ext) => ext.startsWith("."));
+    return [...new Set([...extensions, ".ps1"].map((ext) => `freevibe${ext.toLowerCase()}`))];
+}
+function holdsCommand(probe, dir) {
+    const paths = pathsFor(probe.platform);
+    return commandNames(probe).some((name) => probe.runnable(paths.join(dir, name)));
+}
+function onPath(probe) {
+    return userPath(probe).some((dir) => holdsCommand(probe, dir));
+}
+/** npm's global bin folder, when npx said where the prefix is and a `freevibe` command is in it. */
+function installedOffPath(probe) {
+    if (probe.globalPrefix === undefined || probe.globalPrefix.length === 0)
+        return undefined;
+    const binDir = probe.platform === "win32" ? probe.globalPrefix : posix.join(probe.globalPrefix, "bin");
+    return holdsCommand(probe, binDir) ? binDir : undefined;
+}
+/** Where npm's global prefix would keep the command for a package at `real` (checked by the caller). */
+function globalBinDir(real, platform) {
+    if (platform === "win32") {
+        const at = real.toLowerCase().lastIndexOf("\\node_modules\\freevibe\\");
+        return at > 0 ? real.slice(0, at) : undefined;
+    }
+    const at = real.lastIndexOf("/lib/node_modules/freevibe/");
+    return at > 0 ? `${real.slice(0, at)}/bin` : at === 0 ? "/bin" : undefined;
+}
+export function commandState(probe = processProbe()) {
+    if (onPath(probe))
+        return { kind: "on-path" };
+    if (probe.script === undefined)
+        return { kind: "unknown" };
+    const real = safeRealpath(probe, probe.script);
+    const binDir = isOneShot(segmentsOf(real)) ? installedOffPath(probe) : globalBinDir(real, probe.platform);
+    if (binDir !== undefined && holdsCommand(probe, binDir))
+        return { kind: "off-path", binDir };
+    return isOneShot(segmentsOf(real)) ? { kind: "one-shot" } : { kind: "unknown" };
+}
+/**
+ * Characters a bin folder may hold and still go between double quotes in a pasted line: letters and
+ * digits of any script (accented folder names), plus plain punctuation. No `:` on macOS and Linux,
+ * where it splits PATH; no quotes, `$`, backticks or backslashes, which a shell reads inside them.
+ */
+const PLAIN_DIR = /^[\p{L}\p{N}\p{M} /._~+@,%=-]+$/u;
+/** PowerShell reads only `"`, `$` and the backtick inside double quotes (and curly quotes as quotes). */
+const PLAIN_WINDOWS_DIR = /^[\p{L}\p{N}\p{M} \\/._~+@,:%=()'-]+$/u;
+const isPlain = (dir, pattern) => pattern.test(dir) && !hasInvisible(dir);
+export function processShell() {
+    return { shell: process.env.SHELL, platform: process.platform, home: homedir(), exists: existsSync };
+}
+/** `$HOME/…` for a folder inside the home folder, so the line reads as the user knows it. */
+function homeRelative(dir, home) {
+    return home.length > 1 && (dir === home || dir.startsWith(`${home}/`)) ? `$HOME${dir.slice(home.length)}` : dir;
+}
+/**
+ * The file a new bash terminal reads. macOS opens login shells, which read only the first of
+ * .bash_profile, .bash_login and .profile: writing a new .bash_profile would hide an existing .profile.
+ */
+function bashStartupFile(setup) {
+    if (setup.platform !== "darwin")
+        return "~/.bashrc";
+    const found = [".bash_profile", ".bash_login", ".profile"].find((name) => setup.exists?.(posix.join(setup.home, name)) === true);
+    return `~/${found ?? ".bash_profile"}`;
+}
+/**
+ * One line to paste that puts `binDir` on PATH for new terminals, for the user's shell, or undefined
+ * when the folder's name cannot be written safely into a command. The POSIX line starts with a newline
+ * so a startup file that does not end in one keeps its last line.
+ */
+export function pathFixLine(binDir, setup = processShell()) {
+    if (setup.platform === "win32") {
+        if (!isPlain(binDir, PLAIN_WINDOWS_DIR))
+            return undefined;
+        return `[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";${binDir}", "User")`;
+    }
+    if (!isPlain(binDir, PLAIN_DIR))
+        return undefined;
+    const dir = homeRelative(binDir, setup.home);
+    const shell = posix.basename(setup.shell ?? "");
+    if (shell === "fish")
+        return `fish_add_path "${dir}"`;
+    const profile = shell === "zsh" ? "~/.zshrc" : shell === "bash" ? bashStartupFile(setup) : "~/.profile";
+    return `printf '\\n%s\\n' 'export PATH="${dir}:$PATH"' >> ${profile}`;
+}
+/** What to do when the folder's name cannot go into a pasted line (doctor's fix and the hint). */
+export function addFolderByHand(platform) {
+    return platform === "win32"
+        ? { en: "Add the folder `npm prefix -g` prints to your Path, then open a new terminal.", es: "Añade a tu Path la carpeta que dice `npm prefix -g` y abre una terminal nueva." }
+        : { en: "Add the bin folder inside the one `npm prefix -g` prints to your PATH, then open a new terminal.", es: "Añade a tu PATH la carpeta bin que hay dentro de la que dice `npm prefix -g` y abre una terminal nueva." };
+}
+/** "Paste this", naming PowerShell on Windows, where the line is PowerShell and not cmd or Git Bash. */
+export function pasteHere(platform) {
+    return platform === "win32" ? { en: "paste this into PowerShell", es: "pega esto en PowerShell" } : { en: "paste this", es: "pega esto" };
+}
+/**
+ * The hint for the CLI (home, web) and the welcome card. A bin folder is named only when its name is
+ * plain enough to paste (pathFixLine), so no control character from a path reaches the terminal.
+ */
+export function commandHint(state, fixLine = (dir) => pathFixLine(dir), platform = process.platform) {
+    if (state.kind === "one-shot") {
+        return { lead: { en: "To type just freevibe (and use its commands), install it once:", es: "Para escribir solo freevibe (y usar sus comandos), instálalo una vez:" }, command: INSTALL_COMMAND };
+    }
+    if (state.kind !== "off-path")
+        return undefined;
+    const line = fixLine(state.binDir);
+    if (line === undefined) {
+        const byHand = addFolderByHand(platform);
+        return {
+            lead: {
+                en: `freevibe is installed, but your terminal does not find it. ${byHand.en}`,
+                es: `freevibe está instalado, pero tu terminal no lo encuentra. ${byHand.es}`,
+            },
+        };
+    }
+    const paste = pasteHere(platform);
+    return {
+        lead: {
+            en: `freevibe is installed in ${state.binDir}, but your terminal does not look for commands there: ${paste.en}, then open a new terminal:`,
+            es: `freevibe está instalado en ${state.binDir}, pero tu terminal no busca comandos ahí: ${paste.es} y abre una terminal nueva:`,
+        },
+        command: line,
+    };
+}
+/** The hint for the CLI: the sentence, then the command alone on the next row. */
+export function writeCommandHint(hint, out, translate) {
+    out.hint(translate(hint.lead));
+    if (hint.command !== undefined)
+        out.line(`    ${hint.command}`);
+}

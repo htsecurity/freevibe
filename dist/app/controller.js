@@ -66,6 +66,7 @@ import { cardPrompt } from "./views/card-prompt.js";
 import { answerChanged, answerLines, answerTag, answerWidth, countdownStatus, eventLines, noticeLines, privacyNoticeOnce, questionPrompt, thinkingStatus, thoughtBlockLines, userLines, waitingStatus, writingStatus } from "./views/turn.js";
 import { MAX_OUTPUT_TAIL, toolCardLines } from "./views/tool-card.js";
 import { welcomeLines } from "./views/welcome.js";
+import { commandHint, commandState } from "../lib/command-install.js";
 import { handoffLines } from "./views/handoff.js";
 import { EMPTY_HANDOFF, handoffOf, noteCommand, noteFiles, noteObjective, previousSession, recentSession, seedHandoff } from "./handoff.js";
 import { runSlash } from "./commands/index.js";
@@ -1188,6 +1189,7 @@ export class AppController {
             const found = ref ? this.#factsFor(undefined, ref) : undefined;
             return ref && found ? [[ref, found]] : [];
         }));
+        const hint = commandHint(commandState());
         this.commit(EMPTY_SAFE, ...welcomeLines({ version: VERSION, folder: this.displayRoot, git: Boolean(gitRoot),
             ...(branch ? { branch } : {}), ...(facts ? { facts } : {}), roleFacts,
             mode: this.session.mode(), model: this.session.model(), ready: readyProviders(runtime).filter((provider) => provider.kind === "cloud").map((provider) => ({ name: provider.name, keyless: provider.keyOptional && !hasKey(provider, runtime) })),
@@ -1200,6 +1202,7 @@ export class AppController {
             ...(this.state.goal ? { goal: this.state.goal } : {}),
             isolated: Boolean(this.sandboxSession),
             ...(lastSession ? { lastSession: { ageMs: lastSession.ageMs, firstPrompt: this.session.redactor.redact(lastSession.firstPrompt) } } : {}),
+            ...(hint ? { commandHint: hint } : {}),
         }, context), EMPTY_SAFE);
         this.#noticeAutoMode();
         const history = this.chatOnly ? undefined : await openInputHistory(this.root);

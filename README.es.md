@@ -114,14 +114,18 @@ Necesitas [Node.js 22 o posterior](https://nodejs.org).
 > [!WARNING]
 > Los modelos gratis de Kilo pueden guardar y usar lo que envías. Para código privado, mira [Privacidad y sandbox](#privacidad-y-sandbox).
 
-<details>
-<summary>Instálalo una vez y escribe solo <code>freevibe</code></summary>
+### Escribe solo `freevibe`
+
+`npx` ejecuta freevibe sin instalarlo, así que `freevibe` a secas todavía no es un comando. Instálalo una vez:
 
 ```bash
 npm install -g github:htsecurity/freevibe
 ```
 
-</details>
+Después escribe `freevibe` en la carpeta de cualquier proyecto. Cuando lo abres con `npx`, freevibe te recuerda esta línea.
+
+- ¿`command not found` después de instalarlo? Ejecuta `npx github:htsecurity/freevibe doctor`: te da la línea exacta que pegar en tu terminal.
+- ¿`EACCES` (permiso denegado) al instalar? No uses `sudo`: sigue la guía de npm para [instalar los paquetes globales en tu carpeta personal](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally) y vuelve a instalar.
 
 <details>
 <summary>Que las peticiones a la IA no salgan de tu ordenador (Ollama)</summary>

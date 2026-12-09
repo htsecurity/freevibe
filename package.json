@@ -1,6 +1,6 @@
 {
   "name": "freevibe",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Start vibecoding for free: one local endpoint for every free AI coding model, a key wizard, and ready-made configs for your IDE and coding agents.",
   "license": "MIT",
   "author": "htsecurity",

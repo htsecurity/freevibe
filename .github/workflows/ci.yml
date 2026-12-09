@@ -48,6 +48,19 @@ jobs:
           node dist/cli.js tools --lang en
         env:
           FREEVIBE_HOME: ${{ runner.temp }}/freevibe-home
+      # J38: a global install from the packed tarball gives a working `freevibe` command on every OS.
+      - name: Global install smoke test
+        shell: bash
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          npm install -g "$RUNNER_TEMP"/freevibe-*.tgz
+          freevibe --version
+          freevibe doctor > "$RUNNER_TEMP/doctor.txt" || true
+          cat "$RUNNER_TEMP/doctor.txt"
+          grep -F "Typing freevibe in a terminal opens it" "$RUNNER_TEMP/doctor.txt"
+        env:
+          FREEVIBE_HOME: ${{ runner.temp }}/freevibe-home-global
+          FREEVIBE_LANG: en
       - name: CLI smoke test without a TTY
         shell: bash
         timeout-minutes: 1

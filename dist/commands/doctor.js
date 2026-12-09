@@ -13,6 +13,7 @@ import { findExecutable } from "../providers/executables.js";
 import { bytesToGb, catalogEntryFor, listOllamaModels, recommendLocalModel, sameModel } from "../providers/ollama.js";
 import { readyProviders } from "../providers/readiness.js";
 import { probeGateway } from "./gateway.js";
+import { addFolderByHand, commandState, INSTALL_COMMAND, pasteHere, pathFixLine } from "../lib/command-install.js";
 const MIN_NODE_MAJOR = 22;
 const GIT_TIMEOUT_MS = 3_000;
 const DIR_MODE = 0o700;
@@ -216,6 +217,34 @@ async function freevibeChecks(runtime) {
             : { status: "warn", ...said({ en: "No provider is set up yet", es: "Aún no hay proveedores configurados" }), fix: "freevibe setup" },
     ];
 }
+/** Does typing `freevibe` open the app, and if not, what to type (J38). */
+export function commandChecks(state = commandState(), fixLine = (dir) => pathFixLine(dir), platform = process.platform) {
+    if (state.kind === "on-path")
+        return [{ status: "ok", ...said({ en: "Typing freevibe in a terminal opens it", es: "Escribir freevibe en una terminal lo abre" }) }];
+    if (state.kind === "one-shot") {
+        return [{ status: "info", ...said({ en: "Started without installing (npx): the freevibe command is not installed (paste the line below)", es: "Lo abres sin instalarlo (npx): el comando freevibe no está instalado (pega la línea de abajo)" }), fix: INSTALL_COMMAND, paste: true }];
+    }
+    if (state.kind === "unknown")
+        return [];
+    const line = fixLine(state.binDir);
+    if (line === undefined) {
+        return [{
+                status: "warn",
+                ...said({ en: "freevibe is installed, but the folder npm put the command in is not on your PATH", es: "freevibe está instalado, pero la carpeta donde npm puso el comando no está en tu PATH" }),
+                ...fixed(addFolderByHand(platform)),
+            }];
+    }
+    const paste = pasteHere(platform);
+    return [{
+            status: "warn",
+            ...said({
+                en: `freevibe is installed in ${state.binDir}, but your terminal does not look for commands there: ${paste.en} (the line below), then open a new terminal`,
+                es: `freevibe está instalado en ${state.binDir}, pero tu terminal no busca comandos ahí: ${paste.es} (la línea de abajo) y abre una terminal nueva`,
+            }),
+            fix: line,
+            paste: true,
+        }];
+}
 function printChecks(title, checks) {
     if (checks.length === 0)
         return;
@@ -229,7 +258,9 @@ function printChecks(title, checks) {
             out.fail(check.label);
         else
             out.info(check.label);
-        if (check.fix)
+        if (check.fix && check.paste)
+            out.line(`    ${check.fix}`);
+        else if (check.fix)
             out.hint(`→ ${check.fix}`);
     }
 }
@@ -243,7 +274,7 @@ async function loadRuntimeCheck() {
     }
 }
 /** Every check of `freevibe doctor`, by section (also Sistema › Diagnóstico in the web). */
-export async function doctorSections() {
+export async function doctorSections(options = {}) {
     const paths = freevibePaths();
     const { runtime, checks: loadChecks } = await loadRuntimeCheck();
     const catalog = runtime?.catalog;
@@ -260,7 +291,7 @@ export async function doctorSections() {
         { title: { en: "Editors", es: "Editores" }, checks: editors },
         { title: { en: "Coding agents", es: "Agentes de código" }, checks: agents },
         { title: { en: "Local AI (Ollama)", es: "IA local (Ollama)" }, checks: local },
-        { title: { en: "freevibe", es: "freevibe" }, checks: [...loadChecks, ...own, ...perms] },
+        { title: { en: "freevibe", es: "freevibe" }, checks: [...loadChecks, ...(options.commandCheck === false ? [] : commandChecks()), ...own, ...perms] },
     ];
 }
 async function runDoctor() {

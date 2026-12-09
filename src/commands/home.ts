@@ -6,6 +6,7 @@ import { VERSION } from "../version.js";
 import { readyProviders } from "../providers/readiness.js";
 import { dashboardUrl, probeGateway } from "./gateway.js";
 import type { Command } from "./types.js";
+import { commandHint, commandState, writeCommandHint } from "../lib/command-install.js";
 
 interface NextStep {
   command: string;
@@ -72,6 +73,8 @@ export const homeCommand: Command = {
     const runtime = await loadRuntime();
     if (isFirstRun(runtime)) printWelcome();
     else await printStatus(runtime);
+    const hint = commandHint(commandState());
+    if (hint) writeCommandHint(hint, out, tr);
     return 0;
   },
 };

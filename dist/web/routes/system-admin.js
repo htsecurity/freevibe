@@ -55,7 +55,7 @@ function gatewayLine(check, port, version) {
 }
 async function doctor({ res, services }) {
     const admin = requireAdmin(services);
-    const sections = admin.options.doctor !== undefined ? await admin.options.doctor() : await doctorSections();
+    const sections = admin.options.doctor !== undefined ? await admin.options.doctor() : await doctorSections({ commandCheck: false });
     const port = admin.options.gateway?.()?.port;
     sendOk(res, sections.map((section) => ({
         title: section.title,

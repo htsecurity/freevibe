@@ -67,7 +67,7 @@ function gatewayLine(check: Check, port: number | undefined, version: string): C
 
 async function doctor({ res, services }: RouteContext): Promise<void> {
   const admin = requireAdmin(services);
-  const sections = admin.options.doctor !== undefined ? await admin.options.doctor() : await doctorSections();
+  const sections = admin.options.doctor !== undefined ? await admin.options.doctor() : await doctorSections({ commandCheck: false });
   const port = admin.options.gateway?.()?.port;
   sendOk<readonly DoctorSectionWire[]>(res, sections.map((section) => ({
     title: section.title,

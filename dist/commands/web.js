@@ -13,6 +13,7 @@ import { systemPanelDeps } from "../web/launch/system.js";
 import { folderPathSchema } from "../web/schemas.js";
 import { answersAsFreevibe, probeGateway, spawnDaemon, withPort } from "./gateway.js";
 import { flagBool, flagString } from "./types.js";
+import { commandHint, commandState, writeCommandHint } from "../lib/command-install.js";
 /**
  * Why `freevibe web` cannot bind this folder (S5-R3-06): its name has invisible or bidi characters, which
  * the launch refuses because a terminal would show them reordered. Both are spelled, never printed raw.
@@ -59,6 +60,11 @@ export const webCommand = {
         const config = withPort(await loadConfig(), flagString(flags, "port"));
         const ensureDaemon = async () => (await probeGateway(config)) !== undefined || spawnDaemon(config);
         const deps = systemPanelDeps({ ensureDaemon, answersAsFreevibe: answersAsFreevibe(config), lang: config.lang ?? getLang() });
-        return openWebPanel({ config, mode: webMode(flags), ...(folder?.ok ? { folder: folder.folder } : {}) }, deps);
+        const mode = webMode(flags);
+        const code = await openWebPanel({ config, mode, ...(folder?.ok ? { folder: folder.folder } : {}) }, deps);
+        const hint = code === 0 && mode !== "code" ? commandHint(commandState()) : undefined;
+        if (hint)
+            writeCommandHint(hint, out, tr);
+        return code;
     },
 };

@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.3.2 — Escribe solo `freevibe` / Type just `freevibe` (2026-12-09)
+
+### Español
+
+- **Abrirlo escribiendo solo `freevibe`.** Si lo abres con `npx`, freevibe te dice al empezar la línea que lo instala como comando, en una fila propia para copiarla entera: `npm install -g github:htsecurity/freevibe`. Lo dice en la app de terminal, al abrir el panel web y en `freevibe` sin terminal.
+- **"command not found" después de instalarlo:** `npx github:htsecurity/freevibe doctor` dice en qué carpeta lo puso npm y te da la línea exacta que pegar para tu terminal (zsh, bash, fish o PowerShell). La línea no estropea un `~/.zshrc` que no acaba en salto de línea, y en bash de macOS usa el archivo que tu terminal ya lee.
+- Un `freevibe` antiguo que no se puede ejecutar (por ejemplo un enlace a una copia vieja) ya no cuenta como instalado.
+- El README explica la instalación en un paso visible, con qué hacer ante `command not found` o `EACCES`.
+
+### English
+
+- **Open it by typing just `freevibe`.** When you start freevibe with `npx`, it shows the line that installs it as a command, on a row of its own so you can copy it whole: `npm install -g github:htsecurity/freevibe`. It shows it in the terminal app, when it opens the web panel, and in `freevibe` without a terminal.
+- **"command not found" after installing:** `npx github:htsecurity/freevibe doctor` says which folder npm put it in and gives the exact line to paste for your terminal (zsh, bash, fish or PowerShell). The line does not break a `~/.zshrc` that lacks a final newline, and on macOS bash it uses the startup file your terminal already reads.
+- An old `freevibe` that cannot run (for example a link to an old checkout) no longer counts as installed.
+- The README shows the install as a visible step, with what to do on `command not found` or `EACCES`.
+
 ## v0.3.1 — Pulido / Polish (2026-12-09)
 
 ### Español

@@ -13,6 +13,7 @@ import { systemPanelDeps } from "../web/launch/system.js";
 import { folderPathSchema } from "../web/schemas.js";
 import { answersAsFreevibe, probeGateway, spawnDaemon, withPort } from "./gateway.js";
 import { flagBool, flagString, type Command, type Flags } from "./types.js";
+import { commandHint, commandState, writeCommandHint } from "../lib/command-install.js";
 
 export type FolderResult = { readonly ok: true; readonly folder: string } | { readonly ok: false; readonly message: string };
 
@@ -61,6 +62,10 @@ export const webCommand: Command = {
     const config = withPort(await loadConfig(), flagString(flags, "port"));
     const ensureDaemon = async (): Promise<boolean> => (await probeGateway(config)) !== undefined || spawnDaemon(config);
     const deps = systemPanelDeps({ ensureDaemon, answersAsFreevibe: answersAsFreevibe(config), lang: config.lang ?? getLang() });
-    return openWebPanel({ config, mode: webMode(flags), ...(folder?.ok ? { folder: folder.folder } : {}) }, deps);
+    const mode = webMode(flags);
+    const code = await openWebPanel({ config, mode, ...(folder?.ok ? { folder: folder.folder } : {}) }, deps);
+    const hint = code === 0 && mode !== "code" ? commandHint(commandState()) : undefined;
+    if (hint) writeCommandHint(hint, out, tr);
+    return code;
   },
 };

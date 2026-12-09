@@ -3,6 +3,7 @@ import type { Lang } from "../src/lib/lang.js";
 import { MASCOT_COLUMNS } from "../src/app/views/mascot.js";
 import { welcomeLines, type WelcomeModel } from "../src/app/views/welcome.js";
 import { createTheme } from "../src/tui/theme.js";
+import { commandHint } from "../src/lib/command-install.js";
 import { overflowing, plain, viewContext } from "./app-views-fixtures.js";
 
 /**
@@ -105,5 +106,49 @@ describe("welcome card keeps every fact whole", () => {
   it("keeps the mascot when every fact fits beside it", () => {
     const rows = plain(welcomeLines(full, viewContext(80, "es")));
     expect(rows.some((row) => /[▀▄]/u.test(row))).toBe(true);
+  });
+});
+
+const npxHint = commandHint({ kind: "one-shot" });
+
+describe("install hint after an npx run (J38)", () => {
+  it("is absent unless asked for", () => {
+    const text = plain(welcomeLines(full, viewContext(100, "es"))).join("\n");
+    expect(text).not.toContain("npm install -g");
+  });
+
+  it("says how to type just freevibe, in each language, with the command alone on one row", () => {
+    // 80 columns is macOS Terminal's default: the command must never be split across rows (J38 review).
+    for (const [lang, lead] of [["es", "Para escribir solo freevibe (y usar sus comandos), instálalo una vez:"], ["en", "To type just freevibe (and use its commands), install it once:"]] as const) {
+      for (const width of [120, 80, 50, 30]) {
+        const rows = plain(welcomeLines({ ...full, ...(npxHint ? { commandHint: npxHint } : {}) }, viewContext(width, lang)));
+        expect(rows.join(" ").replace(/\s+/g, " ")).toContain(lead);
+        expect(rows.map((row) => row.trim())).toContain("npm install -g github:htsecurity/freevibe");
+      }
+    }
+  });
+});
+
+describe("hint for an install off PATH (J38)", () => {
+  it("names the folder, then the line to paste alone on its own row", () => {
+    const line = `printf '\\n%s\\n' 'export PATH="$HOME/.npm-global/bin:$PATH"' >> ~/.zshrc`;
+    const hint = commandHint({ kind: "off-path", binDir: "/Users/ana/.npm-global/bin" }, () => line, "darwin");
+    const rows = plain(welcomeLines({ ...full, ...(hint ? { commandHint: hint } : {}) }, viewContext(80, "es")));
+    expect(rows.join(" ").replace(/\s+/g, " ")).toContain("freevibe está instalado en /Users/ana/.npm-global/bin, pero tu terminal no busca comandos ahí: pega esto y abre una terminal nueva:");
+    expect(rows.map((row) => row.trim())).toContain(line);
+  });
+
+  it("keeps two spaces in a row in the folder name, so the pasted line points at the right folder", () => {
+    const line = `printf '\\n%s\\n' 'export PATH="/Volumes/two  sp/bin:$PATH"' >> ~/.zshrc`;
+    const hint = commandHint({ kind: "off-path", binDir: "/Volumes/two  sp/bin" }, () => line, "darwin");
+    const rows = plain(welcomeLines({ ...full, ...(hint ? { commandHint: hint } : {}) }, viewContext(160, "en")));
+    expect(rows.map((row) => row.trim())).toContain(line);
+  });
+
+  it("an unsafe folder name never reaches the terminal", () => {
+    const hint = commandHint({ kind: "off-path", binDir: "/x/\u001b]0;pwned\u0007/bin" }, () => undefined, "darwin");
+    const lines = welcomeLines({ ...full, ...(hint ? { commandHint: hint } : {}) }, viewContext(200, "en"));
+    expect(lines.join("")).not.toContain("pwned");
+    expect(plain(lines).join("\n")).toContain("freevibe is installed, but your terminal does not find it. Add the bin folder inside the one `npm prefix -g` prints to your PATH");
   });
 });

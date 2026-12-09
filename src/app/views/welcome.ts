@@ -12,6 +12,9 @@ import { isAgentRoute, routeName } from "./model-picker.js";
 import { styledEffort } from "./stats-panel.js";
 import { lastSessionLines, type LastSession } from "./handoff.js";
 import { MASCOT_COLUMNS, mascotLines, showMascot } from "./mascot.js";
+import type { CommandHint } from "../../lib/command-install.js";
+import { tr } from "../../lib/lang.js";
+import { safeLabel, stripTerminal } from "../../lib/sanitize.js";
 
 export interface WelcomeModel {
   readonly version: string;
@@ -39,6 +42,8 @@ export interface WelcomeModel {
   readonly isolated?: boolean;
   /** This project's previous session, when it was updated less than 24 h ago (offers /continuar). */
   readonly lastSession?: LastSession;
+  /** When typing `freevibe` would not open the app: how to make it (J38). */
+  readonly commandHint?: CommandHint;
 }
 
 /** The card never grows past this, so it reads as a compact header on wide terminals. */
@@ -196,6 +201,19 @@ function warningLines(model: WelcomeModel, ctx: ViewContext): SafeText[] {
   ];
 }
 
+/** How to open freevibe next time by typing just `freevibe`, when that would not work now (J38). */
+function installLines(model: WelcomeModel, ctx: ViewContext): SafeText[] {
+  const hint = model.commandHint;
+  if (hint === undefined) return [];
+  const { style } = ctx.theme;
+  const lead = indented(style.textMuted(safeLabel(tr(hint.lead), Number.POSITIVE_INFINITY)), ctx, SPACE());
+  if (hint.command === undefined) return lead;
+  // The command is a row of its own and never wrapped: copying the row copies exactly what to paste
+  // (the scrollback keeps a long row whole and the terminal folds it).
+  // stripTerminal, not safeLabel: a folder name may hold two spaces in a row, and the line must keep them.
+  return [...lead, joinSafe([SPACE(), style.accent(stripTerminal(hint.command))])];
+}
+
 /**
  * The mascot at the left and the text rows to its right, the shorter of the two vertically centred.
  * Every text row is already fitted to its column, so the joined row is exactly as wide as the box.
@@ -241,5 +259,5 @@ export function welcomeLines(model: WelcomeModel, ctx: ViewContext): SafeText[] 
     SPACE(),
   );
   const last = model.lastSession ? lastSessionLines(model.lastSession, ctx) : [];
-  return [...card, ...warningLines(model, ctx), ...last, ...start];
+  return [...card, ...warningLines(model, ctx), ...last, ...start, ...installLines(model, ctx)];
 }

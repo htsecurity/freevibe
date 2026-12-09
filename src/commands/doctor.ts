@@ -15,6 +15,7 @@ import { bytesToGb, catalogEntryFor, listOllamaModels, recommendLocalModel, same
 import { readyProviders } from "../providers/readiness.js";
 import { probeGateway } from "./gateway.js";
 import type { Command } from "./types.js";
+import { addFolderByHand, commandState, INSTALL_COMMAND, pasteHere, pathFixLine, type CommandState } from "../lib/command-install.js";
 
 const MIN_NODE_MAJOR = 22;
 const GIT_TIMEOUT_MS = 3_000;
@@ -33,6 +34,8 @@ export interface Check {
   fixText?: Localized;
   /** Marks the gateway line, which a running web daemon answers for itself. */
   id?: "gateway";
+  /** The fix is a command to paste: printed alone on its row, without the arrow, so copying the row copies only it. */
+  paste?: true;
 }
 
 /** A label in the process's language plus both languages (D28). */
@@ -255,6 +258,37 @@ async function freevibeChecks(runtime: Runtime | undefined): Promise<Check[]> {
   ];
 }
 
+/** Does typing `freevibe` open the app, and if not, what to type (J38). */
+export function commandChecks(
+  state: CommandState = commandState(),
+  fixLine: (binDir: string) => string | undefined = (dir) => pathFixLine(dir),
+  platform: NodeJS.Platform = process.platform,
+): Check[] {
+  if (state.kind === "on-path") return [{ status: "ok", ...said({ en: "Typing freevibe in a terminal opens it", es: "Escribir freevibe en una terminal lo abre" }) }];
+  if (state.kind === "one-shot") {
+    return [{ status: "info", ...said({ en: "Started without installing (npx): the freevibe command is not installed (paste the line below)", es: "Lo abres sin instalarlo (npx): el comando freevibe no está instalado (pega la línea de abajo)" }), fix: INSTALL_COMMAND, paste: true }];
+  }
+  if (state.kind === "unknown") return [];
+  const line = fixLine(state.binDir);
+  if (line === undefined) {
+    return [{
+      status: "warn",
+      ...said({ en: "freevibe is installed, but the folder npm put the command in is not on your PATH", es: "freevibe está instalado, pero la carpeta donde npm puso el comando no está en tu PATH" }),
+      ...fixed(addFolderByHand(platform)),
+    }];
+  }
+  const paste = pasteHere(platform);
+  return [{
+    status: "warn",
+    ...said({
+      en: `freevibe is installed in ${state.binDir}, but your terminal does not look for commands there: ${paste.en} (the line below), then open a new terminal`,
+      es: `freevibe está instalado en ${state.binDir}, pero tu terminal no busca comandos ahí: ${paste.es} (la línea de abajo) y abre una terminal nueva`,
+    }),
+    fix: line,
+    paste: true,
+  }];
+}
+
 function printChecks(title: string, checks: readonly Check[]): void {
   if (checks.length === 0) return;
   out.title(title);
@@ -263,7 +297,8 @@ function printChecks(title: string, checks: readonly Check[]): void {
     else if (check.status === "warn") out.warn(check.label);
     else if (check.status === "fail") out.fail(check.label);
     else out.info(check.label);
-    if (check.fix) out.hint(`→ ${check.fix}`);
+    if (check.fix && check.paste) out.line(`    ${check.fix}`);
+    else if (check.fix) out.hint(`→ ${check.fix}`);
   }
 }
 
@@ -281,8 +316,16 @@ export interface DoctorSection {
   readonly checks: readonly Check[];
 }
 
+export interface DoctorOptions {
+  /**
+   * Whether to say if typing `freevibe` opens the app. Off in the web's Diagnóstico: the gateway
+   * answering it kept the PATH of the terminal that started it, not the user's terminal now.
+   */
+  readonly commandCheck?: boolean;
+}
+
 /** Every check of `freevibe doctor`, by section (also Sistema › Diagnóstico in the web). */
-export async function doctorSections(): Promise<readonly DoctorSection[]> {
+export async function doctorSections(options: DoctorOptions = {}): Promise<readonly DoctorSection[]> {
   const paths = freevibePaths();
   const { runtime, checks: loadChecks } = await loadRuntimeCheck();
   const catalog = runtime?.catalog;
@@ -299,7 +342,7 @@ export async function doctorSections(): Promise<readonly DoctorSection[]> {
     { title: { en: "Editors", es: "Editores" }, checks: editors },
     { title: { en: "Coding agents", es: "Agentes de código" }, checks: agents },
     { title: { en: "Local AI (Ollama)", es: "IA local (Ollama)" }, checks: local },
-    { title: { en: "freevibe", es: "freevibe" }, checks: [...loadChecks, ...own, ...perms] },
+    { title: { en: "freevibe", es: "freevibe" }, checks: [...loadChecks, ...(options.commandCheck === false ? [] : commandChecks()), ...own, ...perms] },
   ];
 }
 

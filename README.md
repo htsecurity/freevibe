@@ -114,14 +114,18 @@ New to the terminal? The [4-minute tutorial](#watch-the-tutorial) shows each ste
 > [!WARNING]
 > Kilo's free models may keep and use what you send. For private code, see [Privacy and the sandbox](#privacy-and-the-sandbox).
 
-<details>
-<summary>Install it once and type just <code>freevibe</code></summary>
+### Type just `freevibe`
+
+`npx` runs freevibe without installing it, so `freevibe` on its own is not a command yet. Install it once:
 
 ```bash
 npm install -g github:htsecurity/freevibe
 ```
 
-</details>
+Then type `freevibe` in any project folder. When you start it with `npx`, freevibe reminds you of this line.
+
+- `command not found` after installing? Run `npx github:htsecurity/freevibe doctor`: it gives you the exact line to paste for your terminal.
+- `EACCES` (permission denied) while installing? Don't use `sudo`: follow npm's guide to [install global packages in your home folder](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally), then install again.
 
 <details>
 <summary>Keep model calls on your computer (Ollama)</summary>
