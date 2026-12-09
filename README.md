@@ -145,8 +145,8 @@ npx github:htsecurity/freevibe web
 <table>
 <tr><th width="50%">Start</th><th width="50%">Pick any model, with today's prices</th></tr>
 <tr><td width="50%"><a href="docs/media/v0.2/term/welcome-en.svg"><img width="100%" src="docs/media/v0.2/term/welcome-en.svg" alt="The welcome card with the pixel capybara, the folder, the free model and the mode"></a></td><td width="50%"><a href="docs/media/v0.2/term/models-en.svg"><img width="100%" src="docs/media/v0.2/term/models-en.svg" alt="The /model picker with free, cheap and premium models, their prices and scores"></a></td></tr>
-<tr><th>Is this session isolated? <code>/security</code></th><th>The web dashboard</th></tr>
-<tr><td><a href="docs/media/v0.2/term/security-en.svg"><img width="100%" src="docs/media/v0.2/term/security-en.svg" alt="The /security card: host mode, what can leave the computer, and how to use the sandbox"></a></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/v0.2/web/chat-dark-en.webp"><img width="100%" src="docs/media/v0.2/web/chat-light-en.webp" alt="The local web dashboard answering a question and showing which provider answered"></picture></td></tr>
+<tr><th>Is this session isolated? <code>/security</code></th><th>The web app</th></tr>
+<tr><td><a href="docs/media/v0.2/term/security-en.svg"><img width="100%" src="docs/media/v0.2/term/security-en.svg" alt="The /security card: host mode, what can leave the computer, and how to use the sandbox"></a></td><td><a href="docs/media/v0.3/web-app.png"><img width="100%" src="docs/media/v0.3/web-app.png" alt="The freevibe web app with a project open"></a></td></tr>
 </table>
 
 ## Free models, and what happens when one runs out
@@ -183,7 +183,7 @@ freevibe start
 freevibe configure
 ```
 
-`freevibe configure` sets up 15 tools: OpenCode, GitHub Copilot CLI, Pi coding agent, Qwen Code, Crush, Aider, goose, Hermes Agent, Mistral Vibe CLI, OpenAI Codex CLI, VS Code + GitHub Copilot Free, Zed, Kilo Code, Cline and Continue. `freevibe start --open` also opens the dashboard in your browser.
+`freevibe configure` sets up 15 tools: OpenCode, GitHub Copilot CLI, Pi coding agent, Qwen Code, Crush, Aider, goose, Hermes Agent, Mistral Vibe CLI, OpenAI Codex CLI, VS Code + GitHub Copilot Free, Zed, Kilo Code, Cline and Continue. `freevibe web` opens the web app in your browser.
 
 <details>
 <summary>Settings for any other app</summary>
@@ -236,10 +236,6 @@ freevibe -p "Fix the build error and verify the result" --sandbox
 <p align="center"><a href="docs/media/v0.2/cost-en.svg"><img src="docs/media/v0.2/cost-en.svg" width="100%" alt="The /plan-uso card with one model per role and its expected cost, above the /stats budget bar and per-model breakdown"></a></p>
 
 `/plan-uso all afternoon, best results, under $20` picks a model for each role and sets the cap when you apply it. `/maxcost 20` is a hard cap. `/stats` shows cost, tokens and speed per model.
-
-## Coming next
-
-v0.3 brings the full web app: the same agent in your browser, with folders, modes, the model picker, providers and the sandbox. Until then, `freevibe start --open` opens the local dashboard shown above.
 
 ## Commands
 
