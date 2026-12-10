@@ -91,8 +91,11 @@ export function growthRatio<T>(small: T, large: T, run: (input: T) => unknown, b
   const smallRuns = batchRuns(small);
   const largeRuns = batchRuns(large);
   const ratio = (): number => {
-    const pairs = Array.from({ length: GROWTH_PAIRS }, () => ({ large: batch(large, largeRuns) / largeRuns, small: batch(small, smallRuns) / smallRuns }));
-    const smallMs = Math.min(...pairs.map((pair) => pair.small));
+    // A coarse CPU clock (about 15.6 ms on Windows) can read 0 for one batch even after calibration; such a pair says
+    // nothing, so it is dropped. Only when every pair reads 0 does the helper throw.
+    const pairs = Array.from({ length: GROWTH_PAIRS }, () => ({ large: batch(large, largeRuns) / largeRuns, small: batch(small, smallRuns) / smallRuns }))
+      .filter((pair) => pair.small > 0 && pair.large > 0);
+    const smallMs = pairs.length === 0 ? 0 : Math.min(...pairs.map((pair) => pair.small));
     if (!(smallMs > 0)) throw new Error("growthRatio: a calibrated batch read 0 ms of CPU time");
     return Math.min(...pairs.map((pair) => pair.large)) / smallMs;
   };

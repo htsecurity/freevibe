@@ -380,9 +380,12 @@ describe.skipIf(!POSIX)("install.sh: startup file, version and private Node.js (
   const systemWithout = (name: string, leftOut: readonly string[]): string => {
     const links = join(dir, name, "system");
     mkdirSync(links, { recursive: true });
+    // A Set, not existsSync: on Ubuntu /bin is /usr/bin, and a dangling link (grub-ntldr-img) "does not exist" twice.
+    const linked = new Set<string>();
     for (const folder of ["/usr/bin", "/bin"]) {
       for (const program of readdirSync(folder)) {
-        if (leftOut.includes(program) || existsSync(join(links, program))) continue;
+        if (leftOut.includes(program) || linked.has(program)) continue;
+        linked.add(program);
         symlinkSync(join(folder, program), join(links, program));
       }
     }
