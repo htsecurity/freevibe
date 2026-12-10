@@ -21,6 +21,11 @@
   <a href="https://youtu.be/KeApv_OvuEQ"><img alt="Tutoriel vidéo sur YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
 </p>
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/demo.gif" width="100%" alt="démo de freevibe : installation avec npm, démarrage sur un modèle gratuit de Kilo sans compte ni clé, validation de chaque modification et le test qui passe à la fin">
+</p>
+<p align="center"><sub>Les attentes du modèle sont accélérées. La vraie session a duré environ 3 minutes.</sub></p>
+
 <p align="center"><a href="#installer">Installer</a> | <a href="#démarrage-rapide">Démarrage</a> | <a href="#regarder-le-tutoriel">Vidéo</a> | <a href="#nouveautés-de-la-v04">Nouveautés</a> | <a href="#captures">Captures</a> | <a href="#questions-fréquentes">Questions fréquentes</a></p>
 
 ## Installer
