@@ -54,6 +54,11 @@ jobs:
         shell: bash
         run: |
           npm pack --pack-destination "$RUNNER_TEMP"
+          # npm chmods a bin only when it creates the link, so an upgrade over an old link keeps the
+          # packed mode (0.3.3 shipped dist/cli.js 0644: "Permission denied"). Windows has no exec bit.
+          if [ "$RUNNER_OS" != Windows ]; then
+            tar -tvzf "$RUNNER_TEMP"/freevibe-*.tgz | grep -E '^-rwxr-xr-x .* package/dist/cli\.js$'
+          fi
           npm install -g "$RUNNER_TEMP"/freevibe-*.tgz
           freevibe --version
           freevibe doctor > "$RUNNER_TEMP/doctor.txt" || true

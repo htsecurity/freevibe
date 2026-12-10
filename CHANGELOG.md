@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.4 — Actualizar sin "Permission denied" / Upgrade without "Permission denied" (2026-12-10)
+
+### Español
+
+- **Actualizar ya no deja `freevibe` sin permiso para ejecutarse.** Si lo instalaste antes con la línea de la v0.2 (`npm install -g github:htsecurity/freevibe`), un solo `npm install -g freevibe` te deja ahora un `freevibe` que funciona, porque el paquete de npm trae `dist/cli.js` como ejecutable. Con la 0.3.3, `freevibe`, `npx freevibe` y `npx freevibe doctor` decían "Permission denied" hasta que lo instalabas una segunda vez.
+- Las pruebas y la CI comprueban que el paquete empaquetado lo trae ejecutable.
+
+### English
+
+- **Upgrading no longer leaves `freevibe` without permission to run.** If you installed it before with v0.2's line (`npm install -g github:htsecurity/freevibe`), one `npm install -g freevibe` now gives you a `freevibe` that works, because the npm package ships `dist/cli.js` as an executable. With 0.3.3, `freevibe`, `npx freevibe` and `npx freevibe doctor` said "Permission denied" until you installed it a second time.
+- The tests and CI check that the packed package ships it executable.
+
 ## v0.3.3 — Instálalo desde npm / Install it from npm (2026-12-10)
 
 ### Español

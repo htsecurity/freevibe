@@ -1,6 +1,6 @@
 {
   "name": "freevibe",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Start vibecoding for free: one local endpoint for every free AI coding model, a key wizard, and ready-made configs for your IDE and coding agents.",
   "license": "MIT",
   "author": "htsecurity",
@@ -41,7 +41,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && pnpm build:web",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node -e \"require('fs').chmodSync('dist/cli.js',0o755)\" && pnpm build:web",
     "build:web": "tsc -p tsconfig.web.json && node scripts/web-manifest.mjs",
     "dev": "tsc -p tsconfig.build.json --watch",
     "start": "node dist/cli.js",
