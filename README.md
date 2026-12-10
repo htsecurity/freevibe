@@ -28,7 +28,7 @@ npx freevibe
 
 <p align="center">
   <a href="docs/media/v0.2/demo-en.svg"><img src="docs/media/v0.2/demo-en.svg" width="100%" alt="Terminal recording: freevibe opens with its pixel capybara, is asked to fix a wrong invoice total, reads the code, runs the failing tests, asks before changing one line, and the tests pass, all on a free model"></a>
-  <br><sub>A real session on a free Kilo model, with no account. Pauses shortened ×3. Tap to open full size.</sub>
+  <br><sub>A real session on a free Kilo model, with no account. Pauses shortened ×4. Tap to open full size.</sub>
 </p>
 
 > [!NOTE]
