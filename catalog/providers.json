@@ -1456,8 +1456,8 @@
     "quotas": [],
     "liveUsage": {},
     "summary": {
-      "en": "Models on your own computer. Unlimited, private and offline.",
-      "es": "Modelos en tu propio ordenador. Sin límites, privados y sin conexión."
+      "en": "Models on your own computer. Unlimited, and model calls never leave it.",
+      "es": "Modelos en tu propio ordenador. Sin límites, y las llamadas al modelo no salen de él."
     },
     "limits": {
       "en": "No limits: it runs on your machine. Speed and quality depend on your RAM and GPU.",
@@ -1468,8 +1468,8 @@
     "privacy": {
       "trainsOnFreeTier": "no",
       "note": {
-        "en": "Nothing leaves your computer.",
-        "es": "Nada sale de tu ordenador."
+        "en": "Your prompts and code stay on your computer.",
+        "es": "Tus mensajes y tu código no salen de tu ordenador."
       }
     },
     "rank": 99,

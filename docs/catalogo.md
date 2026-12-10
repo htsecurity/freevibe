@@ -22,7 +22,7 @@ El gateway va rotando entre estos. Añade una clave con `freevibe keys add <id>`
 | **DeepSeek** `deepseek` | API directa de DeepSeek V3 y R1: programación y razonamiento a coste mínimo. | Créditos API de pago por uso muy económicos. | sí | sin confirmar | sin confirmar. Revisa la política de privacidad de DeepSeek antes de enviar código sensible. | [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) |
 | **xAI (Grok)** `xai` | Grok 4 y Grok 3 Mini de xAI para código rápido y razonamiento. | Créditos API de pago por uso en console.x.ai. | sí | sin confirmar | no. Plan API comercial. | [console.x.ai](https://console.x.ai) |
 | **Mistral** `mistral` | Devstral, Mistral Large y Codestral de Mistral AI. | Plan Experiment gratuito (con teléfono) o API de pago. | no | sí | puedes desactivarlo. El plan Experiment registra prompts salvo que subas de plan. | [console.mistral.ai/api-keys](https://console.mistral.ai/api-keys) |
-| **Ollama (local)** `ollama` | Modelos en tu propio ordenador. Sin límites, privados y sin conexión. | Sin límites: funciona en tu equipo. La velocidad y la calidad dependen de tu RAM y tu GPU. | no | no | no. Nada sale de tu ordenador. | [local](https://ollama.com/download) |
+| **Ollama (local)** `ollama` | Modelos en tu propio ordenador. Sin límites, y las llamadas al modelo no salen de él. | Sin límites: funciona en tu equipo. La velocidad y la calidad dependen de tu RAM y tu GPU. | no | no | no. Tus mensajes y tu código no salen de tu ordenador. | [local](https://ollama.com/download) |
 
 ## Alias de modelo
 
@@ -34,7 +34,7 @@ Usa estos nombres como modelo en cualquier herramienta. El gateway prueba cada c
   `groq/openai/gpt-oss-20b` → `groq/qwen/qwen3.8-27b` → `gemini/gemini-3.5-flash-lite` → `gemini/gemini-3.1-flash-lite` → `gemini/gemma-4-26b-a4b-it` → `cloudflare/@cf/openai/gpt-oss-20b` → `nvidia/minimaxai/minimax-m3.1-flash` → `openrouter/google/gemma-4-26b-a4b-it:free` → `kilo/kilo-auto/free` → `ollama (tu modelo local)`
 - **`freevibe/reasoning`**: Problemas difíciles, planificar y depurar: modelos grandes que piensan antes de responder. Más lentos.
   `nvidia/nvidia/nemotron-3-ultra-550b-a55b` → `gemini/gemini-4-hydrogen` → `nvidia/moonshotai/kimi-k3.1-pro` → `groq/openai/gpt-oss-120b` → `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free` → `kilo/nvidia/nemotron-3-ultra-550b-a55b:free` → `kilo/kilo-auto/free` → `cloudflare/@cf/openai/gpt-oss-120b` → `ollama (tu modelo local)`
-- **`freevibe/local`**: Solo tu ordenador (Ollama). Privado, sin conexión y sin límites.
+- **`freevibe/local`**: Solo tu ordenador (Ollama). Las llamadas al modelo no salen de él y no tienen límites.
   `ollama (tu modelo local)`
 
 ## Herramientas gratis para programar

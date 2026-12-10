@@ -165,8 +165,8 @@
   {
     "alias": "freevibe/local",
     "description": {
-      "en": "Only your own computer (Ollama). Private, offline and unlimited.",
-      "es": "Solo tu ordenador (Ollama). Privado, sin conexión y sin límites."
+      "en": "Only your own computer (Ollama). Model calls stay on it, with no limits.",
+      "es": "Solo tu ordenador (Ollama). Las llamadas al modelo no salen de él y no tienen límites."
     },
     "candidates": [
       {

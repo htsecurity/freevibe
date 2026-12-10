@@ -22,7 +22,7 @@ The gateway rotates across these. Add a key with `freevibe keys add <id>`; provi
 | **DeepSeek** `deepseek` | DeepSeek V3 and R1 direct API: ultra-low-cost coding and reasoning. | Very inexpensive pay-as-you-go API credits. | yes | unknown | unknown. Check DeepSeek's API privacy policy before sending sensitive code. | [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) |
 | **xAI (Grok)** `xai` | xAI Grok 4 and Grok 3 Mini for fast coding and reasoning. | Pay-as-you-go API credits on console.x.ai. | yes | unknown | no. Commercial API tier. | [console.x.ai](https://console.x.ai) |
 | **Mistral** `mistral` | Devstral, Mistral Large and Codestral from Mistral AI. | Free Experiment tier (phone verification) or paid API. | no | yes | you can opt out. Free Experiment tier logs prompts unless you upgrade. | [console.mistral.ai/api-keys](https://console.mistral.ai/api-keys) |
-| **Ollama (local)** `ollama` | Models on your own computer. Unlimited, private and offline. | No limits: it runs on your machine. Speed and quality depend on your RAM and GPU. | no | no | no. Nothing leaves your computer. | [local](https://ollama.com/download) |
+| **Ollama (local)** `ollama` | Models on your own computer. Unlimited, and model calls never leave it. | No limits: it runs on your machine. Speed and quality depend on your RAM and GPU. | no | no | no. Your prompts and code stay on your computer. | [local](https://ollama.com/download) |
 
 ## Model aliases
 
@@ -34,7 +34,7 @@ Use these names as the model in any tool. The gateway tries each candidate in or
   `groq/openai/gpt-oss-20b` → `groq/qwen/qwen3.8-27b` → `gemini/gemini-3.5-flash-lite` → `gemini/gemini-3.1-flash-lite` → `gemini/gemma-4-26b-a4b-it` → `cloudflare/@cf/openai/gpt-oss-20b` → `nvidia/minimaxai/minimax-m3.1-flash` → `openrouter/google/gemma-4-26b-a4b-it:free` → `kilo/kilo-auto/free` → `ollama (your local model)`
 - **`freevibe/reasoning`**: Hard problems, planning and debugging: big models that think before answering. Slower.
   `nvidia/nvidia/nemotron-3-ultra-550b-a55b` → `gemini/gemini-4-hydrogen` → `nvidia/moonshotai/kimi-k3.1-pro` → `groq/openai/gpt-oss-120b` → `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free` → `kilo/nvidia/nemotron-3-ultra-550b-a55b:free` → `kilo/kilo-auto/free` → `cloudflare/@cf/openai/gpt-oss-120b` → `ollama (your local model)`
-- **`freevibe/local`**: Only your own computer (Ollama). Private, offline and unlimited.
+- **`freevibe/local`**: Only your own computer (Ollama). Model calls stay on it, with no limits.
   `ollama (your local model)`
 
 ## Free coding tools

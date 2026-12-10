@@ -110,4 +110,4 @@ freevibe añade el resto (incluido el token) la próxima vez que arranque. Si un
 
 ## Lo que aún no existe
 
-Hooks, servidores MCP, skills, atajos de teclado y temas de color todavía no existen en freevibe. Si escribes `/hooks`, `/mcp`, `/tema` o `/memoria`, freevibe te dice qué es lo más parecido hoy.
+Hooks, servidores MCP, skills y atajos de teclado todavía no existen en freevibe. Si escribes `/hooks`, `/mcp` o `/memoria`, freevibe te dice qué es lo más parecido hoy. Los temas de color sí existen: `/tema` elige `auto`, `oscuro`, `claro`, `alto-contraste` o `ninguno`, y se aplica la próxima vez que abras freevibe (mira la [guía de accesibilidad](accesibilidad.md)).

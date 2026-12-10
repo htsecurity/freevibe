@@ -93,7 +93,7 @@ If you start it with `npx freevibe` instead, npm may ask `Ok to proceed? (y)` th
 </tr>
 <tr>
 <td valign="top"><b>Type just <code>freevibe</code></b><br>Install it with <code>npm install -g freevibe</code>. If your terminal then says <i>command not found</i>, <code>npx freevibe doctor</code> gives you the exact line to paste.</td>
-<td valign="top"><b>Your keys stay yours</b><br>The web app listens only on 127.0.0.1 and keeps your keys on your computer. A key split by invisible characters or glued to another is hidden whole in command output.</td>
+<td valign="top"><b>Your keys stay yours</b><br>The web app listens only on this computer (127.0.0.1 and ::1) and keeps your keys on your computer. A key split by invisible characters or glued to another is hidden whole in command output.</td>
 </tr>
 </table>
 
@@ -205,7 +205,7 @@ Install [Ollama](https://ollama.com), type `/local` to pick a model, then `/priv
 
 ## Web app
 
-The same agent in your browser: your projects, the approval cards, and Mode, Effort, Model and where it runs, always in view. It listens only on 127.0.0.1, and your keys stay on your computer.
+The same agent in your browser: your projects, the approval cards, and Mode, Effort, Model and where it runs, always in view. It listens only on this computer (127.0.0.1 and ::1), and your keys stay on your computer.
 
 ```bash
 npx freevibe web
@@ -272,7 +272,7 @@ freevibe configure
 | `freevibe/coder` | Best free coding models first, then the next free provider when one runs out. Use this for agents and chat. | Gemini, NVIDIA, Groq, OpenRouter, Kilo and more |
 | `freevibe/fast` | Quick answers and autocomplete: small, fast free models. | Groq, Gemini, Cloudflare, NVIDIA, OpenRouter and more |
 | `freevibe/reasoning` | Hard problems, planning and debugging: big models that think before answering. Slower. | NVIDIA, Gemini, Groq, OpenRouter, Kilo and more |
-| `freevibe/local` | Only your own computer (Ollama). Private, offline and unlimited. | Ollama |
+| `freevibe/local` | Only your own computer (Ollama). Model calls stay on it, with no limits. | Ollama |
 
 </details>
 
@@ -294,7 +294,7 @@ freevibe configure
 <sub>Dots: filled = trains on what you send, half = you can opt out, ring = does not train, ? = not confirmed.</sub>
 
 - `.env` files, keys and `.git` are protected from the file tools. **A command you approve runs with your account and is not isolated**: use the sandbox for that.
-- Keys live in `~/.freevibe/keys.env` (0600). The gateway listens on `127.0.0.1` only.
+- Keys live in `~/.freevibe/keys.env` (0600). The gateway listens only on this computer (`127.0.0.1` and `::1`).
 - `/privacy` shows what each provider does with your data and how to opt out.
 
 ```bash

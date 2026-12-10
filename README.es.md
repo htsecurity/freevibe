@@ -93,7 +93,7 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 </tr>
 <tr>
 <td valign="top"><b>Escribe solo <code>freevibe</code></b><br>Instálalo con <code>npm install -g freevibe</code>. Si después tu terminal dice <i>command not found</i>, <code>npx freevibe doctor</code> te da la línea exacta que pegar.</td>
-<td valign="top"><b>Tus claves, solo tuyas</b><br>La app web solo escucha en 127.0.0.1 y guarda tus claves en tu ordenador. Una clave partida por caracteres invisibles o pegada a otra se oculta entera en la salida de los comandos.</td>
+<td valign="top"><b>Tus claves, solo tuyas</b><br>La app web solo escucha en este ordenador (127.0.0.1 y ::1) y guarda tus claves en tu ordenador. Una clave partida por caracteres invisibles o pegada a otra se oculta entera en la salida de los comandos.</td>
 </tr>
 </table>
 
@@ -205,7 +205,7 @@ Instala [Ollama](https://ollama.com), escribe `/local` para elegir un modelo y l
 
 ## App web
 
-El mismo agente en tu navegador: tus proyectos, las tarjetas de aprobación y Modo, Esfuerzo, Modelo y dónde trabaja, siempre a la vista. Solo escucha en 127.0.0.1 y tus claves se quedan en tu ordenador.
+El mismo agente en tu navegador: tus proyectos, las tarjetas de aprobación y Modo, Esfuerzo, Modelo y dónde trabaja, siempre a la vista. Solo escucha en este ordenador (127.0.0.1 y ::1) y tus claves se quedan en tu ordenador.
 
 ```bash
 npx freevibe web
@@ -272,7 +272,7 @@ freevibe configure
 | `freevibe/coder` | Primero los mejores modelos gratis para programar y, si uno se agota, el siguiente proveedor gratis. Úsalo en agentes y en el chat. | Gemini, NVIDIA, Groq, OpenRouter, Kilo y más |
 | `freevibe/fast` | Respuestas rápidas y autocompletado: modelos gratis pequeños y veloces. | Groq, Gemini, Cloudflare, NVIDIA, OpenRouter y más |
 | `freevibe/reasoning` | Problemas difíciles, planificar y depurar: modelos grandes que piensan antes de responder. Más lentos. | NVIDIA, Gemini, Groq, OpenRouter, Kilo y más |
-| `freevibe/local` | Solo tu ordenador (Ollama). Privado, sin conexión y sin límites. | Ollama |
+| `freevibe/local` | Solo tu ordenador (Ollama). Las llamadas al modelo no salen de él y no tienen límites. | Ollama |
 
 </details>
 
@@ -294,7 +294,7 @@ freevibe configure
 <sub>Puntos: lleno = entrena con lo que envías, medio = puedes evitarlo, aro = no entrena, ? = sin confirmar.</sub>
 
 - `.env`, las claves y `.git` están protegidos de las herramientas de archivo. **Un comando que apruebas se ejecuta con tu cuenta y no está aislado**: para eso está el sandbox.
-- Las claves viven en `~/.freevibe/keys.env` (0600). El gateway solo escucha en `127.0.0.1`.
+- Las claves viven en `~/.freevibe/keys.env` (0600). El gateway solo escucha en este ordenador (`127.0.0.1` y `::1`).
 - `/privacidad` te enseña qué hace cada proveedor con tus datos y cómo evitarlo.
 
 ```bash

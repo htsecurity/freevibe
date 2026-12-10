@@ -110,4 +110,4 @@ freevibe adds the rest (including the token) the next time it starts. If a name 
 
 ## Not there yet
 
-Hooks, MCP servers, skills, key bindings and colour themes do not exist in freevibe yet. Typing `/hooks`, `/mcp`, `/theme` or `/memory` tells you what comes closest today.
+Hooks, MCP servers, skills and key bindings do not exist in freevibe yet. Typing `/hooks`, `/mcp` or `/memory` tells you what comes closest today. Colour themes do exist: `/theme` picks `auto`, `dark`, `light`, `high-contrast` or `none`, from the next time you open freevibe (see the [accessibility guide](accessibility.md)).
