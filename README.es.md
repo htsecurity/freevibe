@@ -1,22 +1,23 @@
-<p align="right"><a href="README.md">English</a> | <b>Español</b></p>
+<p align="right"><a href="https://github.com/htsecurity/freevibe/blob/main/README.md">English</a> | <b>Español</b> | <a href="https://github.com/htsecurity/freevibe/blob/main/README.pt.md">Português</a> | <a href="https://github.com/htsecurity/freevibe/blob/main/README.fr.md">Français</a> | <a href="https://github.com/htsecurity/freevibe/blob/main/README.it.md">Italiano</a></p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/v0.2/hero-dark.png">
-    <img src="docs/media/v0.2/hero-light.png" width="100%" alt="El logotipo de freevibe junto a su mascota, una capibara con traje morado que mira su reloj de oro">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/hero-dark.png">
+    <img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/hero-light.png" width="100%" alt="El logotipo de freevibe junto a su mascota, una capibara con traje morado que mira su reloj de oro">
   </picture>
 </p>
 
 <h3 align="center">Todas las IA gratis para programar, en un solo&nbsp;programa.</h3>
 <p align="center">Un agente de código para tu terminal, como Claude Code, que empieza con modelos gratis y solo usa los de pago cuando tú&nbsp;lo&nbsp;dices.</p>
 <p align="center"><b>Sin cuenta. Sin clave. Sin tarjeta.</b> Un comando y ya programas con&nbsp;IA.</p>
+<p align="center">⭐ <a href="https://github.com/htsecurity/freevibe">Dale una estrella a freevibe en GitHub</a> si te gusta</p>
 
 <p align="center">
   <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Última versión" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
   <img alt="Node.js 22 o posterior" src="https://img.shields.io/badge/node-%E2%89%A5%2022-7a2fd1?style=flat-square&labelColor=3f0043">
   <a href="https://github.com/htsecurity/freevibe"><img alt="Estrellas en GitHub" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
   <br>
-  <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="https://github.com/htsecurity/freevibe/blob/main/LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
   <a href="https://youtu.be/wOt-kT0huo8"><img alt="Vídeo tutorial en YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
 </p>
 
@@ -61,7 +62,7 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 </details>
 
 <p align="center">
-  <a href="docs/media/v0.2/demo-es.svg"><img src="docs/media/v0.2/demo-es.svg" width="100%" alt="Grabación de terminal: freevibe se abre con su capibara pixelada, le pides arreglar el total de una factura, lee el código, ejecuta los tests que fallan, pide permiso antes de cambiar una línea y los tests pasan, todo con un modelo gratis"></a>
+  <a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/demo-es.svg"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/demo-es.svg" width="100%" alt="Grabación de terminal: freevibe se abre con su capibara pixelada, le pides arreglar el total de una factura, lee el código, ejecuta los tests que fallan, pide permiso antes de cambiar una línea y los tests pasan, todo con un modelo gratis"></a>
   <br><sub>Una sesión real con un modelo gratis de Kilo, sin cuenta. Pausas acortadas ×3. Tócala para verla en grande.</sub>
 </p>
 
@@ -72,8 +73,8 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 
 - **Se instala con una línea.** Un [instalador](#instalar) nuevo para macOS y Linux que no necesita Node.js. Si tu Node.js es demasiado antiguo, freevibe te lo dice con palabras claras y te enseña la línea que pegar.
 - **Empieza con la tarea.** `freevibe "añade un formulario de contacto"` abre la app y se pone con ello. En un script, `freevibe -p "tarea" --trust` funciona también en una carpeta que freevibe no ha abierto nunca.
-- **Temas y un modo de texto simple de verdad.** `/tema` cambia entre oscuro, claro, alto contraste y sin colores. `freevibe --plain` está pensado para lectores de pantalla: no se redibuja nada y los menús son listas numeradas. Mira la [guía de accesibilidad](docs/accesibilidad.md).
-- **Tus propios comandos y reglas.** Un archivo Markdown en `~/.freevibe/commands/` se convierte en un comando tuyo, y `~/.freevibe/AGENTS.md` guarda tus reglas para todos los proyectos. Mira [Haz freevibe a tu medida](docs/personalizacion.md).
+- **Temas y un modo de texto simple de verdad.** `/tema` cambia entre oscuro, claro, alto contraste y sin colores. `freevibe --plain` está pensado para lectores de pantalla: no se redibuja nada y los menús son listas numeradas. Mira la [guía de accesibilidad](https://github.com/htsecurity/freevibe/blob/main/docs/accesibilidad.md).
+- **Tus propios comandos y reglas.** Un archivo Markdown en `~/.freevibe/commands/` se convierte en un comando tuyo, y `~/.freevibe/AGENTS.md` guarda tus reglas para todos los proyectos. Mira [Haz freevibe a tu medida](https://github.com/htsecurity/freevibe/blob/main/docs/personalizacion.md).
 - **`/ajustes` enseña lo que hay puesto.** Cada preferencia aparece con su valor actual.
 - **Menús que caben en terminales pequeñas.** Un menú más alto que tu ventana se desplaza y te dice cuántas filas quedan ocultas.
 - **Ayudantes también con `-p`.** Con `/advisor` y `/subtareas` activados, una ejecución con `-p` puede usarlos (no con `--max-requests`, para que ese tope cuente todas las peticiones). Una sesión que solo ha usado modelos gratis marca 0,00 $ en `/estadisticas`.
@@ -121,16 +122,16 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 
 <table>
 <tr>
-<td valign="top" width="50%"><img src="docs/media/v0.2/icons/free.svg" width="48" height="48" alt=""><br><b>Gratis desde el primer minuto</b><br>Los modelos gratis de Kilo responden sin cuenta y sin clave.</td>
-<td valign="top" width="50%"><img src="docs/media/v0.2/icons/fallback.svg" width="48" height="48" alt=""><br><b>Nunca te quedas sin IA</b><br>Si una IA gratis se agota, responde la siguiente, y ves cuál.</td>
+<td valign="top" width="50%"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/free.svg" width="48" height="48" alt=""><br><b>Gratis desde el primer minuto</b><br>Los modelos gratis de Kilo responden sin cuenta y sin clave.</td>
+<td valign="top" width="50%"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/fallback.svg" width="48" height="48" alt=""><br><b>Nunca te quedas sin IA</b><br>Si una IA gratis se agota, responde la siguiente, y ves cuál.</td>
 </tr>
 <tr>
-<td valign="top"><img src="docs/media/v0.2/icons/asks.svg" width="48" height="48" alt=""><br><b>Pregunta antes de actuar</b><br>Editar archivos y ejecutar comandos espera tu permiso, salvo que elijas un modo más rápido.</td>
-<td valign="top"><img src="docs/media/v0.2/icons/cap.svg" width="48" height="48" alt=""><br><b>Gasto con tope</b><br><code>/presupuesto 20</code> para antes de llegar a 20 $. Los modelos gratis no cuentan.</td>
+<td valign="top"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/asks.svg" width="48" height="48" alt=""><br><b>Pregunta antes de actuar</b><br>Editar archivos y ejecutar comandos espera tu permiso, salvo que elijas un modo más rápido.</td>
+<td valign="top"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/cap.svg" width="48" height="48" alt=""><br><b>Gasto con tope</b><br><code>/presupuesto 20</code> para antes de llegar a 20 $. Los modelos gratis no cuentan.</td>
 </tr>
 <tr>
-<td valign="top"><img src="docs/media/v0.2/icons/private.svg" width="48" height="48" alt=""><br><b>Privado cuando lo necesitas</b><br>Las peticiones a la IA se quedan en tu ordenador con Ollama.</td>
-<td valign="top"><img src="docs/media/v0.2/icons/editor.svg" width="48" height="48" alt=""><br><b>También en tu editor</b><br>Una dirección local para VS Code, Cline, Continue, Aider, OpenCode y más.</td>
+<td valign="top"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/private.svg" width="48" height="48" alt=""><br><b>Privado cuando lo necesitas</b><br>Las peticiones a la IA se quedan en tu ordenador con Ollama.</td>
+<td valign="top"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/editor.svg" width="48" height="48" alt=""><br><b>También en tu editor</b><br>Una dirección local para VS Code, Cline, Continue, Aider, OpenCode y más.</td>
 </tr>
 </table>
 
@@ -158,8 +159,8 @@ https://github.com/user-attachments/assets/a9ae7003-71a5-4bbe-80d9-4bb693de321d
 
 <a href="https://youtu.be/wOt-kT0huo8">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/v0.2/video/youtube-card-dark-es.png">
-    <img src="docs/media/v0.2/video/youtube-card-light-es.png" width="100%" alt="Miniatura de YouTube del tutorial completo de freevibe (3:58, 7 capítulos, voz en español). Abre el vídeo en YouTube.">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/video/youtube-card-dark-es.png">
+    <img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/video/youtube-card-light-es.png" width="100%" alt="Miniatura de YouTube del tutorial completo de freevibe (3:58, 7 capítulos, voz en español). Abre el vídeo en YouTube.">
   </picture>
 </a>
 
@@ -181,7 +182,7 @@ Primero [instala freevibe](#instalar). Es una línea.
 3. Escribe lo que quieres con tus palabras, por ejemplo `añade un formulario de contacto`. También puedes darle la tarea al abrirlo: `freevibe "añade un formulario de contacto"`.
 4. Para tener más IA gratis, escribe `/conectar`: freevibe te da el enlace a la página de la clave, comprueba la que pegues y la guarda.
 
-Los modelos gratis pueden responder en unos segundos o tardar uno o dos minutos cuando están ocupados (en nuestras pruebas una respuesta tardó 112 segundos). Pulsa Esc para parar, o escribe `/modelo` para elegir otro.
+Los modelos gratis pueden responder en unos segundos o tardar uno o dos minutos cuando están ocupados (en mis pruebas una respuesta tardó 112 segundos). Pulsa Esc para parar, o escribe `/modelo` para elegir otro.
 
 > [!WARNING]
 > Los modelos gratis de Kilo pueden guardar y usar lo que envías. Para código privado, mira [Privacidad y sandbox](#privacidad-y-sandbox).
@@ -211,20 +212,20 @@ El mismo agente en tu navegador: tus proyectos, las tarjetas de aprobación y Mo
 npx freevibe web
 ```
 
-<p align="center"><a href="docs/media/v0.3/web-app.png"><img src="docs/media/v0.3/web-app.png" width="100%" alt="La app web de freevibe: un proyecto abierto, con su modo, modelo, esfuerzo y dónde trabaja encima de la caja de la tarea"></a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png" width="100%" alt="La app web de freevibe: un proyecto abierto, con su modo, modelo, esfuerzo y dónde trabaja encima de la caja de la tarea"></a></p>
 
 ## Así se ve
 
 <table>
 <tr><th width="50%">Al empezar</th><th width="50%">Cualquier modelo, con los precios de hoy</th></tr>
-<tr><td width="50%"><a href="docs/media/v0.2/term/welcome-es.svg"><img width="100%" src="docs/media/v0.2/term/welcome-es.svg" alt="La tarjeta de bienvenida con la capibara pixelada, la carpeta, el modelo gratis y el modo"></a></td><td width="50%"><a href="docs/media/v0.2/term/models-es.svg"><img width="100%" src="docs/media/v0.2/term/models-es.svg" alt="El selector /modelo con modelos gratis, baratos y premium, su precio y su nota"></a></td></tr>
+<tr><td width="50%"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/welcome-es.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/welcome-es.svg" alt="La tarjeta de bienvenida con la capibara pixelada, la carpeta, el modelo gratis y el modo"></a></td><td width="50%"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/models-es.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/models-es.svg" alt="El selector /modelo con modelos gratis, baratos y premium, su precio y su nota"></a></td></tr>
 <tr><th>¿Está aislada la sesión? <code>/seguridad</code></th><th>La app web</th></tr>
-<tr><td><a href="docs/media/v0.2/term/security-es.svg"><img width="100%" src="docs/media/v0.2/term/security-es.svg" alt="La tarjeta /seguridad: modo host, qué puede salir del ordenador y cómo usar el sandbox"></a></td><td><a href="docs/media/v0.3/web-app.png"><img width="100%" src="docs/media/v0.3/web-app.png" alt="La app web de freevibe con un proyecto abierto"></a></td></tr>
+<tr><td><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/security-es.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/security-es.svg" alt="La tarjeta /seguridad: modo host, qué puede salir del ordenador y cómo usar el sandbox"></a></td><td><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png" alt="La app web de freevibe con un proyecto abierto"></a></td></tr>
 </table>
 
 ## Modelos gratis y qué pasa cuando uno se agota
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/v0.2/diagram/fallback-dark.png"><img src="docs/media/v0.2/diagram/fallback-light.png" width="640" alt="Una escalera de modelos gratis: el primero descansa tras un límite, así que responde el siguiente y la respuesta dice qué proveedor fue"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/fallback-dark.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/fallback-light.png" width="640" alt="Una escalera de modelos gratis: el primero descansa tras un límite, así que responde el siguiente y la respuesta dice qué proveedor fue"></picture></p>
 
 freevibe empieza con modelos gratis y se queda en ellos salvo que tú elijas otra cosa. Cuando uno llega a su límite, descansa y responde el siguiente de la fila; freevibe pregunta antes de pasar a un modelo de pago.
 
@@ -247,7 +248,7 @@ Con una clave de [OpenRouter](https://openrouter.ai), la misma clave llega tambi
 
 ## En tu editor
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/v0.2/diagram/gateway-dark.png"><img src="docs/media/v0.2/diagram/gateway-light.png" width="640" alt="Editores y agentes de código se conectan a una dirección local, 127.0.0.1:4141, que envía cada petición a proveedores de IA gratis o a tu Ollama"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/gateway-dark.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/gateway-light.png" width="640" alt="Editores y agentes de código se conectan a una dirección local, 127.0.0.1:4141, que envía cada petición a proveedores de IA gratis o a tu Ollama"></picture></p>
 
 freevibe también puede funcionar en segundo plano como gateway local: una dirección en tu ordenador para cualquier app que hable la API de OpenAI, con las mismas IA gratis y el mismo cambio automático cuando se agota un límite.
 
@@ -289,13 +290,14 @@ freevibe configure
 
 ## Privacidad y sandbox
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/v0.2/diagram/privacy-dark-es.png"><img src="docs/media/v0.2/diagram/privacy-light-es.png" width="640" alt="Qué se queda en tu ordenador, qué se ejecuta en la VM del sandbox y qué IA en la nube pueden entrenar con lo que envías"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/privacy-dark-es.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/privacy-light-es.png" width="640" alt="Qué se queda en tu ordenador, qué se ejecuta en la VM del sandbox y qué IA en la nube pueden entrenar con lo que envías"></picture></p>
 
 <sub>Puntos: lleno = entrena con lo que envías, medio = puedes evitarlo, aro = no entrena, ? = sin confirmar.</sub>
 
 - `.env`, las claves y `.git` están protegidos de las herramientas de archivo. **Un comando que apruebas se ejecuta con tu cuenta y no está aislado**: para eso está el sandbox.
 - Las claves viven en `~/.freevibe/keys.env` (0600). El gateway solo escucha en este ordenador (`127.0.0.1` y `::1`).
 - `/privacidad` te enseña qué hace cada proveedor con tus datos y cómo evitarlo.
+- Después de tres sesiones de la app que terminan sin error, pregunto una sola vez por una estrella en GitHub. El contador y la marca de que ya se mostró se quedan en `~/.freevibe/star-prompt.json` en tu ordenador, y no envío nada por la red. `FREEVIBE_NO_STAR_PROMPT=1` lo apaga. También se calla en CI y cuando la salida no es una terminal. `-p` no pregunta.
 
 ```bash
 freevibe -p "Arregla el error de compilación y comprueba el resultado" --sandbox
@@ -306,7 +308,7 @@ freevibe -p "Arregla el error de compilación y comprueba el resultado" --sandbo
 
 ## Controla lo que gastas
 
-<p align="center"><a href="docs/media/v0.2/cost-es.svg"><img src="docs/media/v0.2/cost-es.svg" width="100%" alt="La tarjeta del plan de uso con un modelo por rol y su coste previsto, encima de la barra de presupuesto y el desglose por modelo de /estadisticas"></a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/cost-es.svg"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/cost-es.svg" width="100%" alt="La tarjeta del plan de uso con un modelo por rol y su coste previsto, encima de la barra de presupuesto y el desglose por modelo de /estadisticas"></a></p>
 
 `/plan-uso toda la tarde, los mejores resultados, menos de 20$` elige un modelo por rol y pone el tope al aplicarlo. `/presupuesto 20` es un tope duro. `/estadisticas` enseña coste, tokens y velocidad por modelo.
 
@@ -410,8 +412,12 @@ No. freevibe es independiente. Usa la API oficial de cada proveedor con una clav
 
 ## Más
 
-[Catálogo](docs/catalogo.md) | [Buenas prácticas](docs/buenas-practicas.md) | [Guía para principiantes](docs/guia-principiantes.md) | [Accesibilidad](docs/accesibilidad.md) | [Haz freevibe a tu medida](docs/personalizacion.md) | [Ejecutar y desarrollar](RUN.md) | [Contribuir](CONTRIBUTING.md) | [Seguridad](SECURITY.md)
+[Catálogo](https://github.com/htsecurity/freevibe/blob/main/docs/catalogo.md) | [Buenas prácticas](https://github.com/htsecurity/freevibe/blob/main/docs/buenas-practicas.md) | [Guía para principiantes](https://github.com/htsecurity/freevibe/blob/main/docs/guia-principiantes.md) | [Accesibilidad](https://github.com/htsecurity/freevibe/blob/main/docs/accesibilidad.md) | [Haz freevibe a tu medida](https://github.com/htsecurity/freevibe/blob/main/docs/personalizacion.md) | [Ejecutar y desarrollar](https://github.com/htsecurity/freevibe/blob/main/RUN.md) | [Contribuir](https://github.com/htsecurity/freevibe/blob/main/CONTRIBUTING.md) | [Seguridad](https://github.com/htsecurity/freevibe/blob/main/SECURITY.md)
+
+## Apoya el proyecto
+
+freevibe es gratis y lo hago yo solo. Si te ha ahorrado una suscripción, [dale una estrella](https://github.com/htsecurity/freevibe) para que lo encuentre más gente. Los fallos y las ideas van a [Discusiones](https://github.com/htsecurity/freevibe/discussions).
 
 MIT © htsecurity
 
-<p align="center"><img src="docs/media/v0.2/mascot-240.png" width="120" alt="La capibara de freevibe con su traje morado, mirando su reloj de oro"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/mascot-240.png" width="120" alt="La capibara de freevibe con su traje morado, mirando su reloj de oro"></p>

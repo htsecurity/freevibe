@@ -147,7 +147,7 @@ function printHelp() {
     for (const line of ACCESSIBILITY_HELP)
         out.line(`  ${c.gray(tr(line))}`);
     out.line(`  ${c.gray("--help   --version")}`);
-    out.line(`  ${c.gray("https://github.com/htsecurity/freevibe")}`);
+    out.line(`  ${c.gray(tr({ en: "github.com/htsecurity/freevibe · ⭐ star it if it helps", es: "github.com/htsecurity/freevibe · ⭐ ponle una estrella si te ayuda" }))}`);
 }
 /** `freevibe app --help`: how to start the app, then the -p web and test rules, whole. */
 function printAppHelp() {

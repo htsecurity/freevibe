@@ -91,6 +91,7 @@ git init
 - Some free plans use your prompts to train their models (Google AI Studio, NVIDIA, Kilo's and Requesty's free models, among others). The [catalog](catalog.md) says so provider by provider.
 - Never paste passwords, keys or customer data into an AI chat.
 - For private code, use `freevibe/local` (nothing leaves your computer) or providers that do not train on your data, such as Cloudflare.
+- After three sessions that finish without an error, I ask once for a GitHub star. That note stays in `~/.freevibe/star-prompt.json` on your computer and I send nothing. `FREEVIBE_NO_STAR_PROMPT=1` turns it off. It also stays quiet in CI.
 
 ## 7. Ship your app for free
 

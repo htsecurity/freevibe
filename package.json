@@ -36,6 +36,9 @@
     "assets",
     "README.md",
     "README.es.md",
+    "README.pt.md",
+    "README.fr.md",
+    "README.it.md",
     "LICENSE"
   ],
   "engines": {
