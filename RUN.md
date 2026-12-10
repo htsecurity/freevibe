@@ -58,6 +58,14 @@ node dist/cli.js stop
 npx github:htsecurity/freevibe
 ```
 
+Install the released version from npm (what the app and the README tell users):
+
+```bash
+npm install -g freevibe
+```
+
+Releasing: after main is pushed, CI is green and the GitHub release exists, publish the same commit to npm (the owner signs in with their security key; the steps are in `docs/decisions.md`, 2026-12-10), then check that `npm view freevibe version` prints the new version. Until then `npm install -g freevibe` installs the previous release.
+
 ## Quick manual test (playground)
 
 ```bash

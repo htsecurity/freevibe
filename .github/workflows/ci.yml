@@ -49,6 +49,7 @@ jobs:
         env:
           FREEVIBE_HOME: ${{ runner.temp }}/freevibe-home
       # J38: a global install from the packed tarball gives a working `freevibe` command on every OS.
+      # It is what the README's `npm install -g freevibe` gets once this version is published to npm.
       - name: Global install smoke test
         shell: bash
         run: |
@@ -61,9 +62,9 @@ jobs:
         env:
           FREEVIBE_HOME: ${{ runner.temp }}/freevibe-home-global
           FREEVIBE_LANG: en
-      # J38: the README's install command (GitHub's tarball), at this commit (push only: a PR's merge
-      # commit is on no branch).
-      - name: Install from GitHub as the README says
+      # J38: GitHub's tarball, the install command in 0.3.2 and still the way to get an unreleased
+      # main, at this commit (push only: a PR's merge commit is on no branch).
+      - name: Install from GitHub's tarball
         if: github.event_name == 'push'
         shell: bash
         run: |

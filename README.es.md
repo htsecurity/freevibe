@@ -119,7 +119,7 @@ Necesitas [Node.js 22 o posterior](https://nodejs.org).
 `npx` ejecuta freevibe sin instalarlo, así que `freevibe` a secas todavía no es un comando. Instálalo una vez:
 
 ```bash
-npm install -g https://github.com/htsecurity/freevibe/tarball/main
+npm install -g freevibe
 ```
 
 Después escribe `freevibe` en la carpeta de cualquier proyecto. Cuando lo abres con `npx`, freevibe te recuerda esta línea.

@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.3 — Instálalo desde npm / Install it from npm (2026-12-10)
+
+### Español
+
+- **Se instala con `npm install -g freevibe`.** freevibe ya está en npm, así que la línea que te da la app después de abrirlo con `npx` (y la del README y las guías) es ahora `npm install -g freevibe`: más corta, más rápida y ocupa la mitad (15 MB en vez de 29 MB). La de la v0.3.2, desde el tarball de GitHub, sigue funcionando.
+
+### English
+
+- **Install it with `npm install -g freevibe`.** freevibe is on npm now, so the line the app gives you after you start it with `npx` (and the one in the README and the guides) is now `npm install -g freevibe`: shorter, faster and half the size (15 MB instead of 29 MB). v0.3.2's line, from GitHub's tarball, still works.
+
 ## v0.3.2 — Escribe solo `freevibe` / Type just `freevibe` (2026-12-09)
 
 ### Español

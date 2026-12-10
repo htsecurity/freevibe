@@ -119,7 +119,7 @@ New to the terminal? The [4-minute tutorial](#watch-the-tutorial) shows each ste
 `npx` runs freevibe without installing it, so `freevibe` on its own is not a command yet. Install it once:
 
 ```bash
-npm install -g https://github.com/htsecurity/freevibe/tarball/main
+npm install -g freevibe
 ```
 
 Then type `freevibe` in any project folder. When you start it with `npx`, freevibe reminds you of this line.

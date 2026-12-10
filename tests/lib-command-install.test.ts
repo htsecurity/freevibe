@@ -139,8 +139,8 @@ describe("pathFixLine (J38)", () => {
     expect(pathFixLine("C:\\Users\\José O'Brien\\AppData\\Roaming\\npm", { shell: undefined, platform: "win32", home: "C:\\Users\\x" })).toContain(";C:\\Users\\José O'Brien\\AppData\\Roaming\\npm\"");
   });
 
-  it("installs from GitHub, where the current version is", () => {
-    expect(INSTALL_COMMAND).toBe("npm install -g https://github.com/htsecurity/freevibe/tarball/main");
+  it("installs the npm package, never a github: spec", () => {
+    expect(INSTALL_COMMAND).toBe("npm install -g freevibe");
   });
 });
 
@@ -190,7 +190,7 @@ describe("commandHint (J38)", () => {
     const hint = commandHint({ kind: "one-shot" });
     const rows: string[] = [];
     if (hint) writeCommandHint(hint, { hint: (text) => rows.push(`hint:${text}`), line: (text) => rows.push(`line:${text}`) }, (text) => text.es);
-    expect(rows).toEqual(["hint:Para escribir solo freevibe (y usar sus comandos), instálalo una vez:", "line:    npm install -g https://github.com/htsecurity/freevibe/tarball/main"]);
+    expect(rows).toEqual(["hint:Para escribir solo freevibe (y usar sus comandos), instálalo una vez:", "line:    npm install -g freevibe"]);
   });
 });
 

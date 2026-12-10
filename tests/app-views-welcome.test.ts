@@ -123,7 +123,7 @@ describe("install hint after an npx run (J38)", () => {
       for (const width of [120, 80, 50, 30]) {
         const rows = plain(welcomeLines({ ...full, ...(npxHint ? { commandHint: npxHint } : {}) }, viewContext(width, lang)));
         expect(rows.join(" ").replace(/\s+/g, " ")).toContain(lead);
-        expect(rows.map((row) => row.trim())).toContain("npm install -g https://github.com/htsecurity/freevibe/tarball/main");
+        expect(rows.map((row) => row.trim())).toContain("npm install -g freevibe");
       }
     }
   });
