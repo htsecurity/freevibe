@@ -107,6 +107,7 @@ freevibe añade el resto (incluido el token) la próxima vez que arranque. Si un
 | Sin colores | | `NO_COLOR=1` |
 | Solo caracteres simples | | `FREEVIBE_ASCII=1` |
 | Guardar los archivos de freevibe en otro sitio | | `FREEVIBE_HOME=/una/carpeta` |
+| No mostrar el aviso de la estrella | | `FREEVIBE_NO_STAR_PROMPT=1` |
 
 ## Lo que aún no existe
 

@@ -155,7 +155,7 @@ function printHelp(): void {
   out.line(`  ${c.gray(tr({ en: "What -p may do on the web, with your tests and in a new folder (--allow-web, --allow-tests, --trust): freevibe app --help", es: "Qué puede hacer -p en la web, con tus tests y en una carpeta nueva (--allow-web, --allow-tests, --trust): freevibe app --help" }))}`);
   for (const line of ACCESSIBILITY_HELP) out.line(`  ${c.gray(tr(line))}`);
   out.line(`  ${c.gray("--help   --version")}`);
-  out.line(`  ${c.gray("https://github.com/htsecurity/freevibe")}`);
+  out.line(`  ${c.gray(tr({ en: "github.com/htsecurity/freevibe · ⭐ star it if it helps", es: "github.com/htsecurity/freevibe · ⭐ ponle una estrella si te ayuda" }))}`);
 }
 
 /** `freevibe app --help`: how to start the app, then the -p web and test rules, whole. */

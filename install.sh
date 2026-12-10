@@ -664,6 +664,8 @@ finish() {
   remove_old_nodes
   remove_broken
   note "To update later, run this installer again." "Para actualizar más adelante, ejecuta este instalador otra vez."
+  printf '\n'
+  say "github.com/htsecurity/freevibe · ⭐ star it if it helps" "github.com/htsecurity/freevibe · ⭐ ponle una estrella si te ayuda"
 }
 
 main() {

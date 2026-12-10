@@ -1,0 +1,423 @@
+<p align="right"><a href="https://github.com/htsecurity/freevibe/blob/main/README.md">English</a> | <a href="https://github.com/htsecurity/freevibe/blob/main/README.es.md">Español</a> | <b>Português</b> | <a href="https://github.com/htsecurity/freevibe/blob/main/README.fr.md">Français</a> | <a href="https://github.com/htsecurity/freevibe/blob/main/README.it.md">Italiano</a></p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/hero-dark.png">
+    <img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/hero-light.png" width="100%" alt="O logotipo do freevibe ao lado da mascote, uma capivara de terno roxo olhando o relógio de ouro">
+  </picture>
+</p>
+
+<h3 align="center">Toda IA grátis para programar, num só&nbsp;programa.</h3>
+<p align="center">Um agente de código para o teu terminal, como o Claude Code, que começa com modelos grátis e só usa os pagos quando tu&nbsp;dizes.</p>
+<p align="center"><b>Sem conta. Sem chave. Sem cartão.</b> Um comando e já programas com&nbsp;IA.</p>
+<p align="center">⭐ <a href="https://github.com/htsecurity/freevibe">Dá uma estrela ao freevibe no GitHub</a> se gostares</p>
+
+<p align="center">
+  <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Última versão" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
+  <img alt="Node.js 22 ou mais recente" src="https://img.shields.io/badge/node-%E2%89%A5%2022-7a2fd1?style=flat-square&labelColor=3f0043">
+  <a href="https://github.com/htsecurity/freevibe"><img alt="Estrelas no GitHub" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
+  <br>
+  <a href="https://github.com/htsecurity/freevibe/blob/main/LICENSE"><img alt="Licença MIT" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
+  <a href="https://youtu.be/KeApv_OvuEQ"><img alt="Tutorial em vídeo no YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
+</p>
+
+<p align="center"><a href="#instalar">Instalar</a> | <a href="#começo-rápido">Começo rápido</a> | <a href="#vê-o-tutorial">Vídeo</a> | <a href="#novidades-da-v04">Novidades</a> | <a href="#assim-se-vê">Capturas</a> | <a href="#perguntas-frequentes">Perguntas frequentes</a></p>
+
+## Instalar
+
+**macOS e Linux:** cola uma linha. Não precisa de Node.js, nem de `sudo`, nem de palavra-passe.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/htsecurity/freevibe/main/install.sh | sh
+```
+
+**Windows, ou se já tens o [Node.js 22 ou mais recente](https://nodejs.org):**
+
+```bash
+npm install -g freevibe
+```
+
+Depois abre um terminal novo e escreve `freevibe`. Para experimentar sem instalar, corre `npx freevibe`.
+
+<details>
+<summary>Nunca usaste um terminal?</summary>
+
+1. Num Mac, carrega em Cmd+Espaço, escreve `Terminal` e carrega em Enter. Abre-se uma janela onde podes escrever.
+2. Copia a primeira linha acima (a que começa por `curl`), cola-a nessa janela e carrega em Enter.
+3. Espera até dizer que o freevibe está instalado. Abre uma janela nova do Terminal, escreve `freevibe` e carrega em Enter.
+
+Se o abrires com `npx freevibe`, o npm pode perguntar `Ok to proceed? (y)` da primeira vez. Escreve `y` e carrega em Enter.
+
+</details>
+
+<details>
+<summary>O que faz o instalador, como atualizar e como desinstalar</summary>
+
+- **O que faz.** Tudo fica na pasta `.freevibe` da tua pasta pessoal. Se o computador não tiver Node.js 22 ou mais recente, o instalador descarrega o oficial de nodejs.org (cerca de 50 MB, com a soma de verificação conferida) só para o freevibe. Um Node.js teu nunca é alterado.
+- **Atualizar.** Corre a mesma linha outra vez, ou `npm install -g freevibe` outra vez se instalaste com npm. O freevibe avisa quando há uma versão nova e diz qual das duas usar. Nunca se atualiza sozinho. Correr a linha outra vez também atualiza o Node.js próprio do freevibe quando está velho; se a descarga falhar, fica o anterior e continua a funcionar.
+- **Desinstalar depois do instalador.** Apaga `~/.freevibe/bin`, `~/.freevibe/pkg` e `~/.freevibe/runtime`, e depois apaga a linha `# freevibe` e a que está por baixo no ficheiro de arranque da tua shell (por exemplo `~/.zshrc`).
+- **Desinstalar depois do npm.** Corre `npm uninstall -g freevibe`.
+- As tuas definições e chaves são os outros ficheiros de `~/.freevibe`. Apaga essa pasta também só se os quiseres fora.
+
+</details>
+
+<p align="center">
+  <a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/demo-en.svg"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/demo-en.svg" width="100%" alt="Gravação do terminal: o freevibe abre com a capivara em píxeis, pedes-lhe para corrigir o total de uma fatura, lê o código, corre os testes que falham, pede licença antes de mudar uma linha e os testes passam, tudo com um modelo grátis"></a>
+  <br><sub>Uma sessão real com um modelo grátis da Kilo, sem conta. Pausas encurtadas ×4. Toca para ver em grande.</sub>
+</p>
+
+> [!NOTE]
+> **Pré-visualização da v0.4.** Os comandos que aprovas correm no teu computador, salvo se usares o sandbox (Mac com Apple silicon e Colima).
+
+## Novidades da v0.4
+
+- **Instala-se com uma linha.** Um [instalador](#instalar) novo para macOS e Linux que não precisa de Node.js. Se o teu Node.js for velho de mais, o freevibe diz-to por palavras claras e mostra a linha a colar.
+- **Começa com a tarefa.** `freevibe "add a contact form"` abre a app e põe-se a isso. Num script, `freevibe -p "tarefa" --trust` também funciona numa pasta que o freevibe nunca abriu.
+- **Temas e um modo de texto simples a sério.** `/theme` muda entre escuro, claro, alto contraste e sem cores. `freevibe --plain` é para leitores de ecrã: nada se redesenha e os menus são listas numeradas. Vê o [guia de acessibilidade](https://github.com/htsecurity/freevibe/blob/main/docs/accessibility.md).
+- **Os teus comandos e regras.** Um ficheiro Markdown em `~/.freevibe/commands/` passa a ser um comando teu, e `~/.freevibe/AGENTS.md` guarda as tuas regras para todos os projetos. Vê [Faz o freevibe à tua medida](https://github.com/htsecurity/freevibe/blob/main/docs/customization.md).
+- **`/settings` mostra o que está posto.** Cada preferência aparece com o valor atual.
+- **Menus que cabem em terminais pequenos.** Um menu mais alto do que a janela desloca-se e diz quantas linhas ficam escondidas.
+- **Ajudantes também com `-p`.** Com `/advisor` e `/subtasks` ligados, uma execução com `-p` pode usá-los (não com `--max-requests`, para esse teto contar todos os pedidos). Uma sessão que só usou modelos grátis mostra 0,00 $ em `/stats`.
+- **Uma língua por ecrã.** Em inglês vês os comandos em inglês e em espanhol vês-os em espanhol. Os nomes antigos continuam a funcionar. `freevibe help <comando>` explica cada opção com exemplos.
+- **Uma app web mais acessível.** Os leitores de ecrã ouvem "Working" e "Finished" uma vez em vez de um temporizador, as caixas e os botões têm bordas visíveis, e as Definições cabem num telemóvel de 320 px.
+- **Um aviso quando sai uma versão nova.** O freevibe diz-to e mostra o comando para atualizar. Para isso pergunta a `registry.npmjs.org` qual é a versão mais recente, no máximo uma vez por dia, e não envia nada sobre ti. Desliga com `FREEVIBE_NO_UPDATE_CHECK=1`.
+
+<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Notas de cada versão</a></p>
+
+<details>
+<summary>Novidades da v0.3</summary>
+
+<table>
+<tr>
+<td valign="top" width="50%"><b>O agente no navegador</b><br><code>freevibe web</code> abre uma app local: os teus projetos, os mesmos cartões de aprovação, e Modo, Esforço, Modelo e onde corre, sempre à vista. Também cabe num telemóvel.</td>
+<td valign="top" width="50%"><b>Revê o sandbox antes de entrar</b><br>Vê o que mudou na cópia isolada, ficheiro a ficheiro, antes de passar para o teu projeto. Ficheiros que um hook de git ou uma config podem executar vêm marcados e desmarcados.</td>
+</tr>
+<tr>
+<td valign="top"><b>Escreve só <code>freevibe</code></b><br>Instala com <code>npm install -g freevibe</code>. Se o terminal disser <i>command not found</i>, <code>npx freevibe doctor</code> dá-te a linha exata a colar.</td>
+<td valign="top"><b>As tuas chaves ficam tuas</b><br>A app web só escuta neste computador (127.0.0.1 e ::1) e guarda as chaves no teu computador. Uma chave partida por caracteres invisíveis ou colada a outra fica escondida por inteiro na saída dos comandos.</td>
+</tr>
+</table>
+
+</details>
+
+<details>
+<summary>Novidades da v0.2</summary>
+
+<table>
+<tr>
+<td valign="top" width="50%"><b>Um agente de código a sério</b><br>Lê o teu projeto, edita ficheiros e corre comandos, cada um atrás de um cartão de aprovação. Cinco modos, de <i>só planear</i> a <i>permissões completas</i>.</td>
+<td valign="top" width="50%"><b>Todos os modelos, com os preços de hoje</b><br><code>/model</code> lista modelos grátis, baratos e premium com preços ao vivo. <code>/plan</code> escolhe um por papel dentro do teu orçamento.</td>
+</tr>
+<tr>
+<td valign="top"><b>Modelos premium por menos</b><br>Cache de prompts, uma janela de contexto medida pelo custo, e uma pausa a cada 5 $ salvo se definires <code>/maxcost</code>.</td>
+<td valign="top"><b>Seguro por omissão</b><br><code>web_fetch</code> pergunta por site, o git pergunta primeiro mesmo no modo Full, e <code>/sandbox</code> corre o agente numa VM longe dos teus ficheiros.</td>
+</tr>
+</table>
+
+<p align="center"><a href="https://github.com/htsecurity/freevibe/releases/tag/v0.2.0">Notas completas da versão</a></p>
+
+</details>
+
+## Porquê o freevibe
+
+<table>
+<tr>
+<td valign="top" width="50%"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/free.svg" width="48" height="48" alt=""><br><b>Grátis desde o primeiro minuto</b><br>Os modelos grátis da Kilo respondem sem conta e sem chave.</td>
+<td valign="top" width="50%"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/fallback.svg" width="48" height="48" alt=""><br><b>Nunca ficas sem IA</b><br>Quando uma IA grátis se esgota, a seguinte responde, e vês qual.</td>
+</tr>
+<tr>
+<td valign="top"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/asks.svg" width="48" height="48" alt=""><br><b>Pergunta antes de agir</b><br>Editar ficheiros e correr comandos espera pelo teu OK, salvo se escolheres um modo mais rápido.</td>
+<td valign="top"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/cap.svg" width="48" height="48" alt=""><br><b>Gasto com teto</b><br><code>/maxcost 20</code> para antes de 20 $. Os modelos grátis não contam.</td>
+</tr>
+<tr>
+<td valign="top"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/private.svg" width="48" height="48" alt=""><br><b>Privado quando precisas</b><br>Os pedidos ao modelo ficam no teu computador com o Ollama.</td>
+<td valign="top"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/editor.svg" width="48" height="48" alt=""><br><b>Também no teu editor</b><br>Um endereço local para VS Code, Cline, Continue, Aider, OpenCode e mais.</td>
+</tr>
+</table>
+
+### Sozinho, ou com o freevibe
+
+| | Sozinho | Com o freevibe |
+| --- | --- | --- |
+| Contas | Um site e uma app por fornecedor | Um programa. `/connect` dá-te a ligação de cada página de chaves e confere a chave |
+| Um limite grátis esgota-se | Mudas à mão | A IA seguinte responde |
+| Qual IA respondeu | Depende da app | Mostra-se em cada resposta |
+| Gasto | Um painel por fornecedor | Teto `/maxcost` e `/stats` por modelo |
+| Código privado | Por tua conta | `/local` com Ollama |
+| O teu editor | Configuras cada ferramenta | `freevibe configure` |
+
+
+## Vê o tutorial
+
+https://github.com/user-attachments/assets/8b2287ee-4ad6-4ba4-a44a-eef79ac948fc
+
+<sub>freevibe v0.3 em 56 s, com som. MP4 em qualidade completa na <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.3.0">página da v0.3.0</a> · <a href="https://youtu.be/1zPMbdu6cRk">YouTube</a></sub>
+
+https://github.com/user-attachments/assets/823e9dc4-e649-4e4f-8a15-68e099f1527d
+
+<sub>Este clip dura 1:00, com som.</sub>
+
+<a href="https://youtu.be/KeApv_OvuEQ">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/video/youtube-card-dark-en.png">
+    <img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/video/youtube-card-light-en.png" width="100%" alt="Miniatura do YouTube do tutorial completo do freevibe (3:58, 7 capítulos, voz em inglês). Abre o vídeo no YouTube.">
+  </picture>
+</a>
+
+<sub>Capítulos: <a href="https://youtu.be/KeApv_OvuEQ?t=15">0:15&nbsp;Instalar</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=43">0:43&nbsp;A&nbsp;tua&nbsp;primeira&nbsp;app</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=102">1:42&nbsp;Escolhe&nbsp;a&nbsp;IA</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=141">2:21&nbsp;Trabalha&nbsp;em&nbsp;segurança</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=167">2:47&nbsp;Custo</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=182">3:02&nbsp;No&nbsp;navegador</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=208">3:28&nbsp;No&nbsp;teu&nbsp;editor</a> · <a href="https://youtu.be/wOt-kT0huo8">Versão&nbsp;em&nbsp;espanhol</a> · MP4 na <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.2.0">página&nbsp;da&nbsp;v0.2.0</a></sub>
+
+<sub>Exemplo real: <a href="https://youtu.be/6awlkdtrnnU">instalar o AbueloOS pedindo ao freevibe</a>, em espanhol, feito com o freevibe 0.3.0 · <a href="https://youtube.com/shorts/R6EomOn8PAM">Short</a> · <a href="https://github.com/htsecurity/movil-abuelos#instalar-abueloos-gratis-pidi%C3%A9ndoselo-a-una-ia">guia passo a passo</a></sub>
+
+## Começo rápido
+
+[Instala o freevibe](#instalar) primeiro. Leva uma linha.
+
+Novo no terminal? O [tutorial de 4 minutos](#vê-o-tutorial) mostra cada passo, da instalação à tua primeira app.
+
+1. Abre um terminal na pasta do teu projeto e corre:
+   ```bash
+   freevibe
+   ```
+2. Da primeira vez, escolhe a língua e deixa o freevibe trabalhar nesta pasta.
+3. Escreve o que queres com as tuas palavras, por exemplo `add a contact form`. Também podes dar a tarefa ao arrancar: `freevibe "add a contact form"`.
+4. Para mais IAs grátis, escreve `/connect`. O freevibe dá-te a ligação da página da chave, confere a chave que colas e guarda-a.
+
+Os modelos grátis podem responder em poucos segundos ou levar um ou dois minutos quando estão ocupados (nos meus testes uma resposta levou 112 segundos). Carrega em Esc para parar, ou escreve `/model` para escolher outro.
+
+> [!WARNING]
+> Os modelos grátis da Kilo podem guardar e usar o que envias. Para código privado, vê [Privacidade e o sandbox](#privacidade-e-o-sandbox).
+
+### Se algo correr mal
+
+`npx freevibe` corre o freevibe sem o instalar, por isso depois disso `freevibe` sozinho ainda não é um comando. [Instala-o](#instalar) uma vez e passa a ser.
+
+- `command not found: npx` (ou `npm`)? O teu computador não tem Node.js. Usa o instalador de uma linha: traz o seu.
+- Diz <i>freevibe needs Node.js 22 or newer</i>? Cola a linha do instalador que ele mostra. O freevibe fica com a sua cópia e o teu Node.js fica como está.
+- `command not found` quando escreves `freevibe` logo a seguir a instalar? Abre uma janela nova do terminal. Se ainda falhar, corre `~/.freevibe/bin/freevibe doctor` (depois do instalador) ou `npx freevibe doctor` (depois do npm): dá-te a linha exata a colar para o teu terminal.
+- `permission denied` quando escreves `freevibe`, ou instalaste antes com `npm install -g github:…`? Corre `npm install -g freevibe` outra vez.
+- `EACCES` (permissão negada) ao instalar com npm? Não uses `sudo`. Usa o instalador de uma linha, que instala na tua pasta pessoal, ou segue o guia do npm para [instalar pacotes globais na tua pasta pessoal](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally).
+
+<details>
+<summary>Manter os pedidos ao modelo no teu computador (Ollama)</summary>
+
+Instala o [Ollama](https://ollama.com), escreve `/local` para escolher um modelo, depois `/privacy` → **Use Ollama only**. A pesquisa web e as páginas web continuam a usar a internet.
+
+</details>
+
+## App web
+
+O mesmo agente no navegador: os teus projetos, os cartões de aprovação, e Modo, Esforço, Modelo e onde corre, sempre à vista. Só escuta neste computador (127.0.0.1 e ::1), e as tuas chaves ficam no teu computador.
+
+```bash
+npx freevibe web
+```
+
+<p align="center"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png" width="100%" alt="A app web do freevibe: um projeto aberto, com o modo, o modelo, o esforço e onde corre por cima da caixa da tarefa"></a></p>
+
+## Assim se vê
+
+<table>
+<tr><th width="50%">Arranque</th><th width="50%">Escolhe qualquer modelo, com os preços de hoje</th></tr>
+<tr><td width="50%"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/welcome-en.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/welcome-en.svg" alt="O cartão de boas-vindas com a capivara em píxeis, a pasta, o modelo grátis e o modo"></a></td><td width="50%"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/models-en.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/models-en.svg" alt="O seletor /model com modelos grátis, baratos e premium, os preços e as notas"></a></td></tr>
+<tr><th>Esta sessão está isolada? <code>/security</code></th><th>A app web</th></tr>
+<tr><td><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/security-en.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/security-en.svg" alt="O cartão /security: modo host, o que pode sair do computador e como usar o sandbox"></a></td><td><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png" alt="A app web do freevibe com um projeto aberto"></a></td></tr>
+</table>
+
+## Modelos grátis, e o que acontece quando um se esgota
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/fallback-dark.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/fallback-light.png" width="640" alt="Uma escada de modelos grátis: o primeiro descansa depois de um limite, por isso o seguinte responde e a resposta diz qual foi o fornecedor"></picture></p>
+
+O freevibe começa em modelos grátis e fica aí salvo se escolheres outra coisa. Quando um chega ao limite, descansa e o seguinte da fila responde; o freevibe pergunta antes de passar a um modelo pago.
+
+10 fontes grátis, conferidas nas páginas oficiais de cada fornecedor (verificado em 2026-12-04):
+
+| Fornecedor | Chave | Cartão | Treina com o que envias (plano grátis) |
+| --- | --- | --- | --- |
+| **Gemini** | [chave grátis](https://aistudio.google.com/apikey) | não | sim |
+| **NVIDIA** | [chave grátis](https://build.nvidia.com) | não | sim |
+| **Groq** | [chave grátis](https://console.groq.com/keys) | não | desconhecido |
+| **Kilo** | não faz falta | não | sim |
+| **OpenRouter** | [chave grátis](https://openrouter.ai/settings/keys) | não | podes recusar |
+| **Cloudflare** | [chave grátis](https://dash.cloudflare.com/profile/api-tokens) | não | não |
+| **Z.ai** | [chave grátis](https://z.ai/manage-apikey/apikey-list) | desconhecido | desconhecido |
+| **Cohere** | [chave grátis](https://dashboard.cohere.com/api-keys) | não | desconhecido |
+| **Requesty** | [chave grátis](https://app.requesty.ai) | desconhecido | sim |
+| **Ollama** | no teu computador | não | não |
+
+Com uma chave da [OpenRouter](https://openrouter.ai), uma chave também chega a modelos pagos como Claude, GPT e Gemini, com preços ao vivo. Qualquer outro servidor compatível com OpenAI liga-se com `/connect` → API personalizada.
+
+## Usa-o a partir do teu editor
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/gateway-dark.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/gateway-light.png" width="640" alt="Editores e agentes de código ligam-se a um endereço local, 127.0.0.1:4141, que envia cada pedido a fornecedores de IA grátis ou ao teu Ollama"></picture></p>
+
+O freevibe também pode correr em segundo plano como gateway local: um endereço no teu computador para qualquer app que fale a API da OpenAI, com as mesmas IAs grátis e a mesma mudança quando um limite se esgota.
+
+```bash
+freevibe start
+freevibe configure
+```
+
+`freevibe configure` prepara 15 ferramentas: OpenCode, GitHub Copilot CLI, Pi coding agent, Qwen Code, Crush, Aider, goose, Hermes Agent, Mistral Vibe CLI, OpenAI Codex CLI, VS Code + GitHub Copilot Free, Zed, Kilo Code, Cline e Continue. `freevibe web` abre a app web no navegador.
+
+<details>
+<summary>Definições para qualquer outra app</summary>
+
+| Definição | Valor |
+| --- | --- |
+| Base URL | `http://127.0.0.1:4141/v1` |
+| API key | a tua chave local: `freevibe token` |
+| Model | `freevibe/coder`, `freevibe/fast`, `freevibe/reasoning` ou `freevibe/local` |
+
+| Modelo | Para | Tenta, por ordem |
+| --- | --- | --- |
+| `freevibe/coder` | Primeiro os melhores modelos grátis de código, depois o fornecedor grátis seguinte quando um se esgota. Usa este para agentes e conversa. | Gemini, NVIDIA, Groq, OpenRouter, Kilo e mais |
+| `freevibe/fast` | Respostas rápidas e preenchimento: modelos grátis pequenos e rápidos. | Groq, Gemini, Cloudflare, NVIDIA, OpenRouter e mais |
+| `freevibe/reasoning` | Problemas difíceis, planeamento e depuração: modelos grandes que pensam antes de responder. Mais lentos. | NVIDIA, Gemini, Groq, OpenRouter, Kilo e mais |
+| `freevibe/local` | Só o teu computador (Ollama). Os pedidos ao modelo ficam nele, sem limites. | Ollama |
+
+</details>
+
+<details>
+<summary>Como decide</summary>
+
+1. Resolve o nome do modelo numa cadeia de candidatos e salta os fornecedores sem chave ou que desligaste.
+2. Salta os candidatos que descansam depois de uma falha recente.
+3. Perante um limite de pedidos, uma quota esgotada, uma chave morta, um tempo esgotado ou uma ligação cortada, afasta esse modelo (ou o fornecedor inteiro, quando o limite é partilhado) e tenta o seguinte.
+4. Só muda antes de o primeiro byte chegar à tua ferramenta, por isso uma resposta em fluxo nunca mistura dois modelos. Cada resposta diz quem respondeu nos cabeçalhos `x-freevibe-provider` e `x-freevibe-model`.
+5. Se todos os candidatos estão no limite, a tua ferramenta recebe um 429 normal com `Retry-After`.
+
+</details>
+
+## Privacidade e o sandbox
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/privacy-dark-en.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/privacy-light-en.png" width="640" alt="O que fica no teu computador, o que corre na VM do sandbox e quais IAs na nuvem podem treinar com o que envias"></picture></p>
+
+<sub>Pontos: cheio = treina com o que envias, meio = podes recusar, aro = não treina, ? = por confirmar.</sub>
+
+- Os ficheiros `.env`, as chaves e `.git` estão protegidos das ferramentas de ficheiros. **Um comando que aprovas corre com a tua conta e não está isolado**: para isso serve o sandbox.
+- As chaves vivem em `~/.freevibe/keys.env` (0600). O gateway só escuta neste computador (`127.0.0.1` e `::1`).
+- `/privacy` mostra o que cada fornecedor faz com os teus dados e como recusar.
+- Depois de três sessões da app que terminam sem erro, pergunto uma só vez por uma estrela no GitHub. O contador e a marca de que já mostrei ficam em `~/.freevibe/star-prompt.json` no teu computador, e não envio nada pela rede. `FREEVIBE_NO_STAR_PROMPT=1` desliga-o. Também se cala em CI e quando a saída não é um terminal. `-p` não pergunta.
+
+```bash
+freevibe -p "Fix the build error and verify the result" --sandbox
+```
+
+> [!TIP]
+> `/sandbox diff` mostra o que mudou na cópia. `/sandbox apply` traz isso para o teu projeto.
+
+## Sabe o que gastas
+
+<p align="center"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/cost-en.svg"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/cost-en.svg" width="100%" alt="O cartão do plano de uso com um modelo por papel e o custo previsto, por cima da barra de orçamento e do detalhe por modelo de /stats"></a></p>
+
+`/plan all afternoon, best results, under $20` escolhe um modelo por papel e põe o teto quando o aplicas. `/maxcost 20` é um teto duro. `/stats` mostra custo, tokens e velocidade por modelo.
+
+## Comandos
+
+<details><summary>Dentro da app (os nomes em inglês e em espanhol funcionam os dois)</summary>
+
+| Inglês | Espanhol | O que faz |
+| --- | --- | --- |
+| `/connect` | `/conectar` | Ligar qualquer API de IA (Anthropic, OpenAI, Gemini, Groq, personalizada...) |
+| `/model` | `/modelo` | Escolher qual IA responde (ou deixar o freevibe escolher) |
+| `/plan` | `/plan-uso` | Plano de IA à tua medida e ao teu orçamento (ex. /plan best quality < $20) |
+| `/roles` | `/roles` | Atribuir modelos por papel (arquiteto, programador, conselheiro, subtarefas) |
+| `/maxcost` | `/presupuesto` | Limite de gasto em dólares: a IA paga para ao chegar lá |
+| `/stats` | `/estadisticas` | O que esta sessão usou: custo, tokens, velocidade e poupança |
+| `/usage` | `/uso` | Quotas, limites e horas de reinício por fornecedor |
+| `/mode` | `/modo` | Modo de permissões: Perguntar, Auto-editar, Auto, Só plano ou Permissões completas (⇧Tab) |
+| `/continue` | `/continuar` | Continuar a última sessão deste projeto |
+| `/undo` | `/deshacer` | Restaurar ficheiros editados no último turno |
+| `/security` | `/seguridad` | A sessão está isolada? O que pode sair do computador |
+| `/privacy` | `/privacidad` | O que cada fornecedor faz com os teus dados, e como recusar |
+| `/local` | `/local` | Usar um modelo privado do Ollama no teu computador |
+| `/sandbox` | `/sandbox` | Correr a IA numa caixa segura: trabalha numa cópia, longe dos teus ficheiros |
+| `/theme` | `/tema` | Cores: escuro, claro, alto contraste ou nenhum |
+| `/settings` | `/ajustes` | Modo por omissão, passos, custo por pedido premium, interface e língua |
+| `/help` | `/ayuda` | Mostrar comandos (/help <cmd> para o detalhe) |
+
+Escreve `/` para os ver todos, e `/help all` para a lista completa. Carrega em Enter para deixar uma mensagem na fila enquanto a IA responde, e em Esc para interromper.
+
+</details>
+
+<details><summary>A partir do terminal</summary>
+
+| Comando | O que faz |
+| --- | --- |
+| `freevibe app` | Abre a app de terminal |
+| `freevibe setup` | Configura passo a passo os fornecedores de IA grátis |
+| `freevibe connect` | Liga qualquer API de IA (Anthropic, OpenAI, Gemini, Groq, personalizada...) |
+| `freevibe web` | Abre o painel web no navegador |
+| `freevibe start` | Arranca o gateway em segundo plano |
+| `freevibe stop` | Para o gateway em segundo plano |
+| `freevibe status` | Mostra que fornecedores grátis estão prontos e o uso de hoje |
+| `freevibe serve` | Corre o gateway local neste terminal (Ctrl+C para-o) |
+| `freevibe configure` | Escreve a configuração de um IDE ou agente de código |
+| `freevibe ide` | Prepara o VS Code ou o VSCodium com IA grátis |
+| `freevibe keys` | Lista, acrescenta ou tira chaves de fornecedores |
+| `freevibe test` | Confere que cada chave guardada funciona |
+| `freevibe models` | Lista os modelos grátis que podes usar agora |
+| `freevibe tools` | Explora o catálogo de ferramentas grátis |
+| `freevibe doctor` | Confere que o teu computador está pronto para vibecoding |
+| `freevibe token` | Mostra o URL base e a API key para qualquer ferramenta compatível com OpenAI |
+| `freevibe update` | Descarrega o catálogo de planos grátis mais recente (a lista de modelos grátis, não a app) |
+
+`freevibe` sozinho abre a app, e `freevibe "tarefa"` abre-a e começa com essa tarefa. `-c` continua a última sessão e `-p "tarefa"` corre uma tarefa sem a interface. Da primeira vez que uses `-p` numa pasta, acrescenta `--trust`: é o mesmo que responder que sim à pergunta de confiança na app. `freevibe help <comando>` explica cada opção e dá exemplos. Todos os comandos falam inglês e espanhol (`--lang en|es`). Em `freevibe web`, `--lang` abre também o painel nessa língua, só dessa vez; a língua guardada no painel (Settings, General, Language) não muda.
+
+</details>
+
+## Perguntas frequentes
+
+<details><summary>É mesmo grátis?</summary>
+
+Os modelos grátis da Kilo respondem sem conta e sem chave. Gemini, NVIDIA, Groq, OpenRouter, Cloudflare, Cohere, Z.ai e Requesty dão chaves grátis, quase todas sem cartão (vê a tabela acima). `/usage` mostra o limite de cada fornecedor e quando reinicia. Os modelos pagos só se usam se tu os escolheres, e `/maxcost` põe teto ao gasto.
+
+</details>
+
+<details><summary>O que acontece ao meu código?</summary>
+
+Vai para a IA que responde. Alguns planos grátis guardam e usam o que envias (Gemini, NVIDIA, Kilo e Requesty dizem-no); a Cloudflare diz que não; a OpenRouter deixa-te recusar. `/privacy` mostra cada caso. `.env`, as chaves e `.git` estão protegidos das ferramentas de ficheiros, mas um comando que aprovas não está isolado: usa o sandbox. Para os pedidos ao modelo não saírem do teu computador, usa `/local` com o Ollama.
+
+</details>
+
+<details><summary>Funciona em Windows e Linux?</summary>
+
+macOS, Linux e Windows: sim. A CI corre a suite de testes inteira nos três com Node 22 e 24 em cada alteração, e a main atual passa. O Windows é o mais recente, por isso se algo falhar aí, abre um issue. O instalador de uma linha é para macOS e Linux; no Windows instala-se com npm. O sandbox precisa de um Mac com Apple silicon e Colima.
+
+</details>
+
+<details><summary>O Claude Code ou o Cursor podem usá-lo?</summary>
+
+Claude Code, Grok Build (antes Cursor), Devin Desktop (antes Windsurf), Kiro e Antigravity não deixam apontar o agente integrado a um endereço próprio compatível com OpenAI. Nos que se baseiam no VS Code podes na mesma instalar uma extensão de IA grátis com `freevibe ide`.
+
+</details>
+
+<details><summary>Posso usar a minha própria API?</summary>
+
+Escreve `/connect` e escolhe uma API personalizada: escreve qualquer endereço compatível com OpenAI ou Anthropic.
+
+</details>
+
+<details><summary>O freevibe é da Kilo, da OpenRouter ou da Google?</summary>
+
+Não. O freevibe é independente. Usa a API oficial de cada fornecedor com uma chave por fornecedor, e nunca roda contas nem reutiliza os inícios de sessão de outras apps.
+
+</details>
+
+<details><summary>Como o paro ou o tiro?</summary>
+
+`freevibe stop` para o gateway de fundo. `npm uninstall -g freevibe` tira uma instalação feita com npm. Se usaste o instalador de uma linha, apaga `~/.freevibe/bin`, `~/.freevibe/pkg` e `~/.freevibe/runtime`, e a linha `# freevibe` e a que está por baixo no ficheiro de arranque da tua shell (por exemplo `~/.zshrc`). As tuas definições e chaves estão em `~/.freevibe`.
+
+</details>
+
+## Mais
+
+[Catálogo](https://github.com/htsecurity/freevibe/blob/main/docs/catalog.md) | [Boas práticas](https://github.com/htsecurity/freevibe/blob/main/docs/best-practices.md) | [Guia para principiantes](https://github.com/htsecurity/freevibe/blob/main/docs/beginners-guide.md) | [Acessibilidade](https://github.com/htsecurity/freevibe/blob/main/docs/accessibility.md) | [Faz o freevibe à tua medida](https://github.com/htsecurity/freevibe/blob/main/docs/customization.md) | [Correr e desenvolver](https://github.com/htsecurity/freevibe/blob/main/RUN.md) | [Contribuir](https://github.com/htsecurity/freevibe/blob/main/CONTRIBUTING.md) | [Segurança](https://github.com/htsecurity/freevibe/blob/main/SECURITY.md)
+
+## Apoia o projeto
+
+O freevibe é grátis e faço-o eu sozinho. Se te poupou uma assinatura, [deixa uma estrela](https://github.com/htsecurity/freevibe) para mais gente o encontrar. As falhas e as ideias vão para as [Discussões](https://github.com/htsecurity/freevibe/discussions).
+
+MIT © htsecurity
+
+<p align="center"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/mascot-240.png" width="120" alt="A capivara do freevibe com o terno roxo, a olhar o relógio de ouro"></p>

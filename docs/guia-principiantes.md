@@ -91,6 +91,7 @@ git init
 - Algunos planes gratis usan tus mensajes para entrenar sus modelos (Google AI Studio, NVIDIA, los modelos gratis de Kilo y Requesty, entre otros). El [catálogo](catalogo.md) lo indica proveedor por proveedor.
 - No pegues contraseñas, claves ni datos de clientes en un chat con IA.
 - Para código privado, usa `freevibe/local` (nada sale de tu ordenador) o proveedores que no entrenan con tus datos, como Cloudflare.
+- Después de tres sesiones que terminan sin error, pregunto una sola vez por una estrella en GitHub. Esa nota se queda en `~/.freevibe/star-prompt.json` en tu ordenador y no envío nada. `FREEVIBE_NO_STAR_PROMPT=1` lo apaga. También se calla en CI.
 
 ## 7. Publica tu app gratis
 

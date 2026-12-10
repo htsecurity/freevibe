@@ -21,6 +21,10 @@ quotas, so it is built to stay on your machine.
 - **One key per provider.** freevibe never rotates several accounts on the same
   provider and never reuses login tokens from other CLIs. Doing that breaks
   provider terms and can get your account banned.
+- **The star note stays on your computer.** After three sessions of the app
+  that end without an error, I ask once for a GitHub star. The counter and the
+  shown flag live in `~/.freevibe/star-prompt.json`. I send nothing for that.
+  `FREEVIBE_NO_STAR_PROMPT=1` turns it off, and it stays quiet in CI.
 
 ## Reporting a vulnerability
 

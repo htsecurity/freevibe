@@ -107,6 +107,7 @@ freevibe adds the rest (including the token) the next time it starts. If a name 
 | No colours | | `NO_COLOR=1` |
 | Plain characters only | | `FREEVIBE_ASCII=1` |
 | Keep freevibe's files elsewhere | | `FREEVIBE_HOME=/some/folder` |
+| Skip the one-time GitHub star note | | `FREEVIBE_NO_STAR_PROMPT=1` |
 
 ## Not there yet
 

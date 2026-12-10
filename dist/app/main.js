@@ -33,6 +33,7 @@ import { MODE_FLAG_ERROR } from "./modes.js";
 import { configFileNotes } from "../lib/config.js";
 import { AppController, hostExecutorFor, viewContext } from "./controller.js";
 import { chooseFirstLanguage } from "./first-language.js";
+import { offerStarPrompt } from "./star-prompt.js";
 import { webPanelLineFor } from "./presence-line.js";
 import { sandboxInUse, sessionInOtherProcess } from "./views/in-use.js";
 import { createProjectFolder, inspectFolder } from "./trust.js";
@@ -285,58 +286,64 @@ export async function runApp(context) {
     const stop = () => { controller?.stop(); screen.stop(); };
     process.on("SIGTERM", stop);
     process.on("SIGINT", stop);
+    let exitCode = 0;
+    // A completed session got past the first questions and the app closed cleanly. Leaving at the
+    // language, folder or trust question is not one, and neither is an error.
+    let completed = false;
     try {
         screen.start();
-        if (!await chooseFirstLanguage(screen))
-            return 0;
-        const selected = await selectFolder(screen, first, state.theme);
-        if (!selected)
-            return 0;
-        const displayRoot = selected.folder.root;
-        const untrusted = !current.privacyAck || current.trustedFolders[displayRoot] !== true;
-        gateway = await startEmbeddedGateway({ local: { numCtx: current.localNumCtx, thinking: current.thinking } });
-        if (untrusted) {
-            const runtime = gateway.runtime();
-            const keyless = readyProviders(runtime).find(({ kind, keyOptional }) => kind === "cloud" && keyOptional);
-            const hour = keyless?.quotas.find(({ unit, window }) => unit === "requests" && window === "hour");
-            const prompt = firstRunPrompt({
-                folder: displayRoot,
-                ...(keyless ? { keyless: { name: keyless.name, hourlyLimit: hour?.limit, sharedNetwork: hour?.scope === "ip", mayTrain: keyless.privacy.trainsOnFreeTier !== "no" } } : {}),
-            }, viewContext(screen, state.theme));
-            const confirm = selected.chatOnly ? chatOnlyPrompt(prompt) : prompt;
-            if (await screen.choose(confirm) !== "trust")
-                return 0;
-            if (!selected.chatOnly)
-                current = await trustProject(displayRoot);
+        const speak = await chooseFirstLanguage(screen);
+        const selected = speak ? await selectFolder(screen, first, state.theme) : undefined;
+        if (speak && selected) {
+            const displayRoot = selected.folder.root;
+            const untrusted = !current.privacyAck || current.trustedFolders[displayRoot] !== true;
+            gateway = await startEmbeddedGateway({ local: { numCtx: current.localNumCtx, thinking: current.thinking } });
+            let trusted = true;
+            if (untrusted) {
+                const runtime = gateway.runtime();
+                const keyless = readyProviders(runtime).find(({ kind, keyOptional }) => kind === "cloud" && keyOptional);
+                const hour = keyless?.quotas.find(({ unit, window }) => unit === "requests" && window === "hour");
+                const prompt = firstRunPrompt({
+                    folder: displayRoot,
+                    ...(keyless ? { keyless: { name: keyless.name, hourlyLimit: hour?.limit, sharedNetwork: hour?.scope === "ip", mayTrain: keyless.privacy.trainsOnFreeTier !== "no" } } : {}),
+                }, viewContext(screen, state.theme));
+                const confirm = selected.chatOnly ? chatOnlyPrompt(prompt) : prompt;
+                trusted = await screen.choose(confirm) === "trust";
+                if (trusted && !selected.chatOnly)
+                    current = await trustProject(displayRoot);
+            }
+            if (trusted) {
+                if (selected.chatOnly)
+                    temporary = await mkdtemp(join(tmpdir(), "freevibe-chat-"));
+                else {
+                    // D11: the TUI marks the project and never refuses; it says so when the web panel has it open too.
+                    presence = await markProject(displayRoot, "tui");
+                    const webLine = await webPanelLineFor(displayRoot, presence.agentId);
+                    if (webLine)
+                        screen.commit([webLine]);
+                }
+                const root = temporary ?? displayRoot;
+                // S3-R1-04: a failed bump becomes a notice line once the controller exists.
+                const epochFailures = lateEpochFailureSink();
+                controller = new AppController({ gateway, screen, root, displayRoot, chatOnly: selected.chatOnly,
+                    subfolder: selected.folder.kind !== "refused" && selected.folder.subfolder,
+                    state: current, mode, model, continueLast, sandbox, sandboxNet, sandboxFresh,
+                    ...(context.firstPrompt !== undefined ? { firstPrompt: context.firstPrompt } : {}),
+                    ...(presence ? { sharedWrites: sharedWrites(displayRoot, presence.agentId, "tui", { onError: epochFailures.onError }) } : {}),
+                });
+                const reporting = controller;
+                epochFailures.bind((error) => { reporting.reportEpochFailure(error); });
+                await controller.run();
+                completed = true;
+            }
         }
-        if (selected.chatOnly)
-            temporary = await mkdtemp(join(tmpdir(), "freevibe-chat-"));
-        else {
-            // D11: the TUI marks the project and never refuses; it says so when the web panel has it open too.
-            presence = await markProject(displayRoot, "tui");
-            const webLine = await webPanelLineFor(displayRoot, presence.agentId);
-            if (webLine)
-                screen.commit([webLine]);
-        }
-        const root = temporary ?? displayRoot;
-        // S3-R1-04: a failed bump becomes a notice line once the controller exists.
-        const epochFailures = lateEpochFailureSink();
-        controller = new AppController({ gateway, screen, root, displayRoot, chatOnly: selected.chatOnly,
-            subfolder: selected.folder.kind !== "refused" && selected.folder.subfolder,
-            state: current, mode, model, continueLast, sandbox, sandboxNet, sandboxFresh,
-            ...(context.firstPrompt !== undefined ? { firstPrompt: context.firstPrompt } : {}),
-            ...(presence ? { sharedWrites: sharedWrites(displayRoot, presence.agentId, "tui", { onError: epochFailures.onError }) } : {}),
-        });
-        const reporting = controller;
-        epochFailures.bind((error) => { reporting.reportEpochFailure(error); });
-        await controller.run();
-        return 0;
     }
     catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const redacted = gateway ? redactWith(stripTerminal(message), gateway.secrets()) : message;
         screen.commit([safeLabel(redacted, 500)]);
-        return 1;
+        exitCode = 1;
+        completed = false;
     }
     finally {
         process.off("SIGTERM", stop);
@@ -364,4 +371,7 @@ export async function runApp(context) {
             }
         }
     }
+    // screen.stop() has put the terminal back. The star line, if any, is an ordinary row after that.
+    await offerStarPrompt({ lang: getLang(), stdoutIsTTY: process.stdout.isTTY === true, headless: false, exitCode, completed });
+    return exitCode;
 }
