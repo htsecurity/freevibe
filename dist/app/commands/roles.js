@@ -1,12 +1,13 @@
 import { FLAGSHIP_OUTPUT_PER_1M } from "../../models/price-tier.js";
 import { AGENT_LOCAL_ROUTE, AGENT_PRIVATE_ROUTE } from "../../agent/gateway/agent-routes.js";
 import { formatModelPrice, modelCostProfile } from "../../agent/orchestrator/pricing.js";
+import { checkRoleModel } from "../../agent/orchestrator/role-model-check.js";
 import { AGENT_ROLES } from "../../agent/orchestrator/roles.js";
 import { DEFAULT_MODEL } from "../../agent/loop.js";
 import { getLang } from "../../lib/lang.js";
 import { EMPTY_SAFE, joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { updateAppState } from "../app-state.js";
-import { compact, label as safeLabel, shortModel, SPACE } from "../views/format.js";
+import { compact, label as safeLabel, modelName as displayName, shortModel, SPACE } from "../views/format.js";
 import { modelName, isAgentRoute } from "../views/model-picker.js";
 import { roleLabel, tierLabel } from "../views/role-labels.js";
 import { select } from "./dialogs.js";
@@ -29,6 +30,19 @@ function keptLine(app) {
 }
 async function save(app, change) {
     app.state = await updateAppState((state) => ({ ...state, ...change }));
+}
+/**
+ * A model's name as /model shows it: the API's own display name ("Muse Ember 1.1") when the live list has
+ * the model, else the tidied id. /roles used to tidy the id always, which lost the dots ("Muse Ember 1 1").
+ */
+function liveName(ref, live, max) {
+    const found = live.find((item) => item.ref === ref);
+    return found === undefined ? shortModel(ref, max) : listedName(found, max);
+}
+/** A listed model's name; an API that sends the id as the name gives no name, so the id is tidied. */
+function listedName(model, max) {
+    const named = model.displayName !== model.modelId && model.displayName !== model.ref && !model.modelId.endsWith(`/${model.displayName}`);
+    return named ? displayName(model.ref, { name: model.displayName }, max) : shortModel(model.ref, max);
 }
 /** Price per million tokens, coloured by cost; a free model reads "free", with no unit. */
 export function styledPriceBadge(model, ctx) {
@@ -62,7 +76,7 @@ function liveModelToSearchItem(model, current, ctx) {
         ...(model.superseded ? [theme.style.dim(ui({ en: " old", es: " antiguo" }))] : []),
         ...(isCurrent ? [theme.style.accent(ui({ en: " (current)", es: " (actual)" }))] : []),
     ];
-    const name = joinSafe([shortModel(model.ref, isCurrent || badges.length > 0 ? 32 : 38), ...badges]);
+    const name = joinSafe([listedName(model, isCurrent || badges.length > 0 ? 32 : 38), ...badges]);
     const ctxTag = model.contextLength ? joinSafe([theme.style.dim(compact(model.contextLength)), theme.style.dim(ui({ en: " · ", es: " · " }))]) : EMPTY_SAFE;
     const provTag = joinSafe([theme.style.dim(safeLabel(model.providerId, 14)), theme.style.dim(ui({ en: " · ", es: " · " }))]);
     const right = joinSafe([capabilityBadge(model, ctx), SPACE(), provTag, ctxTag, styledPriceBadge(model, ctx)]);
@@ -82,7 +96,7 @@ function liveModelToSearchItem(model, current, ctx) {
 }
 function roleTitle(role) {
     switch (role) {
-        case "architect": return ui({ en: "Architect (planning / hard bugs)", es: "Arquitecto (planificación / bugs difíciles)" });
+        case "architect": return ui({ en: "Architect (takes over when the coder gets stuck)", es: "Arquitecto (entra cuando el programador se atasca)" });
         case "coder": return ui({ en: "Coder (main editing & coding)", es: "Programador (código principal y ediciones)" });
         case "advisor": return ui({ en: "Advisor (fast review / loop break)", es: "Asesor (revisión rápida / romper bucles)" });
         case "worker": return ui({ en: "Worker (subtasks / explore / tests)", es: "Subtareas (explorar / tests / búsqueda)" });
@@ -141,7 +155,7 @@ function roleDetail(app, role, ref, live, ctx, freeStart = false) {
         return joinSafe([modelName(ref), originLabel(app, role, freeStart)]);
     const profile = ref ? live.find((m) => m.ref === ref) ?? modelCostProfile(ref) : undefined;
     return joinSafe([
-        shortModel(ref ?? "none", 30),
+        ref === undefined ? shortModel("none", 30) : liveName(ref, live, 30),
         ...(profile ? [ui({ en: " · ", es: " · " }), styledPriceBadge(profile, ctx)] : []),
         originLabel(app, role, freeStart),
     ]);
@@ -158,6 +172,20 @@ function shownRoles(app) {
     const coder = start ?? (current.coder !== undefined ? DEFAULT_MODEL : undefined);
     return { models: { ...current, coder }, freeStart: coder !== undefined && coder !== current.coder };
 }
+/**
+ * With no keys every role resolves to the one free model there is, and nothing said so: the "team" was one
+ * model reviewing its own work. The picker now says it and how to get a real team.
+ */
+function oneModelNote(models) {
+    const refs = AGENT_ROLES.map((role) => models[role]);
+    const [first] = refs;
+    if (first === undefined || refs.some((ref) => ref !== first))
+        return [];
+    return [ui({
+            en: "Team: 1 model for every role. Add a free API (/connect) to get a real team.",
+            es: "Equipo: 1 solo modelo para todos los roles. Añade una API gratis (/conectar) para tener un equipo de verdad.",
+        })];
+}
 export async function rolesCommand(app, arg) {
     const live = await app.discoverModels();
     const parts = arg.trim().split(/\s+/u).filter(Boolean);
@@ -170,6 +198,11 @@ export async function rolesCommand(app, arg) {
     if (parts.length >= 2 && parts[0] !== undefined && AGENT_ROLES.includes(parts[0])) {
         const role = parts[0];
         const model = parts.slice(1).join(" ");
+        const typed = checkRoleModel(model, live, app.gateway.runtime());
+        if (typed.kind === "unknown") {
+            app.commit(uiFormat({ en: "I don't know the model {m}. Type /roles and pick one from the list.", es: "No conozco el modelo {m}. Escribe /roles y elige uno de la lista." }, { m: safeLabel(model, 60) }));
+            return;
+        }
         const agreed = role === "coder" ? await agreeToCoder(app, model, live) : undefined;
         if (agreed === false)
             return;
@@ -178,7 +211,13 @@ export async function rolesCommand(app, arg) {
             await syncCoder(app, live, agreed);
         else
             await reopen(app);
-        app.commit(uiFormat({ en: "Role {r} → {m}", es: "Rol {r} → {m}" }, { r: roleLabel(role), m: shortModel(model, 40) }));
+        app.commit(uiFormat({ en: "Role {r} → {m}", es: "Rol {r} → {m}" }, { r: roleLabel(role), m: liveName(model, live, 40) }));
+        if (typed.kind === "unlisted") {
+            app.commit(uiFormat({
+                en: "Careful: {m} is not in the model list of {p}. If that role stops answering, check the name with /roles.",
+                es: "Ojo: {m} no aparece en la lista de modelos de {p}. Si ese rol deja de responder, revisa el nombre con /roles.",
+            }, { m: safeLabel(model, 60), p: safeLabel(typed.provider, 30) }));
+        }
         return;
     }
     const ctx = app.view();
@@ -199,7 +238,7 @@ export async function rolesCommand(app, arg) {
             value: "reset",
         },
     ];
-    const choice = await select(app, ui({ en: "Model Roles & Specialization", es: "Roles y especialización de modelos" }), options);
+    const choice = await select(app, ui({ en: "Model Roles & Specialization", es: "Roles y especialización de modelos" }), options, oneModelNote(current));
     if (!choice)
         return;
     if (choice === "reset") {
@@ -241,7 +280,7 @@ export async function rolesCommand(app, arg) {
         picked = await select(app, roleTitle(choice), [
             { label: ui({ en: "Automatic (recommended)", es: "Automático (recomendado)" }), value: "__auto__" },
             ...live.slice(0, 20).map((m) => ({
-                label: joinSafe([shortModel(m.ref, 30), SPACE(), styledPriceBadge(m, ctx)]),
+                label: joinSafe([listedName(m, 30), SPACE(), styledPriceBadge(m, ctx)]),
                 value: m.ref,
             })),
         ]);

@@ -11,6 +11,7 @@
   --surface: #1c1921;
   --raised: #26222c;
   --line: #2f2a37;
+  --control-line: #7a7388;
   --text: #ece8f1;
   --muted: #9d95a7;
   --accent: #b57bff;
@@ -28,6 +29,8 @@
     --surface: #ffffff;
     --raised: #eeebf2;
     --line: #e4e0ea;
+    /* The border of a field, select or pill: 3:1 or more on every surface (WCAG 1.4.11). --line is for dividers. */
+    --control-line: #857f91;
     --text: #1d1a22;
     --muted: #6b6475;
     --accent: #7a2fd1;
@@ -50,6 +53,7 @@
   --surface: #1c1921;
   --raised: #26222c;
   --line: #2f2a37;
+  --control-line: #7a7388;
   --text: #ece8f1;
   --muted: #9d95a7;
   --accent: #b57bff;
@@ -66,6 +70,7 @@
   --surface: #ffffff;
   --raised: #eeebf2;
   --line: #e4e0ea;
+  --control-line: #857f91;
   --text: #1d1a22;
   --muted: #6b6475;
   --accent: #7a2fd1;

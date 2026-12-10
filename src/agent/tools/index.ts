@@ -47,6 +47,7 @@ import type {
   EscalationSignal,
   Executor,
   HistoryEntry,
+  HelperRequests,
   LoopAnswer,
   LoopError,
   LoopQuestion,
@@ -300,6 +301,8 @@ export interface CallTally {
   readonly commandsRun: number;
   /** A tool's execute() ran this turn. */
   readonly toolsRan: boolean;
+  /** Requests the helpers made this turn (ToolResult.helper), for the turn summary; absent: none yet. */
+  readonly helperRequests?: HelperRequests;
 }
 
 const NO_REPEATS: RepeatCounts = new Map();
@@ -397,10 +400,19 @@ function repeatNote(runner: CallRunner, call: ToolCall, result: ToolResult, entr
   return { ...result, content: `${result.content}\n${sameResultNote(entry.firstLine)}` };
 }
 
+/** `counts` plus what one call's helper used. */
+export function addHelperRequests(counts: HelperRequests | undefined, helper: NonNullable<ToolResult["helper"]>): HelperRequests {
+  const before = counts ?? { subtasks: 0, advisor: 0 };
+  const requests = Math.max(0, helper.requests);
+  return helper.role === "subtask" ? { ...before, subtasks: before.subtasks + requests } : { ...before, advisor: before.advisor + requests };
+}
+
 function afterDone(tally: CallTally, outcome: Extract<CallOutcome, { kind: "done" }>): CallTally {
   const diff = outcome.result.diff;
+  const helper = outcome.result.helper;
   return {
     ...tally,
+    ...(helper === undefined ? {} : { helperRequests: addHelperRequests(tally.helperRequests, helper) }),
     malformed: 0,
     files: diff === undefined ? tally.files : mergeFile(tally.files, { path: diff.path, added: diff.added, removed: diff.removed }),
     commandsRun: tally.commandsRun + (outcome.toolKind === "command" && outcome.ran ? 1 : 0),

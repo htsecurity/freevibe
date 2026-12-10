@@ -6,20 +6,22 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · en · 40 1`]
 │ freevibe will read files here and   │
 │ ask before editing or running       │
 │ commands.                           │
-│ Ready out of the box with Kilo (200 │
-│ req/h shared). Add any API anytime  │
-│ with /apis.                         │
+│ Ready to use for free with Kilo (up │
+│ to 200 requests per hour, shared    │
+│ with your network). Add other AI    │
+│ services anytime with /connect.     │
 │ ! Free Kilo may log prompts. Use    │
 │ /local or your own API key for      │
 │ private code.                       │
 │ Local model detected: qwen3.5 (type │
 │ /local for 100% offline).           │
 │                                     │
-│ › 1. Yes, trust this folder and sta │
-│      rt                             │
+│ › 1. Yes, trust this folder and     │
+│      start                          │
 │   2. Quit                           │
 │                                     │
-│ Enter to confirm · Esc to quit      │
+│ ↑↓ to move · Enter to confirm · Esc │
+│ to quit                             │
 ╰─────────────────────────────────────╯"
 `;
 
@@ -27,8 +29,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · en · 80 1`]
 "╭─ Open project workspace ────────────────────────────────────────────────────╮
 │ ~/proyectos/panaderia                                                       │
 │ freevibe will read files here and ask before editing or running commands.   │
-│ Ready out of the box with Kilo (200 req/h shared). Add any API anytime with │
-│ /apis.                                                                      │
+│ Ready to use for free with Kilo (up to 200 requests per hour, shared with   │
+│ your network). Add other AI services anytime with /connect.                 │
 │ ! Free Kilo may log prompts. Use /local or your own API key for private     │
 │ code.                                                                       │
 │ Local model detected: qwen3.5 (type /local for 100% offline).               │
@@ -36,7 +38,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · en · 80 1`]
 │ › 1. Yes, trust this folder and start                                       │
 │   2. Quit                                                                   │
 │                                                                             │
-│ Enter to confirm · Esc to quit                                              │
+│ ↑↓ to move · Enter to confirm · Esc to quit                                 │
 ╰─────────────────────────────────────────────────────────────────────────────╯"
 `;
 
@@ -44,14 +46,15 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · en · 120 1`
 "╭─ Open project workspace ────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ~/proyectos/panaderia                                                                                               │
 │ freevibe will read files here and ask before editing or running commands.                                           │
-│ Ready out of the box with Kilo (200 req/h shared). Add any API anytime with /apis.                                  │
+│ Ready to use for free with Kilo (up to 200 requests per hour, shared with your network). Add other AI services      │
+│ anytime with /connect.                                                                                              │
 │ ! Free Kilo may log prompts. Use /local or your own API key for private code.                                       │
 │ Local model detected: qwen3.5 (type /local for 100% offline).                                                       │
 │                                                                                                                     │
 │ › 1. Yes, trust this folder and start                                                                               │
 │   2. Quit                                                                                                           │
 │                                                                                                                     │
-│ Enter to confirm · Esc to quit                                                                                      │
+│ ↑↓ to move · Enter to confirm · Esc to quit                                                                         │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
 
@@ -61,9 +64,11 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · es · 40 1`]
 │ freevibe leerá archivos aquí y te   │
 │ pedirá permiso antes de editar o    │
 │ ejecutar comandos.                  │
-│ Listo para empezar gratis con Kilo  │
-│ (200 pet./h compartidas). Conecta   │
-│ cualquier API en /apis.             │
+│ Listo para usar gratis con Kilo     │
+│ (hasta 200 peticiones por hora,     │
+│ compartidas con tu red). Añade      │
+│ otros servicios de IA cuando        │
+│ quieras con /conectar.              │
 │ ! Kilo gratis puede guardar         │
 │ prompts. Usa /local o tu propia API │
 │ para código privado.                │
@@ -75,8 +80,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · es · 40 1`]
 │      empezar                        │
 │   2. Salir                          │
 │                                     │
-│ Enter para confirmar · Esc para     │
-│ salir                               │
+│ ↑↓ para moverte · Enter para        │
+│ confirmar · Esc para salir          │
 ╰─────────────────────────────────────╯"
 `;
 
@@ -85,8 +90,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · es · 80 1`]
 │ ~/proyectos/panaderia                                                       │
 │ freevibe leerá archivos aquí y te pedirá permiso antes de editar o ejecutar │
 │ comandos.                                                                   │
-│ Listo para empezar gratis con Kilo (200 pet./h compartidas). Conecta        │
-│ cualquier API en /apis.                                                     │
+│ Listo para usar gratis con Kilo (hasta 200 peticiones por hora, compartidas │
+│ con tu red). Añade otros servicios de IA cuando quieras con /conectar.      │
 │ ! Kilo gratis puede guardar prompts. Usa /local o tu propia API para código │
 │ privado.                                                                    │
 │ Modelo local detectado: qwen3.5 (usa /local para trabajar 100% offline).    │
@@ -94,7 +99,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · es · 80 1`]
 │ › 1. Sí, confiar en esta carpeta y empezar                                  │
 │   2. Salir                                                                  │
 │                                                                             │
-│ Enter para confirmar · Esc para salir                                       │
+│ ↑↓ para moverte · Enter para confirmar · Esc para salir                     │
 ╰─────────────────────────────────────────────────────────────────────────────╯"
 `;
 
@@ -102,34 +107,41 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · es · 120 1`
 "╭─ Abrir proyecto ────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ~/proyectos/panaderia                                                                                               │
 │ freevibe leerá archivos aquí y te pedirá permiso antes de editar o ejecutar comandos.                               │
-│ Listo para empezar gratis con Kilo (200 pet./h compartidas). Conecta cualquier API en /apis.                        │
+│ Listo para usar gratis con Kilo (hasta 200 peticiones por hora, compartidas con tu red). Añade otros servicios de   │
+│ IA cuando quieras con /conectar.                                                                                    │
 │ ! Kilo gratis puede guardar prompts. Usa /local o tu propia API para código privado.                                │
 │ Modelo local detectado: qwen3.5 (usa /local para trabajar 100% offline).                                            │
 │                                                                                                                     │
 │ › 1. Sí, confiar en esta carpeta y empezar                                                                          │
 │   2. Salir                                                                                                          │
 │                                                                                                                     │
-│ Enter para confirmar · Esc para salir                                                                               │
+│ ↑↓ para moverte · Enter para confirmar · Esc para salir                                                             │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > footer · en · 40 1`] = `
 " ⏵ Ask · Beam Contributor · Esc stop
- ! may train"
+ ! may train on what you send"
 `;
 
-exports[`view snapshots (es/en × 40/80/120 columns) > footer · en · 80 1`] = `" ⏵ Ask · Beam Contributor · ! may train · ctx ~3.1k · 5 req. · Esc stop"`;
+exports[`view snapshots (es/en × 40/80/120 columns) > footer · en · 80 1`] = `
+" ⏵ Ask · Beam Contributor · memory ~3.1k · Esc stop
+ ! may train on what you send"
+`;
 
-exports[`view snapshots (es/en × 40/80/120 columns) > footer · en · 120 1`] = `" ⏵ Ask · Beam Contributor · ! may train · ctx ~3.1k · 5 req. · Esc stop"`;
+exports[`view snapshots (es/en × 40/80/120 columns) > footer · en · 120 1`] = `" ⏵ Ask · Beam Contributor · ! may train on what you send · memory ~3.1k · 5 req. · Esc stop"`;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > footer · es · 40 1`] = `
 " ⏵ Preguntar · Beam Contributor
- ! entrena"
+ ! puede entrenar con lo que envías"
 `;
 
-exports[`view snapshots (es/en × 40/80/120 columns) > footer · es · 80 1`] = `" ⏵ Preguntar · Beam Contributor · ! entrena · ctx ~3,1k · 5 pet. · Esc parar"`;
+exports[`view snapshots (es/en × 40/80/120 columns) > footer · es · 80 1`] = `
+" ⏵ Preguntar · Beam Contributor · memoria ~3,1k · Esc parar
+ ! puede entrenar con lo que envías"
+`;
 
-exports[`view snapshots (es/en × 40/80/120 columns) > footer · es · 120 1`] = `" ⏵ Preguntar · Beam Contributor · ! entrena · ctx ~3,1k · 5 pet. · Esc parar"`;
+exports[`view snapshots (es/en × 40/80/120 columns) > footer · es · 120 1`] = `" ⏵ Preguntar · Beam Contributor · ! puede entrenar con lo que envías · memoria ~3,1k · 5 pet. · Esc parar"`;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > footer-full · en · 40 1`] = `
 " ⏵ Ask · Nemotron 3 Ultra free
@@ -142,7 +154,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > footer-full · en · 80 1
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > footer-full · en · 120 1`] = `
-" ⏵ Ask · Nemotron 3 Ultra free · effort medium · ctx 1% of 1M · $1.20/$20.00 ░░░░ · ⇧Tab mode
+" ⏵ Ask · Nemotron 3 Ultra free · effort medium · memory 1% of 1M · $1.20/$20.00 ░░░░ · ⇧Tab mode · /help
  loop broken"
 `;
 
@@ -157,7 +169,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > footer-full · es · 80 1
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > footer-full · es · 120 1`] = `
-" ⏵ Preguntar · Nemotron 3 Ultra gratis · esf. medio · ctx 1% de 1M · $1.20/$20.00 ░░░░ · ⇧Tab modo
+" ⏵ Preguntar · Nemotron 3 Ultra gratis · esf. medio · memoria 1% de 1M · $1.20/$20.00 ░░░░ · ⇧Tab modo · /ayuda
  bucle corregido"
 `;
 
@@ -672,7 +684,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · es · 120 1
 exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 40 1`] = `
 " ▍Usage · Friday 4 Dec · 10:42 (your
   computer's time)
-   kilo         ready · today 41*
+   Kilo AI Gateway
+                ready · today 41*
                 41*/200 req./hour · not
                 published · shared with
                 your network
@@ -692,7 +705,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 40 1
                 tokens/day · rolling
                 window (docs)
                 10 more limits: Enter
-   gemini       paused until 11:05
+   Google AI Studio (Gemini)
+                paused until 11:05
                 (limit, 429) · today 6*
                 no published number ·
                 not published
@@ -701,10 +715,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 40 1
    OpenRouter   no key · today —
                 20 req./min · /keys
                 openrouter
-   cloudflare   no key · today —
+   Cloudflare Workers AI
+                no key · today —
                 10,000 neurons/day ·
                 /keys cloudflare
-   ollama       ready · today 3*
+   Ollama (local)
+                ready · today 3*
                 41k* tokens · no limit
                 · doesn't leave your
                 computer
@@ -720,7 +736,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 40 1
 
 exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 80 1`] = `
 " ▍Usage · Friday 4 Dec · 10:42 (your computer's time)
-   kilo         ready · today 41*
+   Kilo AI Gateway
+                ready · today 41*
                 41*/200 req./hour · not published · shared with your network
                 answered: reflection/beam-contributor
    Groq         ready · today 12*
@@ -731,14 +748,17 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 80 1
                 openai/gpt-oss-120b: 13,200*/200,000 tokens/day · rolling
                 window (docs)
                 10 more limits: Enter
-   gemini       paused until 11:05 (limit, 429) · today 6*
+   Google AI Studio (Gemini)
+                paused until 11:05 (limit, 429) · today 6*
                 no published number · not published
                 limit seen: 250 req./day (10:12)
    OpenRouter   no key · today —
                 20 req./min · /keys openrouter
-   cloudflare   no key · today —
+   Cloudflare Workers AI
+                no key · today —
                 10,000 neurons/day · /keys cloudflare
-   ollama       ready · today 3*
+   Ollama (local)
+                ready · today 3*
                 41k* tokens · no limit · doesn't leave your computer
    * Counts only what goes through freevibe (this app and its gateway). Other
    apps using the same key, account or network spend it too.
@@ -750,19 +770,19 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 80 1
 exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 120 1`] = `
 " ▍Usage · Friday 4 Dec · 10:42 (your computer's time)
    Provider     State                      Today* Usage / limit             Reset
-   kilo         ready                      41*    41*/200 req./hour         not published · shared with your network
+   Kilo AI Gat… ready                      41*    41*/200 req./hour         not published · shared with your network
                 answered: reflection/beam-contributor
    Groq         ready                      12*    412/1,000 req./day (live 10:40) · 588 left (openai/gpt-oss-120b)
                 13:42 (header) · shared with your organisation
                 (live: includes other apps)
                 openai/gpt-oss-120b: 13,200*/200,000 tokens/day · rolling window (docs)
                 10 more limits: Enter
-   gemini       paused                     6*     no published number       not published
+   Google AI S… paused                     6*     no published number       not published
                 paused until 11:05 (limit, 429)
                 limit seen: 250 req./day (10:12)
    OpenRouter   no key                     —      20 req./min               /keys openrouter
-   cloudflare   no key                     —      10,000 neurons/day        /keys cloudflare
-   ollama       ready                      3*     41k* tokens               no limit · doesn't leave your computer
+   Cloudflare … no key                     —      10,000 neurons/day        /keys cloudflare
+   Ollama (loc… ready                      3*     41k* tokens               no limit · doesn't leave your computer
    * Counts only what goes through freevibe (this app and its gateway). Other apps using the same key, account or
    network spend it too.
    ~ = estimated · ? = unknown
@@ -772,7 +792,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 120 
 exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 40 1`] = `
 " ▍Uso · viernes, 4 dic · 10:42 (hora de
   tu ordenador)
-   kilo         listo · hoy 41*
+   Kilo AI Gateway
+                listo · hoy 41*
                 41*/200 pet./hora · no
                 publicado · compartido
                 con tu red
@@ -794,7 +815,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 40 1
                 tokens/día · ventana
                 móvil (documentación)
                 10 límites más: Enter
-   gemini       en pausa hasta 11:05
+   Google AI Studio (Gemini)
+                en pausa hasta 11:05
                 (límite, 429) · hoy 6*
                 sin cifra publicada ·
                 no publicado
@@ -803,10 +825,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 40 1
    OpenRouter   sin clave · hoy —
                 20 pet./min · /claves
                 openrouter
-   cloudflare   sin clave · hoy —
+   Cloudflare Workers AI
+                sin clave · hoy —
                 10.000 neuronas/día ·
                 /claves cloudflare
-   ollama       listo · hoy 3*
+   Ollama (local)
+                listo · hoy 3*
                 41k* tokens · sin
                 límite · no sale de tu
                 ordenador
@@ -822,7 +846,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 40 1
 
 exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 80 1`] = `
 " ▍Uso · viernes, 4 dic · 10:42 (hora de tu ordenador)
-   kilo         listo · hoy 41*
+   Kilo AI Gateway
+                listo · hoy 41*
                 41*/200 pet./hora · no publicado · compartido con tu red
                 respondió: reflection/beam-contributor
    Groq         listo · hoy 12*
@@ -833,14 +858,17 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 80 1
                 openai/gpt-oss-120b: 13.200*/200.000 tokens/día · ventana móvil
                 (documentación)
                 10 límites más: Enter
-   gemini       en pausa hasta 11:05 (límite, 429) · hoy 6*
+   Google AI Studio (Gemini)
+                en pausa hasta 11:05 (límite, 429) · hoy 6*
                 sin cifra publicada · no publicado
                 límite visto: 250 pet./día (10:12)
    OpenRouter   sin clave · hoy —
                 20 pet./min · /claves openrouter
-   cloudflare   sin clave · hoy —
+   Cloudflare Workers AI
+                sin clave · hoy —
                 10.000 neuronas/día · /claves cloudflare
-   ollama       listo · hoy 3*
+   Ollama (local)
+                listo · hoy 3*
                 41k* tokens · sin límite · no sale de tu ordenador
    * Solo cuenta lo que pasa por freevibe (esta app y su gateway). Otras apps
    con la misma clave, cuenta o red también gastan.
@@ -852,19 +880,19 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 80 1
 exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 120 1`] = `
 " ▍Uso · viernes, 4 dic · 10:42 (hora de tu ordenador)
    Proveedor    Estado                     Hoy*   Uso / límite              Reinicio
-   kilo         listo                      41*    41*/200 pet./hora         no publicado · compartido con tu red
+   Kilo AI Gat… listo                      41*    41*/200 pet./hora         no publicado · compartido con tu red
                 respondió: reflection/beam-contributor
    Groq         listo                      12*    412/1.000 pet./día (en vivo 10:40) · quedan 588 (openai/gpt-oss-120b)
                 13:42 (cabecera) · compartido con tu organización
                 (en vivo: incluye otras apps)
                 openai/gpt-oss-120b: 13.200*/200.000 tokens/día · ventana móvil (documentación)
                 10 límites más: Enter
-   gemini       en pausa                   6*     sin cifra publicada       no publicado
+   Google AI S… en pausa                   6*     sin cifra publicada       no publicado
                 en pausa hasta 11:05 (límite, 429)
                 límite visto: 250 pet./día (10:12)
    OpenRouter   sin clave                  —      20 pet./min               /claves openrouter
-   cloudflare   sin clave                  —      10.000 neuronas/día       /claves cloudflare
-   ollama       listo                      3*     41k* tokens               sin límite · no sale de tu ordenador
+   Cloudflare … sin clave                  —      10.000 neuronas/día       /claves cloudflare
+   Ollama (loc… listo                      3*     41k* tokens               sin límite · no sale de tu ordenador
    * Solo cuenta lo que pasa por freevibe (esta app y su gateway). Otras apps con la misma clave, cuenta o red también
    gastan.
    ~ = estimado · ? = desconocido
@@ -874,11 +902,13 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 120 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 40 1`] = `
 "╭─ ✻ freevibe 0.1.0 ──────────────────╮
 │ ~/proyectos/panaderia · git · ⏵ Ask │
-│ automatic · 2 APIs                  │
+│ automatic · 2 AI services           │
 │ local qwen3.5 (16k)                 │
 ╰─────────────────────────────────────╯
- Start: /plan-uso your goal and budget
- · /model · /help"
+ Type what you want, for example: make
+ a to-do list page
+ /help shows the commands · /model
+ changes the AI"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 80 1`] = `
@@ -886,11 +916,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 80 1`] =
 │   ▄▀▀▄  ▄▀▀▄                                                             │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 │ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git · ⏵ Ask                    │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automatic · 2 APIs · local qwen3.5 (16k)               │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automatic · 2 AI services · local qwen3.5 (16k)        │
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
- Start: /plan-uso your goal and budget · /model · /help"
+ Type what you want, for example: make a to-do list page
+ /help shows the commands · /model changes the AI"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 120 1`] = `
@@ -898,22 +929,25 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 120 1`] 
 │   ▄▀▀▄  ▄▀▀▄                                                             │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 │ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git · ⏵ Ask                    │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automatic · 2 APIs · local qwen3.5 (16k)               │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automatic · 2 AI services · local qwen3.5 (16k)        │
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
- Start: /plan-uso your goal and budget · /model · /help"
+ Type what you want, for example: make a to-do list page
+ /help shows the commands · /model changes the AI"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 40 1`] = `
 "╭─ ✻ freevibe 0.1.0 ──────────────────╮
 │ ~/proyectos/panaderia · git         │
 │ ⏵ Preguntar                         │
-│ automático · 2 APIs                 │
+│ automático · 2 servicios de IA      │
 │ local qwen3.5 (16k)                 │
 ╰─────────────────────────────────────╯
- Empieza: /plan-uso tu objetivo y tope
- · /modelo · /ayuda"
+ Escribe lo que quieres, por ejemplo:
+ haz una página con una lista de tareas
+ /ayuda muestra los comandos · /modelo
+ cambia la IA"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 80 1`] = `
@@ -921,11 +955,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 80 1`] =
 │   ▄▀▀▄  ▄▀▀▄                                                             │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 │ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git · ⏵ Preguntar              │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automático · 2 APIs · local qwen3.5 (16k)              │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automático · 2 servicios de IA · local qwen3.5 (16k)   │
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
- Empieza: /plan-uso tu objetivo y tope · /modelo · /ayuda"
+ Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
+ /ayuda muestra los comandos · /modelo cambia la IA"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 120 1`] = `
@@ -933,22 +968,25 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 120 1`] 
 │   ▄▀▀▄  ▄▀▀▄                                                             │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 │ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git · ⏵ Preguntar              │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automático · 2 APIs · local qwen3.5 (16k)              │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automático · 2 servicios de IA · local qwen3.5 (16k)   │
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
- Empieza: /plan-uso tu objetivo y tope · /modelo · /ayuda"
+ Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
+ /ayuda muestra los comandos · /modelo cambia la IA"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · en · 40 1`] = `
 "╭─ ✻ freevibe 0.1.0 ──────────────────╮
 │ ~/proyectos/panaderia · git main    │
 │ ⏵ Ask                               │
-│ automatic · 1 API                   │
+│ automatic                           │
 ╰─────────────────────────────────────╯
  Last session 55 min ago · /continue
- Start: /plan-uso your goal and budget
- · /model · /help"
+ Type what you want, for example: make
+ a to-do list page
+ /help shows the commands · /model
+ changes the AI"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · en · 80 1`] = `
@@ -956,12 +994,13 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
 │   ▄▀▀▄  ▄▀▀▄                                                             │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 │ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git main · ⏵ Ask               │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automatic · 1 API                                      │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automatic                                              │
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Last session 55 min ago: “Haz un video de 30 segundos con el log…” · /continue
- Start: /plan-uso your goal and budget · /model · /help"
+ Type what you want, for example: make a to-do list page
+ /help shows the commands · /model changes the AI"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · en · 120 1`] = `
@@ -969,23 +1008,26 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
 │   ▄▀▀▄  ▄▀▀▄                                                             │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 │ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git main · ⏵ Ask               │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automatic · 1 API                                      │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automatic                                              │
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Last session 55 min ago: “Haz un video de 30 segundos con el logo de la panadería y música suave” · /continue
- Start: /plan-uso your goal and budget · /model · /help"
+ Type what you want, for example: make a to-do list page
+ /help shows the commands · /model changes the AI"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · es · 40 1`] = `
 "╭─ ✻ freevibe 0.1.0 ──────────────────╮
 │ ~/proyectos/panaderia · git main    │
 │ ⏵ Preguntar                         │
-│ automático · 1 API                  │
+│ automático                          │
 ╰─────────────────────────────────────╯
  Última sesión hace 55 min · /continuar
- Empieza: /plan-uso tu objetivo y tope
- · /modelo · /ayuda"
+ Escribe lo que quieres, por ejemplo:
+ haz una página con una lista de tareas
+ /ayuda muestra los comandos · /modelo
+ cambia la IA"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · es · 80 1`] = `
@@ -993,12 +1035,13 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
 │   ▄▀▀▄  ▄▀▀▄                                                             │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 │ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git main · ⏵ Preguntar         │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automático · 1 API                                     │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automático                                             │
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Última sesión hace 55 min: «Haz un video de 30 segundos con el …» · /continuar
- Empieza: /plan-uso tu objetivo y tope · /modelo · /ayuda"
+ Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
+ /ayuda muestra los comandos · /modelo cambia la IA"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · es · 120 1`] = `
@@ -1006,58 +1049,63 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
 │   ▄▀▀▄  ▄▀▀▄                                                             │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 │ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git main · ⏵ Preguntar         │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automático · 1 API                                     │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automático                                             │
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Última sesión hace 55 min: «Haz un video de 30 segundos con el logo de la panadería y música suave» · /continuar
- Empieza: /plan-uso tu objetivo y tope · /modelo · /ayuda"
+ Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
+ /ayuda muestra los comandos · /modelo cambia la IA"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 40 1`] = `
 "╭─ ✻ freevibe 0.1.0 ──────────────────╮
 │ ~/proyectos/app · git main · ⏵ Ask  │
 │ Claude Sonnet 5.5 $2/$10            │
-│ effort medium · 2 APIs              │
+│ effort medium · 2 AI services       │
 │ Team: Architect Gemini 4 Hydrogen   │
 │       $1.5/$7.5                     │
 │       Advisor Claude Haiku 5.5      │
 │       $0.10/$0.50                   │
 ╰─────────────────────────────────────╯
- ! Host mode: commands run on your
-   computer · /sandbox
+ ! The AI runs commands on your own
+   computer. Safer: /sandbox
  ! You use paid models with no cap:
    /maxcost 20
- Start: /plan-uso your goal and budget
- · /model · /help"
+ Type what you want, for example: make
+ a to-do list page
+ /help shows the commands · /model
+ changes the AI"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 80 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄                                                             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄   ~/proyectos/app · git main · ⏵ Ask                     │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  Claude Sonnet 5.5 $2/$10 · effort medium · 2 APIs      │
+│   ▄▀▀▄  ▄▀▀▄      ~/proyectos/app · git main · ⏵ Ask                     │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄   Claude Sonnet 5.5 $2/$10 · effort medium               │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  2 AI services                                          │
 │ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  Team: Architect Gemini 4 Hydrogen $1.5/$7.5            │
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀        Advisor Claude Haiku 5.5 $0.10/$0.50             │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
- ! Host mode: commands run on your computer · /sandbox
+ ! The AI runs commands on your own computer. Safer: /sandbox
  ! You use paid models with no cap: /maxcost 20
- Start: /plan-uso your goal and budget · /model · /help"
+ Type what you want, for example: make a to-do list page
+ /help shows the commands · /model changes the AI"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 120 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄                                                             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄   ~/proyectos/app · git main · ⏵ Ask                     │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  Claude Sonnet 5.5 $2/$10 · effort medium · 2 APIs      │
+│   ▄▀▀▄  ▄▀▀▄      ~/proyectos/app · git main · ⏵ Ask                     │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄   Claude Sonnet 5.5 $2/$10 · effort medium               │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  2 AI services                                          │
 │ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  Team: Architect Gemini 4 Hydrogen $1.5/$7.5            │
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀        Advisor Claude Haiku 5.5 $0.10/$0.50             │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
- ! Host mode: commands run on your computer · /sandbox
+ ! The AI runs commands on your own computer. Safer: /sandbox
  ! You use paid models with no cap: /maxcost 20
- Start: /plan-uso your goal and budget · /model · /help"
+ Type what you want, for example: make a to-do list page
+ /help shows the commands · /model changes the AI"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 40 1`] = `
@@ -1065,44 +1113,48 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 40 
 │ ~/proyectos/app · git main          │
 │ ⏵ Preguntar                         │
 │ Claude Sonnet 5.5 $2/$10            │
-│ esfuerzo medio · 2 APIs             │
+│ esfuerzo medio · 2 servicios de IA  │
 │ Equipo: Arquitecto Gemini 4         │
 │         Hydrogen $1.5/$7.5          │
 │         Asesor Claude Haiku 5.5     │
 │         $0.10/$0.50                 │
 ╰─────────────────────────────────────╯
- ! Modo host: los comandos se ejecutan
-   en tu ordenador · /sandbox
+ ! La IA ejecuta comandos en tu propio
+   ordenador. Más seguro: /sandbox
  ! Usas modelos de pago sin tope:
-   /maxcost 20
- Empieza: /plan-uso tu objetivo y tope
- · /modelo · /ayuda"
+   /presupuesto 20
+ Escribe lo que quieres, por ejemplo:
+ haz una página con una lista de tareas
+ /ayuda muestra los comandos · /modelo
+ cambia la IA"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 80 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄                                                             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄   ~/proyectos/app · git main · ⏵ Preguntar               │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  Claude Sonnet 5.5 $2/$10 · esfuerzo medio · 2 APIs     │
+│   ▄▀▀▄  ▄▀▀▄      ~/proyectos/app · git main · ⏵ Preguntar               │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄   Claude Sonnet 5.5 $2/$10 · esfuerzo medio              │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  2 servicios de IA                                      │
 │ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  Equipo: Arquitecto Gemini 4 Hydrogen $1.5/$7.5         │
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀          Asesor Claude Haiku 5.5 $0.10/$0.50            │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
- ! Modo host: los comandos se ejecutan en tu ordenador · /sandbox
- ! Usas modelos de pago sin tope: /maxcost 20
- Empieza: /plan-uso tu objetivo y tope · /modelo · /ayuda"
+ ! La IA ejecuta comandos en tu propio ordenador. Más seguro: /sandbox
+ ! Usas modelos de pago sin tope: /presupuesto 20
+ Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
+ /ayuda muestra los comandos · /modelo cambia la IA"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 120 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄                                                             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄   ~/proyectos/app · git main · ⏵ Preguntar               │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  Claude Sonnet 5.5 $2/$10 · esfuerzo medio · 2 APIs     │
+│   ▄▀▀▄  ▄▀▀▄      ~/proyectos/app · git main · ⏵ Preguntar               │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄   Claude Sonnet 5.5 $2/$10 · esfuerzo medio              │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  2 servicios de IA                                      │
 │ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  Equipo: Arquitecto Gemini 4 Hydrogen $1.5/$7.5         │
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀          Asesor Claude Haiku 5.5 $0.10/$0.50            │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
- ! Modo host: los comandos se ejecutan en tu ordenador · /sandbox
- ! Usas modelos de pago sin tope: /maxcost 20
- Empieza: /plan-uso tu objetivo y tope · /modelo · /ayuda"
+ ! La IA ejecuta comandos en tu propio ordenador. Más seguro: /sandbox
+ ! Usas modelos de pago sin tope: /presupuesto 20
+ Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
+ /ayuda muestra los comandos · /modelo cambia la IA"
 `;

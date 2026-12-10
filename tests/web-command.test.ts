@@ -3,13 +3,14 @@
  * the CLI before anything starts, and the command is registered. The launch flow itself is covered by
  * web-launch.test.ts.
  */
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { COMMANDS } from "../src/cli.js";
-import { resolveWebFolder, webCommand, webMode } from "../src/commands/web.js";
-import { setLang } from "../src/lib/lang.js";
+import { resolveWebFolder, webCommand, webLaunchLang, webMode } from "../src/commands/web.js";
+import { detectLangSource, setLang } from "../src/lib/lang.js";
+import { launchCopy } from "../src/web/launch/copy.js";
 
 let dir: string;
 beforeEach(async () => {
@@ -79,5 +80,23 @@ describe("freevibe web", () => {
     expect(webMode({})).toBe("open");
     expect(webMode({ "no-open": true })).toBe("print");
     expect(webMode({ code: true, "no-open": true })).toBe("code");
+  });
+  it("--lang beats the language saved in config.json for the launch lines (a6#2)", () => {
+    // cli.ts resolves flag > FREEVIBE_LANG > saved > system and calls setLang before a command runs.
+    const detected = detectLangSource({ flag: "es", saved: "en", env: {} });
+    setLang(detected.lang, detected.explicit);
+    expect(launchCopy.opening(webLaunchLang(), "http://127.0.0.1:4324/")).toBe("Panel de freevibe: http://127.0.0.1:4324/");
+    const back = detectLangSource({ flag: "en", saved: "es", env: {} });
+    setLang(back.lang, back.explicit);
+    expect(launchCopy.opening(webLaunchLang(), "http://127.0.0.1:4324/")).toBe("freevibe panel: http://127.0.0.1:4324/");
+    const savedOnly = detectLangSource({ saved: "es", env: {} });
+    setLang(savedOnly.lang, savedOnly.explicit);
+    expect(webLaunchLang()).toBe("es");
+    setLang("en");
+  });
+
+  it("the command never reads the language from the saved config on its own (a6#2)", async () => {
+    const source = await readFile(join(import.meta.dirname, "..", "src", "commands", "web.ts"), "utf8");
+    expect(source).not.toContain("config.lang");
   });
 });

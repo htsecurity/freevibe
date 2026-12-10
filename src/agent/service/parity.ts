@@ -1,7 +1,7 @@
 import type { Localized } from "../../catalog/schema.js";
 
 /**
- * Web parity as data (web spec §1.2 parity.ts, §4, D8): what the browser does for each of the 44
+ * Web parity as data (web spec §1.2 parity.ts, §4, D8): what the browser does for each of the 45
  * HELP_COMMANDS ids. The kind names the web's answer to the bare command, as the palette shows it:
  * - `action`: a service action runs (it may open a confirmation card first);
  * - `panel`: a page, dialog, menu or popover opens (an argument may still apply a value at once);
@@ -16,7 +16,7 @@ export const HELP_COMMAND_IDS = [
   "/claves", "/setup", "/pensar", "/herramientas", "/configurar", "/sandbox", "/modo", "/seguridad", "/privacidad", "/loops",
   "/diff", "/deshacer", "/salida", "/permisos", "/init", "/pensamiento", "/estadisticas", "/uso", "/probar", "/nuevo",
   "/reanudar", "/continuar", "/compactar", "/contexto", "/estado", "/ajustes", "/ide", "/gateway", "/doctor", "/actualizar",
-  "/idioma", "/ayuda", "/salir",
+  "/tema", "/idioma", "/ayuda", "/salir",
 ] as const;
 
 export type HelpCommandId = (typeof HELP_COMMAND_IDS)[number];
@@ -82,6 +82,13 @@ export const WEB_PARITY: Readonly<Record<HelpCommandId, WebParity>> = {
   },
   "/doctor": panel, // P43 Sistema › Diagnóstico
   "/actualizar": action, // P29 confirm/catalog-update
+  "/tema": {
+    web: "terminal-only", // v0.4 terminal colours
+    reason: {
+      en: "/theme changes the colours of the terminal app. The web panel has its own: Settings › General › Theme.",
+      es: "/tema cambia los colores de la app de terminal. El panel web tiene el suyo: Ajustes › General › Tema.",
+    },
+  },
   "/idioma": action, // P80 language switch
   "/ayuda": card, // P81 help
   "/salir": action, // P82 close the project

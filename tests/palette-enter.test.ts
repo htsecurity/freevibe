@@ -122,7 +122,7 @@ describe("slash palette ranking", () => {
   it("exact match first, then the curated list, then alphabetical", () => {
     setLang("es");
     const all = (completeSlash("/", 1)?.candidates ?? []).map((c) => c.insert);
-    expect(all.slice(0, 7)).toEqual(["/modelo", "/plan-uso", "/goal", "/maxcost", "/estadisticas", "/sandbox", "/ayuda"]);
+    expect(all.slice(0, 7)).toEqual(["/modelo", "/plan-uso", "/objetivo", "/presupuesto", "/estadisticas", "/sandbox", "/ayuda"]);
     const rest = all.slice(7);
     expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b)));
     expect(completeSlash("/estado", 7)?.candidates[0]?.insert).toBe("/estado");
@@ -131,7 +131,7 @@ describe("slash palette ranking", () => {
   it("English names come first in the English UI", () => {
     setLang("en");
     const all = (completeSlash("/", 1)?.candidates ?? []).map((c) => c.insert);
-    expect(all.slice(0, 7)).toEqual(["/model", "/plan-uso", "/goal", "/maxcost", "/stats", "/sandbox", "/help"]);
+    expect(all.slice(0, 7)).toEqual(["/model", "/plan", "/goal", "/maxcost", "/stats", "/sandbox", "/help"]);
   });
 
   it("shows a faint '+N more' row when the list overflows", async () => {

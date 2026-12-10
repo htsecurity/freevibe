@@ -1,8 +1,9 @@
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { commandHint, commandState, INSTALL_COMMAND, pathFixLine, processProbe, writeCommandHint, type CommandProbe } from "../src/lib/command-install.js";
+import { commandHint, commandState, INSTALL_COMMAND, INSTALLER_COMMAND, installerLayout, pathFixLine, processProbe, processShell, writeCommandHint, type CommandProbe } from "../src/lib/command-install.js";
 
 /**
  * J38: typing `freevibe` after the README's `npx github:htsecurity/freevibe` says "command not found",
@@ -100,6 +101,36 @@ describe("pathFixLine (J38)", () => {
     expect(pathFixLine("/Users/ana/.npm-global/bin", { shell: "/bin/zsh", platform: "darwin", home })).toBe(`printf '\\n%s\\n' 'export PATH="$HOME/.npm-global/bin:$PATH"' >> ~/.zshrc`);
   });
 
+  it("zsh with an absolute ZDOTDIR appends to $ZDOTDIR/.zshrc, where zsh reads it, as install.sh does", () => {
+    const line = (zdotdir: string | undefined) => pathFixLine("/Users/ana/.freevibe/bin", { shell: "/bin/zsh", platform: "darwin", home, zdotdir });
+    expect(line("/Users/ana/.config/zsh")).toBe(`printf '\\n%s\\n' 'export PATH="$HOME/.freevibe/bin:$PATH"' >> "$HOME/.config/zsh/.zshrc"`);
+    expect(line("/Users/ana/.config/zsh/")).toMatch(/>> "\$HOME\/\.config\/zsh\/\.zshrc"$/u);
+    expect(line("/etc/zsh conf")).toMatch(/>> "\/etc\/zsh conf\/\.zshrc"$/u);
+    // Not absolute, or not set: zsh's own default, as install.sh does.
+    for (const ignored of [undefined, "", "zd", "~/zsh"]) expect(line(ignored)).toMatch(/>> ~\/\.zshrc$/u);
+    // Bash and other shells do not read ZDOTDIR.
+    expect(pathFixLine("/opt/node/bin", { shell: "/bin/bash", platform: "linux", home, zdotdir: "/Users/ana/.config/zsh" })).toMatch(/>> ~\/\.bashrc$/u);
+  });
+
+  it("a ZDOTDIR that cannot be quoted safely gets no command line (the by-hand advice instead)", () => {
+    for (const zdotdir of ["/Users/ana/$(rm -rf ~)", "/Users/ana/`x`", '/Users/ana/"x"', "/Users/ana/it's", "/Users/ana/a\nb", "/Users/ana/a\\b"]) {
+      expect(pathFixLine("/Users/ana/.freevibe/bin", { shell: "/bin/zsh", platform: "darwin", home, zdotdir })).toBeUndefined();
+    }
+  });
+
+  it("the doctor and the hint read ZDOTDIR from the environment", () => {
+    const saved = process.env.ZDOTDIR;
+    try {
+      process.env.ZDOTDIR = "/opt/zdot";
+      expect(processShell().zdotdir).toBe("/opt/zdot");
+      delete process.env.ZDOTDIR;
+      expect(processShell().zdotdir).toBeUndefined();
+    } finally {
+      if (saved === undefined) delete process.env.ZDOTDIR;
+      else process.env.ZDOTDIR = saved;
+    }
+  });
+
   it("bash uses ~/.bash_profile on macOS and ~/.bashrc on Linux", () => {
     expect(pathFixLine("/opt/node/bin", { shell: "/bin/bash", platform: "darwin", home })).toBe(`printf '\\n%s\\n' 'export PATH="/opt/node/bin:$PATH"' >> ~/.bash_profile`);
     expect(pathFixLine("/opt/node/bin", { shell: "/usr/bin/bash", platform: "linux", home })).toBe(`printf '\\n%s\\n' 'export PATH="/opt/node/bin:$PATH"' >> ~/.bashrc`);
@@ -182,7 +213,7 @@ describe("commandHint (J38)", () => {
   });
 
   it("nothing to say when typing freevibe works, or for a checkout", () => {
-    expect(commandHint({ kind: "on-path" })).toBeUndefined();
+    expect(commandHint({ kind: "on-path" }, undefined, undefined, () => undefined)).toBeUndefined();
     expect(commandHint({ kind: "unknown" })).toBeUndefined();
   });
 
@@ -242,5 +273,69 @@ describe("what a new terminal would really run (J38 review)", () => {
     expect(commandState(probe(files, { ...base, shell: "/bin/sh" }))).toEqual({ kind: "on-path" });
     expect(commandState(probe(files, { ...base, shell: "/bin/sh", platform: "linux" }))).toEqual(offPath);
     expect(commandState(probe(files, { ...base, shell: "/bin/zsh" }))).toEqual(offPath);
+  });
+});
+
+/**
+ * The installer layout (install.sh): the command is the launcher in ~/.freevibe/bin, which exports
+ * FREEVIBE_LAUNCHER_DIR. npm's own link under ~/.freevibe/pkg/bin starts with "#!/usr/bin/env node" and
+ * fails on a computer without Node.js, so it must never be the folder the user is told to add.
+ */
+describe("installer layout (v0.4)", () => {
+  const HOME = "/Users/ana";
+  const LAUNCHER_DIR = `${HOME}/.freevibe/bin`;
+  const PKG_REAL = `${HOME}/.freevibe/pkg/lib/node_modules/freevibe/dist/cli.js`;
+  const installer = (files: readonly string[], overrides: Partial<CommandProbe> = {}): CommandProbe =>
+    probe(files, { script: PKG_REAL, pathEnv: "/usr/bin:/bin", launcherDir: LAUNCHER_DIR, home: HOME, shell: "/bin/zsh", ...overrides });
+
+  it("right after installing (launcher folder not on PATH yet) it names the launcher folder, not npm's", () => {
+    const state = commandState(installer([`${LAUNCHER_DIR}/freevibe`, `${HOME}/.freevibe/pkg/bin/freevibe`]));
+    expect(state).toEqual({ kind: "off-path", binDir: LAUNCHER_DIR, layout: "installer" });
+  });
+
+  it("with the launcher folder on PATH, typing freevibe works", () => {
+    expect(commandState(installer([`${LAUNCHER_DIR}/freevibe`], { pathEnv: `${LAUNCHER_DIR}:/usr/bin:/bin` }))).toEqual({ kind: "on-path" });
+  });
+
+  it("a launcher folder that does not hold the command, or is not absolute, is ignored", () => {
+    expect(commandState(installer([]))).toEqual({ kind: "unknown" });
+    expect(commandState(installer(["bin/freevibe"], { launcherDir: "bin" }))).toEqual({ kind: "unknown" });
+    expect(commandState(installer([`${LAUNCHER_DIR}/freevibe`], { launcherDir: "" }))).toEqual({ kind: "unknown" });
+  });
+
+  it("the line to paste puts ~/.freevibe/bin on PATH, never ~/.freevibe/pkg/bin", () => {
+    const state = commandState(installer([`${LAUNCHER_DIR}/freevibe`]));
+    if (state.kind !== "off-path") throw new Error("expected off-path");
+    expect(pathFixLine(state.binDir, { shell: "/bin/zsh", platform: "darwin", home: HOME })).toBe(`printf '\\n%s\\n' 'export PATH="$HOME/.freevibe/bin:$PATH"' >> ~/.zshrc`);
+  });
+
+  it("the hint says to open a new terminal first, and gives the line in case that is not enough", () => {
+    const hint = commandHint({ kind: "off-path", binDir: LAUNCHER_DIR, layout: "installer" }, () => "LINE", "darwin");
+    expect(hint).toEqual({
+      lead: {
+        en: "freevibe is installed. Open a new terminal and type freevibe. If it says command not found, paste this and open another one:",
+        es: "freevibe está instalado. Abre una terminal nueva y escribe freevibe. Si dice «command not found», pega esto y abre otra:",
+      },
+      command: "LINE",
+    });
+  });
+
+  it("a launcher folder that cannot be pasted: no folder name, no command and no npm advice", () => {
+    const hint = commandHint({ kind: "off-path", binDir: "/x/\u001b]0;pwned\u0007/bin", layout: "installer" }, () => undefined, "linux");
+    expect(hint).toEqual({ lead: { en: "freevibe is installed. Open a new terminal and type freevibe.", es: "freevibe está instalado. Abre una terminal nueva y escribe freevibe." } });
+  });
+
+  it("the installer line is the one the Node.js guard prints", () => {
+    expect(INSTALLER_COMMAND).toBe("curl -fsSL https://raw.githubusercontent.com/htsecurity/freevibe/main/install.sh | sh");
+    const launcher: unknown = createRequire(import.meta.url)("../bin/freevibe.cjs");
+    expect(launcher).toEqual(expect.objectContaining({ INSTALL_LINE: INSTALLER_COMMAND }));
+  });
+
+  it("knows an installer install, and whether it runs on freevibe's own Node.js", () => {
+    const own = `${HOME}/.freevibe/runtime/node-v24.24.0-darwin-arm64/bin/node`;
+    expect(installerLayout(installer([`${LAUNCHER_DIR}/freevibe`]), own)).toEqual({ ownNode: true });
+    expect(installerLayout(installer([`${LAUNCHER_DIR}/freevibe`]), "/opt/homebrew/bin/node")).toEqual({ ownNode: false });
+    expect(installerLayout(installer([]), own)).toBeUndefined();
+    expect(installerLayout(probe([`${LAUNCHER_DIR}/freevibe`]), own)).toBeUndefined();
   });
 });

@@ -271,7 +271,7 @@ describe("panels and cards", () => {
     const ctx = viewContext(80, "en");
     const text = plain(welcomeLines({ version: "0.1.0", folder: "~/p/sub", git: false, mode: "auto-edit", model: "groq/openai/gpt-oss-120b", ready: [], instructions: [], subfolder: true }, ctx)).join("\n");
     expect(text).toContain("freevibe 0.1.0");
-    expect(text).toContain("no API (/apis)");
+    expect(text).toContain("no AI service (/connect)");
     expect(text).toContain("Working only inside this subfolder.");
     expect(text).toContain("GPT-OSS 120B");
   });
@@ -285,8 +285,8 @@ describe("panels and cards", () => {
     const text = plain(lines).join("\n");
     expect(text).toContain("git main");
     expect(text).toContain("Paid Model $1/$4");
-    expect(text).toContain("Usas modelos de pago sin tope: /maxcost 20");
-    expect(text).toContain("/plan-uso");
+    expect(text).toContain("Usas modelos de pago sin tope: /presupuesto 20");
+    expect(text).toContain("Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas");
     expect(plain(welcomeLines({ ...base, facts: paid, budgetUsd: 20 }, ctx)).join("\n")).not.toContain("sin tope");
     expect(plain(welcomeLines({ ...base, facts: { ...paid, isFree: true, inputPer1M: 0, outputPer1M: 0 } }, ctx)).join("\n")).not.toContain("sin tope");
   });
@@ -296,7 +296,9 @@ describe("panels and cards", () => {
       for (const columns of WIDTHS) {
         const ctx = viewContext(columns, language);
         const rows = usageRows();
-        const prompt = usagePanelPrompt(rows, ctx);
+        const prompt = usagePanelPrompt(rows);
+        expect(prompt.body).toEqual([]);
+        expect(prompt.options).toHaveLength(rows.length);
         expect(prompt.extraKeys).toEqual({ r: { kind: "refresh" } });
         expect(prompt.cancelValue).toEqual({ kind: "close" });
         expect(overflowing(renderPrompt(prompt, ctx), ctx.width)).toEqual([]);

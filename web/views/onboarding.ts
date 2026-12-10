@@ -2,12 +2,13 @@
  * Onboarding (web spec §5.7) at #/bienvenida: language first when it was never chosen, then the ways to
  * start (the keyless provider, OpenRouter's key in the Conectar dialog, local AI with Ollama) or skip.
  * Finishing or skipping saves `webOnboarded`, so a first visit to `/` only lands here once. Also the
- * one-time Spanish offer (`spanishOffered`) for an English panel in a Spanish browser.
+ * one-time Spanish offer (`spanishOffered`) for an English panel in a Spanish browser. A launch language
+ * (`freevibe web --lang`) leads the language card and holds the offer back: it was asked for this launch only.
  */
 import { el } from "../dom.js";
 import { planeGet } from "../api.js";
 import { adminChecks } from "../admin-checks.js";
-import { lang, onLangChange, setLang, t } from "../i18n.js";
+import { lang, launchLanguage, onLangChange, setLang, t } from "../i18n.js";
 import type { KeylessOffer, OnboardingState } from "../../src/web/protocol-admin.js";
 import { adminRow, loadProviderRows, onProvidersChanged } from "./providers-admin.js";
 import { openKeyDialog } from "./key-dialog.js";
@@ -73,17 +74,20 @@ async function connectOpenRouter(): Promise<void> {
   if (row !== undefined) openKeyDialog(row, { onEnded: (message) => setNote(node("welcome-note"), message, "error") });
 }
 
-/** P12: the language card preselects the browser's language; Esc or Saltar close it and save nothing. */
+/**
+ * P12: the language card preselects this launch's language (`web --lang`), else the browser's; Esc or Saltar
+ * close it and save nothing.
+ */
 function showLanguageCard(needed: boolean): void {
   const card = node("welcome-lang");
   const wasHidden = card.hidden;
   card.hidden = !needed || languageSkipped;
   if (card.hidden || !wasHidden) return;
-  const browser = navigator.language.toLowerCase().startsWith("es") ? "es" : "en";
+  const preselected = launchLanguage() ?? (navigator.language.toLowerCase().startsWith("es") ? "es" : "en");
   const buttons = [...card.querySelectorAll<HTMLButtonElement>("[data-welcome-lang]")];
-  for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.welcomeLang === browser));
+  for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.welcomeLang === preselected));
   // A first run's own folder card keeps focus (polish F2): its 1 and Enter answer it; the language waits.
-  if (!hubCardHoldsFocus()) buttons.find((button) => button.dataset.welcomeLang === browser)?.focus();
+  if (!hubCardHoldsFocus()) buttons.find((button) => button.dataset.welcomeLang === preselected)?.focus();
 }
 
 function skipLanguage(): void {
@@ -166,10 +170,13 @@ function answerOffer(spanish: boolean): void {
   void saveSettings({ spanishOffered: true });
 }
 
+/** English shown only because this launch asked for it (`web --lang en`) is not the user's choice: no offer. */
+const englishChosen = (): boolean => lang() === "en" && launchLanguage() === undefined;
+
 async function maybeOfferSpanish(): Promise<void> {
-  if (lang() !== "en" || !navigator.language.toLowerCase().startsWith("es")) return;
+  if (!englishChosen() || !navigator.language.toLowerCase().startsWith("es")) return;
   const settings = await planeGet("/app/api/settings", adminChecks.settings);
-  if (!settings.ok || settings.data.spanishOffered || lang() !== "en") return;
+  if (!settings.ok || settings.data.spanishOffered || !englishChosen()) return;
   offerPending = true;
   syncOffer();
 }

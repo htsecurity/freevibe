@@ -15,6 +15,20 @@ let counter = 0;
 function optionText(index, option, label) {
     return `${index + 1}. ${label ?? localized(option.label)}`;
 }
+/** What names the thing asked about: the file, the command or the host. A diff is never part of it. */
+const CARD_SUBJECT = ".pcard-file, .pcard-cmd, .pcard-host";
+/**
+ * The card takes focus when it opens, and a screen reader then reads its name: the title alone (a2#5).
+ * These parts become its description, so it also reads what is asked about, the question and the keys.
+ */
+function describeCard(card, parts, base) {
+    const ids = parts.map((part, index) => {
+        part.id = `${base}-d${index}`;
+        return part.id;
+    });
+    if (ids.length > 0)
+        card.setAttribute("aria-describedby", ids.join(" "));
+}
 export function mountCard(prompt, context) {
     counter += 1;
     const titleId = `pcard-title-${counter}`;
@@ -56,6 +70,7 @@ export function mountCard(prompt, context) {
         ...(bodyInFoot ? [] : [...body, ...(detail.trailing !== undefined ? [detail.trailing] : [])]),
         foot,
     ]);
+    describeCard(node, [...detailHost.querySelectorAll(CARD_SUBJECT), ...body, hint], titleId);
     function partialNote() {
         if (detail.diff === undefined)
             return null;

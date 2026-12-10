@@ -70,8 +70,8 @@ export const connectCommand = {
     name: "connect",
     aliases: ["conectar"],
     summary: {
-        en: "Connect any built-in or custom OpenAI/Anthropic API",
-        es: "Conecta cualquier API del mercado (Anthropic, OpenAI, custom...)",
+        en: "Connect any AI API (Anthropic, OpenAI, Gemini, Groq, custom...)",
+        es: "Conecta cualquier API de IA (Anthropic, OpenAI, Gemini, Groq, custom...)",
     },
     usage: "freevibe connect [provider | custom]",
     async run({ args }) {

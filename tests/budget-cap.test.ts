@@ -151,7 +151,7 @@ describe("/maxcost and /goal handlers", () => {
     const stub = stubApp({ budgetUsd: 0 });
     await maxcostCmd(stub.app, "");
     expect(stub.lines().join("\n")).toContain("Solo modelos gratis");
-    expect(stub.lines().join("\n")).toContain("/maxcost off");
+    expect(stub.lines().join("\n")).toContain("/presupuesto off");
     expect(stub.lines().join("\n")).not.toContain("$0.00");
   });
 
@@ -166,7 +166,7 @@ describe("/maxcost and /goal handlers", () => {
   it("/maxcost off removes the cap and the status line hints /maxcost off", async () => {
     const stub = stubApp({ budgetUsd: 5 });
     await maxcostCmd(stub.app, "");
-    expect(stub.lines().join("\n")).toContain("/maxcost off");
+    expect(stub.lines().join("\n")).toContain("/presupuesto off");
     expect(stub.lines().join("\n")).not.toContain("/maxcost 0");
     await maxcostCmd(stub.app, "quitar");
     expect(stub.budgets()).toEqual([undefined]);

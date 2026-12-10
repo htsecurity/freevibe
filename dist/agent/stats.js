@@ -1,6 +1,6 @@
-import { estimateCacheSavingsUsd, estimateCallCostUsd, estimateCallCostUsdCached, modelCostProfile } from "./orchestrator/pricing.js";
+import { estimateCacheSavingsUsd, estimateCallCostUsd, estimateCallCostUsdCached, freeByRequestedModel, modelCostProfile } from "./orchestrator/pricing.js";
 /** Rows priced from the table, cache writes included, when no price function is given (the app passes the meter's). */
-const tableCost = (usage) => estimateCallCostUsdCached(`${usage.provider}/${usage.model}`, usage.promptTokens, usage.completionTokens, usage.cachedTokens, usage.cacheWriteTokens ?? 0);
+const tableCost = (usage) => freeByRequestedModel(usage.provider, usage.model, usage.requested) ? 0 : estimateCallCostUsdCached(`${usage.provider}/${usage.model}`, usage.promptTokens, usage.completionTokens, usage.cachedTokens, usage.cacheWriteTokens ?? 0);
 /** A loop counts as resolved when no new trigger comes within this many steps. */
 const LOOP_RESOLVED_STEPS = 5;
 export class SessionStatsTracker {
@@ -35,11 +35,16 @@ export class SessionStatsTracker {
     }
     recordRequest(input) {
         const ref = `${input.provider}/${input.model}`;
-        const key = `${input.role}\0${ref}`;
+        // Free by its own price, or asked of a model known to be free and served by one with no paid price.
+        const ownFree = modelCostProfile(ref).isFree;
+        const routedFree = !ownFree && freeByRequestedModel(input.provider, input.model, input.requested);
+        // A model reached through a free router and the same model asked for directly are two rows (one is free).
+        const key = `${input.role}\0${ref}${routedFree ? "\0free" : ""}`;
         const cached = Math.max(0, Math.min(input.cachedTokens ?? 0, input.promptTokens));
         const cost = this.#costOf({
             provider: input.provider,
             model: input.model,
+            ...(input.requested === undefined ? {} : { requested: input.requested }),
             promptTokens: input.promptTokens,
             completionTokens: input.completionTokens,
             cachedTokens: cached,
@@ -62,6 +67,7 @@ export class SessionStatsTracker {
                 ref,
                 provider: input.provider,
                 model: input.model,
+                ...(input.requested === undefined ? {} : { requested: input.requested }),
                 role: input.role,
                 requests: 1,
                 promptTokens: input.promptTokens,
@@ -71,7 +77,7 @@ export class SessionStatsTracker {
                 reasoningChars: input.reasoningChars ?? 0,
                 totalLatencyMs: Math.max(0, input.latencyMs),
                 costUsd: cost,
-                isFree: modelCostProfile(ref).isFree,
+                isFree: ownFree || routedFree,
             });
         }
     }
@@ -80,6 +86,7 @@ export class SessionStatsTracker {
         this.recordRequest({
             provider: event.origin.provider,
             model: event.origin.served ?? event.origin.model,
+            ...(event.origin.served === undefined ? {} : { requested: event.origin.model }),
             role,
             promptTokens: event.promptTokens,
             completionTokens: event.completionTokens,
@@ -173,7 +180,8 @@ export class SessionStatsTracker {
             totalPromptTokens += r.promptTokens;
             totalCompletionTokens += r.completionTokens;
             totalCachedTokens += r.cachedTokens;
-            cacheSavingsUsd += estimateCacheSavingsUsd(r.ref, r.promptTokens, r.cachedTokens);
+            // A free row saved no money through the cache, whatever the served model's list price would be.
+            cacheSavingsUsd += r.isFree ? 0 : estimateCacheSavingsUsd(r.ref, r.promptTokens, r.cachedTokens);
             totalReasoningChars += r.reasoningChars;
             totalLatencyMs += r.totalLatencyMs;
             totalCostUsd += r.costUsd;

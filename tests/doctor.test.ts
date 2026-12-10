@@ -1,8 +1,9 @@
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { catalogToolBins, KNOWN_AGENTS, modeCheck, nodeCheck, permissionChecks, programList, recommendationCheck } from "../src/commands/doctor.js";
+import { catalogToolBins, gatewayCheck, KNOWN_AGENTS, modeCheck, nodeCheck, permissionChecks, programList, recommendationCheck } from "../src/commands/doctor.js";
 import { bundledCatalogDir, loadCatalogFrom } from "../src/catalog/load.js";
+import { setLang } from "../src/lib/lang.js";
 import { findExecutable } from "../src/providers/executables.js";
 import { pickDefaultLocalModel, recommendLocalModel } from "../src/providers/ollama.js";
 import { richCatalog, useTempHome } from "./helpers/catalog-files.js";
@@ -78,10 +79,34 @@ describe("local model recommendation", () => {
 });
 
 describe("doctor checks", () => {
-  it("requires Node 22 or newer", () => {
-    expect(nodeCheck("22.0.0").status).toBe("ok");
+  it("Node 22 or newer is fine", () => {
+    expect(nodeCheck("22.0.0")).toEqual({ status: "ok", label: "Node.js 22.0.0" });
     expect(nodeCheck("25.8.2").status).toBe("ok");
-    expect(nodeCheck("20.11.1").status).toBe("fail");
+  });
+
+  it("Node 20 and 21 run with a warning (the same policy as the launcher), and the fix is the installer", () => {
+    const check = nodeCheck("20.11.1", "darwin");
+    expect(check.status).toBe("warn");
+    expect(check.labelText).toEqual({
+      en: "Node.js 20.11.1 runs freevibe, but freevibe is tested on 22 or newer. The installer gives freevibe its own copy without touching yours (paste the line below)",
+      es: "Node.js 20.11.1 ejecuta freevibe, pero freevibe está probado con la 22 o superior. El instalador le da a freevibe su propia copia sin tocar la tuya (pega la línea de abajo)",
+    });
+    expect(check.fix).toBe("curl -fsSL https://raw.githubusercontent.com/htsecurity/freevibe/main/install.sh | sh");
+    expect(check.paste).toBe(true);
+    expect(nodeCheck("21.7.3", "linux").status).toBe("warn");
+  });
+
+  it("below Node 20 fails, with the installer as the fix (nodejs.org on Windows, where it does not run)", () => {
+    const check = nodeCheck("18.20.8", "linux");
+    expect(check.status).toBe("fail");
+    expect(check.labelText?.en).toBe("Node.js 18.20.8 is too old (freevibe needs 22 or newer). The installer gives freevibe its own copy without touching yours (paste the line below)");
+    expect(check.labelText?.es).toBe("Node.js 18.20.8 es demasiado antiguo (freevibe necesita la 22 o superior). El instalador le da a freevibe su propia copia sin tocar la tuya (pega la línea de abajo)");
+    expect(check.fix).toBe("curl -fsSL https://raw.githubusercontent.com/htsecurity/freevibe/main/install.sh | sh");
+    const windows = nodeCheck("18.20.8", "win32");
+    expect(windows.labelText?.en).toBe("Node.js 18.20.8 is too old (freevibe needs 22 or newer)");
+    expect(windows.fix).toBe("https://nodejs.org/en/download");
+    expect(windows.paste).toBeUndefined();
+    expect(nodeCheck("20.11.1", "win32")).toEqual(expect.objectContaining({ status: "warn", fix: "https://nodejs.org/en/download" }));
   });
 
   it("flags loose permissions with a chmod fix", () => {
@@ -136,5 +161,26 @@ describe("doctor's program list", () => {
     for (const id of ["copilot-cli", "mistral-vibe", "claude-code"]) expect(bins).not.toContain(id);
     expect(catalogToolBins({ id: "mistral-vibe" })).toEqual(["vibe"]);
     expect(catalogToolBins({ id: "made-up-tool" })).toEqual(["made-up-tool"]);
+  });
+});
+
+describe("the gateway line of doctor (v0.4 run-install-web 2)", () => {
+  afterEach(() => { setLang("en"); });
+
+  it("is a green check only when the running gateway is this freevibe's version", () => {
+    setLang("en");
+    expect(gatewayCheck("0.4.0", "0.4.0")).toMatchObject({ status: "ok", id: "gateway", label: "Gateway running (v0.4.0)" });
+    expect(gatewayCheck(undefined, "0.4.0")).toMatchObject({ status: "info", id: "gateway", label: "Gateway not running", fix: "freevibe start" });
+  });
+
+  it("warns with the restart commands when the running gateway is another version, in English and Spanish", () => {
+    setLang("en");
+    const en = gatewayCheck("0.3.0", "0.3.4");
+    expect(en.status).toBe("warn");
+    expect(en.id).toBe("gateway");
+    expect(en.label).toBe("The gateway that is running is v0.3.0, and this freevibe is v0.3.4. Restart it with: freevibe stop, then freevibe start");
+    expect(en.labelText?.es).toBe("El gateway que está funcionando es v0.3.0 y este freevibe es v0.3.4. Reinícialo con: freevibe stop y después freevibe start");
+    setLang("es");
+    expect(gatewayCheck("0.3.0", "0.3.4").label).toBe(en.labelText?.es);
   });
 });

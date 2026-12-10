@@ -69,7 +69,7 @@ test("`freevibe web --no-open` only prints the canonical URL and mints nothing",
   const launch = await launchWithCli(rig, "print");
   expect(launch.exit).toBe(0);
   expect(launch.spawned).toEqual([]);
-  expect(launch.printed).toEqual([`Panel de freevibe: ${rig.origin}/`, "Si el navegador no se abre, ejecuta `freevibe web --code` y pega el código en la página."]);
+  expect(launch.printed).toEqual([`Panel de freevibe: ${rig.origin}/`, "Abre esa dirección en tu navegador. Para entrar ejecuta: freevibe web --code"]);
   expect(mints()).toBe(before);
 });
 

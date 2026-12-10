@@ -5,7 +5,7 @@ import { safeSlice, spaces } from "./theme.js";
 import { graphemeWidth, segment, textWidth } from "./width.js";
 import { truncateCells } from "./wrap.js";
 /** Ctrl+C twice within this window exits (§7.8). */
-export const EXIT_WINDOW_MS = 1_500;
+export const EXIT_WINDOW_MS = 3_000;
 /** Pastes longer than this many lines are shown as a placeholder (§7.8). */
 export const PASTE_COLLAPSE_LINES = 20;
 export const MAX_EDITOR_ROWS = 8;

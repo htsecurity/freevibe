@@ -51,7 +51,11 @@ export function firstRunPrompt(model, ctx) {
 export function chatOnlyPrompt(prompt) {
     return { ...prompt, body: [ui(FOLDER_COPY.chatOnlyNote)], ...fromCard(chatOnlyCard(), staticLabel) };
 }
-/** First run with no saved language: Español / English, preselected with the detected one. Esc keeps it unsaved. */
+/**
+ * First run with no saved language: Español / English, preselected with the detected one. Esc keeps it unsaved.
+ * The key hint is in both languages whatever the detected one: on this screen the reader may not be
+ * able to read the interface yet.
+ */
 export function languagePrompt(detected) {
     return {
         title: ui({ en: "Language · Idioma", es: "Idioma · Language" }),
@@ -62,8 +66,10 @@ export function languagePrompt(detected) {
         ],
         initialIndex: detected === "es" ? 0 : 1,
         cancelValue: "skip",
+        // Ctrl+C leaves freevibe, as Esc does on the folder card that follows; Esc only skips the question.
+        interruptValue: "quit",
         tone: "normal",
-        hint: ui({ en: "Enter to choose · change it later with /lang", es: "Enter para elegir · cámbialo luego con /idioma" }),
+        hint: ui({ en: "Use ↑ ↓ and press Enter · Usa ↑ ↓ y pulsa Enter", es: "Use ↑ ↓ and press Enter · Usa ↑ ↓ y pulsa Enter" }),
     };
 }
 export function homeFolderPrompt(ctx) {

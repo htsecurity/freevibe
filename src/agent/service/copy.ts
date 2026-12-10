@@ -112,7 +112,7 @@ export const QUESTION_COPY = {
   retryOtherModel: { en: "Retry with another model", es: "Reintentar con otro modelo" },
   spendTitle: { en: "This session has spent ~{s}", es: "Esta sesión lleva ~{s} gastados" },
   spendEvery: { en: "freevibe pauses every {e} spent so you decide whether to go on.", es: "freevibe se para cada {e} gastados para que decidas si sigue." },
-  spendCap: { en: "Set a cap with /maxcost to stop asking.", es: "Pon un tope con /maxcost para que no vuelva a preguntar." },
+  spendCap: { en: "Set a cap with /maxcost to stop asking.", es: "Pon un tope con /presupuesto para que no vuelva a preguntar." },
 } as const;
 
 export const QUOTA_COPY = {

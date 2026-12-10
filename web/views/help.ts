@@ -106,6 +106,9 @@ async function loadMeta(): Promise<void> {
 export function openHelp(): void {
   view = { kind: "key" };
   render();
+  // a2#12: help opens on the first steps; the command reference waits folded until it is asked for.
+  const fold = document.getElementById("help-fold");
+  if (fold instanceof HTMLDetailsElement) fold.open = false;
   if (!dialog().open) dialog().showModal();
   // S8-R2-06: start on the title, not on the first link (an Enter there would open the external docs).
   document.getElementById("help-title")?.focus();

@@ -23,10 +23,9 @@ import { freevibePaths } from "../lib/paths.js";
 import { createSandboxCommandAutoApproval } from "../agent/permissions/policy.js";
 import { isMintedExecutor } from "../agent/sandbox/executor.js";
 import { isMintedLease } from "../agent/sandbox/probe.js";
-import { createAskAdvisorTool } from "../agent/tools/advisor.js";
-import { createRunSubtaskTool } from "../agent/tools/subtask.js";
+import { helperTools } from "../agent/orchestrator/helper-tools.js";
 import { isDocsHost } from "../agent/tools/web-hosts.js";
-import { subtaskChildRunner, turnEndingAsk } from "../agent/subtask-child.js";
+import { turnEndingAsk } from "../agent/subtask-child.js";
 import { createSpendCheckpoint, createSpendMeter, reachableModels, savedCeiling } from "../agent/spend.js";
 import { SessionStatsTracker } from "../agent/stats.js";
 import { allProviderEnvNames } from "../gateway/targets.js";
@@ -49,10 +48,12 @@ import { VERSION } from "../version.js";
 import { sandboxInUse, sessionInOtherProcess } from "./views/in-use.js";
 import { updateAppState } from "./app-state.js";
 import { openInputHistory } from "./input-history.js";
-import { classifyInput, completeSlash, completeFile, unknownCommandText } from "./slash.js";
+import { classifyInput, completeSlash, completeFile, SLASH_ALIASES, unknownCommandText } from "./slash.js";
+import { customCommandsFor, runCustomCommand } from "./custom-commands.js";
+import { instructionsHeader } from "../agent/instructions.js";
 import { TOOLS_COPY } from "../agent/service/copy-tools.js";
 import { entryChars, estimateTokens } from "../agent/context.js";
-import { startStatusTicker } from "./status-ticker.js";
+import { LINE_STATUS_TICK_MS, startStatusTicker, STATUS_TICK_MS } from "./status-ticker.js";
 import { suspendCommand } from "./suspend.js";
 import { helperModels } from "./helper-models.js";
 import { queuePreviews } from "./type-ahead.js";
@@ -63,7 +64,7 @@ import { fullDiffLines, permissionPrompt, permissionScrollback, placePermissionP
 import { quotaCardPrompt } from "./views/quota-card.js";
 import { applyReviewLines } from "./views/apply-review.js";
 import { cardPrompt } from "./views/card-prompt.js";
-import { answerChanged, answerLines, answerTag, answerWidth, countdownStatus, eventLines, noticeLines, privacyNoticeOnce, questionPrompt, thinkingStatus, thoughtBlockLines, userLines, waitingStatus, writingStatus } from "./views/turn.js";
+import { answerChanged, answerLines, answerTag, answerWidth, countdownStatus, eventLines, noticeLines, privacyNoticeOnce, questionPrompt, slowWaitHint, thinkingStatus, thoughtBlockLines, userLines, waitingStatus, writingStatus } from "./views/turn.js";
 import { MAX_OUTPUT_TAIL, toolCardLines } from "./views/tool-card.js";
 import { welcomeLines } from "./views/welcome.js";
 import { commandHint, commandState } from "../lib/command-install.js";
@@ -74,11 +75,12 @@ import { autoHostNotice } from "./commands/mode.js";
 import { keyOffers } from "./commands/model-select.js";
 import { AnswerPrinter } from "./answer-printer.js";
 import { gitBranch } from "./git-branch.js";
-export function viewContext(screen) {
+/** `savedTheme` is the /theme setting from app.json; FREEVIBE_THEME still wins over it. */
+export function viewContext(screen, savedTheme) {
     return {
         width: Math.max(1, screen.columns() - 1), now: Date.now(),
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        theme: createTheme(themeOptions({ env: process.env, platform: process.platform, isTTY: process.stdout.isTTY === true, mode: screen.kind })),
+        theme: createTheme(themeOptions({ env: process.env, platform: process.platform, isTTY: process.stdout.isTTY === true, mode: screen.kind, ...(savedTheme !== undefined ? { saved: savedTheme } : {}) })),
     };
 }
 export function hostExecutorFor(options) {
@@ -176,7 +178,7 @@ export class AppController {
         this.spend = createSpendMeter(savedCeiling(options.state.budgetUsd));
         // Rows priced like the meter (cache writes, OpenRouter's reported cost), so they add up to it.
         this.stats = new SessionStatsTracker(Date.now(), () => this.spend.spent(), costOfCall);
-        this.#theme = viewContext(this.screen).theme;
+        this.#theme = viewContext(this.screen, options.state.theme).theme;
         this.#printer = new AnswerPrinter({
             view: () => this.view(),
             clean: (text) => stripTerminal(this.session.redactor.redact(stripTerminal(text))),
@@ -458,49 +460,38 @@ export class AppController {
         const onlineEnabled = () => this.sandboxSession ? this.sandboxSession.networkMode() === "bridge" : true;
         const webHosts = this.#webHosts();
         tools.push(...webTools(onlineEnabled, webHosts));
-        const helpers = this.#helperModels();
-        if (this.state.autoAdvisor) {
-            tools.push(createAskAdvisorTool({
+        const billing = this.billing();
+        tools.push(...helperTools({
+            autoAdvisor: this.state.autoAdvisor,
+            autoSubtasks: this.state.autoSubtasks,
+            transport: this.gateway.transport,
+            helpers: this.#helperModels(),
+            billing,
+            sessionModel: () => this.session?.model() ?? "",
+            loopAdvisors: (coder) => this.#loopAdvisors(coder),
+            emit: (event) => this.emit(event),
+            // An ask_advisor consult and each request of a subtask get their own /stats row.
+            onHelperRequest: (event, role) => this.stats.recordRequestDone(event, role),
+            child: {
+                executor,
                 transport: this.gateway.transport,
-                resolveModel: helpers.advisor,
-                billing: this.billing(),
-                // A free session with no cap never asks a paid advisor: a free one of the loop's list, or none.
-                sessionModel: () => this.session?.model() ?? "",
-                alternatives: () => this.#loopAdvisors(this.session?.model() ?? ""),
-                onConsult: (info) => this.emit({ type: "advisor", model: info.model, reason: info.reason, advice: info.advice }),
-            }));
-        }
-        if (this.state.autoSubtasks) {
-            const billing = this.billing();
-            tools.push(createRunSubtaskTool({
-                resolveModel: helpers.subtask,
-                billing, sessionModel: () => this.session?.model() ?? "",
-                emit: (event) => this.emit(event),
-                runChild: subtaskChildRunner({
-                    executor,
-                    transport: this.gateway.transport,
-                    upstream: this.gateway.upstream,
-                    globalSecrets: this.gateway.secrets(),
-                    lang: getLang(),
-                    shell: resolveShell({ override: this.state.shell }),
-                    ...(this.session?.grants ? { grants: this.session.grants } : {}),
-                    changes: this.#tracker,
-                    ...(executor.kind === "sandbox" ? { autoApproval: createSandboxCommandAutoApproval({ isMintedExecutor, isMintedLease }) } : {}),
-                    bench: this.gateway.bench,
-                    window: (target) => this.sessionWindow(target), freeModel: (model) => this.sessionModelFree(model), paidModel: billing.paidModel,
-                    routeCandidates: (model) => gatewayModelTargets(this.gateway, model),
-                    extraTools: webTools(onlineEnabled, webHosts),
-                    spend: this.spend, costOf: costOfCall,
-                    // The $5 card for a subtask's spend; «Parar» ends the whole turn, like Esc.
-                    spendCheckpoint: { checkpoint: this.#spendCheckpoint, ask: turnEndingAsk((question) => this.question(question), () => this.service.abort()) },
-                    askPermission: (req) => this.permission(req),
-                    onEvent: (event) => {
-                        if (event.type === "request-done")
-                            this.stats.recordRequestDone(event, "subtask");
-                    },
-                }),
-            }));
-        }
+                upstream: this.gateway.upstream,
+                globalSecrets: this.gateway.secrets(),
+                lang: getLang(),
+                shell: resolveShell({ override: this.state.shell }),
+                ...(this.session?.grants ? { grants: this.session.grants } : {}),
+                changes: this.#tracker,
+                ...(executor.kind === "sandbox" ? { autoApproval: createSandboxCommandAutoApproval({ isMintedExecutor, isMintedLease }) } : {}),
+                bench: this.gateway.bench,
+                window: (target) => this.sessionWindow(target), freeModel: (model) => this.sessionModelFree(model), paidModel: billing.paidModel,
+                routeCandidates: (model) => gatewayModelTargets(this.gateway, model),
+                extraTools: webTools(onlineEnabled, webHosts),
+                spend: this.spend, costOf: costOfCall,
+                // The $5 card for a subtask's spend; «Parar» ends the whole turn, like Esc.
+                spendCheckpoint: { checkpoint: this.#spendCheckpoint, ask: turnEndingAsk((question) => this.question(question), () => this.service.abort()) },
+                askPermission: (req) => this.permission(req),
+            },
+        }));
         return tools;
     }
     /** `ref` when the session model may reach it without spending it may not (spend.ts reachableModels), else undefined. */
@@ -555,6 +546,8 @@ export class AppController {
                 ...(autoApproval ? { autoApproval } : {}),
                 extraTools: this.#buildExtraTools(executor),
                 advisorModel: this.state.autoAdvisor ? this.#helperModels().advisor : undefined,
+                // The advisor the loop asks by itself gets its /stats row, like an ask_advisor consult.
+                onAdvisorRequest: (event) => this.stats.recordRequestDone(event, "advisor"),
                 premiumNotice: { shown: () => this.#premiumNoticeShown, markShown: () => { this.#premiumNoticeShown = true; } },
                 spendCheckpoint: this.#spendCheckpoint,
                 chatOnly: this.chatOnly,
@@ -838,7 +831,7 @@ export class AppController {
         this.screen.setLive({
             stream: this.#printer.pending(visible), status: this.#liveStatus(ctx.now), spinning: this.#spinning,
             queue: queuePreviews(this.service.queued()),
-            popup: [...this.#cards.values()].flatMap((card) => toolCardLines(card, ctx)).slice(-8),
+            popup: [...this.#slowWaitHint(ctx), ...[...this.#cards.values()].flatMap((card) => toolCardLines(card, ctx))].slice(-8),
             footer: footerLines(this.#statusSnapshot(meters), ctx),
         });
     }
@@ -871,6 +864,14 @@ export class AppController {
     /** Live facts (display name, price, context) of a model (status.ts factsFor). */
     #factsFor(provider, model) {
         return factsFor(this.liveModels, provider, model);
+    }
+    /** a4#2: under the status line while a free model keeps the user waiting (the 1 s ticker brings it in). */
+    #slowWaitHint(ctx) {
+        const phase = this.#phase;
+        if (!phase || !this.#spinning || phase.kind !== "waiting")
+            return [];
+        const free = this.#factsFor(phase.target.provider, phase.target.model)?.isFree ?? phase.target.model.endsWith(":free");
+        return free ? slowWaitHint(Math.max(0, ctx.now - phase.since), ctx) : [];
     }
     /** The spinner's status with the elapsed time of the current phase (the 1 s ticker keeps it counting). */
     #liveStatus(now) {
@@ -1035,7 +1036,7 @@ export class AppController {
         try {
             return await this.service.runActivity(kind, async (signal) => {
                 const cancel = this.screen.onInterrupt(() => this.service.abort());
-                const stopTicker = this.screen.kind === "rich" ? startStatusTicker(() => this.render(), () => this.#spinning) : () => undefined;
+                const stopTicker = startStatusTicker(() => this.render(), () => this.#spinning, this.screen.kind === "rich" ? STATUS_TICK_MS : LINE_STATUS_TICK_MS);
                 this.render();
                 try {
                     return await run(signal);
@@ -1053,7 +1054,8 @@ export class AppController {
             this.render();
         }
     }
-    async turn(text) {
+    /** `origin` "typed": the text came from the input box (line mode has already shown it as the user typed it). */
+    async turn(text, origin = "command") {
         if (!text)
             return;
         const attachments = this.chatOnly ? [] : await this.attachments(text);
@@ -1068,7 +1070,9 @@ export class AppController {
         this.#phase = { kind: "thinking", since: Date.now() };
         this.#attemptModel = undefined;
         this.#spinning = true;
-        this.commit(EMPTY_SAFE, ...userLines(this.session.redactor.redact(text), this.view()));
+        // Line mode on a terminal: the line the user typed is already on screen, so it is not printed again.
+        const alreadyShown = origin === "typed" && this.screen.kind === "line" && process.stdin.isTTY === true;
+        this.commit(EMPTY_SAFE, ...(alreadyShown ? [] : userLines(this.session.redactor.redact(text), this.view())));
         const stopTypeAhead = this.#startTypeAhead();
         let outcome = { aborted: false, threw: true };
         try {
@@ -1194,7 +1198,7 @@ export class AppController {
             ...(branch ? { branch } : {}), ...(facts ? { facts } : {}), roleFacts,
             mode: this.session.mode(), model: this.session.model(), ready: readyProviders(runtime).filter((provider) => provider.kind === "cloud").map((provider) => ({ name: provider.name, keyless: provider.keyOptional && !hasKey(provider, runtime) })),
             local: localModel ? { model: localModel, contextTokens: this.gateway.localWindow() } : undefined,
-            instructions: this.instructions, subfolder: this.options.subfolder,
+            instructions: this.instructions, instructionsLine: instructionsHeader(this.session.instructions), subfolder: this.options.subfolder,
             roles: { advisor: roles.advisor, worker: roles.worker, architect: roles.architect },
             sandbox: this.sandboxState(),
             effort: this.state.effort,
@@ -1216,14 +1220,14 @@ export class AppController {
                         await runSlash(this, parsed.name, parsed.arg);
                     else if (parsed.name === "/")
                         await runSlash(this, "/ayuda", "");
-                    else
+                    else if (!(await runCustomCommand(this, parsed.name, parsed.arg, SLASH_ALIASES)))
                         this.commit(unknownCommandText(parsed.name));
                 }
                 else if (parsed.kind === "shell")
                     await this.shell(parsed.command);
                 else {
                     await this.#offerSpanish(parsed.text);
-                    await this.turn(parsed.text);
+                    await this.turn(parsed.text, "typed");
                 }
             }
             catch (error) {
@@ -1233,6 +1237,7 @@ export class AppController {
                     this.error(error);
             }
         };
+        let firstPrompt = this.options.firstPrompt;
         try {
             while (!this.stopped) {
                 // Anything queued while no input ran (an activity started directly) drains before the input box opens.
@@ -1240,7 +1245,7 @@ export class AppController {
                 if (this.stopped)
                     break;
                 this.render();
-                const options = { placeholder: ui({ en: "Ask for a task, @file or type / for commands ", es: "Escribe tu tarea, @archivo o / para comandos " }), history: history?.entries() ?? [], complete: (text, cursor) => completeSlash(text, cursor) ?? (!this.chatOnly ? completeFile(this.root, text, cursor) : undefined),
+                const options = { placeholder: ui({ en: "Ask for a task, @file or type / for commands ", es: "Escribe tu tarea, @archivo o / para comandos " }), history: history?.entries() ?? [], complete: (text, cursor) => completeSlash(text, cursor, customCommandsFor({ reserved: SLASH_ALIASES, ...(this.chatOnly ? {} : { projectRoot: this.root }) }).commands) ?? (!this.chatOnly ? completeFile(this.root, text, cursor) : undefined),
                     onShiftTab: () => {
                         this.service.cycleMode();
                         this.render();
@@ -1254,7 +1259,8 @@ export class AppController {
                     },
                 };
                 this.#inputOptions = options;
-                const input = await this.#readInput(options);
+                const input = firstPrompt === undefined ? await this.#readInput(options) : { kind: "submit", text: firstPrompt };
+                firstPrompt = undefined;
                 if (input.kind === "exit" || this.stopped)
                     break;
                 // Through the service: it runs now, then drains what was typed meanwhile, in order (§1.4).

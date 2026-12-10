@@ -5,6 +5,7 @@
  */
 import { fill, type CardOption, type CardSpec, type Localized } from "./card-spec.js";
 import { COMMON_COPY, CONFIRM_COPY, FOLDER_COPY, REFUSED_FOLDER_COPY, type RefusedFolder } from "./copy.js";
+import { FOLDER_COPY_WEB } from "./copy-confirm.js";
 
 const YES_CANCEL: readonly CardOption[] = [
   { value: "yes", label: COMMON_COPY.yes },
@@ -27,23 +28,34 @@ export interface TrustFolderFacts {
   readonly localSuggestion?: string;
 }
 
-function keylessLines(keyless: NonNullable<TrustFolderFacts["keyless"]>): Localized[] {
+/** Where a folder card is shown: the web panel names Settings pages where the terminal names slash commands (a2#4). */
+export type CardSurface = "terminal" | "web";
+
+/** The lines that differ by surface; everything else is the same card. */
+function surfaceCopy(surface: CardSurface): { readonly keylessReady: Localized; readonly keylessMayTrain: Localized; readonly noProvider: Localized; readonly localDetected: Localized; readonly decline: Localized } {
+  if (surface === "web") return { ...FOLDER_COPY_WEB, decline: FOLDER_COPY_WEB.notNow };
+  return { keylessReady: FOLDER_COPY.keylessReady, keylessMayTrain: FOLDER_COPY.keylessMayTrain, noProvider: FOLDER_COPY.noProvider, localDetected: FOLDER_COPY.localDetected, decline: COMMON_COPY.quit };
+}
+
+function keylessLines(keyless: NonNullable<TrustFolderFacts["keyless"]>, surface: CardSurface): Localized[] {
+  const copy = surfaceCopy(surface);
   const limit = keyless.hourlyLimit === undefined
     ? FOLDER_COPY.keylessFreeTier
     : fill(keyless.sharedNetwork ? FOLDER_COPY.keylessShared : FOLDER_COPY.keylessHourly, { n: keyless.hourlyLimit });
-  const ready = fill(FOLDER_COPY.keylessReady, { p: keyless.name, l: limit });
-  return keyless.mayTrain ? [ready, fill(FOLDER_COPY.keylessMayTrain, { p: keyless.name })] : [ready];
+  const ready = fill(copy.keylessReady, { p: keyless.name, l: limit });
+  return keyless.mayTrain ? [ready, fill(copy.keylessMayTrain, { p: keyless.name })] : [ready];
 }
 
-/** The first-run trust card (`consent/trust-folder`): trust and start, or quit. */
-export function trustFolderCard(facts: TrustFolderFacts): CardSpec {
-  const provider = facts.keyless ? keylessLines(facts.keyless) : [FOLDER_COPY.noProvider];
-  const local = facts.localSuggestion !== undefined ? [fill(FOLDER_COPY.localDetected, { m: facts.localSuggestion })] : [];
+/** The first-run trust card (`consent/trust-folder`): trust and start, or quit (in the web panel: not now). */
+export function trustFolderCard(facts: TrustFolderFacts, surface: CardSurface = "terminal"): CardSpec {
+  const copy = surfaceCopy(surface);
+  const provider = facts.keyless ? keylessLines(facts.keyless, surface) : [copy.noProvider];
+  const local = facts.localSuggestion !== undefined ? [fill(copy.localDetected, { m: facts.localSuggestion })] : [];
   return {
     title: FOLDER_COPY.trustTitle,
     body: [FOLDER_COPY.trustIntro, ...provider, ...local],
     tone: "normal",
-    options: [{ value: "trust", label: FOLDER_COPY.trustYes }, { value: "exit", label: COMMON_COPY.quit }],
+    options: [{ value: "trust", label: FOLDER_COPY.trustYes }, { value: "exit", label: copy.decline }],
     defaultValue: "trust",
     cancelValue: "exit",
     keyGuardMs: 0,
@@ -51,12 +63,12 @@ export function trustFolderCard(facts: TrustFolderFacts): CardSpec {
 }
 
 /** The trust card of a chat-only workspace: no files, no commands; Quit preselected. */
-export function chatOnlyCard(): CardSpec {
+export function chatOnlyCard(surface: CardSurface = "terminal"): CardSpec {
   return {
     title: FOLDER_COPY.trustTitle,
     body: [FOLDER_COPY.chatOnlyNote],
     tone: "normal",
-    options: [{ value: "trust", label: FOLDER_COPY.chatOnlyContinue }, { value: "exit", label: COMMON_COPY.quit }],
+    options: [{ value: "trust", label: FOLDER_COPY.chatOnlyContinue }, { value: "exit", label: surfaceCopy(surface).decline }],
     defaultValue: "exit",
     cancelValue: "exit",
     keyGuardMs: 0,

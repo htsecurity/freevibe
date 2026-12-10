@@ -18,9 +18,8 @@ import { costOfCall, webTools } from "../../agent/session-setup.js";
 import { gatewayModelTargets } from "../../agent/session-window.js";
 import type { Billing, SpendCheckpoint, SpendMeter } from "../../agent/spend.js";
 import type { SessionStatsTracker } from "../../agent/stats.js";
-import { subtaskChildRunner, turnEndingAsk } from "../../agent/subtask-child.js";
-import { createAskAdvisorTool } from "../../agent/tools/advisor.js";
-import { createRunSubtaskTool } from "../../agent/tools/subtask.js";
+import { helperTools } from "../../agent/orchestrator/helper-tools.js";
+import { turnEndingAsk } from "../../agent/subtask-child.js";
 import { isDocsHost } from "../../agent/tools/web-hosts.js";
 import type { WebHostPolicy } from "../../agent/tools/web.js";
 import type { AgentEvent, AgentHost, Tool } from "../../agent/types.js";
@@ -58,50 +57,40 @@ export function buildExtraTools(deps: ExtraToolDeps, executor: HostExecutor | Sa
   // As the TUI's: online on the host and in the sandbox with internet, refused in the sandbox without it.
   const online = deps.online;
   const hosts: WebHostPolicy = { permits: (name) => isDocsHost(name) || deps.allowsWebHost(name), ask: (request) => host.askPermission(request) };
-  const helpers = deps.roles.helpers();
   const emit = (event: AgentEvent): void => host.emit(event);
   const tools: Tool<unknown>[] = [...webTools(online, hosts)];
-  if (state.autoAdvisor) {
-    tools.push(createAskAdvisorTool({
+  tools.push(...helperTools({
+    autoAdvisor: state.autoAdvisor,
+    autoSubtasks: state.autoSubtasks,
+    transport: deps.gateway.transport,
+    helpers: deps.roles.helpers(),
+    billing: deps.billing,
+    sessionModel: deps.sessionModel,
+    loopAdvisors: (coder) => deps.roles.loopAdvisors(coder),
+    emit,
+    // An ask_advisor consult and each request of a subtask get their own /stats row.
+    onHelperRequest: (event, role) => deps.stats.recordRequestDone(event, role),
+    child: {
+      executor,
       transport: deps.gateway.transport,
-      resolveModel: helpers.advisor,
-      billing: deps.billing,
-      sessionModel: deps.sessionModel,
-      alternatives: () => deps.roles.loopAdvisors(deps.sessionModel()),
-      onConsult: (info) => emit({ type: "advisor", model: info.model, reason: info.reason, advice: info.advice }),
-    }));
-  }
-  if (state.autoSubtasks) {
-    tools.push(createRunSubtaskTool({
-      resolveModel: helpers.subtask,
-      billing: deps.billing,
-      sessionModel: deps.sessionModel,
-      emit,
-      runChild: subtaskChildRunner({
-        executor,
-        transport: deps.gateway.transport,
-        upstream: deps.gateway.upstream,
-        globalSecrets: deps.gateway.secrets(),
-        lang: deps.lang,
-        shell: resolveShell({ override: state.shell }),
-        ...(deps.grants ? { grants: deps.grants } : {}),
-        changes: deps.changes,
-        ...(executor.kind === "sandbox" ? { autoApproval: createSandboxCommandAutoApproval({ isMintedExecutor, isMintedLease }) } : {}),
-        bench: deps.gateway.bench,
-        window: (target) => deps.window(target.model),
-        freeModel: deps.freeModel,
-        paidModel: deps.billing.paidModel,
-        routeCandidates: (model) => gatewayModelTargets(deps.gateway, model),
-        extraTools: webTools(online, hosts),
-        spend: deps.spend,
-        costOf: costOfCall,
-        spendCheckpoint: { checkpoint: deps.spendCheckpoint, ask: turnEndingAsk((question) => host.ask(question), deps.abort) },
-        askPermission: (request) => host.askPermission(request),
-        onEvent: (event) => {
-          if (event.type === "request-done") deps.stats.recordRequestDone(event, "subtask");
-        },
-      }),
-    }));
-  }
+      upstream: deps.gateway.upstream,
+      globalSecrets: deps.gateway.secrets(),
+      lang: deps.lang,
+      shell: resolveShell({ override: state.shell }),
+      ...(deps.grants ? { grants: deps.grants } : {}),
+      changes: deps.changes,
+      ...(executor.kind === "sandbox" ? { autoApproval: createSandboxCommandAutoApproval({ isMintedExecutor, isMintedLease }) } : {}),
+      bench: deps.gateway.bench,
+      window: (target) => deps.window(target.model),
+      freeModel: deps.freeModel,
+      paidModel: deps.billing.paidModel,
+      routeCandidates: (model) => gatewayModelTargets(deps.gateway, model),
+      extraTools: webTools(online, hosts),
+      spend: deps.spend,
+      costOf: costOfCall,
+      spendCheckpoint: { checkpoint: deps.spendCheckpoint, ask: turnEndingAsk((question) => host.ask(question), deps.abort) },
+      askPermission: (request) => host.askPermission(request),
+    },
+  }));
   return tools;
 }

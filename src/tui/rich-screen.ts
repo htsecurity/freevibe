@@ -1,11 +1,11 @@
 import { TYPING_KEY_GUARD_MS, TYPING_PAUSE_MS } from "../agent/service/prompt-guard.js";
 import { EMPTY_SAFE, joinSafe, ui, uiFormat, type SafeText } from "../lib/safe-text.js";
 import { stripTerminal } from "../lib/sanitize.js";
-import { createEditor, editorKey, renderEditor, type EditorState } from "./editor.js";
+import { createEditor, editorKey, EXIT_WINDOW_MS, renderEditor, type EditorState } from "./editor.js";
 import type { KeyEvent } from "./keys.js";
 import { createLiveRegion } from "./live-region.js";
 import { EMPTY_LIVE, type ChoicePrompt, type Completion, type CompletionCandidate, type InputOptions, type Screen } from "./screen.js";
-import { openSelect, renderSelect, selectEvents, type SelectState } from "./select-list.js";
+import { openSelect, renderSelect, renderSelectView, selectEvents, type SelectState } from "./select-list.js";
 import { openSearchSelect, renderSearchSelect, searchSelectKey, type SearchChoicePrompt } from "./search-select.js";
 import type { Terminal } from "./terminal.js";
 import { createTheme, rule, spaces } from "./theme.js";
@@ -190,6 +190,9 @@ export function createRichScreen(terminal: Terminal): RichScreen {
       const width = (): number => terminal.columns() - 1;
       const render = (prompt: ChoicePrompt<T>, state: SelectState) =>
         renderSelect(withTypingHint(prompt, state), state, { theme, width: width() });
+      const view = (prompt: ChoicePrompt<T>, at: SelectState) =>
+        renderSelectView(withTypingHint(prompt, at), at, { theme, width: width(), maxRows: Math.max(1, Math.min(terminal.rows() - 1, prompt.maxRows ?? Number.POSITIVE_INFINITY)) });
+      const bodyBox = (prompt: ChoicePrompt<T>) => renderSelect({ ...prompt, options: [], hint: undefined }, openSelect(prompt, opened), { theme, width: width() });
       const pick = (): FittedChoice<T> => guarded(place((prompt) => {
         const shown = guardTyping(prompt, typing);
         return region.fits(render(shown, openSelect(shown, opened, { unarmed: unarmed(shown) })));
@@ -218,17 +221,26 @@ export function createRichScreen(terminal: Terminal): RichScreen {
             region.commit(placed.scrollback);
           }
           const full = render(current, state);
-          if (region.fits(full)) return full;
-          const compact = { ...current, body: [], hint: undefined };
-          const reduced = render(compact, state);
+          // A guarded prompt (a permission) never hides an option while its body could move out instead,
+          // and it ignores maxRows: it is always drawn whole when it fits.
+          const guardedPrompt = current.keyGuardMs !== undefined;
+          const short = guardedPrompt || current.maxRows === undefined || full.length <= current.maxRows;
+          if (short && region.fits(full)) return full;
+          // A picker taller than the terminal (or than its maxRows) is windowed in place: title, highlighted option and hint stay.
+          const windowed = guardedPrompt ? undefined : view(current, state);
+          if (windowed && region.fits(windowed.lines)) {
+            state = { ...state, scroll: windowed.scroll };
+            return windowed.lines;
+          }
+          // The body alone is too tall: it goes once to the scrollback, as text, and the card keeps its options.
           if (!movedBody) {
             movedBody = true;
             region.clear();
-            region.commit(full);
+            region.commit(guardedPrompt ? full : bodyBox(current));
           }
-          if (region.fits(reduced)) return reduced;
-          const selected = current.options[state.index]?.label ?? current.title;
-          return [truncateCells(selected, Math.max(1, width()), theme)];
+          const compact = view({ ...current, body: [] }, state);
+          state = { ...state, scroll: compact.scroll };
+          return compact.lines;
         },
       };
       redraw();
@@ -347,6 +359,12 @@ export function createRichScreen(terminal: Terminal): RichScreen {
       return true;
     };
 
+    /** After a first Ctrl+C at the prompt, while a second one would quit: the footer says so. */
+    const exitArmed = (): boolean =>
+      handlers.background === undefined && !done && editor.text === "" && editor.lastCtrlCAt !== undefined && performance.now() - editor.lastCtrlCAt <= EXIT_WINDOW_MS;
+    const exitHint = (): SafeText =>
+      joinSafe([spaces(1), theme.style.warning(ui({ en: "Press Ctrl+C again to quit", es: "Pulsa Ctrl+C otra vez para salir" }))]);
+
     /** Background only: Esc and Ctrl+C stop the turn instead of editing. */
     const interrupts = (event: KeyEvent): boolean =>
       handlers.background !== undefined && event.type === "key" && (event.name === "escape" || (event.ctrl && event.name === "c"));
@@ -371,6 +389,11 @@ export function createRichScreen(terminal: Terminal): RichScreen {
         handlers.exit?.();
         return "stop";
       }
+      if (step.effect?.kind === "exit-armed" && !handlers.background) {
+        // The hint in lines() lasts as long as a second Ctrl+C would quit; this redraw takes it away.
+        const timer = setTimeout(redraw, EXIT_WINDOW_MS + 1);
+        timer.unref();
+      }
       if (step.effect?.kind === "shift-tab") options.onShiftTab?.();
       if (step.effect?.kind === "redraw") region.repaint();
       if (event.type === "paste") return "stop";
@@ -390,7 +413,8 @@ export function createRichScreen(terminal: Terminal): RichScreen {
         const maxRows = handlers.background ? BACKGROUND_EDITOR_ROWS : undefined;
         const editorLines = renderEditor(editor, { placeholder: options.placeholder, width, theme, ...(maxRows ? { maxRows } : {}) }).lines;
         const palette = renderPalette(width);
-        return [divider, ...editorLines, divider, ...(palette.length > 0 ? palette : live.footer)];
+        if (palette.length > 0) return [divider, ...editorLines, divider, ...palette];
+        return [divider, ...editorLines, divider, ...(exitArmed() ? [exitHint()] : live.footer)];
       },
       draft: () => editor,
     };
@@ -402,6 +426,7 @@ export function createRichScreen(terminal: Terminal): RichScreen {
     start,
     stop,
     commit: (lines) => region.commit(lines),
+    clear() { if (running) region.repaint(); },
     setLive(state) {
       live = state;
       spinnerForLive();

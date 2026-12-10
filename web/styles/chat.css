@@ -82,7 +82,7 @@
 
 /* ---------- composer ---------- */
 .composer { display: grid; gap: 8px; }
-.box { display: grid; gap: 4px; padding: 10px 10px 10px 18px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); }
+.box { display: grid; gap: 4px; padding: 10px 10px 10px 18px; border: 1px solid var(--control-line); border-radius: 24px; background: var(--surface); }
 .box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .box textarea {
   width: 100%; min-height: 34px; max-height: calc(1.5em * 8 + 10px); padding: 5px 8px 5px 0; overflow-y: auto; resize: none;
@@ -93,7 +93,7 @@
 .box-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pill { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 72%; }
 .pill select {
-  max-width: min(100%, 280px); min-height: 32px; padding: 0 30px 0 12px; border: 1px solid var(--line); border-radius: 999px;
+  max-width: min(100%, 280px); min-height: 32px; padding: 0 30px 0 12px; border: 1px solid var(--control-line); border-radius: 999px;
   background: transparent; color: var(--text); font-size: 13px; text-overflow: ellipsis; field-sizing: content;
   -webkit-appearance: none; appearance: none;
 }
@@ -125,7 +125,7 @@ option, optgroup { background: var(--surface); color: var(--text); }
 .field-label { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
 .select-wrap { position: relative; display: flex; align-items: center; }
 .select-wrap select {
-  width: 100%; min-height: 38px; padding: 0 32px 0 12px; border: 1px solid var(--line); border-radius: 10px;
+  width: 100%; min-height: 38px; padding: 0 32px 0 12px; border: 1px solid var(--control-line); border-radius: 10px;
   background: var(--surface); color: var(--text); font-size: 14px; text-overflow: ellipsis;
   -webkit-appearance: none; appearance: none;
 }

@@ -80,6 +80,10 @@ export async function usagePlanCommand(app, arg) {
     const newNames = plan.newModels.map((ref) => byRef.get(ref)?.displayName ?? ref.split("/").at(-1) ?? ref);
     app.commit(EMPTY_SAFE, ...planCardLines(plan, newNames, ctx), EMPTY_SAFE);
     const question = plan.budgetUsd !== undefined ? ui(CONFIRM_COPY.planApplyBudgetTitle) : ui(CONFIRM_COPY.planApplyTitle);
-    if (await confirm(app, question))
+    if (await confirm(app, question)) {
         await applyPlan(app, plan, quick);
+        return;
+    }
+    // Cancel is the card's default (Enter): say that nothing changed instead of ending in silence.
+    app.commit(ui({ en: "Plan not applied. Your roles are unchanged.", es: "Plan no aplicado. Tus roles siguen igual." }));
 }

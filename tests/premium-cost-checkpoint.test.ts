@@ -215,7 +215,7 @@ describe("the checkpoint card", () => {
     };
     const es = text("es");
     expect(es).toContain("$5.20");
-    expect(es).toContain("/maxcost");
+    expect(es).toContain("/presupuesto");
     expect(es).toMatch(/Parar/u);
     expect(es).toMatch(/Seguir/u);
     const en = text("en");

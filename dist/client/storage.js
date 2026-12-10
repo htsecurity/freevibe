@@ -45,3 +45,11 @@ export function sessionSet(key, value) {
         return false;
     }
 }
+export function sessionRemove(key) {
+    try {
+        window.sessionStorage.removeItem(key);
+    }
+    catch {
+        // Blocked storage holds nothing to remove.
+    }
+}

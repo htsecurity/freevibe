@@ -164,6 +164,15 @@ describe("roles", () => {
     await until(async () => ((await sessionModel(made, pid)) === PAID.ref ? true : undefined));
   });
 
+  it("a helper role refuses a model no connected API could serve (v0.4 orch a5#6)", async () => {
+    const made = await rig();
+    const pid = await made.openTrusted("proyectos/app");
+    const response = await made.send("PUT", "/app/api/roles/reviewer", { model: "bogus/does-not-exist", pid });
+    expect(response.status).toBe(409);
+    expect(response.text).toContain("Ningún proveedor conectado ofrece ese modelo.");
+    expect((await readAppState()).roleModels.reviewer).toBeUndefined();
+  });
+
   it("a free role saves at once; strategy and reset", async () => {
     const made = await rig();
     const pid = await made.openTrusted("proyectos/app");

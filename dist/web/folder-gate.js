@@ -48,7 +48,7 @@ async function created(deps, choice) {
     }
 }
 async function chatOnly(deps, from) {
-    const choice = await ask(deps, "consent/trust-folder", chatOnlyCard());
+    const choice = await ask(deps, "consent/trust-folder", chatOnlyCard("web"));
     return choice.value === "trust" ? { kind: "chat-only", from } : { kind: "cancelled" };
 }
 /** Step 2: the refused and home cards; the folder to go on with, or how the chain ended. */
@@ -83,7 +83,7 @@ export async function runFolderGate(path, wantChatOnly, deps) {
     const state = await deps.readState();
     if (state.privacyAck && state.trustedFolders[root] === true)
         return { kind: "project", root };
-    const choice = await ask(deps, "consent/trust-folder", trustFolderCard(await deps.trustFacts()), root);
+    const choice = await ask(deps, "consent/trust-folder", trustFolderCard(await deps.trustFacts(), "web"), root);
     if (choice.value !== "trust")
         return { kind: "cancelled" };
     await deps.trust(root);

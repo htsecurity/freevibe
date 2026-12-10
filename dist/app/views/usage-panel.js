@@ -4,8 +4,10 @@ import { joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { spaces } from "../../tui/theme.js";
 import { textWidth } from "../../tui/width.js";
 import { wrapText } from "../../tui/wrap.js";
-import { clock, count, dotted, heading, indented, label, limitOnlyText, MAX_MODEL, meterText, ownCount, quotaOf, resetText, sharedText, shortName, stateText, tokensText, unitLabel, unknownMark, unreachable, windowLabel, } from "./format.js";
+import { clock, count, dotted, heading, indented, label, limitOnlyText, MAX_MODEL, meterText, ownCount, quotaOf, resetText, sharedText, stateText, tokensText, unitLabel, unknownMark, unreachable, windowLabel, } from "./format.js";
 export const WIDE_PANEL = 100;
+/** Rows of the menu under the panel: short, so the table printed above it stays in view. */
+export const DETAIL_MENU_ROWS = 10;
 const COLUMNS = { name: 13, state: 27, today: 7, usage: 26 };
 function headerLines(ctx) {
     const date = new Intl.DateTimeFormat(getLang() === "es" ? "es-ES" : "en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: ctx.timeZone }).format(new Date(ctx.now));
@@ -92,7 +94,9 @@ function providerRows(row, ctx) {
     const { usage } = row;
     const meter = headline(usage.meters);
     const usageCell = usageCellOf(row, meter, ctx);
-    const name = shortName(usage, COLUMNS.name - 1);
+    // Always the provider's display name, as the menu under the panel lists it (never its id): cut to the
+    // column when the row is a table row, whole when the provider has two rows to itself.
+    const name = ctx.width >= WIDE_PANEL ? label(usage.name, COLUMNS.name - 1) : label(usage.name);
     const reset = resetColumn(row, meter, ctx);
     const indent = 3 + COLUMNS.name;
     const extras = extraLines(row, meter, ctx).flatMap((line) => hang(line, indent, ctx));
@@ -104,7 +108,11 @@ function providerRows(row, ctx) {
         return [...wrapText(first, ctx.width).map((line, index) => (index === 0 ? line : joinSafe([spaces(indent), line]))), ...fullState, ...extras];
     }
     const today = uiFormat({ en: "today {n}", es: "hoy {n}" }, { n: todayText(usage) });
-    const head = wrapText(joinSafe([spaces(3), cell(name, COLUMNS.name), dotted([stateText(usage.state, ctx), today])]), ctx.width).map((line, index) => (index === 0 ? line : joinSafe([spaces(indent), line])));
+    const stateAndToday = dotted([stateText(usage.state, ctx), today]);
+    // A name wider than its column gets the first row to itself, so the columns under it still line up.
+    const head = textWidth(name) < COLUMNS.name
+        ? wrapText(joinSafe([spaces(3), cell(name, COLUMNS.name), stateAndToday]), ctx.width).map((line, index) => (index === 0 ? line : joinSafe([spaces(indent), line])))
+        : [...hang(name, 3, ctx), ...hang(stateAndToday, indent, ctx)];
     return [...head, ...hang(dotted([usageCell, reset]), indent, ctx), ...extras];
 }
 /** The state column's word when the full state (with its time and reason) needs its own row. */
@@ -150,12 +158,15 @@ function trainersLine(rows, ctx) {
 export function usagePanelLines(rows, ctx) {
     return [...headerLines(ctx), ...columnHeader(ctx), ...rows.flatMap((row) => providerRows(row, ctx)), ...usageFootnote(ctx), ...trainersLine(rows, ctx)];
 }
-/** The panel as a choice: Enter on a provider opens its detail, `r` refreshes, Esc closes. */
-export function usagePanelPrompt(rows, ctx) {
-    const inner = { ...ctx, width: Math.max(1, ctx.width - 4) };
+/**
+ * The menu under the printed panel: Enter on a provider prints its detail, `r` refreshes, Esc closes.
+ * It has no body (the table is committed once by the command), so it is short and never drawn twice.
+ */
+export function usagePanelPrompt(rows) {
     return {
-        title: ui({ en: "Usage", es: "Uso" }),
-        body: usagePanelLines(rows, inner),
+        title: ui({ en: "Detail per provider", es: "Detalle por proveedor" }),
+        body: [],
+        maxRows: DETAIL_MENU_ROWS,
         options: rows.map((row) => ({ label: label(row.usage.name), value: { kind: "detail", provider: row.usage.provider } })),
         initialIndex: 0,
         cancelValue: { kind: "close" },

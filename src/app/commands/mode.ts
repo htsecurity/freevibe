@@ -26,7 +26,7 @@ export { sessionModeFor } from "../../agent/service/slash-dispatch.js";
 import { sessionModeFor } from "../../agent/service/slash-dispatch.js";
 
 export function modeUsage(): SafeText {
-  return ui({ en: "Use manual, edit, auto, plan or full.", es: "Usa manual, editar, auto, plan o completo." });
+  return ui({ en: "Use ask, auto-edit, auto, plan or full.", es: "Usa preguntar, auto-editar, auto, plan o completo." });
 }
 
 function modeChoices(app: ModeApp): readonly ChoiceOption<PermissionMode>[] {

@@ -13,7 +13,7 @@ import { openPersistentSandbox } from "../agent/sandbox/manager.js";
 import { isMintedLease } from "../agent/sandbox/probe.js";
 import { createSessionStore } from "../agent/session-store.js";
 import { flagBool, flagString } from "../commands/types.js";
-import { getLang } from "../lib/lang.js";
+import { getLang, tr } from "../lib/lang.js";
 import { freevibePaths } from "../lib/paths.js";
 import { markProject } from "../lib/project-presence.js";
 import { sharedWrites } from "../lib/write-epoch.js";
@@ -27,7 +27,10 @@ import { readyProviders } from "../providers/readiness.js";
 import { createLineScreen } from "../tui/line-screen.js";
 import { createRichScreen } from "../tui/rich-screen.js";
 import { createTerminal } from "../tui/terminal.js";
-import { readAppState, modeFor, trustProject } from "./app-state.js";
+import { withSavedTheme } from "../tui/theme.js";
+import { appStateNotices, readAppState, modeFor, trustProject } from "./app-state.js";
+import { MODE_FLAG_ERROR } from "./modes.js";
+import { configFileNotes } from "../lib/config.js";
 import { AppController, hostExecutorFor, viewContext } from "./controller.js";
 import { chooseFirstLanguage } from "./first-language.js";
 import { webPanelLineFor } from "./presence-line.js";
@@ -36,19 +39,22 @@ import { createProjectFolder, inspectFolder } from "./trust.js";
 import { FOLDER_COPY } from "../agent/service/copy.js";
 import { chatOnlyPrompt, firstRunPrompt, homeFolderPrompt, nextTimeLine, refusedFolderPrompt } from "./views/first-run.js";
 import { webAccessFlags } from "./web-flags.js";
+import { createWaitingLine, notAllowedLine, trustedNowLines, TRUST_NEEDS_PROMPT, unknownModelMessage, untrustedFolderMessage } from "./headless-start.js";
+import { agentRoutingContext } from "../agent/session-window.js";
 export function useLineMode(plain, saved, env = process.env, platform = process.platform, input = process.stdin) {
     const legacyWindows = platform === "win32" && !env.WT_SESSION && env.TERM_PROGRAM !== "vscode" && env.ConEmuANSI !== "ON";
     return plain || env.FREEVIBE_TUI === "plain" || env.TERM === "dumb" || saved === "plain" || !input.isTTY || typeof input.setRawMode !== "function" || (legacyWindows && saved !== "rich");
 }
-function createScreen(plain, saved) {
+function createScreen(plain, saved, theme) {
     if (useLineMode(plain, saved))
         return createLineScreen();
-    return createRichScreen(createTerminal({ input: process.stdin, output: process.stdout, env: process.env, platform: process.platform }));
+    // The rich screen builds its own theme from this environment: hand it the saved /theme choice.
+    return createRichScreen(createTerminal({ input: process.stdin, output: process.stdout, env: withSavedTheme(process.env, theme), platform: process.platform }));
 }
-async function selectFolder(screen, first) {
+async function selectFolder(screen, first, theme) {
     if (first.kind === "normal")
         return { folder: first, chatOnly: false };
-    const ctx = viewContext(screen);
+    const ctx = viewContext(screen, theme);
     let choice;
     if (first.kind === "home") {
         choice = await screen.choose(homeFolderPrompt(ctx));
@@ -77,7 +83,7 @@ export async function runApp(context) {
     if (args.length > 0)
         return fail(ui({ en: "Use -p before a one-turn prompt.", es: "Usa -p antes de una tarea de un turno." }));
     if (["detach", "until"].some((flag) => flags[flag] !== undefined)) {
-        return fail(ui({ en: "The unattended detached runner is unavailable.", es: "El modo desatendido en segundo plano no está disponible." }));
+        return fail(ui({ en: "--detach and --until are not available in this version.", es: "--detach y --until no están disponibles en esta versión." }));
     }
     const sandbox = flagBool(flags, "sandbox");
     const rawNet = flagString(flags, "sandbox-net");
@@ -89,13 +95,15 @@ export async function runApp(context) {
     const prompt = flagString(flags, "prompt");
     const mode = modeFor(flagString(flags, "mode"));
     if (flags.mode !== undefined && !mode)
-        return fail(ui({ en: "Mode must be ask, edit, auto, or plan.", es: "El modo debe ser preguntar, editar, auto o plan." }));
+        return fail(ui(MODE_FLAG_ERROR));
     if ((flags.model !== undefined && !flagString(flags, "model")) || flags.lang === true) {
         return fail(ui({ en: "--model and --lang require a value.", es: "--model y --lang requieren un valor." }));
     }
     if (prompt === undefined && (flags["allow-edits"] !== undefined || flags["allow-web"] !== undefined || flags["allow-tests"] !== undefined || context.allowCommands?.length || flags.json !== undefined)) {
         return fail(ui({ en: "--allow-edits, --allow-command, --allow-web, --allow-tests and --json require -p.", es: "--allow-edits, --allow-command, --allow-web, --allow-tests y --json requieren -p." }));
     }
+    if (prompt === undefined && flags.trust !== undefined)
+        return fail(ui(TRUST_NEEDS_PROMPT));
     const rawWeb = flags["allow-web"];
     const web = webAccessFlags(context.allowWeb ?? (rawWeb === undefined ? [] : [rawWeb]));
     if (!web.ok)
@@ -110,15 +118,22 @@ export async function runApp(context) {
     }
     const first = await inspectFolder(process.cwd(), prompt !== undefined);
     const state = await readAppState();
+    // A hand-edited app.json or config.json: say once, at start, what freevibe did not understand.
+    for (const line of [...(await appStateNotices()).map(tr), ...(await configFileNotes())])
+        process.stderr.write(`! ${line}\n`);
     let current = state;
     const model = flagString(flags, "model");
     const continueLast = flagBool(flags, "continue");
     const abort = new AbortController();
     if (prompt !== undefined) {
         if (first.kind !== "normal")
-            return fail(ui({ en: "Choose a regular project folder for headless work.", es: "Elige una carpeta de proyecto para trabajar sin interfaz." }));
-        if (!current.privacyAck || current.trustedFolders[first.root] !== true) {
-            return fail(ui({ en: "Open freevibe interactively and confirm this folder first.", es: "Abre freevibe en la terminal y confirma antes esta carpeta." }));
+            return fail(ui({ en: "This folder cannot be used with -p. Go to your project folder first (cd my-project).", es: "Esta carpeta no sirve con -p. Entra antes en la carpeta de tu proyecto (cd mi-proyecto)." }));
+        // a6#0: a folder never confirmed is refused unless this very command carries --trust (never a saved or project setting).
+        const trustedNow = !current.privacyAck || current.trustedFolders[first.root] !== true;
+        if (trustedNow) {
+            if (!flagBool(flags, "trust"))
+                return fail(untrustedFolderMessage());
+            current = await trustProject(first.root);
         }
         if (web.warning !== undefined)
             process.stderr.write(`! ${web.warning}\n`);
@@ -131,6 +146,11 @@ export async function runApp(context) {
             await presence.release();
             throw error;
         });
+        if (trustedNow) {
+            const keyless = readyProviders(gateway.runtime()).find(({ kind, keyOptional }) => kind === "cloud" && keyOptional);
+            for (const line of trustedNowLines(first.root, keyless ? { name: keyless.name, mayTrain: keyless.privacy.trainsOnFreeTier !== "no" } : undefined))
+                process.stderr.write(`! ${line}\n`);
+        }
         const stop = () => abort.abort();
         process.on("SIGINT", stop);
         process.on("SIGTERM", stop);
@@ -180,10 +200,16 @@ export async function runApp(context) {
             };
             // The same live model list the app uses, so the session budgets its model's real context window.
             const liveModels = await discoverAllReadyModels(gateway.runtime(), { localInfo: gateway.localInfo(), marketCacheDir: freevibePaths().cache }).catch(() => []);
+            const unknownModel = model === undefined ? undefined : unknownModelMessage(model, agentRoutingContext(gateway.runtime(), gateway.localInfo()), liveModels.map(({ ref }) => ref));
+            if (unknownModel !== undefined)
+                return fail(unknownModel);
+            // a6#1: someone watching a slow free model sees which one the run waits for (stderr; --json already streams every attempt).
+            const waiting = json ? undefined : createWaitingLine({ write: (line) => { process.stderr.write(`${line}\n`); } });
             const prefs = { preference: current.tierPreference, ...(current.budgetUsd !== undefined ? { budgetUsd: current.budgetUsd } : {}), wantsCheapPremium: true, efforts: [current.effort] };
             // The app's role choice (saved roles, else the live optimizer); -p runs the coder (free unless opted in).
             const roleInput = { runtime: gateway.runtime(), liveModels, ...(gateway.localInfo() ? { localInfo: gateway.localInfo() } : {}), state: current };
-            const architect = headlessRoles(roleInput).architect;
+            const roles = headlessRoles(roleInput);
+            const architect = roles.architect;
             // F4: -p's writes bump the project's epoch; the finally waits for the last bump before the marker goes.
             // S3-R1-04: a failed bump is one redacted stderr line; the local note still counts.
             const onError = headlessEpochFailure((line) => { process.stderr.write(line); }, redact);
@@ -193,6 +219,8 @@ export async function runApp(context) {
                 allowEdits: sandbox ? true : flagBool(flags, "allow-edits"), allowCommands: context.allowCommands, allowWeb: web.allowWeb, ...(web.allowWebHosts ? { allowWebHosts: web.allowWebHosts } : {}), allowTests: flagBool(flags, "allow-tests"), signal: abort.signal,
                 ...(autoApproval ? { autoApproval } : {}),
                 changes,
+                // The saved team: -p offers ask_advisor and run_subtask exactly when the app would.
+                team: { roles, autoAdvisor: current.autoAdvisor, autoSubtasks: current.autoSubtasks },
                 stepCap: current.stepCap, shell: resolveShell({ override: current.shell }), history: resumed?.ok ? resumed.session.entries : undefined, writer,
                 ...(current.budgetUsd !== undefined ? { budgetUsd: current.budgetUsd } : {}),
                 ...(current.maxStepUsd !== undefined ? { maxStepUsd: current.maxStepUsd } : {}),
@@ -200,6 +228,7 @@ export async function runApp(context) {
                 ...(limits.durationMs !== undefined ? { deadlineMs: limits.durationMs } : {}),
                 online: () => (sandboxSession?.ok ? sandboxSession.networkMode() === "bridge" : true),
                 emit(event) {
+                    waiting?.observe(event);
                     if (event.type === "text")
                         text += event.text;
                     else if (event.type === "tool-start" || event.type === "turn-end" || event.type === "error") {
@@ -210,7 +239,7 @@ export async function runApp(context) {
                     else if (json)
                         publish(event);
                 },
-            });
+            }).finally(() => waiting?.stop());
             flush();
             if (result.refusedProjectTask) {
                 out.error(ui({
@@ -218,6 +247,9 @@ export async function runApp(context) {
                     es: "No se ejecutaron los tests ni los builds: en tu ordenador ejecutarían el código que la IA acaba de escribir, con tu cuenta. Añade --allow-tests para permitirlos, o usa --sandbox.",
                 }));
             }
+            // a5#12: exit 3 always says what was refused and which option allows it, also under --json.
+            if (result.refusedActions.length > 0 || (result.code === 3 && !result.refusedProjectTask))
+                out.error(notAllowedLine(result.refusedActions.map((action) => redact(action))));
             if (!json && result.code !== 0 && !abort.signal.aborted)
                 out.error(ui({ en: "The turn did not complete successfully.", es: "El turno no se completó correctamente." }));
             return abort.signal.aborted ? 130 : result.code;
@@ -245,7 +277,7 @@ export async function runApp(context) {
             }
         }
     }
-    const screen = createScreen(flagBool(flags, "plain"), state.ui);
+    const screen = createScreen(flagBool(flags, "plain"), state.ui, state.theme);
     let temporary;
     let controller;
     let gateway;
@@ -255,8 +287,9 @@ export async function runApp(context) {
     process.on("SIGINT", stop);
     try {
         screen.start();
-        await chooseFirstLanguage(screen);
-        const selected = await selectFolder(screen, first);
+        if (!await chooseFirstLanguage(screen))
+            return 0;
+        const selected = await selectFolder(screen, first, state.theme);
         if (!selected)
             return 0;
         const displayRoot = selected.folder.root;
@@ -269,7 +302,7 @@ export async function runApp(context) {
             const prompt = firstRunPrompt({
                 folder: displayRoot,
                 ...(keyless ? { keyless: { name: keyless.name, hourlyLimit: hour?.limit, sharedNetwork: hour?.scope === "ip", mayTrain: keyless.privacy.trainsOnFreeTier !== "no" } } : {}),
-            }, viewContext(screen));
+            }, viewContext(screen, state.theme));
             const confirm = selected.chatOnly ? chatOnlyPrompt(prompt) : prompt;
             if (await screen.choose(confirm) !== "trust")
                 return 0;
@@ -291,6 +324,7 @@ export async function runApp(context) {
         controller = new AppController({ gateway, screen, root, displayRoot, chatOnly: selected.chatOnly,
             subfolder: selected.folder.kind !== "refused" && selected.folder.subfolder,
             state: current, mode, model, continueLast, sandbox, sandboxNet, sandboxFresh,
+            ...(context.firstPrompt !== undefined ? { firstPrompt: context.firstPrompt } : {}),
             ...(presence ? { sharedWrites: sharedWrites(displayRoot, presence.agentId, "tui", { onError: epochFailures.onError }) } : {}),
         });
         const reporting = controller;

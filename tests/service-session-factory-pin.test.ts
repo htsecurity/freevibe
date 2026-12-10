@@ -126,7 +126,8 @@ async function controller(options: { readonly chatOnly?: boolean; readonly state
 
 const APP_KEYS = [
   ...SETUP_KEYS, "advisorModel", "advisorModels", "chatOnly", "changes", "effort", "escalationModel", "executor", "extraTools", "grants", "history", "host", "lang",
-  "mode", "model", "premiumNotice", "route", "sessionId", "shell", "spendCheckpoint", "stepCap", "undo", "writer",
+  // onAdvisorRequest (v0.4 orch a5#3): the loop's own advisor consult reports to /stats, in the app only.
+  "mode", "model", "onAdvisorRequest", "premiumNotice", "route", "sessionId", "shell", "spendCheckpoint", "stepCap", "undo", "writer",
 ].sort();
 
 describe("AppController.open", () => {

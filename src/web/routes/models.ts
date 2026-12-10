@@ -8,6 +8,7 @@
  * to it unless it runs a private or local model (keepsSessionModel). Every live project reads the saved
  * roles at once.
  */
+import { checkRoleModel } from "../../agent/orchestrator/role-model-check.js";
 import { AGENT_ROLES, type AgentRole } from "../../agent/orchestrator/roles.js";
 import { DEFAULT_MODEL } from "../../agent/loop.js";
 import { paidModelCard, unknownPriceCard } from "../../agent/service/cards.js";
@@ -177,6 +178,10 @@ async function setRole(context: RouteContext): Promise<void> {
     await saveAll(context, (state) => ({ ...state, roleModels: body.model === "auto" ? withoutRole(state.roleModels, role) : { ...state.roleModels, [role]: body.model } }));
     if (role === "coder") await syncCoder(project);
   };
+  // A helper role (the coder has its own card below) never saves a model no API freevibe knows could serve.
+  if (role !== "coder" && project !== undefined && checkRoleModel(body.model, project.session.liveModels(), project.gateway.runtime()).kind === "unknown") {
+    throw new PlaneError(409, "refused", COPY.unknownModel);
+  }
   const consent = role === "coder" && body.model !== "auto" ? coderCard(pricedBy(project), body.model) : undefined;
   if (consent === undefined) {
     await save();

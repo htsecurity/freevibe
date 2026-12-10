@@ -5,7 +5,7 @@
  * on the freevibe/agent alias, whose window is unknown when a candidate is a router (32k budget).
  */
 import type { TargetContext } from "../../gateway/targets.js";
-import type { LiveModelInfo } from "../../providers/live-catalog.js";
+import { isRouterId, type LiveModelInfo } from "../../providers/live-catalog.js";
 import { sessionModelPaid } from "../session-window.js";
 import type { EffortLevel } from "../types.js";
 import type { OllamaModelInfo } from "../gateway/ollama-native.js";
@@ -111,9 +111,17 @@ export function appStartCoder(input: StartCoderInput): string | undefined {
   return freeOnlyCoder(input);
 }
 
-/** Free by live data, else by a `:free` id (the rule the session window uses). */
+/**
+ * Free by live data; without it, only when the id itself says so: a `:free` model or a free router
+ * (`kilo-auto/free`, `openrouter/free`: the ids pricing.ts and the keyless listing also take as free).
+ * a5#8: the router was not counted, so when live discovery failed a keyless -p run dropped its catalog
+ * coder and ran on the session alias, whose first model can be one the gateway no longer serves (404).
+ */
 function knownFree(ref: string, liveModels: readonly LiveModelInfo[]): boolean {
-  return liveModels.find((m) => m.ref === ref)?.isFree ?? ref.endsWith(":free");
+  const live = liveModels.find((m) => m.ref === ref);
+  if (live !== undefined) return live.isFree;
+  const id = ref.slice(ref.indexOf("/") + 1);
+  return id.endsWith(":free") || (isRouterId(id) && id.endsWith("/free"));
 }
 
 /**

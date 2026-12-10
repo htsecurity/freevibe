@@ -74,7 +74,7 @@ function stripGatewayPrefix(ref: string): string {
 
 /**
  * Gateways that serve paid models next to their free ones: a model there is free only when its id says
- * so (`:free`, `kilo-auto/free`) or the bundled catalog lists it for that gateway (BUNDLED_GATEWAY_FREE),
+ * so (`:free`, `kilo-auto/free` on kilo) or the bundled catalog lists it for that gateway (BUNDLED_GATEWAY_FREE),
  * never because of the provider. A known paid family is priced by that family; any other id is unknown.
  */
 const PAID_GATEWAYS = new Set(["kilo", "requesty"]);
@@ -130,7 +130,7 @@ export function knownModelPrice(ref: string): ModelCostProfile | undefined {
   const lower = ref.toLowerCase();
   const provider = lower.split("/")[0] ?? "";
   const family = paidFamilyPrice(lower);
-  if (lower.endsWith(":free") || lower.includes("kilo-auto/free") || lower === "openrouter/free") return freeProfile(lower);
+  if (lower.endsWith(":free") || (provider === "kilo" && lower.includes("kilo-auto/free")) || lower === "openrouter/free") return freeProfile(lower);
   if (PAID_GATEWAYS.has(provider)) return BUNDLED_GATEWAY_FREE.has(lower) ? freeProfile(lower) : family;
   if (FREE_PROVIDERS.has(provider)) return freeProfile(lower);
   return family;
@@ -140,6 +140,24 @@ export function knownModelPrice(ref: string): ModelCostProfile | undefined {
 export function notFreeOnGateway(ref: string): boolean {
   const lower = ref.toLowerCase();
   return PAID_GATEWAYS.has(lower.split("/")[0] ?? "") && knownModelPrice(ref)?.isFree !== true;
+}
+
+/**
+ * Something says `ref` is free: live data, the table, a free id (`:free`, `kilo-auto/free`), the bundled
+ * catalog or a free provider. Never the $1/$3 guess, and never an estimated live price.
+ */
+export function knownFreeModel(ref: string): boolean {
+  return knownModelPrice(ref)?.isFree === true;
+}
+
+/**
+ * A call asked of a free model id and answered by another one costs nothing: the requested id is known
+ * to be free and nothing prices the model that served it as paid (a free router's served id is on no
+ * price list). A served model with a paid price is always billed at that price, whatever was asked for.
+ */
+export function freeByRequestedModel(provider: string, served: string, requested: string | undefined): boolean {
+  if (requested === undefined || !knownFreeModel(`${provider}/${requested}`)) return false;
+  return knownModelPrice(`${provider}/${served}`)?.isFree !== false;
 }
 
 export function modelCostProfile(ref: string): ModelCostProfile {

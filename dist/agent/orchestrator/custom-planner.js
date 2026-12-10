@@ -236,7 +236,8 @@ function suggestMissingApis(ctx, hints, details, lang, now) {
 function defaultNotes(lang) {
     const es = lang === "es";
     return {
-        architect: es ? "Planifica, diseña y resuelve los bugs difíciles." : "Plans, designs and cracks hard bugs.",
+        // What the role does today: the last link of the fallback chain and the escalation target (loop.ts).
+        architect: es ? "Entra cuando el programador se atasca con un bug difícil." : "Takes over when the coder gets stuck on a hard bug.",
         coder: es ? "Escribe y edita el código con herramientas." : "Writes and edits code with tools.",
         advisor: es ? "Segunda opinión rápida y corta los bucles." : "Fast second opinion, breaks loops.",
         worker: es ? "Subtareas: explorar, tests y búsqueda." : "Subtasks: exploring, tests, search.",
@@ -280,7 +281,10 @@ function buildDataPlan(ctx, liveModels, req, now) {
     const details = roleDetailsOf(assignments, projection, models, req.lang);
     const result = {
         source: optimized ? "data" : "fallback",
-        title: es ? `Plan a medida (${budgetLabel} · ${projection.hours} h)` : `Custom plan (${budgetLabel} · ${projection.hours} h)`,
+        // No planner model was asked (the quick plan): the title says so instead of calling it custom.
+        title: req.transport === undefined
+            ? (es ? `Plan rápido (${budgetLabel} · ${projection.hours} h)` : `Quick plan (${budgetLabel} · ${projection.hours} h)`)
+            : (es ? `Plan a medida (${budgetLabel} · ${projection.hours} h)` : `Custom plan (${budgetLabel} · ${projection.hours} h)`),
         summary: es
             ? `${models.length} modelos analizados en ${readyProviders(ctx).length} API(s) por fecha, benchmarks y precio.`
             : `${models.length} models ranked across ${readyProviders(ctx).length} API(s) by release date, benchmarks and price.`,

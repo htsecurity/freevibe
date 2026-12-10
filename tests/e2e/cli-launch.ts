@@ -72,12 +72,13 @@ async function publishMint(rig: LaunchTarget): Promise<void> {
   await writeAppMint({ pid: process.pid, port: rig.port, instanceId: rig.plane.instanceId, appOrigin: rig.origin, mintSecret: rig.plane.auth.mintSecret }, mintFile(rig));
 }
 
-export async function launchWithCli(rig: LaunchTarget, mode: PanelMode, folder?: string): Promise<Launch> {
+/** `panelLang` is what `freevibe web --lang es|en` passes (webPanelLang). */
+export async function launchWithCli(rig: LaunchTarget, mode: PanelMode, folder?: string, panelLang?: "es" | "en"): Promise<Launch> {
   await publishMint(rig);
   const spy = spyOpener(join(rig.home, "run"));
   const printed: string[] = [];
   const exit = await openWebPanel(
-    { config: { host: "127.0.0.1", port: rig.port }, mode, ...(folder !== undefined ? { folder } : {}) },
+    { config: { host: "127.0.0.1", port: rig.port }, mode, ...(folder !== undefined ? { folder } : {}), ...(panelLang !== undefined ? { panelLang } : {}) },
     {
       readMint: (port) => readAppMint(mintFile(rig), port),
       removeMint: (record) => removeAppMint(record.pid, mintFile(rig)),

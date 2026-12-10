@@ -33,7 +33,7 @@ describe("markdown-lite (§7.5)", () => {
   it("puts fenced code behind a faint gutter, with no inline styling", () => {
     const lines = renderMarkdown(s("antes\n```js\nconst a = `**x**`;\n```\ndespués"), theme);
     expect(lines.map(stripSgr)).toEqual(["antes", "│ const a = `**x**`;", "después"]);
-    expect(lines[1]).toContain("\x1b[38;5;240m│\x1b[39m");
+    expect(lines[1]).toContain("\x1b[38;5;244m│\x1b[39m");
   });
 
   it("commits a fence only when it closes, and flushes an unclosed one at the end", () => {

@@ -80,8 +80,8 @@ describe("usage honesty at render level", () => {
         expect(text(tokensText({ ...today, tokens: 900, tokensUnknown: 1 }))).toMatch(/^≥900\* \(1 /u);
         const footer = plain(footerLines({ model: "freevibe/agent", context: { estimate: 9_000 }, turnRequests: 0, meters: [], mode: "ask", chatOnly: false, running: false }, c)).join("\n");
         // An unknown context limit is left out (never 0); the estimate keeps its `~`.
-        expect(footer).toContain("ctx ~9");
-        expect(footer).not.toMatch(/ctx 0/u);
+        expect(footer).toContain(language === "es" ? "memoria ~9" : "memory ~9");
+        expect(footer).not.toMatch(/(?:memoria|memory) 0/u);
       });
 
       it("rule 5: every reset names its source", () => {

@@ -318,7 +318,7 @@ describe("/modelo", () => {
     }] }), now, "live");
     const live = LIVE.filter((item) => item.isFree);
     const ref = "openrouter/lab/flagship-9";
-    const fake = fakeApp({ live, keys: {}, choices: [ref, "activate"], lines: [GOOD_OR_KEY] });
+    const fake = fakeApp({ live, keys: {}, choices: [ref, "activate", "open"], lines: [GOOD_OR_KEY] });
     await chooseModel(fake.app, "", deps(fake.events, { market: () => market }));
     const row = fake.prompts[0]?.options.find((option) => option.value === ref);
     expect(plain(row?.detail ? [row.detail] : []).join(" ")).toContain("conectar y activar");

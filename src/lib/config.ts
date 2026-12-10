@@ -1,10 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import { closestName } from "./edit-distance.js";
+import { tr } from "./lang.js";
 import { freevibePaths } from "./paths.js";
 import { ensureDir, readTextIfExists, writeFileAtomic } from "./fsx.js";
 import { loopbackHost, type LoopbackIp } from "./loopback.js";
 import { withFileLock } from "./process-lock.js";
-import { modelTagSchema, routeCandidateSchema } from "../catalog/schema.js";
+import { modelTagSchema, routeCandidateSchema, type Localized } from "../catalog/schema.js";
 
 export const DEFAULT_PORT = 4141;
 export const DEFAULT_HOST = "127.0.0.1";
@@ -102,29 +104,113 @@ export function newToken(): string {
   return `fv-local-${randomBytes(24).toString("base64url")}`;
 }
 
-function parseConfigText(file: string, text: string): UserConfig {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    throw new Error(`${file} is not valid JSON. Fix it or delete it to start over.`);
+/** config.json could not be used. The message is in the user's language, names the file and says what to do. */
+export class ConfigFileError extends Error {
+  /** `text` is the message in both languages (doctor's web view picks its own). */
+  constructor(readonly text: Localized, readonly file: string) {
+    super(tr(text));
+    this.name = "ConfigFileError";
   }
-  const parsed = userConfigSchema.safeParse(raw);
-  if (!parsed.success) {
-    const issues = parsed.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`);
-    throw new Error(`${file} has invalid settings: ${issues.join("; ")}`);
-  }
-  return parsed.data;
 }
 
-/** The saved config, or a fresh one (new local token) when there is no file yet. Call under the lock. */
+const CONFIG_COPY = {
+  notJson: { en: "{file} is not valid JSON. Fix it or delete it to start over.", es: "{file} no es JSON válido. Corrígelo o bórralo para empezar de cero." },
+  invalid: {
+    en: "{file} has a setting freevibe cannot use ({issues}). Fix that line, or delete the file and freevibe will create a new one.",
+    es: "{file} tiene un ajuste que freevibe no puede usar ({issues}). Corrige esa línea, o borra el archivo y freevibe creará uno nuevo.",
+  },
+  unknown: { en: "Unknown setting «{k}» in config.json.", es: "Ajuste desconocido «{k}» en config.json." },
+  unknownClose: { en: "Unknown setting «{k}» in config.json. Did you mean «{s}»?", es: "Ajuste desconocido «{k}» en config.json. ¿Quisiste decir «{s}»?" },
+} as const;
+
+const fill = (text: string, values: Readonly<Record<string, string>>): string => text.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
+const fillBoth = (text: Localized, en: Readonly<Record<string, string>>, es: Readonly<Record<string, string>> = en): Localized => ({ en: fill(text.en, en), es: fill(text.es, es) });
+
+const KNOWN_KEYS: readonly string[] = Object.keys(userConfigSchema.shape);
+/** A key name is shown as typed, minus anything that is not a plain printable character, and never long. */
+const shownKey = (key: string): string => key.replace(/[^\p{L}\p{N}_.\-$ ]/gu, "?").slice(0, 40);
+/** Most edits a misspelled key may be from a real one to get a suggestion. */
+const MAX_KEY_DISTANCE = 2;
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+function parseJson(file: string, text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ConfigFileError(fillBoth(CONFIG_COPY.notJson, { file }), file);
+  }
+}
+
+/** The top-level keys of a config.json text that freevibe does not know (a typo such as `maxAtempts`); [] for a broken file. */
+export function unknownConfigKeys(text: string): readonly string[] {
+  try {
+    const raw: unknown = JSON.parse(text);
+    return isRecord(raw) ? Object.keys(raw).filter((key) => !KNOWN_KEYS.includes(key)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** One line per unknown key, in both languages, with the closest real key when one is near. */
+export function unknownConfigKeyTexts(text: string): readonly Localized[] {
+  return unknownConfigKeys(text).map((key) => {
+    const close = closestName(key, KNOWN_KEYS, MAX_KEY_DISTANCE);
+    return close === undefined ? fillBoth(CONFIG_COPY.unknown, { k: shownKey(key) }) : fillBoth(CONFIG_COPY.unknownClose, { k: shownKey(key), s: close });
+  });
+}
+
+/** unknownConfigKeyTexts in the user's language. */
+export function unknownConfigKeyNotes(text: string): readonly string[] {
+  return unknownConfigKeyTexts(text).map(tr);
+}
+
+/** The notes for the saved config.json (doctor and the app's start), in both languages; [] when there is no file. */
+export async function configFileTexts(): Promise<readonly Localized[]> {
+  const text = await readTextIfExists(freevibePaths().config);
+  return text === undefined ? [] : unknownConfigKeyTexts(text);
+}
+
+/** configFileTexts in the user's language. */
+export async function configFileNotes(): Promise<readonly string[]> {
+  return (await configFileTexts()).map(tr);
+}
+
+/** A config.json that is a JSON object with no `token` at all (a hand-written file with only, say, a port). */
+function lacksToken(raw: unknown): raw is Record<string, unknown> {
+  return isRecord(raw) && raw.token === undefined;
+}
+
+const issueList = (error: z.ZodError): string => error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`).join("; ");
+
+function parseConfigValue(file: string, raw: unknown): UserConfig {
+  const parsed = userConfigSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  const spanish = userConfigSchema.safeParse(raw, { error: z.locales.es().localeError });
+  throw new ConfigFileError(fillBoth(CONFIG_COPY.invalid, { file, issues: issueList(parsed.error) }, { file, issues: issueList(spanish.error ?? parsed.error) }), file);
+}
+
+function parseConfigText(file: string, text: string): UserConfig {
+  return parseConfigValue(file, parseJson(file, text));
+}
+
+/**
+ * The saved config, or a fresh one (new local token) when there is no file yet. A hand-written file
+ * without a token gets a new one and keeps everything else. Call under the lock.
+ */
 async function readOrCreate(): Promise<UserConfig> {
   const paths = freevibePaths();
   const text = await readTextIfExists(paths.config);
-  if (text !== undefined) return parseConfigText(paths.config, text);
-  const fresh = userConfigSchema.parse({ token: newToken() });
-  await saveConfig(fresh);
-  return fresh;
+  if (text === undefined) {
+    const fresh = userConfigSchema.parse({ token: newToken() });
+    await saveConfig(fresh);
+    return fresh;
+  }
+  const raw = parseJson(paths.config, text);
+  if (!lacksToken(raw)) return parseConfigValue(paths.config, raw);
+  const completed = parseConfigValue(paths.config, { ...raw, token: newToken() });
+  await saveConfig(completed);
+  return completed;
 }
 
 /** Runs `fn` holding config.json's cross-process lock (the TUI, the web daemon and the CLI all write it). */
@@ -141,14 +227,26 @@ async function withConfigLock<T>(fn: () => Promise<T>): Promise<T> {
 export async function loadConfig(): Promise<UserConfig> {
   const paths = freevibePaths();
   const text = await readTextIfExists(paths.config);
-  if (text !== undefined) return parseConfigText(paths.config, text);
+  if (text !== undefined && !lacksToken(parseJson(paths.config, text))) return parseConfigText(paths.config, text);
   return withConfigLock(readOrCreate);
 }
 
 export async function saveConfig(config: UserConfig): Promise<void> {
   const paths = freevibePaths();
   await ensureDir(paths.home, 0o700);
-  await writeFileAtomic(paths.config, `${JSON.stringify(config, null, 2)}\n`, 0o600);
+  await writeFileAtomic(paths.config, `${JSON.stringify({ ...(await unknownSavedEntries(paths.config)), ...config }, null, 2)}\n`, 0o600);
+}
+
+/** Keys of the saved file that freevibe does not know: kept on save, so a typo or a newer version's setting is not erased. */
+async function unknownSavedEntries(file: string): Promise<Record<string, unknown>> {
+  const text = await readTextIfExists(file);
+  if (text === undefined) return {};
+  try {
+    const raw: unknown = JSON.parse(text);
+    return isRecord(raw) ? Object.fromEntries(Object.entries(raw).filter(([key]) => !KNOWN_KEYS.includes(key))) : {};
+  } catch {
+    return {};
+  }
 }
 
 /** Applies `patch` to the latest saved config under the cross-process lock. */

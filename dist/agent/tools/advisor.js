@@ -118,10 +118,10 @@ export const ADVISOR_PAID_TEXT = "Not sent: the advisor model is paid, this sess
 /** The tool card's reasons (ToolResult.reason): what the model reads above stays English. */
 const PAID_REASON = {
     en: "Not sent: the advisor is paid and this session uses only free models with no /maxcost cap.",
-    es: "No enviado: el asesor es de pago y esta sesión solo usa modelos gratis sin tope de gasto (/maxcost).",
+    es: "No enviado: el asesor es de pago y esta sesión solo usa modelos gratis sin tope de gasto (/presupuesto).",
 };
 const NONE_REASON = { en: "No advisor model is ready.", es: "No hay ningún modelo asesor listo." };
-const BUDGET_REASON = { en: "The session cost cap (/maxcost) is reached.", es: "Se alcanzó el tope de gasto de la sesión (/maxcost)." };
+const BUDGET_REASON = { en: "The session cost cap (/maxcost) is reached.", es: "Se alcanzó el tope de gasto de la sesión (/presupuesto)." };
 /** The card's summary and reason for a consult that gave no advice (budget, an error or an empty answer). */
 function failedConsult(res) {
     if (res.failure === "budget")
@@ -191,13 +191,16 @@ export function createAskAdvisorTool(deps) {
                 ...(args.context ? { context: context.redactor.redact(args.context) } : {}),
                 signal: context.signal,
                 ...(deps.billing ? { billing: deps.billing } : {}),
+                ...(deps.onRequestDone ? { onRequestDone: deps.onRequestDone } : {}),
             });
             if (res.ok)
                 deps.onConsult?.({ model: res.model, reason: args.question.slice(0, 80), advice: res.advice });
             const content = context.redactor.redact(`[Advisor: ${res.model}]\n${res.advice}`);
+            // One request went out unless the cost cap stopped it first: the turn summary adds it.
+            const helper = { role: "advisor", requests: res.failure === "budget" ? 0 : 1 };
             if (!res.ok)
-                return { ok: false, content, ...failedConsult({ ...res, model: context.redactor.redact(res.model) }) };
-            return { ok: true, content, summary: { en: `advised by ${res.model}`, es: `consejo de ${res.model}` } };
+                return { ok: false, content, ...failedConsult({ ...res, model: context.redactor.redact(res.model) }), helper };
+            return { ok: true, content, summary: { en: `advised by ${res.model}`, es: `consejo de ${res.model}` }, helper };
         },
     };
 }

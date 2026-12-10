@@ -7,18 +7,30 @@
 /** Why a folder cannot hold the agent (views/first-run.ts re-exports it). */
 export type RefusedFolder = "filesystem-root" | "system-folder" | "inside-freevibe-home" | "inside-work-root" | "protected-root";
 
+/**
+ * The trust card's lines as the web panel shows them (audit a2#4): a browser tab has no slash commands and
+ * nothing to quit, so they name the Settings pages instead. The privacy warning says the same thing.
+ */
+export const FOLDER_COPY_WEB = {
+  keylessReady: { en: "Ready out of the box with {p} ({l}). You can add your own AI key later in Settings → Providers.", es: "Listo para empezar gratis con {p} ({l}). Puedes añadir tu propia clave más adelante en Ajustes → Proveedores." },
+  keylessMayTrain: { en: "Free {p} may log prompts. For private code, use local AI (Settings → Local AI).", es: "{p} gratis puede guardar prompts. Para código privado, usa la IA local (Ajustes → IA local)." },
+  noProvider: { en: "Add a free or paid AI key in Settings → Providers, or use local AI (Settings → Local AI).", es: "Añade una clave de IA gratis o de pago en Ajustes → Proveedores, o usa la IA local (Ajustes → IA local)." },
+  localDetected: { en: "Local model detected: {m}. To work 100% offline, turn it on in Settings → Local AI.", es: "Modelo local detectado: {m}. Para trabajar 100% offline, actívalo en Ajustes → IA local." },
+  notNow: { en: "Not now", es: "Ahora no" },
+} as const;
+
 export const FOLDER_COPY = {
   trustTitle: { en: "Open project workspace", es: "Abrir proyecto" },
   trustIntro: { en: "freevibe will read files here and ask before editing or running commands.", es: "freevibe leerá archivos aquí y te pedirá permiso antes de editar o ejecutar comandos." },
-  keylessShared: { en: "{n} req/h shared", es: "{n} pet./h compartidas" },
-  keylessHourly: { en: "{n} req/h", es: "{n} pet./h" },
+  keylessShared: { en: "up to {n} requests per hour, shared with your network", es: "hasta {n} peticiones por hora, compartidas con tu red" },
+  keylessHourly: { en: "up to {n} requests per hour", es: "hasta {n} peticiones por hora" },
   keylessFreeTier: { en: "free tier", es: "plan gratis" },
-  keylessReady: { en: "Ready out of the box with {p} ({l}). Add any API anytime with /apis.", es: "Listo para empezar gratis con {p} ({l}). Conecta cualquier API en /apis." },
+  keylessReady: { en: "Ready to use for free with {p} ({l}). Add other AI services anytime with /connect.", es: "Listo para usar gratis con {p} ({l}). Añade otros servicios de IA cuando quieras con /conectar." },
   keylessMayTrain: { en: "Free {p} may log prompts. Use /local or your own API key for private code.", es: "{p} gratis puede guardar prompts. Usa /local o tu propia API para código privado." },
-  noProvider: { en: "Connect a free or paid API with /apis, or use Ollama with /local.", es: "Conecta cualquier API gratis o de pago con /apis, o usa Ollama con /local." },
+  noProvider: { en: "Connect a free or paid API with /connect, or use Ollama with /local.", es: "Conecta cualquier API gratis o de pago con /conectar, o usa Ollama con /local." },
   localDetected: { en: "Local model detected: {m} (type /local for 100% offline).", es: "Modelo local detectado: {m} (usa /local para trabajar 100% offline)." },
   trustYes: { en: "Yes, trust this folder and start", es: "Sí, confiar en esta carpeta y empezar" },
-  trustHint: { en: "Enter to confirm · Esc to quit", es: "Enter para confirmar · Esc para salir" },
+  trustHint: { en: "↑↓ to move · Enter to confirm · Esc to quit", es: "↑↓ para moverte · Enter para confirmar · Esc para salir" },
   chatOnlyNote: { en: "Files and commands are disabled here. Sending a message may share it with a cloud provider.", es: "Aquí no se permiten archivos ni comandos. Si envías un mensaje, puede llegar a un proveedor en la nube." },
   chatOnlyContinue: { en: "Continue with chat only", es: "Continuar en modo solo chat" },
   homeTitle: { en: "You are in your home folder", es: "Estás en tu carpeta personal" },

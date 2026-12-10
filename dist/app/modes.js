@@ -4,6 +4,11 @@ export const PERMISSION_MODES = ["ask", "auto-edit", "auto", "plan"];
 export function nextMode(current) {
     return PERMISSION_MODES[(PERMISSION_MODES.findIndex((mode) => mode === current) + 1) % PERMISSION_MODES.length] ?? "ask";
 }
+/** What `--mode` answers to a name it does not know: the names the app and app.json use, and where Full lives. */
+export const MODE_FLAG_ERROR = {
+    en: "Mode must be ask, auto-edit, auto or plan (Full permissions is per session: use /mode).",
+    es: "El modo debe ser preguntar, auto-editar, auto o plan (Permisos completos es por sesión: usa /modo).",
+};
 /** A saved mode by its English or Spanish name. Full is not here: it is session-only (see /modo). */
 export function modeFor(value) {
     switch (value?.toLowerCase()) {
@@ -12,7 +17,8 @@ export function modeFor(value) {
         case "manual": return "ask";
         case "edit":
         case "editar":
-        case "auto-edit": return "auto-edit";
+        case "auto-edit":
+        case "auto-editar": return "auto-edit";
         case "auto":
         case "automatico":
         case "automático": return "auto";

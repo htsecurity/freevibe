@@ -57,7 +57,6 @@ export function initFileComplete(deps: FileCompleteDeps): FileComplete {
     shown = undefined;
     list.hidden = true;
     list.replaceChildren();
-    box.setAttribute("aria-expanded", "false");
     box.removeAttribute("aria-activedescendant");
   }
 
@@ -88,7 +87,6 @@ export function initFileComplete(deps: FileCompleteDeps): FileComplete {
       return option;
     }));
     list.hidden = false;
-    box.setAttribute("aria-expanded", "true");
     box.setAttribute("aria-activedescendant", `proj-file-${index}`);
   }
 

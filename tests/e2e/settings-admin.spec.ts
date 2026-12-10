@@ -267,6 +267,10 @@ test("? opens Ayuda: the short help, every command grouped, and a command's deta
   await page.keyboard.press("?");
   const help = page.locator("#help-dialog");
   await expect(help).toBeVisible();
+  // a2#12: the first steps come first; the commands are folded under "Comandos (opcional)".
+  await expect(help.locator(".help-steps li")).toHaveText(["Abre una carpeta.", "Escribe lo que quieres con tus palabras.", "freevibe pregunta antes de cambiar un archivo; pulsa 1 para decir que sí."]);
+  await expect(help.locator("#help-commands")).toBeHidden();
+  await help.getByText("Comandos (opcional)").click();
   await expect(help.locator("#help-commands")).toContainText("Empezar");
   await expect(help.locator("#help-commands")).toContainText("/modelo");
   await expect(help.locator("#help-commands")).not.toContainText("/doctor");

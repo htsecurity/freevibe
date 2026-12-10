@@ -20,11 +20,45 @@
   <a href="https://youtu.be/KeApv_OvuEQ"><img alt="Video tutorial on YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
 </p>
 
-<p align="center"><a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v03">What's new</a> | <a href="#see-it">Screenshots</a>&nbsp;|&#8288;&nbsp;<a href="#faq">FAQ</a></p>
+<p align="center"><a href="#install">Install</a> | <a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v04">What's new</a> | <a href="#see-it">Screenshots</a>&nbsp;|&#8288;&nbsp;<a href="#faq">FAQ</a></p>
+
+## Install
+
+**macOS and Linux:** paste one line. It needs no Node.js, no `sudo` and no password.
 
 ```bash
-npx freevibe
+curl -fsSL https://raw.githubusercontent.com/htsecurity/freevibe/main/install.sh | sh
 ```
+
+**Windows, or you already have [Node.js 22 or newer](https://nodejs.org):**
+
+```bash
+npm install -g freevibe
+```
+
+Then open a new terminal and type `freevibe`. To try it without installing, run `npx freevibe`.
+
+<details>
+<summary>Never used a terminal?</summary>
+
+1. On a Mac, press Cmd+Space, type `Terminal` and press Enter. A window opens where you can type.
+2. Copy the first line above (the one that starts with `curl`), paste it into that window and press Enter.
+3. Wait until it says freevibe is installed. Open a new Terminal window, type `freevibe` and press Enter.
+
+If you start it with `npx freevibe` instead, npm may ask `Ok to proceed? (y)` the first time. Type `y` and press Enter.
+
+</details>
+
+<details>
+<summary>What the installer does, how to update and how to uninstall</summary>
+
+- **What it does.** Everything goes into the `.freevibe` folder in your home folder. If your computer has no Node.js 22 or newer, the installer downloads the official one from nodejs.org (about 50 MB, checksum verified) for freevibe only. A Node.js of your own is never changed.
+- **Update.** Run the same line again, or `npm install -g freevibe` again if you installed it with npm. freevibe tells you when a newer version is out and which of the two to use. It never updates itself. Running the line again also updates freevibe's own Node.js when it is older; if the download fails, the old one stays and keeps working.
+- **Uninstall after the installer.** Delete `~/.freevibe/bin`, `~/.freevibe/pkg` and `~/.freevibe/runtime`, then delete the `# freevibe` line and the line under it in your shell's startup file (for example `~/.zshrc`).
+- **Uninstall after npm.** Run `npm uninstall -g freevibe`.
+- Your settings and keys are the other files in `~/.freevibe`. Delete that folder too only if you want them gone.
+
+</details>
 
 <p align="center">
   <a href="docs/media/v0.2/demo-en.svg"><img src="docs/media/v0.2/demo-en.svg" width="100%" alt="Terminal recording: freevibe opens with its pixel capybara, is asked to fix a wrong invoice total, reads the code, runs the failing tests, asks before changing one line, and the tests pass, all on a free model"></a>
@@ -32,9 +66,25 @@ npx freevibe
 </p>
 
 > [!NOTE]
-> **v0.3 preview.** Commands you approve run on your computer unless you use the sandbox (Apple silicon Mac with Colima).
+> **v0.4 preview.** Commands you approve run on your computer unless you use the sandbox (Apple silicon Mac with Colima).
 
-## What's new in v0.3
+## What's new in v0.4
+
+- **Install with one line.** A new [installer](#install) for macOS and Linux that needs no Node.js. On a Node.js that is too old, freevibe now says so in plain words and shows the line to paste.
+- **Start with the task.** `freevibe "add a contact form"` opens the app and starts on it. In a script, `freevibe -p "task" --trust` also works in a folder freevibe has never opened.
+- **Themes, and a real plain mode.** `/theme` switches between dark, light, high contrast and no colours. `freevibe --plain` is made for screen readers: nothing is redrawn and menus are numbered lists. See the [accessibility guide](docs/accessibility.md).
+- **Your own commands and rules.** A Markdown file in `~/.freevibe/commands/` becomes a slash command of yours, and `~/.freevibe/AGENTS.md` holds your rules for every project. See [Make freevibe yours](docs/customization.md).
+- **`/settings` shows what is set.** Every preference comes with its current value.
+- **Menus that fit small terminals.** A menu taller than your window scrolls and tells you how many rows are hidden.
+- **Helpers in `-p` too.** With `/advisor` and `/subtasks` switched on, a `-p` run can use them (not with `--max-requests`, so that cap counts every request). A session that only used free models shows $0.00 in `/stats`.
+- **One language per screen.** English screens show English command names and Spanish screens show Spanish ones. The old names still work. `freevibe help <command>` explains each option with examples.
+- **A more accessible web app.** Screen readers hear "Working" and "Finished" once instead of a timer, boxes and buttons have borders you can see, and Settings fits a 320 px phone.
+- **A notice when a new version is out.** freevibe tells you and shows the command to update. For this it asks `registry.npmjs.org` which version is the latest, at most once a day, and sends nothing about you. Turn it off with `FREEVIBE_NO_UPDATE_CHECK=1`.
+
+<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Release notes for every version</a></p>
+
+<details>
+<summary>New in v0.3</summary>
 
 <table>
 <tr>
@@ -47,7 +97,7 @@ npx freevibe
 </tr>
 </table>
 
-<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Release notes for every version</a></p>
+</details>
 
 <details>
 <summary>New in v0.2</summary>
@@ -55,7 +105,7 @@ npx freevibe
 <table>
 <tr>
 <td valign="top" width="50%"><b>A real coding agent</b><br>It reads your project, edits files and runs commands, each behind an approval card. Five modes, from <i>plan only</i> to <i>full permissions</i>.</td>
-<td valign="top" width="50%"><b>Every model, with today's prices</b><br><code>/model</code> lists free, cheap and premium models with live prices. <code>/plan-uso</code> picks one per role within your budget.</td>
+<td valign="top" width="50%"><b>Every model, with today's prices</b><br><code>/model</code> lists free, cheap and premium models with live prices. <code>/plan</code> picks one per role within your budget.</td>
 </tr>
 <tr>
 <td valign="top"><b>Premium models for less</b><br>Prompt caching, a context window sized by cost, and a pause every $5 unless you set <code>/maxcost</code>.</td>
@@ -88,7 +138,7 @@ npx freevibe
 
 | | On your own | With freevibe |
 | --- | --- | --- |
-| Accounts | A website and an app per provider | One program. `/connect` opens each key page and checks the key |
+| Accounts | A website and an app per provider | One program. `/connect` gives you the link to each key page and checks the key |
 | A free limit runs out | You switch by hand | The next AI answers |
 | Which AI answered | Depends on the app | Shown on every answer |
 | Spending | One dashboard per provider | `/maxcost` cap and `/stats` per model |
@@ -119,34 +169,32 @@ https://github.com/user-attachments/assets/823e9dc4-e649-4e4f-8a15-68e099f1527d
 
 ## Quick start
 
-You need [Node.js 22 or newer](https://nodejs.org).
+[Install freevibe](#install) first. It takes one line.
 
 New to the terminal? The [4-minute tutorial](#watch-the-tutorial) shows each step, from install to your first app.
 
 1. Open a terminal in your project folder and run:
    ```bash
-   npx freevibe
+   freevibe
    ```
 2. The first time, pick your language and let freevibe work in this folder.
-3. Type what you want in your own words, for example `add a contact form`.
-4. For more free AIs, type `/connect`. freevibe opens the key page, checks the key and saves it.
+3. Type what you want in your own words, for example `add a contact form`. You can also give the task when you start it: `freevibe "add a contact form"`.
+4. For more free AIs, type `/connect`. freevibe gives you the link to the key page, checks the key you paste and saves it.
+
+Free models can answer in a few seconds or take a minute or two when they are busy (one answer took 112 seconds in our tests). Press Esc to stop, or type `/model` to pick another one.
 
 > [!WARNING]
 > Kilo's free models may keep and use what you send. For private code, see [Privacy and the sandbox](#privacy-and-the-sandbox).
 
-### Type just `freevibe`
+### If something goes wrong
 
-`npx` runs freevibe without installing it, so `freevibe` on its own is not a command yet. Install it once:
+`npx freevibe` runs freevibe without installing it, so after it `freevibe` on its own is not a command yet. [Install it](#install) once and it is.
 
-```bash
-npm install -g freevibe
-```
-
-Then type `freevibe` in any project folder. When you start it with `npx`, freevibe reminds you of this line.
-
-- `command not found` after installing? Run `npx freevibe doctor`: it gives you the exact line to paste for your terminal.
+- `command not found: npx` (or `npm`)? Your computer has no Node.js. Use the one-line installer: it brings its own.
+- It says <i>freevibe needs Node.js 22 or newer</i>? Paste the installer line it shows. freevibe gets its own copy and your Node.js stays as it is.
+- `command not found` when you type `freevibe` right after installing? Open a new terminal window. If it still fails, run `~/.freevibe/bin/freevibe doctor` (after the installer) or `npx freevibe doctor` (after npm): it gives you the exact line to paste for your terminal.
 - `permission denied` when you type `freevibe`, or you installed it before with `npm install -g github:…`? Run `npm install -g freevibe` once more.
-- `EACCES` (permission denied) while installing? Don't use `sudo`: follow npm's guide to [install global packages in your home folder](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally), then install again.
+- `EACCES` (permission denied) while installing with npm? Don't use `sudo`. Use the one-line installer, which installs into your home folder, or follow npm's guide to [install global packages in your home folder](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally).
 
 <details>
 <summary>Keep model calls on your computer (Ollama)</summary>
@@ -258,9 +306,9 @@ freevibe -p "Fix the build error and verify the result" --sandbox
 
 ## Know what you spend
 
-<p align="center"><a href="docs/media/v0.2/cost-en.svg"><img src="docs/media/v0.2/cost-en.svg" width="100%" alt="The /plan-uso card with one model per role and its expected cost, above the /stats budget bar and per-model breakdown"></a></p>
+<p align="center"><a href="docs/media/v0.2/cost-en.svg"><img src="docs/media/v0.2/cost-en.svg" width="100%" alt="The usage plan card with one model per role and its expected cost, above the /stats budget bar and per-model breakdown"></a></p>
 
-`/plan-uso all afternoon, best results, under $20` picks a model for each role and sets the cap when you apply it. `/maxcost 20` is a hard cap. `/stats` shows cost, tokens and speed per model.
+`/plan all afternoon, best results, under $20` picks a model for each role and sets the cap when you apply it. `/maxcost 20` is a hard cap. `/stats` shows cost, tokens and speed per model.
 
 ## Commands
 
@@ -269,11 +317,11 @@ freevibe -p "Fix the build error and verify the result" --sandbox
 | English | Spanish | What it does |
 | --- | --- | --- |
 | `/connect` | `/conectar` | Connect any AI API (Anthropic, OpenAI, Gemini, Groq, custom...) |
-| `/model` | `/modelo` | Switch the primary model or automatic route |
-| `/plan-uso` | `/plan-uso` | Custom AI plan for your style & budget (e.g. /plan-uso best quality < $20) |
+| `/model` | `/modelo` | Choose which AI answers (or let freevibe choose) |
+| `/plan` | `/plan-uso` | Custom AI plan for your style & budget (e.g. /plan best quality < $20) |
 | `/roles` | `/roles` | Assign models by role (architect, coder, advisor, subtasks) |
-| `/maxcost` | `/maxcost` | Hard USD ceiling for this session; requests stop at it |
-| `/stats` | `/estadisticas` | Session stats: cost, budget bar, tokens, speed, savings & breakdown |
+| `/maxcost` | `/presupuesto` | Spending limit in dollars: paid AI stops when it is reached |
+| `/stats` | `/estadisticas` | What this session has used: cost, tokens, speed and savings |
 | `/usage` | `/uso` | Quotas, limits & reset times per provider |
 | `/mode` | `/modo` | Permission mode: Ask, Auto-edit, Auto, Plan or Full permissions (⇧Tab) |
 | `/continue` | `/continuar` | Continue the last session of this project |
@@ -281,7 +329,9 @@ freevibe -p "Fix the build error and verify the result" --sandbox
 | `/security` | `/seguridad` | Is this session isolated? What can leave the computer |
 | `/privacy` | `/privacidad` | What each provider does with your data, and how to opt out |
 | `/local` | `/local` | Use a private Ollama model on your computer |
-| `/sandbox` | `/sandbox` | Persistent sandbox VM (enter, rerun, exec, net, diff, apply) |
+| `/sandbox` | `/sandbox` | Run the AI in a safe box: it works on a copy, away from your files |
+| `/theme` | `/tema` | Colours: dark, light, high contrast or none |
+| `/settings` | `/ajustes` | Default mode, step cap, premium request cost, UI & language |
 | `/help` | `/ayuda` | Show commands (/help <cmd> for details) |
 
 Type `/` to see them all, and `/help all` for the full list. Press Enter to queue a message while the AI answers, Esc to interrupt.
@@ -294,7 +344,7 @@ Type `/` to see them all, and `/help all` for the full list. Press Enter to queu
 | --- | --- |
 | `freevibe app` | Open the terminal app |
 | `freevibe setup` | Set up free AI providers step by step |
-| `freevibe connect` | Connect any built-in or custom OpenAI/Anthropic API |
+| `freevibe connect` | Connect any AI API (Anthropic, OpenAI, Gemini, Groq, custom...) |
 | `freevibe web` | Open the web panel in your browser |
 | `freevibe start` | Start the gateway in the background |
 | `freevibe stop` | Stop the background gateway |
@@ -308,9 +358,9 @@ Type `/` to see them all, and `/help all` for the full list. Press Enter to queu
 | `freevibe tools` | Browse the catalog of free tools |
 | `freevibe doctor` | Check your computer is ready to vibecode |
 | `freevibe token` | Print the base URL and API key for any OpenAI-compatible tool |
-| `freevibe update` | Download the latest free-tier catalog |
+| `freevibe update` | Download the latest free-tier catalog (the list of free models, not the app) |
 
-`freevibe` alone opens the app; `-c` continues the last session and `-p "task"` runs one task without the interface. Every command speaks English and Spanish (`--lang en|es`).
+`freevibe` alone opens the app, and `freevibe "task"` opens it and starts on that task. `-c` continues the last session and `-p "task"` runs one task without the interface. The first time you use `-p` in a folder, add `--trust`: it is the same as answering yes to the trust question in the app. `freevibe help <command>` explains each option and gives examples. Every command speaks English and Spanish (`--lang en|es`). For `freevibe web`, `--lang` also opens the panel in that language, for that launch only; the language saved in the panel (Settings, General, Language) does not change.
 
 </details>
 
@@ -330,7 +380,7 @@ It goes to the AI that answers. Some free tiers keep and use what you send (Gemi
 
 <details><summary>Does it work on Windows and Linux?</summary>
 
-macOS, Linux and Windows: yes. CI runs the full test suite on all three with Node 22 and 24 on every change, and current main passes. Windows support is the newest, so if something misbehaves there, please open an issue. The sandbox needs an Apple silicon Mac with Colima.
+macOS, Linux and Windows: yes. CI runs the full test suite on all three with Node 22 and 24 on every change, and current main passes. Windows support is the newest, so if something misbehaves there, please open an issue. The one-line installer is for macOS and Linux; on Windows, install with npm. The sandbox needs an Apple silicon Mac with Colima.
 
 </details>
 
@@ -354,13 +404,13 @@ No. freevibe is independent. It uses each provider's official API with one key p
 
 <details><summary>How do I stop or remove it?</summary>
 
-`freevibe stop` stops the background gateway. `npm uninstall -g freevibe` removes a global install. Your settings and keys live in `~/.freevibe`.
+`freevibe stop` stops the background gateway. `npm uninstall -g freevibe` removes an npm install. If you used the one-line installer, delete `~/.freevibe/bin`, `~/.freevibe/pkg` and `~/.freevibe/runtime`, and the `# freevibe` line and the line under it in your shell's startup file (for example `~/.zshrc`). Your settings and keys live in `~/.freevibe`.
 
 </details>
 
 ## More
 
-[Catalog](docs/catalog.md) | [Best practices](docs/best-practices.md) | [Beginner's guide](docs/beginners-guide.md) | [Run and develop](RUN.md) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)
+[Catalog](docs/catalog.md) | [Best practices](docs/best-practices.md) | [Beginner's guide](docs/beginners-guide.md) | [Accessibility](docs/accessibility.md) | [Make freevibe yours](docs/customization.md) | [Run and develop](RUN.md) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)
 
 MIT © htsecurity
 

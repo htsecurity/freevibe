@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { afterEach, expect, it } from "vitest";
 import { createHostExecutor } from "../src/agent/exec/host-executor.js";
 import { startEmbeddedGateway } from "../src/agent/gateway/embedded.js";
-import { PROJECT_TASK_REFUSAL, runHeadless } from "../src/agent/headless.js";
+import { ACTION_REFUSAL, PROJECT_TASK_REFUSAL, runHeadless } from "../src/agent/headless.js";
 import { createChangeTracker, type ChangeTracker, type SharedWritesView } from "../src/agent/permissions/changes.js";
 import { chatJson, keysFor, replyJson, startMockUpstream, testCatalog, testConfig } from "./helpers/fixtures.js";
 import { createTempProject } from "./helpers/temp-project.js";
@@ -79,7 +79,7 @@ it("finishes an edit → test ×3 loop: the repeat guard never stops a headless 
 });
 
 /** -p on the host: the model writes a file, then runs `npm test`. The runner records what really ran. */
-async function writeThenTest(extra: { readonly allowTests?: boolean; readonly allowCommands?: readonly string[]; readonly command?: string; readonly write?: boolean; readonly changes?: ChangeTracker }): Promise<{ readonly code: number; readonly refusedProjectTask: boolean; readonly ran: readonly string[]; readonly toolResults: readonly string[] }> {
+async function writeThenTest(extra: { readonly allowTests?: boolean; readonly allowCommands?: readonly string[]; readonly command?: string; readonly write?: boolean; readonly changes?: ChangeTracker; readonly allowEdits?: boolean }): Promise<{ readonly code: number; readonly refusedProjectTask: boolean; readonly refusedActions: readonly string[]; readonly ran: readonly string[]; readonly toolResults: readonly string[] }> {
   const project = await createTempProject({ "package.json": JSON.stringify({ scripts: { test: "node a.js" } }) });
   cleanup.push(project.cleanup);
   const toolCall = (name: string, args: object) => ({
@@ -104,13 +104,35 @@ async function writeThenTest(extra: { readonly allowTests?: boolean; readonly al
   };
   const executor = await createHostExecutor({ root: project.root, providerEnvNames: [], secretValues: gateway.secrets(), runner });
   const result = await runHeadless({
-    executor, gateway, lang: "en", prompt: "fix it and test", mode: "auto", allowEdits: true,
+    executor, gateway, lang: "en", prompt: "fix it and test", mode: "auto", allowEdits: extra.allowEdits ?? true,
     ...(extra.allowTests === undefined ? {} : { allowTests: extra.allowTests }),
     ...(extra.allowCommands === undefined ? {} : { allowCommands: extra.allowCommands }),
     ...(extra.changes === undefined ? {} : { changes: extra.changes }),
   });
-  return { code: result.code, refusedProjectTask: result.refusedProjectTask, ran, toolResults };
+  return { code: result.code, refusedProjectTask: result.refusedProjectTask, refusedActions: result.refusedActions, ran, toolResults };
 }
+
+it("-p names the command it refused and tells the model nobody declined it (a5#12)", async () => {
+  const result = await writeThenTest({ command: "node test.js" });
+  expect(result.ran).toEqual([]);
+  expect(result.code).toBe(3);
+  expect(result.refusedProjectTask).toBe(false);
+  expect(result.refusedActions).toEqual(["node test.js"]);
+  const seen = result.toolResults.join("\n");
+  expect(seen).toContain(ACTION_REFUSAL);
+  expect(ACTION_REFUSAL).toContain("nobody declined");
+  expect(ACTION_REFUSAL).toContain("--allow-command");
+  expect(PROJECT_TASK_REFUSAL).toContain("not that the user declined");
+});
+
+it("-p names a refused file edit by its path, and a refused project test stays out of the list (its own line covers it)", async () => {
+  const edit = await writeThenTest({ allowEdits: false, allowCommands: ["npm test"] });
+  expect(edit.code).toBe(3);
+  expect(edit.refusedActions).toEqual(["a.js"]);
+  const test = await writeThenTest({});
+  expect(test.refusedProjectTask).toBe(true);
+  expect(test.refusedActions).toEqual([]);
+});
 
 it("-p on the host never runs a test after a write without --allow-tests, and says why", async () => {
   const result = await writeThenTest({});

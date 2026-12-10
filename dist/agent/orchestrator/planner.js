@@ -165,8 +165,8 @@ export function buildUsageMaximizationPlan(ctx, input = {}) {
     }
     if (strategies.length === 0) {
         strategies.push({
-            en: "Connect 1–2 extra APIs in /apis (e.g. Groq, Gemini or Anthropic Haiku) to unlock full multi-model savings.",
-            es: "Conecta 1–2 APIs extra en /apis (ej. Groq, Gemini o Anthropic Haiku) para desbloquear el máximo ahorro.",
+            en: "Connect 1–2 extra APIs in /connect (e.g. Groq, Gemini or Anthropic Haiku) to unlock full multi-model savings.",
+            es: "Conecta 1–2 APIs extra en /conectar (ej. Groq, Gemini o Anthropic Haiku) para desbloquear el máximo ahorro.",
         });
     }
     const offloaded = (assignments.worker && assignments.worker !== assignments.coder ? 45 : 0)

@@ -19,6 +19,7 @@ import { renderCostChip } from "./cost-chip.js";
 import { initFileComplete } from "./file-complete.js";
 import { initInputHistory } from "./input-history.js";
 import { controlsOf, type ModelLabel } from "./labels.js";
+import { liveSayKey, nextLiveSay, type LiveSay } from "./live-say.js";
 import { initModeControl, type ModeControl } from "./mode-control.js";
 import { statusMeterTexts } from "../usage-format.js";
 import { spendUsd } from "./model-format.js";
@@ -128,6 +129,8 @@ export function initProjectComposer(deps: ComposerDeps): ProjectComposer {
   let turnSince: number | undefined;
   let stopSince = 0;
   let ticker: ReturnType<typeof setInterval> | undefined;
+  let liveSay: LiveSay = "";
+  let livePid: string | undefined;
   /** A message is on its way to the server: Enter and Send wait for it. */
   let sending = false;
 
@@ -143,7 +146,24 @@ export function initProjectComposer(deps: ComposerDeps): ProjectComposer {
     byId("proj-shell-hint", HTMLElement).hidden = !shell;
   }
 
+  /**
+   * The live region (a2#0): written only when the state changes (working, waiting, finished), so a screen
+   * reader never hears the clock of the visible line, which is aria-hidden and ticks every second.
+   */
+  function renderLiveSay(): void {
+    // Another project's turn is not this one's: opening an idle project must not say "finished".
+    const pid = deps.pid();
+    if (pid !== livePid) liveSay = "";
+    livePid = pid;
+    const next = nextLiveSay(liveSay, model === undefined ? undefined : { turnActive: model.turnActive, pending: model.pending.length });
+    const text = next === "" ? "" : t(liveSayKey(next));
+    liveSay = next;
+    const region = byId("proj-live-say", HTMLElement);
+    if (region.textContent !== text) region.textContent = text;
+  }
+
   function renderLive(): void {
+    renderLiveSay();
     const live = byId("proj-live", HTMLElement);
     if (model === undefined || (!model.turnActive && model.pending.length === 0)) {
       live.textContent = "";

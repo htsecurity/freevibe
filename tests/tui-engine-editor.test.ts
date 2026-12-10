@@ -105,12 +105,12 @@ describe("editor model (§7.8)", () => {
     expect(state.text).toBe("borrador");
   });
 
-  it("clears on Ctrl+C and exits on a second Ctrl+C within 1.5 s", () => {
+  it("clears on Ctrl+C and exits on a second Ctrl+C within 3 s", () => {
     const first = editorKey(typed("algo"), keyCtrl("c"), { now: 1_000 });
     expect(first.state.text).toBe("");
     expect(first.effect).toEqual({ kind: "exit-armed" });
-    expect(editorKey(first.state, keyCtrl("c"), { now: 2_400 }).effect).toEqual({ kind: "exit" });
-    const late = editorKey(first.state, keyCtrl("c"), { now: 2_600 });
+    expect(editorKey(first.state, keyCtrl("c"), { now: 3_900 }).effect).toEqual({ kind: "exit" });
+    const late = editorKey(first.state, keyCtrl("c"), { now: 4_100 });
     expect(late.effect).toEqual({ kind: "exit-armed" });
   });
 
@@ -183,10 +183,10 @@ describe("editor model (§7.8)", () => {
     expect(type(createEditor(), `\x1b[200~${twenty}\nl20\x1b[201~`).state.text).toBe("[pegado: 21 líneas]");
   });
 
-  it("exits on a second Ctrl+C at exactly 1.5 s, not a millisecond later", () => {
+  it("exits on a second Ctrl+C at exactly 3 s, not a millisecond later", () => {
     const armed = editorKey(typed("x"), keyCtrl("c"), { now: 1_000 }).state;
-    expect(editorKey(armed, keyCtrl("c"), { now: 2_500 }).effect).toEqual({ kind: "exit" });
-    expect(editorKey(armed, keyCtrl("c"), { now: 2_501 }).effect).toEqual({ kind: "exit-armed" });
+    expect(editorKey(armed, keyCtrl("c"), { now: 4_000 }).effect).toEqual({ kind: "exit" });
+    expect(editorKey(armed, keyCtrl("c"), { now: 4_001 }).effect).toEqual({ kind: "exit-armed" });
   });
 
   it("counts a tab as two cells when moving between lines", () => {

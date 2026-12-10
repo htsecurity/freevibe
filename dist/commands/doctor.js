@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { findTarget } from "../configure/registry.js";
 import { tr } from "../lib/lang.js";
+import { ConfigFileError, configFileTexts } from "../lib/config.js";
 import { freevibePaths } from "../lib/paths.js";
 import { loadRuntime } from "../lib/runtime.js";
 import { c, out } from "../lib/term.js";
@@ -13,8 +14,13 @@ import { findExecutable } from "../providers/executables.js";
 import { bytesToGb, catalogEntryFor, listOllamaModels, recommendLocalModel, sameModel } from "../providers/ollama.js";
 import { readyProviders } from "../providers/readiness.js";
 import { probeGateway } from "./gateway.js";
-import { addFolderByHand, commandState, INSTALL_COMMAND, pasteHere, pathFixLine } from "../lib/command-install.js";
-const MIN_NODE_MAJOR = 22;
+import { addFolderByHand, commandState, INSTALL_COMMAND, INSTALLER_COMMAND, installerLayout, pasteHere, pathFixLine, updateCommandFor } from "../lib/command-install.js";
+import { isNewer, latestVersion, updateNotice } from "../lib/version-check.js";
+import { VERSION } from "../version.js";
+/** The same policy as the launcher (bin/freevibe.cjs): below 20 does not run, 20 and 21 run untested, 22+ is supported. */
+const MIN_NODE_MAJOR = 20;
+const TESTED_NODE_MAJOR = 22;
+const NODE_DOWNLOAD_URL = "https://nodejs.org/en/download";
 const GIT_TIMEOUT_MS = 3_000;
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
@@ -47,15 +53,36 @@ export const KNOWN_AGENTS = [
     { bin: "kilo", name: "Kilo Code CLI" },
     { bin: "kilocode", name: "Kilo Code CLI" },
 ];
-export function nodeCheck(version = process.versions.node) {
+/**
+ * The fix for an old Node.js: the installer, which gives freevibe its own copy and leaves the user's
+ * alone. On Windows, where install.sh does not run, the download page.
+ */
+function nodeFix(text, platform) {
+    if (platform === "win32")
+        return { ...said(text), fix: NODE_DOWNLOAD_URL };
+    return {
+        ...said({
+            en: `${text.en}. The installer gives freevibe its own copy without touching yours (paste the line below)`,
+            es: `${text.es}. El instalador le da a freevibe su propia copia sin tocar la tuya (pega la línea de abajo)`,
+        }),
+        fix: INSTALLER_COMMAND,
+        paste: true,
+    };
+}
+export function nodeCheck(version = process.versions.node, platform = process.platform) {
     const major = Number.parseInt(version.split(".")[0] ?? "0", 10);
-    return major >= MIN_NODE_MAJOR
-        ? { status: "ok", label: `Node.js ${version}` }
-        : {
-            status: "fail",
-            ...said({ en: `Node.js ${version} is too old (freevibe needs ${MIN_NODE_MAJOR} or newer)`, es: `Node.js ${version} es demasiado antiguo (freevibe necesita la ${MIN_NODE_MAJOR} o superior)` }),
-            fix: "https://nodejs.org/en/download",
+    if (major >= TESTED_NODE_MAJOR)
+        return { status: "ok", label: `Node.js ${version}` };
+    if (major >= MIN_NODE_MAJOR) {
+        return {
+            status: "warn",
+            ...nodeFix({ en: `Node.js ${version} runs freevibe, but freevibe is tested on ${TESTED_NODE_MAJOR} or newer`, es: `Node.js ${version} ejecuta freevibe, pero freevibe está probado con la ${TESTED_NODE_MAJOR} o superior` }, platform),
         };
+    }
+    return {
+        status: "fail",
+        ...nodeFix({ en: `Node.js ${version} is too old (freevibe needs ${TESTED_NODE_MAJOR} or newer)`, es: `Node.js ${version} es demasiado antiguo (freevibe necesita la ${TESTED_NODE_MAJOR} o superior)` }, platform),
+    };
 }
 /** Checks a file or folder has exactly `expected` permissions. Skipped on Windows. */
 export function modeCheck(path, mode, expected) {
@@ -96,7 +123,7 @@ async function systemChecks() {
     const npm = await findExecutable("npm");
     return [
         nodeCheck(),
-        npm ? { status: "ok", label: `npm ${c.gray(npm)}` } : { status: "warn", ...said({ en: "npm not found", es: "no se encuentra npm" }), fix: "https://nodejs.org/en/download" },
+        npm ? { status: "ok", label: `npm ${c.gray(npm)}` } : { status: "warn", ...said({ en: "npm not found", es: "no se encuentra npm" }), fix: NODE_DOWNLOAD_URL },
         ...(await gitChecks()),
     ];
 }
@@ -203,15 +230,31 @@ async function ollamaChecks(runtime) {
     }
     return [...checks, ...recommendation];
 }
+/**
+ * The gateway line. A gateway of another version than this freevibe (an old one left running after an
+ * update) is a warning with the commands that restart it, never a green check.
+ */
+export function gatewayCheck(version, own = VERSION) {
+    if (version === undefined)
+        return { status: "info", id: "gateway", ...said({ en: "Gateway not running", es: "El gateway no está funcionando" }), fix: "freevibe start" };
+    if (version === own)
+        return { status: "ok", id: "gateway", ...said({ en: `Gateway running (v${version})`, es: `Gateway funcionando (v${version})` }) };
+    return {
+        status: "warn",
+        id: "gateway",
+        ...said({
+            en: `The gateway that is running is v${version}, and this freevibe is v${own}. Restart it with: freevibe stop, then freevibe start`,
+            es: `El gateway que está funcionando es v${version} y este freevibe es v${own}. Reinícialo con: freevibe stop y después freevibe start`,
+        }),
+    };
+}
 async function freevibeChecks(runtime) {
     if (!runtime)
         return [];
     const version = await probeGateway(runtime.config);
     const ready = readyProviders(runtime);
     return [
-        version
-            ? { status: "ok", id: "gateway", ...said({ en: `Gateway running (v${version})`, es: `Gateway funcionando (v${version})` }) }
-            : { status: "info", id: "gateway", ...said({ en: "Gateway not running", es: "El gateway no está funcionando" }), fix: "freevibe start" },
+        gatewayCheck(version),
         ready.length > 0
             ? { status: "ok", ...said({ en: `${ready.length} provider(s) ready: ${ready.map((p) => p.name).join(", ")}`, es: `${ready.length} proveedor(es) listo(s): ${ready.map((p) => p.name).join(", ")}` }) }
             : { status: "warn", ...said({ en: "No provider is set up yet", es: "Aún no hay proveedores configurados" }), fix: "freevibe setup" },
@@ -227,6 +270,20 @@ export function commandChecks(state = commandState(), fixLine = (dir) => pathFix
     if (state.kind === "unknown")
         return [];
     const line = fixLine(state.binDir);
+    if (state.layout === "installer") {
+        // Not a problem to fix: the installer wrote the PATH line for new terminals, and this one predates it.
+        if (line === undefined)
+            return [{ status: "info", ...said({ en: "freevibe is installed. Open a new terminal and type freevibe", es: "freevibe está instalado. Abre una terminal nueva y escribe freevibe" }) }];
+        return [{
+                status: "info",
+                ...said({
+                    en: `freevibe is installed in ${state.binDir}. Open a new terminal and type freevibe; if it says command not found, paste the line below and open another one`,
+                    es: `freevibe está instalado en ${state.binDir}. Abre una terminal nueva y escribe freevibe; si dice «command not found», pega la línea de abajo y abre otra`,
+                }),
+                fix: line,
+                paste: true,
+            }];
+    }
     if (line === undefined) {
         return [{
                 status: "warn",
@@ -244,6 +301,44 @@ export function commandChecks(state = commandState(), fixLine = (dir) => pathFix
             fix: line,
             paste: true,
         }];
+}
+/** Says when freevibe came from the installer (install.sh), whose Node.js it runs on, and how to update it. */
+export function installerChecks(layout = installerLayout()) {
+    if (layout === undefined)
+        return [];
+    return [{
+            status: "info",
+            ...said(layout.ownNode
+                ? { en: "Installed with the freevibe installer, in ~/.freevibe, with its own Node.js (run the installer again to update)", es: "Instalado con el instalador de freevibe, en ~/.freevibe, con su propio Node.js (ejecuta el instalador otra vez para actualizar)" }
+                : { en: "Installed with the freevibe installer, in ~/.freevibe, using your Node.js (run the installer again to update)", es: "Instalado con el instalador de freevibe, en ~/.freevibe, usando tu Node.js (ejecuta el instalador otra vez para actualizar)" }),
+        }];
+}
+/** Is a newer freevibe out, and how to get it for this install. Silent when the check is off or failed. */
+export function updateChecks(facts) {
+    if (facts.latest === undefined || facts.command === undefined)
+        return [];
+    const notice = updateNotice(facts);
+    if (notice === undefined) {
+        if (isNewer(facts.current, facts.latest))
+            return [];
+        return [{ status: "ok", ...said({ en: `freevibe ${facts.current} is the latest version`, es: `freevibe ${facts.current} es la última versión` }) }];
+    }
+    return [{
+            status: "info",
+            ...said({
+                en: `freevibe ${facts.latest} is out (you have ${facts.current}). Update with the line below`,
+                es: `Ya está disponible freevibe ${facts.latest} (tienes la ${facts.current}). Actualiza con la línea de abajo`,
+            }),
+            fix: notice.command,
+            paste: true,
+        }];
+}
+/** One registry request a day at most, 1.5 s at most; nothing for npx or a checkout, which have no update command. */
+async function versionChecks() {
+    const command = updateCommandFor();
+    if (command === undefined)
+        return [];
+    return updateChecks({ latest: await latestVersion(), current: VERSION, command });
 }
 function printChecks(title, checks) {
     if (checks.length === 0)
@@ -269,6 +364,9 @@ async function loadRuntimeCheck() {
         return { runtime: await loadRuntime(), checks: [] };
     }
     catch (error) {
+        // A config.json problem: its own message says which line to fix; `freevibe update` only refreshes the catalog.
+        if (error instanceof ConfigFileError)
+            return { runtime: undefined, checks: [{ status: "fail", ...said(error.text) }] };
         const message = error instanceof Error ? error.message : String(error);
         return { runtime: undefined, checks: [{ status: "fail", ...said({ en: `Could not load freevibe's data: ${message}`, es: `No se pueden cargar los datos de freevibe: ${message}` }), fix: "freevibe update" }] };
     }
@@ -276,22 +374,25 @@ async function loadRuntimeCheck() {
 /** Every check of `freevibe doctor`, by section (also Sistema › Diagnóstico in the web). */
 export async function doctorSections(options = {}) {
     const paths = freevibePaths();
-    const { runtime, checks: loadChecks } = await loadRuntimeCheck();
+    const { runtime, checks: runtimeChecks } = await loadRuntimeCheck();
+    // Misspelled or unknown keys in config.json: freevibe ignores them, so say so.
+    const loadChecks = [...runtimeChecks, ...(await configFileTexts()).map((text) => ({ status: "warn", ...said(text) }))];
     const catalog = runtime?.catalog;
-    const [system, editors, agents, local, own, perms] = await Promise.all([
+    const [system, editors, agents, local, own, perms, version] = await Promise.all([
         systemChecks(),
         editorChecks(catalog),
         agentChecks(catalog),
         ollamaChecks(runtime),
         freevibeChecks(runtime),
         permissionChecks(paths.home, paths.keys),
+        options.commandCheck === false ? [] : versionChecks(),
     ]);
     return [
         { title: { en: "Your computer", es: "Tu ordenador" }, checks: system },
         { title: { en: "Editors", es: "Editores" }, checks: editors },
         { title: { en: "Coding agents", es: "Agentes de código" }, checks: agents },
         { title: { en: "Local AI (Ollama)", es: "IA local (Ollama)" }, checks: local },
-        { title: { en: "freevibe", es: "freevibe" }, checks: [...loadChecks, ...(options.commandCheck === false ? [] : commandChecks()), ...own, ...perms] },
+        { title: { en: "freevibe", es: "freevibe" }, checks: [...loadChecks, ...(options.commandCheck === false ? [] : [...commandChecks(), ...installerChecks()]), ...version, ...own, ...perms] },
     ];
 }
 async function runDoctor() {

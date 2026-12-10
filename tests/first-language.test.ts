@@ -55,4 +55,20 @@ describe("first-run language card", () => {
     expect(getLang()).toBe("es");
     expect(isLangExplicit()).toBe(false);
   });
+
+  it("Ctrl+C on the card quits: nothing is saved and the caller is told to close (v0.4 audit a6#7)", async () => {
+    setLang("en", false);
+    const saved: Lang[] = [];
+    const { screen } = fakeScreen("quit");
+    expect(await chooseFirstLanguage(screen, (lang) => { saved.push(lang); return Promise.resolve(); })).toBe(false);
+    expect(saved).toEqual([]);
+    expect(isLangExplicit()).toBe(false);
+    expect(languagePrompt("en").interruptValue).toBe("quit");
+  });
+
+  it("Esc and a chosen language both let the app go on", async () => {
+    setLang("en", false);
+    expect(await chooseFirstLanguage(fakeScreen("skip").screen, () => Promise.resolve())).toBe(true);
+    expect(await chooseFirstLanguage(fakeScreen("es").screen, () => Promise.resolve())).toBe(true);
+  });
 });

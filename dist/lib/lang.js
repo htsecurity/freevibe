@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 let current = "en";
 // True when the language came from the user (flag, FREEVIBE_LANG, saved config or /idioma), not the system.
 let explicit = true;
-function langOf(candidate) {
+/** "es…" is es, "en…" is en, in any case; anything else is no language. */
+export function langOf(candidate) {
     const lower = candidate?.toLowerCase() ?? "";
     if (lower.startsWith("es"))
         return "es";

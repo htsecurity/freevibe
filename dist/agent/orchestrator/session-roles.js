@@ -1,3 +1,4 @@
+import { isRouterId } from "../../providers/live-catalog.js";
 import { sessionModelPaid } from "../session-window.js";
 import { assignRolesFromLive } from "./live-scoring.js";
 import { autoAssignRoles } from "./roles.js";
@@ -70,9 +71,18 @@ export function appStartCoder(input) {
         return coder;
     return freeOnlyCoder(input);
 }
-/** Free by live data, else by a `:free` id (the rule the session window uses). */
+/**
+ * Free by live data; without it, only when the id itself says so: a `:free` model or a free router
+ * (`kilo-auto/free`, `openrouter/free`: the ids pricing.ts and the keyless listing also take as free).
+ * a5#8: the router was not counted, so when live discovery failed a keyless -p run dropped its catalog
+ * coder and ran on the session alias, whose first model can be one the gateway no longer serves (404).
+ */
 function knownFree(ref, liveModels) {
-    return liveModels.find((m) => m.ref === ref)?.isFree ?? ref.endsWith(":free");
+    const live = liveModels.find((m) => m.ref === ref);
+    if (live !== undefined)
+        return live.isFree;
+    const id = ref.slice(ref.indexOf("/") + 1);
+    return id.endsWith(":free") || (isRouterId(id) && id.endsWith("/free"));
 }
 /**
  * --model, the project's model or a saved coder role (the user's own choices, paid or not); else the

@@ -2,7 +2,7 @@ import { YES_CANCEL_CARD } from "../../agent/service/cards.js";
 import { COMMON_COPY, CONFIRM_COPY } from "../../agent/service/copy.js";
 import { ui, type SafeText } from "../../lib/safe-text.js";
 import { cardText } from "../views/format.js";
-import type { ChoiceOption, Screen } from "../../tui/screen.js";
+import type { ChoiceOption, ChoicePrompt, Screen } from "../../tui/screen.js";
 
 /** The part of the app a picker or a yes/no question needs, so commands can be tested with fakes. */
 export interface DialogApp {
@@ -14,11 +14,16 @@ const pickerHint = (): SafeText => ui(CONFIRM_COPY.pickerHint);
 
 /**
  * A picker with a Cancel row at the end. Enter on the first row picks it: pickers are for choosing,
- * not for confirming something that cannot be undone.
+ * not for confirming something that cannot be undone. Its body is prose and wraps at spaces.
  */
 export async function select<T>(app: DialogApp, title: SafeText, choices: readonly ChoiceOption<T>[], body: readonly SafeText[] = []): Promise<T | undefined> {
   const back = { label: cancelLabel(), value: undefined };
-  return app.screen.choose({ title, body, options: [...choices, back], initialIndex: 0, cancelValue: undefined, tone: "normal", hint: pickerHint() });
+  return app.screen.choose({ title, body, bodyWrap: "words", options: [...choices, back], initialIndex: 0, cancelValue: undefined, tone: "normal", hint: pickerHint() });
+}
+
+/** A picker or panel whose body is prose: it wraps between words instead of cutting them (never for commands or paths to approve). */
+export function prose<T>(prompt: ChoicePrompt<T>): ChoicePrompt<T> {
+  return { ...prompt, bodyWrap: "words" };
 }
 
 /** A confirm body that is prose (wraps at spaces) rather than file names or commands (wraps exactly). */

@@ -300,6 +300,8 @@ export async function createProjectSession(deps: ProjectSessionDeps): Promise<Pr
           abort: () => service.abort(), window, freeModel: (target) => gatewayModelProfile(gateway, { model: target }, liveModels, maxStepUsd()).free,
         }, executor),
         advisorModel: state.autoAdvisor ? roles.helpers().advisor : undefined,
+        // The advisor the loop asks by itself gets its stats row, like an ask_advisor consult.
+        onAdvisorRequest: (event) => stats.recordRequestDone(event, "advisor"),
         premiumNotice: { shown: () => premiumNoticeShown, markShown: () => { premiumNoticeShown = true; } },
         spendCheckpoint, chatOnly,
       },

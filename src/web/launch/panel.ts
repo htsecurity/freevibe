@@ -11,7 +11,7 @@ import type { WireLang } from "../protocol.js";
 import { requestLaunchCode } from "./client.js";
 import { launchCopy } from "./copy.js";
 import { newRedirectName, openLaunchUrl, usesRedirectFile, type Opener } from "./open.js";
-import { codeEntryUrl, launchUrl } from "./urls.js";
+import { codeEntryUrl, launchUrl, panelAddress } from "./urls.js";
 
 export type PanelMode = "open" | "code" | "print";
 
@@ -20,6 +20,8 @@ export interface PanelRequest {
   readonly mode: PanelMode;
   /** A realpath already checked to be a directory. */
   readonly folder?: string;
+  /** `--lang` only: the panel opens in it for this launch (never saved). Absent, the panel picks its own. */
+  readonly panelLang?: WireLang;
 }
 
 export interface PanelDeps {
@@ -45,7 +47,7 @@ const RECORD_POLLS = 20;
 const RECORD_POLL_MS = 100;
 
 type Located =
-  | { readonly kind: "record"; readonly record: AppMint }
+  | { readonly kind: "record"; readonly record: AppMint; /** This launch started the daemon (a6#3). */ readonly started: boolean }
   | { readonly kind: "port-taken"; readonly mine: boolean }
   | { readonly kind: "not-started" };
 
@@ -56,10 +58,10 @@ async function recordFor(request: PanelRequest, origin: string, deps: PanelDeps)
 }
 
 /** Polls for the record a daemon writes just after it binds; port-taken when it never appears. */
-async function awaitRecord(request: PanelRequest, origin: string, deps: PanelDeps): Promise<Located> {
+async function awaitRecord(request: PanelRequest, origin: string, deps: PanelDeps, started = false): Promise<Located> {
   for (let poll = 0; poll < RECORD_POLLS; poll += 1) {
     const record = await recordFor(request, origin, deps);
-    if (record !== undefined) return { kind: "record", record };
+    if (record !== undefined) return { kind: "record", record, started };
     await deps.sleep(RECORD_POLL_MS);
   }
   return { kind: "port-taken", mine: true };
@@ -67,7 +69,7 @@ async function awaitRecord(request: PanelRequest, origin: string, deps: PanelDep
 
 async function startAndAwait(request: PanelRequest, origin: string, deps: PanelDeps): Promise<Located> {
   if (!(await deps.ensureDaemon())) return { kind: "not-started" };
-  return awaitRecord(request, origin, deps);
+  return awaitRecord(request, origin, deps, true);
 }
 
 async function locate(request: PanelRequest, origin: string, deps: PanelDeps): Promise<Located> {
@@ -75,7 +77,7 @@ async function locate(request: PanelRequest, origin: string, deps: PanelDeps): P
   const owner = await deps.owner(bindHost(request.config), request.config.port);
   if (owner === "other") return { kind: "port-taken", mine: false };
   if (existing !== undefined) {
-    if (owner !== "none") return { kind: "record", record: existing };
+    if (owner !== "none") return { kind: "record", record: existing, started: false };
     // A record with nothing listening is stale: its daemon died and its pid now runs something else.
     await deps.removeMint(existing);
     return startAndAwait(request, origin, deps);
@@ -90,12 +92,18 @@ async function locate(request: PanelRequest, origin: string, deps: PanelDeps): P
 async function portTaken(request: PanelRequest, mine: boolean, deps: PanelDeps): Promise<void> {
   const lang = deps.lang();
   const freevibe = mine && (await deps.answersAsFreevibe());
-  deps.print(freevibe ? launchCopy.freevibeRunning(lang, request.config.port) : launchCopy.portTaken(lang, request.config.port));
+  deps.print(freevibe ? launchCopy.freevibeRunning(lang, request.config.port, request.panelLang) : launchCopy.portTaken(lang, request.config.port, request.panelLang));
 }
 
-function printCanonical(origin: string, deps: PanelDeps): void {
-  deps.print(launchCopy.opening(deps.lang(), `${origin}/`));
-  deps.print(launchCopy.noBrowser(deps.lang()));
+/** The address, then how to get in: by hand with `--no-open`, or what to do if the browser stays shut. */
+function printCanonical(origin: string, request: PanelRequest, deps: PanelDeps): void {
+  deps.print(launchCopy.opening(deps.lang(), panelAddress(origin, request.panelLang)));
+  deps.print(request.mode === "print" ? launchCopy.openYourself(deps.lang(), request.panelLang) : launchCopy.noBrowser(deps.lang(), request.panelLang));
+}
+
+/** A daemon this launch started outlives the command: say so, and how to stop it (a6#3). */
+function printBackground(started: boolean, deps: PanelDeps): void {
+  if (started) deps.print(launchCopy.background(deps.lang()));
 }
 
 export async function openWebPanel(request: PanelRequest, deps: PanelDeps): Promise<number> {
@@ -111,25 +119,29 @@ export async function openWebPanel(request: PanelRequest, deps: PanelDeps): Prom
     return EXIT_FAIL;
   }
   if (request.mode === "print") {
-    printCanonical(origin, deps);
+    printCanonical(origin, request, deps);
+    printBackground(located.started, deps);
     return EXIT_OK;
   }
   const redirectFile = request.mode === "open" && usesRedirectFile(deps.opener.platform) ? newRedirectName() : undefined;
   const binding: LaunchBinding = { ...(request.folder !== undefined ? { folder: request.folder } : {}), ...(redirectFile !== undefined ? { redirectFile } : {}) };
   const result = await requestLaunchCode(located.record, binding, { owner: deps.owner, sleep: deps.sleep });
   if (result.kind === "port-taken") {
-    deps.print(launchCopy.portTaken(lang, request.config.port));
+    deps.print(launchCopy.portTaken(lang, request.config.port, request.panelLang));
     return EXIT_FAIL;
   }
   if (result.kind === "retry") {
-    deps.print(launchCopy.retry(lang));
+    deps.print(launchCopy.retry(lang, request.panelLang));
     return EXIT_FAIL;
   }
   if (request.mode === "code") {
-    deps.print(launchCopy.code(lang, codeEntryUrl(origin), result.code));
+    // The code stays the last line: it is what the user copies.
+    printBackground(located.started, deps);
+    deps.print(launchCopy.code(lang, codeEntryUrl(origin, request.panelLang), result.code));
     return EXIT_OK;
   }
-  printCanonical(origin, deps);
-  await openLaunchUrl(deps.opener, launchUrl(origin, result.code), redirectFile ?? newRedirectName()).catch(() => false);
+  printCanonical(origin, request, deps);
+  printBackground(located.started, deps);
+  await openLaunchUrl(deps.opener, launchUrl(origin, result.code, request.panelLang), redirectFile ?? newRedirectName()).catch(() => false);
   return EXIT_OK;
 }

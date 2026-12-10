@@ -65,7 +65,7 @@ export const UNICODE_GLYPHS: GlyphSet = Object.freeze({
   write: "✎",
 });
 
-/** Line mode on win32 (classic consoles) and `FREEVIBE_ASCII=1`. */
+/** Line mode on win32 (classic consoles), `FREEVIBE_ASCII=1`, non-UTF-8 locales, `TERM=dumb` (see useAsciiGlyphs). */
 export const ASCII_GLYPHS: GlyphSet = Object.freeze({
   ok: "+",
   fail: "x",
@@ -104,8 +104,24 @@ export const HALF_BLOCK_LOWER = "\u2584";
 export const SPINNER_UNICODE: readonly string[] = Object.freeze(["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]);
 export const SPINNER_ASCII: readonly string[] = Object.freeze(["|", "/", "-", "\\"]);
 
-/** ASCII fallbacks are used in line mode on win32 or with `FREEVIBE_ASCII=1` (§7.1). */
+/** Terminals whose font or encoding cannot be trusted with the Unicode set. */
+const ASCII_TERMS: ReadonlySet<string> = new Set(["dumb", "linux"]);
+const UTF8_LOCALE = /utf-?8/iu;
+
+/** The locale that decides the character set: the first of LC_ALL, LC_CTYPE, LANG that is set and not empty. */
+function ctypeLocale(env: Readonly<Record<string, string | undefined>>): string | undefined {
+  return [env.LC_ALL, env.LC_CTYPE, env.LANG].find((value) => value !== undefined && value !== "");
+}
+
+/**
+ * ASCII fallbacks (§7.1) are used with `FREEVIBE_ASCII=1`, in line mode on win32, on `TERM=dumb` and the
+ * Linux console, and when the locale is set to something that is not UTF-8 (`C`, `POSIX`, `es_ES.ISO8859-1`):
+ * there every border would show as mojibake. No locale variable at all (a bare macOS launch) keeps Unicode.
+ */
 export function useAsciiGlyphs(env: Readonly<Record<string, string | undefined>>, platform: NodeJS.Platform, mode: "rich" | "line"): boolean {
   if (env.FREEVIBE_ASCII === "1") return true;
-  return mode === "line" && platform === "win32";
+  if (mode === "line" && platform === "win32") return true;
+  if (env.TERM !== undefined && ASCII_TERMS.has(env.TERM)) return true;
+  const locale = ctypeLocale(env);
+  return locale !== undefined && !UTF8_LOCALE.test(locale);
 }

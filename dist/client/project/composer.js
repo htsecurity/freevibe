@@ -17,6 +17,7 @@ import { renderCostChip } from "./cost-chip.js";
 import { initFileComplete } from "./file-complete.js";
 import { initInputHistory } from "./input-history.js";
 import { controlsOf } from "./labels.js";
+import { liveSayKey, nextLiveSay } from "./live-say.js";
 import { initModeControl } from "./mode-control.js";
 import { statusMeterTexts } from "../usage-format.js";
 import { spendUsd } from "./model-format.js";
@@ -90,6 +91,8 @@ export function initProjectComposer(deps) {
     let turnSince;
     let stopSince = 0;
     let ticker;
+    let liveSay = "";
+    let livePid;
     /** A message is on its way to the server: Enter and Send wait for it. */
     let sending = false;
     // A conversation switch (S6-R2-01) is an activity too, but brief and not stoppable: no Parar for it.
@@ -102,7 +105,25 @@ export function initProjectComposer(deps) {
         const shell = !chatOnlyNow && model?.status?.sandbox === undefined && prompt().value.trimStart().startsWith("!");
         byId("proj-shell-hint", HTMLElement).hidden = !shell;
     }
+    /**
+     * The live region (a2#0): written only when the state changes (working, waiting, finished), so a screen
+     * reader never hears the clock of the visible line, which is aria-hidden and ticks every second.
+     */
+    function renderLiveSay() {
+        // Another project's turn is not this one's: opening an idle project must not say "finished".
+        const pid = deps.pid();
+        if (pid !== livePid)
+            liveSay = "";
+        livePid = pid;
+        const next = nextLiveSay(liveSay, model === undefined ? undefined : { turnActive: model.turnActive, pending: model.pending.length });
+        const text = next === "" ? "" : t(liveSayKey(next));
+        liveSay = next;
+        const region = byId("proj-live-say", HTMLElement);
+        if (region.textContent !== text)
+            region.textContent = text;
+    }
     function renderLive() {
+        renderLiveSay();
         const live = byId("proj-live", HTMLElement);
         if (model === undefined || (!model.turnActive && model.pending.length === 0)) {
             live.textContent = "";

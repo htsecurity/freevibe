@@ -34,7 +34,7 @@ describe("welcome: last session line", () => {
     const lines = plain(welcomeLines({ ...WELCOME, lastSession: { ageMs: 55 * MINUTE, firstPrompt: "Haz un video de 30 s con el logo" } }, ctx));
     const index = lines.findIndex((line) => line.includes("Última sesión"));
     expect(lines[index]).toBe(" Última sesión hace 55 min: «Haz un video de 30 s con el logo» · /continuar");
-    expect(lines[index + 1]).toMatch(/^ Empieza:/u);
+    expect(lines[index + 1]).toMatch(/^ Escribe lo que quieres/u);
   });
 
   it("speaks English and says hours past 60 minutes", () => {

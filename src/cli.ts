@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { VERSION } from "./version.js";
 import { detectLangSource, setLang, tr } from "./lib/lang.js";
 import { c, ignoreBrokenPipe, isInteractive, out } from "./lib/term.js";
+import { ACCESSIBILITY_HELP } from "./lib/accessibility-help.js";
 import type { Command, Flags } from "./commands/types.js";
 import { serveCommand, startCommand, stopCommand, statusCommand, tokenCommand } from "./commands/gateway.js";
 import { setupCommand } from "./commands/setup.js";
@@ -20,6 +21,8 @@ import { homeCommand } from "./commands/home.js";
 import { webCommand } from "./commands/web.js";
 import { readTextIfExists } from "./lib/fsx.js";
 import { freevibePaths } from "./lib/paths.js";
+import { COMMAND_HELP, nearestName } from "./cli-help.js";
+import { safeLabel } from "./lib/sanitize.js";
 
 export const COMMANDS: readonly Command[] = [
   setupCommand,
@@ -113,23 +116,122 @@ const WEB_HELP = [
   },
 ] as const;
 
+/** What --trust does, shown with the other -p rules in `freevibe app --help`. */
+const TRUST_HELP: { readonly en: string; readonly es: string } = { en: "--trust: with -p in a folder freevibe has never opened, trust that folder and run (the same as answering yes to the trust question in the app)", es: "--trust: con -p en una carpeta que freevibe no ha abierto nunca, confía en esa carpeta y ejecuta (lo mismo que responder que sí a la pregunta de confianza en la app)" };
+
+const ALLOW_TESTS_HELP = {
+  en: "--allow-tests: let -p run the project's tests and builds on your computer; they run the code the AI just wrote, with your account (not needed with --sandbox)",
+  es: "--allow-tests: deja que -p ejecute los tests y builds del proyecto en tu ordenador; ejecutan el código que la IA acaba de escribir, con tu cuenta (no hace falta con --sandbox)",
+} as const;
+
+const APP_SUMMARY = { en: "Open the terminal app", es: "Abre la app de terminal" } as const;
+
+/** The two ways to start the app, with the task word in the session language. */
+function appUsageLines(): readonly string[] {
+  const task = tr({ en: "task", es: "tarea" });
+  return [
+    `freevibe [-c | -p "${task}"] [--sandbox] [--sandbox-net online|offline] [--plain] [--model NAME] [--mode MODE] [--lang es|en]`,
+    `freevibe -p "${task}" [--max-requests 10-1000] [--max-time 15m-12h] [--allow-web[=${tr({ en: "HOSTS", es: "WEBS" })}]] [--allow-tests] [--trust]`,
+  ];
+}
+
 function printHelp(): void {
   out.line(`${c.bold(c.lime("freevibe"))} ${c.gray(VERSION)} — ${tr({ en: "free AI for vibecoding, in one place", es: "IA gratis para vibecodear, todo en uno" })}`);
+  out.line();
+  out.line(`  ${tr({ en: 'Just type "freevibe" to open the app.', es: 'Escribe "freevibe" para abrir la app.' })}`);
   out.line();
   out.line(`  ${c.bold(tr({ en: "Usage", es: "Uso" }))}: freevibe <${tr({ en: "command", es: "comando" })}> [${tr({ en: "options", es: "opciones" })}]`);
   out.line();
   const width = Math.max(...COMMANDS.map((command) => command.name.length));
-  out.line(`  ${c.cyan("app".padEnd(width))}  ${tr({ en: "Open the terminal app", es: "Abre la app de terminal" })}`);
+  out.line(`  ${c.cyan("app".padEnd(width))}  ${tr(APP_SUMMARY)}`);
   for (const command of COMMANDS) {
     out.line(`  ${c.cyan(command.name.padEnd(width))}  ${tr(command.summary)}`);
   }
   out.line();
-  out.line(`  ${c.gray('freevibe [-c | -p "task"] [--sandbox] [--sandbox-net online|offline] [--plain] [--model NAME] [--mode MODE] [--lang es|en]')}`);
-  out.line(`  ${c.gray(`freevibe -p "task" [--max-requests 10-1000] [--max-time 15m-12h] [--allow-web[=${tr({ en: "HOSTS", es: "WEBS" })}]] [--allow-tests]`)}`);
-  for (const line of WEB_HELP) out.line(`  ${c.gray(tr(line))}`);
-  out.line(`  ${c.gray(tr({ en: "--allow-tests: let -p run the project's tests and builds on your computer; they run the code the AI just wrote, with your account (not needed with --sandbox)", es: "--allow-tests: deja que -p ejecute los tests y builds del proyecto en tu ordenador; ejecutan el código que la IA acaba de escribir, con tu cuenta (no hace falta con --sandbox)" }))}`);
+  out.line(`  ${tr({ en: "Help for one command: freevibe help <command>", es: "Ayuda de un comando: freevibe help <comando>" })}`);
+  out.line();
+  out.line(`  ${c.gray(`freevibe "${tr({ en: "task", es: "tarea" })}"   ${tr({ en: "open the app and start on that task (without a terminal: the same as -p)", es: "abre la app y empieza con esa tarea (sin terminal: lo mismo que -p)" })}`)}`);
+  for (const line of appUsageLines()) out.line(`  ${c.gray(line)}`);
+  out.line(`  ${c.gray(tr({ en: "What -p may do on the web, with your tests and in a new folder (--allow-web, --allow-tests, --trust): freevibe app --help", es: "Qué puede hacer -p en la web, con tus tests y en una carpeta nueva (--allow-web, --allow-tests, --trust): freevibe app --help" }))}`);
+  for (const line of ACCESSIBILITY_HELP) out.line(`  ${c.gray(tr(line))}`);
   out.line(`  ${c.gray("--help   --version")}`);
   out.line(`  ${c.gray("https://github.com/htsecurity/freevibe")}`);
+}
+
+/** `freevibe app --help`: how to start the app, then the -p web and test rules, whole. */
+function printAppHelp(): void {
+  out.line(c.bold("freevibe app"));
+  out.line(`  ${tr(APP_SUMMARY)}`);
+  out.line();
+  for (const line of appUsageLines()) out.line(`  ${line}`);
+  out.line();
+  out.line(`  ${tr({ en: "-c continues the last session of this folder · -p runs one task and exits, with nobody to ask", es: "-c continúa la última sesión de esta carpeta · -p ejecuta una tarea y termina, sin nadie a quien preguntar" })}`);
+  out.line();
+  for (const line of WEB_HELP) out.line(`  ${c.gray(tr(line))}`);
+  out.line(`  ${c.gray(tr(ALLOW_TESTS_HELP))}`);
+  out.line(`  ${c.gray(tr(TRUST_HELP))}`);
+}
+
+/** `freevibe <command> --help` and `freevibe help <command>`: usage, summary, what each option does, examples. */
+function printCommandHelp(command: Command): void {
+  out.line(c.bold(command.usage));
+  out.line(`  ${tr(command.summary)}`);
+  const detail = COMMAND_HELP[command.name];
+  if (detail === undefined) return;
+  if (detail.options.length > 0) {
+    const width = Math.max(...detail.options.map((option) => option.flag.length));
+    out.line();
+    out.line(`  ${c.bold(tr({ en: "Options", es: "Opciones" }))}`);
+    for (const option of detail.options) out.line(`    ${c.cyan(option.flag.padEnd(width))}  ${tr(option.text)}`);
+  }
+  if (detail.examples.length > 0) {
+    out.line();
+    out.line(`  ${c.bold(tr({ en: "Examples", es: "Ejemplos" }))}`);
+    for (const example of detail.examples) out.line(`    ${example}`);
+  }
+}
+
+/** Longest echo of a word the user typed, in an error line. */
+const MAX_COMMAND_ECHO = 60;
+
+/**
+ * One line for a command that does not exist, with the nearest real one when it is close, and where the
+ * list is. The echoed word is cleaned first (it comes straight from the shell). `taskHint` adds how to
+ * give freevibe a task, for the bare `freevibe <word>` path where a beginner may have meant one.
+ */
+function printUnknownCommand(name: string, taskHint = false): void {
+  const names = ["app", "help", ...COMMANDS.flatMap((command) => [command.name, ...(command.aliases ?? [])])];
+  const near = nearestName(name, names);
+  const word = safeLabel(name, MAX_COMMAND_ECHO);
+  out.error(near === undefined
+    ? tr({ en: `unknown command "${word}".`, es: `comando desconocido "${word}".` })
+    : tr({ en: `unknown command "${word}". Did you mean: freevibe ${near}?`, es: `comando desconocido "${word}". ¿Querías decir: freevibe ${near}?` }));
+  out.line(tr({ en: "See all commands: freevibe help", es: "Todos los comandos: freevibe help" }));
+  if (taskHint) {
+    out.line(tr({
+      en: 'To give freevibe a task, put it in quotes: freevibe "add a contact form"',
+      es: 'Para darle una tarea a freevibe, ponla entre comillas: freevibe "añade un formulario de contacto"',
+    }));
+  }
+}
+
+/** `freevibe help [command]`: the global help, or the help of one command (exit 2 when it does not exist). */
+function helpCommand(name: string | undefined): number {
+  if (name === undefined || name === "help") {
+    printHelp();
+    return 0;
+  }
+  if (name === "app") {
+    printAppHelp();
+    return 0;
+  }
+  const command = findCommand(name);
+  if (!command) {
+    printUnknownCommand(name);
+    return 2;
+  }
+  printCommandHelp(command);
+  return 0;
 }
 
 async function savedLang(): Promise<"es" | "en" | undefined> {
@@ -154,15 +256,10 @@ export async function main(argv: readonly string[]): Promise<number> {
     out.line(VERSION);
     return 0;
   }
-  if (parsed.command === "help" || (parsed.flags.help === true && !parsed.command)) {
-    printHelp();
-    return 0;
-  }
+  if (parsed.command === "help") return helpCommand(parsed.args[0]);
+  if (parsed.flags.help === true && !parsed.command) return helpCommand(undefined);
   if (!parsed.command || parsed.command === "app") {
-    if (parsed.command === "app" && parsed.flags.help === true) {
-      out.line('freevibe app [-c | -p "task"] [--plain] [--model NAME] [--mode MODE]');
-      return 0;
-    }
+    if (parsed.command === "app" && parsed.flags.help === true) return helpCommand("app");
     if ((parsed.flags.prompt !== undefined && (typeof parsed.flags.prompt !== "string" || !parsed.flags.prompt.trim())) || parsed.flags["allow-command"] === true) {
       out.error(tr({ en: "--prompt and --allow-command require a value.", es: "--prompt y --allow-command requieren un valor." }));
       return 2;
@@ -178,17 +275,25 @@ export async function main(argv: readonly string[]): Promise<number> {
 
   const command = findCommand(parsed.command);
   if (!command) {
-    out.error(tr({ en: `unknown command "${parsed.command}"`, es: `comando desconocido "${parsed.command}"` }));
-    printHelp();
-    return 2;
+    // a1#3: `freevibe "task"` (quoted) starts on the task (the app in a terminal, -p without one); bare words stay an error.
+    const { taskFromWords } = await import("./cli-task.js");
+    const task = parsed.flags.prompt === undefined ? taskFromWords([parsed.command, ...parsed.args]) : undefined;
+    if (task === undefined) {
+      printUnknownCommand(parsed.command, true);
+      return 2;
+    }
+    const { runAppCommand } = await import("./commands/app.js");
+    const lists = { ...(parsed.allowCommands ? { allowCommands: parsed.allowCommands } : {}), ...(parsed.allowWeb ? { allowWeb: parsed.allowWeb } : {}) };
+    return isInteractive()
+      ? runAppCommand({ args: [], flags: parsed.flags, firstPrompt: task, ...lists })
+      : runAppCommand({ args: [], flags: { ...parsed.flags, prompt: task }, ...lists });
   }
   if (parsed.flags.sandbox !== undefined) {
     out.error(tr({ en: `--sandbox only works with the app (freevibe or freevibe -p "task"), not with "${command.name}".`, es: `--sandbox solo funciona con la app (freevibe o freevibe -p "tarea"), no con "${command.name}".` }));
     return 2;
   }
   if (parsed.flags.help === true) {
-    out.line(`${c.bold(command.usage)}`);
-    out.line(`  ${tr(command.summary)}`);
+    printCommandHelp(command);
     return 0;
   }
   return command.run({ args: parsed.args, flags: parsed.flags });

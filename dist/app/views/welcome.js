@@ -53,12 +53,20 @@ function projectRows(model, inner, ctx) {
     const rows = flow([fitted, git, mode], inner);
     return { rows: rows.rows, broken: rows.broken || fitted !== folder };
 }
+/**
+ * How many AI services are connected. Nothing while the only one is the built-in keyless service:
+ * a new user did not connect it, so a count would be one more word to decode on the first screen.
+ */
 function readyText(model, ctx) {
     const { style } = ctx.theme;
     const readyCount = model.ready.length + (model.local ? 1 : 0);
     if (readyCount === 0)
-        return style.warning(ui({ en: "no API (/apis)", es: "sin API (/apis)" }));
-    return style.textMuted(readyCount === 1 ? ui({ en: "1 API", es: "1 API" }) : uiFormat({ en: "{n} APIs", es: "{n} APIs" }, { n: count(readyCount) }));
+        return style.warning(ui({ en: "no AI service (/connect)", es: "sin servicio de IA (/conectar)" }));
+    if (!model.local && model.ready.every((provider) => provider.keyless))
+        return undefined;
+    return style.textMuted(readyCount === 1
+        ? ui({ en: "1 AI service", es: "1 servicio de IA" })
+        : uiFormat({ en: "{n} AI services", es: "{n} servicios de IA" }, { n: count(readyCount) }));
 }
 function engineRows(model, inner, ctx) {
     const { theme } = ctx;
@@ -102,7 +110,11 @@ function capFact(budgetUsd, ctx) {
         return style.success(ui({ en: "free only", es: "solo gratis" }));
     return style.success(uiFormat({ en: "cap {b}", es: "tope {b}" }, { b: label(formatUsd(budgetUsd), 16) }));
 }
-/** `Equipo: Arquitecto Gemini 4 Hydrogen $1.5/$7.5 · Asesor Haiku 5.5 $0.1/$0.5`; one hue for roles. */
+/**
+ * `Equipo: Arquitecto Gemini 4 Hydrogen $1.5/$7.5 · Asesor Haiku 5.5 $0.1/$0.5`; one hue for roles.
+ * A role that uses the session's own model is not listed: the row above already names that model, so
+ * with one model for everything (a new user on the built-in free model) there is no Team row at all.
+ */
 function teamRows(model, inner, ctx) {
     const roles = model.roles;
     if (!roles)
@@ -110,7 +122,8 @@ function teamRows(model, inner, ctx) {
     const { theme } = ctx;
     const parts = ROLE_ORDER.flatMap((role) => {
         const ref = roles[role];
-        if (!ref || (role === "architect" && ref === model.model))
+        // A route (automatic, local only) stays listed: there the row says which route the helpers really take.
+        if (!ref || (ref === model.model && (role === "architect" || !isAgentRoute(ref))))
             return [];
         const name = isAgentRoute(ref) ? routeName(ref) : modelBadge(ref, model.roleFacts?.[ref], theme, 22);
         return [joinSafe([theme.style.info(roleTitle(role)), SPACE(), name])];
@@ -145,8 +158,8 @@ function warningLines(model, ctx) {
     const room = Math.max(1, ctx.width - 3);
     const warn = (text) => wrapText(style.warning(text), room).map((row, index) => joinSafe([SPACE(), index === 0 ? joinSafe([style.warning(glyph.warn), SPACE()]) : spaces(2), row]));
     return [
-        ...(model.isolated === false ? warn(ui({ en: "Host mode: commands run on your computer · /sandbox", es: "Modo host: los comandos se ejecutan en tu ordenador · /sandbox" })) : []),
-        ...(model.budgetUsd === undefined && usesPaid(model) ? warn(ui({ en: "You use paid models with no cap: /maxcost 20", es: "Usas modelos de pago sin tope: /maxcost 20" })) : []),
+        ...(model.isolated === false ? warn(ui({ en: "The AI runs commands on your own computer. Safer: /sandbox", es: "La IA ejecuta comandos en tu propio ordenador. Más seguro: /sandbox" })) : []),
+        ...(model.budgetUsd === undefined && usesPaid(model) ? warn(ui({ en: "You use paid models with no cap: /maxcost 20", es: "Usas modelos de pago sin tope: /presupuesto 20" })) : []),
         ...(model.subfolder ? warn(ui({ en: "Working only inside this subfolder.", es: "El agente solo verá esta subcarpeta." })) : []),
     ];
 }
@@ -175,6 +188,22 @@ function besideMascot(art, text) {
     return Array.from({ length: height }, (_, row) => joinSafe([art[row - artTop] ?? spaces(MASCOT_COLUMNS), spaces(MASCOT_GAP), text[row - textTop] ?? spaces(0)]));
 }
 /**
+ * What to do first, under the card: write a request (with one example task), then where the commands
+ * are. Two rows, so the sentence a beginner needs is never pushed off the row by command names.
+ */
+function startLines(ctx) {
+    const { style } = ctx.theme;
+    const task = ui({
+        en: "Type what you want, for example: make a to-do list page",
+        es: "Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas",
+    });
+    const commands = ui({
+        en: "/help shows the commands · /model changes the AI",
+        es: "/ayuda muestra los comandos · /modelo cambia la IA",
+    });
+    return [...indented(style.text(task), ctx, SPACE()), ...indented(style.textMuted(commands), ctx, SPACE())];
+}
+/**
  * The welcome card (spec §2): a compact box, at most 76 cells wide — project, git branch and mode;
  * model with its price badge, effort, cap and APIs; the team — with the purple-suited capybara at
  * its left when the terminal has colour, Unicode and room (6 rows then), then one warning line per
@@ -196,11 +225,12 @@ export function welcomeLines(model, ctx) {
         theme.style.textMuted(label(model.version, 16)),
     ]);
     const rows = mascot ? besideMascot(mascotLines(theme), text) : text;
-    const card = drawBox({ title, lines: rows, width: boxWidth, tone: "normal", theme });
-    const start = indented(theme.style.textMuted(ui({
-        en: "Start: /plan-uso your goal and budget · /model · /help",
-        es: "Empieza: /plan-uso tu objetivo y tope · /modelo · /ayuda",
-    })), ctx, SPACE());
+    // Line mode (screen readers, simple terminals): the same facts as plain lines, with no box around them.
+    const plainTitle = joinSafe([ui({ en: "freevibe", es: "freevibe" }), SPACE(), label(model.version, 16)]);
+    const card = theme.options.plain ? [plainTitle, ...text] : drawBox({ title, lines: rows, width: boxWidth, tone: "normal", theme });
+    const start = startLines(ctx);
     const last = model.lastSession ? lastSessionLines(model.lastSession, ctx) : [];
-    return [...card, ...warningLines(model, ctx), ...last, ...start, ...installLines(model, ctx)];
+    // The rules freevibe loaded (AGENTS.md, the user's own file), so a beginner sees they count.
+    const rules = model.instructionsLine ? indented(theme.style.textMuted(model.instructionsLine), ctx, SPACE()) : [];
+    return [...card, ...warningLines(model, ctx), ...rules, ...last, ...start, ...installLines(model, ctx)];
 }

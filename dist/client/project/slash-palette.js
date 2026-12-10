@@ -19,7 +19,6 @@ export function initSlashPalette(box, changed) {
             return;
         list.hidden = true;
         matches = [];
-        box.setAttribute("aria-expanded", "false");
         box.removeAttribute("aria-activedescendant");
         box.setAttribute("aria-controls", "proj-files");
     }
@@ -37,7 +36,6 @@ export function initSlashPalette(box, changed) {
             return row;
         }));
         box.setAttribute("aria-controls", "proj-slash");
-        box.setAttribute("aria-expanded", "true");
         box.setAttribute("aria-activedescendant", `proj-slash-${active}`);
     }
     function update() {

@@ -38,7 +38,7 @@ const MAX_KEY_ATTEMPTS = 3;
 
 async function select<T>(app: Pick<ConnectApp, "screen">, title: SafeText, choices: readonly ChoiceOption<T>[], body: readonly SafeText[] = []): Promise<T | undefined> {
   const cancel = { label: ui({ en: "Cancel", es: "Cancelar" }), value: undefined };
-  return app.screen.choose({ title, body, options: [...choices, cancel], initialIndex: 0, cancelValue: undefined, tone: "normal", hint: ui({ en: "↑↓ Enter · Esc cancel", es: "↑↓ Enter · Esc cancelar" }) });
+  return app.screen.choose({ title, body, bodyWrap: "words", options: [...choices, cancel], initialIndex: 0, cancelValue: undefined, tone: "normal", hint: ui({ en: "↑↓ Enter · Esc cancel", es: "↑↓ Enter · Esc cancelar" }) });
 }
 
 /** "Quedan $12.50 de $20.00 · gastado $7.50", or what part of that OpenRouter reported. */
@@ -131,8 +131,29 @@ async function refusedForOtherUser(app: ConnectApp, provider: Provider, access: 
   return other;
 }
 
+type KeyStep = "paste" | "open";
+
 /**
- * Opens the provider's key page, reads the key, checks it with the typed values and saves it only
+ * The browser opens only when the user picks "Open the keys page": choosing a provider prints the link
+ * and asks. Enter on the first row goes on to the key prompt and opens nothing. False when cancelled.
+ */
+async function keyPageStep(app: ConnectApp, provider: Provider, deps: ConnectDeps): Promise<boolean> {
+  const step = await select<KeyStep>(app, uiFormat({ en: "{p} key", es: "Clave de {p}" }, { p: safeLabel(provider.name, 40) }), [
+    { label: ui({ en: "I have the key: paste it", es: "Ya tengo la clave: pegarla" }), value: "paste" },
+    { label: ui({ en: "Open the keys page", es: "Abrir la página de claves" }), value: "open", detail: safeLabel(provider.urls.keys, 120) },
+  ]);
+  if (step === undefined) return false;
+  if (step === "paste") return true;
+  const url = safeLabel(provider.urls.keys, 120);
+  const opened = await (deps.openUrl ?? openInBrowser)(provider.urls.keys);
+  app.commit(app.view().theme.style.dim(opened
+    ? uiFormat({ en: "Opened {url} in your browser", es: "Abierto {url} en tu navegador" }, { url })
+    : uiFormat({ en: "Could not open the browser. Open {url} yourself.", es: "No se ha podido abrir el navegador. Abre {url} tú." }, { url })));
+  return true;
+}
+
+/**
+ * Prints the provider's key page (opened only on request), reads the key, checks it with the typed values and saves it only
  * when it works (or the provider cannot be reached). A rejected key is never saved: the user may
  * try another one.
  */
@@ -145,7 +166,7 @@ export async function connectProviderKey(app: ConnectApp, provider: Provider, de
   }
   if (await refusedForOtherUser(app, provider, undefined, deps)) return "skipped";
   app.commit(uiFormat({ en: "Get your {p} key here: {url}", es: "Consigue tu clave de {p} aquí: {url}" }, { p: safeLabel(provider.name, 40), url: style.bold(safeLabel(provider.urls.keys, 120)) }));
-  if (await (deps.openUrl ?? openInBrowser)(provider.urls.keys)) app.commit(style.dim(ui({ en: "(opened in your browser)", es: "(abierta en tu navegador)" })));
+  if (!await keyPageStep(app, provider, deps)) return "skipped";
 
   for (let attempt = 1; attempt <= MAX_KEY_ATTEMPTS; attempt += 1) {
     const key = await readKey(app, { ...provider, keyEnv });

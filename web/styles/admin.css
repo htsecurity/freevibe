@@ -44,6 +44,13 @@
 .tool-card { flex-wrap: wrap; }
 .tool-card .row-label { margin: 0; font-size: 14px; }
 .tool-card .set-actions { margin-left: auto; }
+/* Ayuda opens on three plain steps; the command reference is folded below them (a2#12). */
+.help-steps { display: grid; gap: 6px; margin: 8px 0 16px; padding-left: 22px; }
+.help-fold { margin-bottom: 16px; }
+.help-fold summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 500; cursor: pointer; }
+.help-fold summary::-webkit-details-marker { display: none; }
+.help-fold summary::before { content: "▸"; width: 1em; }
+.help-fold[open] summary::before { content: "▾"; }
 .help-group + .help-group { margin-top: 10px; }
 .help-cmd { gap: 10px; }
 .help-name { font-family: var(--font-mono); }

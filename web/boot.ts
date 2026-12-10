@@ -3,7 +3,8 @@
  *  1. On a loopback origin other than the canonical one, move there (fragment kept), unless this origin
  *     holds Chat rápido history; then stay on Chat rápido with a banner (read-only without the token).
  *  2. A `#k=<code>` fragment leaves the address bar before anything else runs, then is exchanged.
- *  3. The `?l=` launch query is dropped from the address bar (the server already purged the cache).
+ *  3. The `?l=` launch query is dropped from the address bar (the server already purged the cache), after
+ *     its `lang=` (`freevibe web --lang`) is kept for this tab.
  *  4. Language, views, router, status polling.
  */
 import { exchangeCode, hasAppSession, onSessionLost, planeGet } from "./api.js";
@@ -11,7 +12,7 @@ import { CHATS_KEY, parseChats } from "./chat-store.js";
 import { byId, hydrateIcons } from "./dom.js";
 import { checks } from "./envelope.js";
 import { appOrigin, forgetGatewayToken } from "./gateway.js";
-import { adoptServerLang, applyStaticText, initLang, onLangChange } from "./i18n.js";
+import { adoptServerLang, applyStaticText, initLang, noteLaunchLang, onLangChange } from "./i18n.js";
 import { initHub } from "./project/hub.js";
 import { expectLaunch } from "./project/open.js";
 import { initProjectPage } from "./project/page.js";
@@ -154,6 +155,7 @@ async function boot(): Promise<void> {
   initTheme();
   hydrateIcons();
   if (!settleOrigin()) return;
+  if (!isForeignOrigin()) noteLaunchLang(window.location.search);
   const code = isForeignOrigin() ? undefined : takeLaunchCode();
   initLang();
   applyStaticText();

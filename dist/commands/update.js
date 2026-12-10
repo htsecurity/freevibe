@@ -6,6 +6,9 @@ import { ensureDir, exists } from "../lib/fsx.js";
 import { tr } from "../lib/lang.js";
 import { freevibePaths } from "../lib/paths.js";
 import { c, out } from "../lib/term.js";
+import { INSTALLER_COMMAND, updateCommandFor } from "../lib/command-install.js";
+import { latestVersion, updateNotice } from "../lib/version-check.js";
+import { VERSION } from "../version.js";
 /** Fixed source of catalog updates. Never taken from user input, flags or environment. */
 export const CATALOG_BASE_URL = "https://raw.githubusercontent.com/htsecurity/freevibe/main/catalog/";
 export const MAX_CATALOG_FILE_BYTES = 2 * 1024 * 1024;
@@ -102,19 +105,63 @@ export async function updateCatalog(options = {}) {
         await rm(staging, { recursive: true, force: true });
     }
 }
+/** How to get the next version of the app: the installer again for an installer install, npm otherwise. */
+export function appUpdateLead(command) {
+    if (command === INSTALLER_COMMAND) {
+        return {
+            en: "When a new version of the app comes out, run the installer again to get it:",
+            es: "Cuando salga una versión nueva de la aplicación, vuelve a ejecutar el instalador para tenerla:",
+        };
+    }
+    return { en: "When a new version of the app comes out, get it with:", es: "Cuando salga una versión nueva de la aplicación, instálala con:" };
+}
+/**
+ * `freevibe update` refreshes the catalog, not the app, and people expect the word to cover both: it
+ * ends by saying whether a newer freevibe is out and the command that installs it, or, with no newer
+ * one known, the command that will update this install (none for npx or a checkout). It only tells.
+ */
+export function writeAppUpdate(facts, write, translate = tr) {
+    const notice = updateNotice(facts);
+    if (notice !== undefined) {
+        write.hint(translate(notice.lead));
+        write.line(`    ${notice.command}`);
+        return;
+    }
+    write.hint(translate({
+        en: `This updated the list of free models. The app itself is freevibe ${facts.current}.`,
+        es: `Esto ha actualizado la lista de modelos gratis. La aplicación es freevibe ${facts.current}.`,
+    }));
+    if (facts.command === undefined)
+        return;
+    write.hint(translate(appUpdateLead(facts.command)));
+    write.line(`    ${facts.command}`);
+}
+async function appUpdateFacts() {
+    const command = updateCommandFor();
+    return { latest: command === undefined ? undefined : await latestVersion(), current: VERSION, command };
+}
+/** What `freevibe update` reports: from which catalog date to which, or that nothing changed. */
+export function updateResultText(previous, next, emphasis = (text) => text) {
+    if (previous === next)
+        return { en: `Catalog already up to date (${next}).`, es: `El catálogo ya está al día (${next}).` };
+    return {
+        en: `Catalog updated: ${previous ?? "none"} → ${emphasis(next)}`,
+        es: `Catálogo actualizado: ${previous ?? "ninguno"} → ${emphasis(next)}`,
+    };
+}
 export const updateCommand = {
     name: "update",
-    summary: { en: "Download the latest free-tier catalog", es: "Descarga el catálogo de planes gratis más reciente" },
+    summary: { en: "Download the latest free-tier catalog (the list of free models, not the app)", es: "Descarga el catálogo de planes gratis más reciente (la lista de modelos gratis, no la aplicación)" },
     usage: "freevibe update",
     run: async () => {
         out.info(tr({ en: "Downloading the latest catalog…", es: "Descargando el catálogo más reciente…" }));
         try {
             const result = await updateCatalog();
-            const before = result.previous ?? tr({ en: "none", es: "ninguno" });
-            out.ok(tr({ en: `Catalog updated: ${before} → ${c.bold(result.next)}`, es: `Catálogo actualizado: ${before} → ${c.bold(result.next)}` }));
+            out.ok(tr(updateResultText(result.previous, result.next, c.bold)));
             if (result.active && result.active !== result.next) {
                 out.hint(tr({ en: `The catalog that came with freevibe is newer (${result.active}), so it stays in use.`, es: `El catálogo que trae freevibe es más reciente (${result.active}), así que se sigue usando ese.` }));
             }
+            writeAppUpdate(await appUpdateFacts(), out);
             return 0;
         }
         catch (error) {

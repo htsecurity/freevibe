@@ -14,7 +14,7 @@ import { lang, t } from "../i18n.js";
 import type { ProjectSummary, SessionSummaryWire } from "../../src/web/protocol.js";
 import { closeDrawer } from "../views/shell.js";
 import { sessionRefusalKey } from "./session-refusal.js";
-import { relativeWhen, sideRowName, sideSessionList, type SideSessionRow } from "./side-sessions-model.js";
+import { relativeWhen, sideRowName, sideRowSpoken, sideSessionList, type SideSessionRow } from "./side-sessions-model.js";
 import { isRecord, str } from "./wire-check.js";
 import { actionResultOf, resumeOf, sessionsOf } from "./wire-tools.js";
 
@@ -139,12 +139,13 @@ function whenText(at: number): string {
 function sessionRow(pid: string, row: SideSessionRow): HTMLElement {
   const label = row.label ?? t("sessionUntitled");
   // The requests and the time are in the tooltip and the accessible name (P17), the row stays one line.
-  const name = sideRowName(row, whenText(row.updatedAt), t);
+  // The name is the row's own text (a2#7): the requests sit between title and time for screen readers only.
   const link = el("a", {
-    href: `#/p/${pid}/s/${row.id}`, className: "side-session", title: name, "aria-label": name, "aria-current": row.current ? "true" : null,
+    href: `#/p/${pid}/s/${row.id}`, className: "side-session", title: sideRowName(row, whenText(row.updatedAt), t), "aria-current": row.current ? "true" : null,
     dataset: { key: `s:${pid}:${row.id}`, session: row.id },
   }, [
     el("span", { className: "side-session-title", text: label }),
+    el("span", { className: "sr-only", text: sideRowSpoken(row, t) }),
     el("span", { className: "side-session-when", text: whenText(row.updatedAt) }),
   ]);
   link.addEventListener("click", (event) => {

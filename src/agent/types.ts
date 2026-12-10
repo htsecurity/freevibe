@@ -332,6 +332,8 @@ export interface ToolResult {
   readonly fullOutput?: string;
   /** Redacted command and structured execution results for unattended progress. */
   readonly command?: { readonly text: string; readonly exitCode: number | null; readonly ms: number; readonly diskGuard?: boolean };
+  /** Requests a helper model made for this call (run_subtask's child, ask_advisor's consult): the turn summary adds them. */
+  readonly helper?: { readonly role: "subtask" | "advisor"; readonly requests: number };
 }
 
 interface ToolContextBase {
@@ -436,8 +438,17 @@ export type Notice =
   /** The turn went badly (repeat escalation, 2nd loop, 2 empty replies, 3 malformed answers): the stronger model takes the rest of it. */
   | { readonly kind: "escalated"; readonly from: string; readonly to: string; readonly reason: "repeat" | "loop" | "empty" | "malformed" };
 
+/** Requests the turn's helpers made on top of the coder's own: they use the same quota. */
+export interface HelperRequests {
+  readonly subtasks: number;
+  readonly advisor: number;
+}
+
 export interface TurnSummary {
+  /** The coder's own requests (what the step cap counts). */
   readonly requests: number;
+  /** Requests made by run_subtask children and ask_advisor consults this turn; absent when there were none. */
+  readonly helperRequests?: HelperRequests;
   readonly byProvider: Readonly<Record<string, number>>;
   readonly filesChanged: readonly { readonly path: string; readonly added: number; readonly removed: number }[];
   readonly commandsRun: number;

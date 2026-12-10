@@ -33,15 +33,45 @@ describe("glyphs (§7.1)", () => {
   });
 });
 
+describe("glyphs: automatic ASCII fallback for terminals that cannot show UTF-8", () => {
+  it("uses ASCII when the locale is set and is not UTF-8", () => {
+    expect(useAsciiGlyphs({ LANG: "C" }, "darwin", "rich")).toBe(true);
+    expect(useAsciiGlyphs({ LANG: "POSIX" }, "linux", "rich")).toBe(true);
+    expect(useAsciiGlyphs({ LANG: "es_ES.ISO8859-1" }, "linux", "rich")).toBe(true);
+    expect(useAsciiGlyphs({ LC_ALL: "C", LANG: "en_US.UTF-8" }, "darwin", "rich")).toBe(true);
+    expect(useAsciiGlyphs({ LC_CTYPE: "C", LANG: "en_US.UTF-8" }, "darwin", "line")).toBe(true);
+  });
+
+  it("keeps Unicode for a UTF-8 locale, and when no locale variable is set at all", () => {
+    expect(useAsciiGlyphs({ LANG: "en_US.UTF-8" }, "darwin", "rich")).toBe(false);
+    expect(useAsciiGlyphs({ LANG: "es_ES.utf8" }, "linux", "rich")).toBe(false);
+    expect(useAsciiGlyphs({ LC_ALL: "C.UTF-8", LANG: "C" }, "linux", "rich")).toBe(false);
+    expect(useAsciiGlyphs({ LC_ALL: "", LC_CTYPE: "", LANG: "es_ES.UTF-8" }, "linux", "rich")).toBe(false);
+    expect(useAsciiGlyphs({}, "darwin", "rich")).toBe(false);
+  });
+
+  it("uses ASCII on TERM=dumb and on the Linux console", () => {
+    expect(useAsciiGlyphs({ TERM: "dumb", LANG: "en_US.UTF-8" }, "darwin", "line")).toBe(true);
+    expect(useAsciiGlyphs({ TERM: "linux", LANG: "en_US.UTF-8" }, "linux", "rich")).toBe(true);
+    expect(useAsciiGlyphs({ TERM: "xterm-256color", LANG: "en_US.UTF-8" }, "linux", "rich")).toBe(false);
+    expect(themeOptions({ env: { LANG: "C" }, platform: "darwin", isTTY: true, mode: "rich" }).ascii).toBe(true);
+  });
+});
+
 describe("theme", () => {
   it("honours NO_COLOR, FORCE_COLOR, TERM=dumb and the TTY", () => {
     expect(themeOptions({ env: {}, platform: "darwin", isTTY: true, mode: "rich" }).color).toBe(true);
     expect(themeOptions({ env: {}, platform: "darwin", isTTY: false, mode: "rich" }).color).toBe(false);
-    expect(themeOptions({ env: { NO_COLOR: "" }, platform: "darwin", isTTY: true, mode: "rich" }).color).toBe(false);
+    expect(themeOptions({ env: { NO_COLOR: "1" }, platform: "darwin", isTTY: true, mode: "rich" }).color).toBe(false);
     expect(themeOptions({ env: { FORCE_COLOR: "1" }, platform: "darwin", isTTY: false, mode: "rich" }).color).toBe(true);
     expect(themeOptions({ env: { FORCE_COLOR: "0" }, platform: "darwin", isTTY: true, mode: "rich" }).color).toBe(false);
     expect(themeOptions({ env: { TERM: "dumb" }, platform: "darwin", isTTY: true, mode: "rich" }).color).toBe(false);
     expect(themeOptions({ env: {}, platform: "win32", isTTY: true, mode: "line" }).ascii).toBe(true);
+  });
+
+  it("ignores an empty NO_COLOR, as the NO_COLOR convention says", () => {
+    expect(themeOptions({ env: { NO_COLOR: "" }, platform: "darwin", isTTY: true, mode: "rich" }).color).toBe(true);
+    expect(themeOptions({ env: { NO_COLOR: "", FORCE_COLOR: "0" }, platform: "darwin", isTTY: true, mode: "rich" }).color).toBe(false);
   });
 
   it("styles with SGR only when colour is on; the cursor is always drawn", () => {
@@ -57,14 +87,14 @@ describe("theme", () => {
     expect(style.accent(t)).toBe("\x1b[38;5;135mx\x1b[39m");
     expect(style.text(t)).toBe("x");
     expect(style.textMuted(t)).toBe("\x1b[38;5;245mx\x1b[39m");
-    expect(style.textFaint(t)).toBe("\x1b[38;5;240mx\x1b[39m");
+    expect(style.textFaint(t)).toBe("\x1b[38;5;244mx\x1b[39m");
     expect(style.success(t)).toBe("\x1b[38;5;114mx\x1b[39m");
     expect(style.warning(t)).toBe("\x1b[38;5;179mx\x1b[39m");
     expect(style.danger(t)).toBe("\x1b[38;5;203mx\x1b[39m");
     expect(style.info(t)).toBe("\x1b[38;5;75mx\x1b[39m");
     expect(style.code(t)).toBe("\x1b[38;5;152mx\x1b[39m");
-    expect(style.diffAddBg(t)).toBe("\x1b[48;5;22mx\x1b[49m");
-    expect(style.diffDelBg(t)).toBe("\x1b[48;5;52mx\x1b[49m");
+    expect(style.diffAddBg(t)).toBe("\x1b[38;5;231;48;5;22mx\x1b[39;49m");
+    expect(style.diffDelBg(t)).toBe("\x1b[38;5;231;48;5;52mx\x1b[39;49m");
     expect(style.green).toBe(style.success);
     expect(style.red).toBe(style.danger);
     expect(style.yellow).toBe(style.warning);

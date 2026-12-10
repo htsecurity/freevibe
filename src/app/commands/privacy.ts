@@ -98,6 +98,7 @@ export function privacyPrompt(runtime: Runtime, ctx: ViewContext): ChoicePrompt<
   return {
     title: ui({ en: "Privacy · who sees your code", es: "Privacidad · quién ve tu código" }),
     body,
+    bodyWrap: "words",
     options: [local, ...optOuts, { label: ui({ en: "Close", es: "Cerrar" }), value: undefined }],
     initialIndex: 0,
     cancelValue: undefined,

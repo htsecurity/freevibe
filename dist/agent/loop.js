@@ -25,7 +25,7 @@ import { createDenyContext } from "./fs/deny.js";
 import { createSecretSet } from "./fs/secret-set.js";
 import { bump, classifyFinish, COUNTDOWN_MAX_MS, DEFAULT_STEP_CAP, hasCodeFence, INTERRUPTED_RESULT, LANDING_NOTE, LENGTH_CUT_RESULT, NO_COUNTS, switchWarns, SHORT_BENCH_MS, SKIPPED_RESULT, STALL_BENCH_MS, STEP_CAP_EXTENSION, UNKNOWN_FINISH_RESULT, WRAP_UP_NOTE, REPEAT_STOP_AFTER, REPEAT_WRAP_UP_NOTE, } from "./guards.js";
 import { buildChatRequest, canonicalCalls, unansweredCalls, answerCalls } from "./history.js";
-import { loadInstructions, projectInstructionsBlock } from "./instructions.js";
+import { loadInstructions, projectInstructionsBlock, userInstructionsFile } from "./instructions.js";
 import { TurnLoopDetector } from "./loop-detector.js";
 import { createChangeTracker } from "./permissions/changes.js";
 import { createGrantStore } from "./permissions/grants.js";
@@ -37,8 +37,9 @@ import { acceptsSpending, addToolProgress, billAnswer, billingBlocks, createSpen
 import { advisorBrief } from "./advisor-brief.js";
 import { consultAdvisor, REFLECTION_SYSTEM } from "./tools/advisor.js";
 import { createFileLedger } from "./tools/file-ledger.js";
-import { answerUnrun, createSessionToolContext, createToolRegistry, EMPTY_TALLY, runCalls, strikeMalformed, } from "./tools/index.js";
+import { addHelperRequests, answerUnrun, createSessionToolContext, createToolRegistry, EMPTY_TALLY, runCalls, strikeMalformed, } from "./tools/index.js";
 import { outBudgetChars } from "./tools/truncate.js";
+import { orchestrationNote as orchestrationNoteFor } from "./orchestrator/orchestration-note.js";
 export const DEFAULT_MODEL = "freevibe/agent";
 export const LOCAL_MODEL = "freevibe/agent-local";
 export const systemClock = {
@@ -99,7 +100,8 @@ function billFinished(core, sent, promptEstimate) {
     const completion = usage?.completion ?? estimateTokens(generated);
     const counts = usageCounts(usage, { promptTokens: promptEstimate, completionTokens: completion });
     emit(core, { type: "request-done", origin: sent.origin, ...counts, estimated: usage === undefined, reasoningChars: sent.reasoningChars, latencyMs: sent.latencyMs });
-    billAnswer(core.billing, `${sent.origin.provider}/${sent.origin.served ?? sent.origin.model}`, counts);
+    // Priced by the model that served it, unless the one asked for is known to be free (spend.ts CallUsage.requested).
+    billAnswer(core.billing, `${sent.origin.provider}/${sent.origin.served ?? sent.origin.model}`, counts, sent.origin.served === undefined ? undefined : sent.origin.model);
 }
 /**
  * A served request that broke, stalled or was aborted (Esc) was charged: bill and report it (spend.ts
@@ -358,9 +360,8 @@ function requestParts(core, budget) {
     const { compact } = budget;
     const freeModel = core.options.freeModel?.(model);
     const hasExtra = !compact && (core.options.extraTools?.length ?? 0) > 0 && core.options.chatOnly !== true;
-    const orchestrationNote = hasExtra
-        ? "<orchestration>\nUse run_subtask (role: explore/implement/test/review) to offload codebase scanning or subtasks to fast worker models. Use ask_advisor for quick architecture/debugging sanity checks. Use web_search/web_fetch for live docs.\n</orchestration>"
-        : undefined;
+    // Only the tools this session really has are named (orchestrator/orchestration-note.ts).
+    const orchestrationNote = hasExtra ? orchestrationNoteFor((core.options.extraTools ?? []).map((tool) => tool.name)) : undefined;
     const system = buildSystemPrompt({
         lang: core.options.lang,
         executor: core.executor,
@@ -760,9 +761,15 @@ function advisorModelsOf(core) {
     const models = listed ?? (single === undefined ? [] : [single]);
     return reachableModels(core.billing, core.state.get().model, models);
 }
-async function consultSafely(core, options) {
+async function consultSafely(core, turn, options) {
+    // A billed consult is a request like any other: it gets its /stats row and the turn summary counts it.
+    const onRequestDone = (event) => {
+        core.options.onAdvisorRequest?.(event);
+        const tally = turn.get().tally;
+        turn.update({ tally: { ...tally, helperRequests: addHelperRequests(tally.helperRequests, { role: "advisor", requests: 1 }) } });
+    };
     try {
-        return await consultAdvisor({ ...options, transport: core.options.transport, signal: signalOf(core), billing: core.billing });
+        return await consultAdvisor({ ...options, transport: core.options.transport, signal: signalOf(core), billing: core.billing, onRequestDone });
     }
     catch (error) {
         return { ok: false, model: options.model, advice: "", failure: error instanceof Error ? error.name : "error" };
@@ -782,7 +789,7 @@ async function adviseOnLoop(core, turn, loop) {
     const ask = { question: redact(brief.question), context: redact(brief.context) };
     let failure;
     for (const model of models) {
-        const consulted = await consultSafely(core, { ...ask, model });
+        const consulted = await consultSafely(core, turn, { ...ask, model });
         if (signalOf(core).aborted)
             return NO_ADVICE;
         if (consulted.ok) {
@@ -792,7 +799,7 @@ async function adviseOnLoop(core, turn, loop) {
         failure ??= consulted.failure ?? "error";
     }
     const main = core.state.get().model;
-    const reflected = await consultSafely(core, { ...ask, model: outboundModel(core, turn, main), chain: chainRest(core, turn, main), system: REFLECTION_SYSTEM });
+    const reflected = await consultSafely(core, turn, { ...ask, model: outboundModel(core, turn, main), chain: chainRest(core, turn, main), system: REFLECTION_SYSTEM });
     if (signalOf(core).aborted)
         return NO_ADVICE;
     notice(core, { kind: "advisor-unavailable", reason: failure ?? "error", ...(reflected.ok ? { fallback: main } : {}) });
@@ -884,8 +891,10 @@ function finishTurn(core, turn, finished) {
     if (finished.error !== undefined)
         emit(core, { type: "error", error: finished.error });
     const state = turn.get();
+    const helpers = state.tally.helperRequests;
     const summary = {
         requests: state.requests,
+        ...(helpers !== undefined && helpers.subtasks + helpers.advisor > 0 ? { helperRequests: helpers } : {}),
         byProvider: state.byProvider,
         filesChanged: state.tally.files,
         commandsRun: state.tally.commandsRun,
@@ -1006,7 +1015,7 @@ export async function createAgentSession(options) {
     }
     const projectRoot = executor.kind === "sandbox" ? executor.projectRoot : executor.root;
     const redactor = createSecretSet({ projectRoot, globalSecrets: options.globalSecrets });
-    const instructions = await loadInstructions({ projectRoot, window: options.window?.({ model: options.model ?? DEFAULT_MODEL }), redactor });
+    const instructions = await loadInstructions({ projectRoot, window: options.window?.({ model: options.model ?? DEFAULT_MODEL }), redactor, userFile: userInstructionsFile() });
     const core = await buildCore(options, projectRoot, redactor, instructions);
     const unsubscribe = options.upstream?.subscribe((event) => onUpstream(core, event));
     return {

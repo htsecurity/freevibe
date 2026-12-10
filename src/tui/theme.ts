@@ -13,11 +13,29 @@ import { escapeLength } from "./width.js";
  * Pure: options are passed in; nothing reads the environment or a stream at import.
  */
 
+/** What the user can pick with /theme, the saved setting or FREEVIBE_THEME. */
+export const THEME_CHOICES = ["auto", "dark", "light", "high-contrast", "none"] as const;
+export type ThemeChoice = (typeof THEME_CHOICES)[number];
+/** A set of colours. `auto` resolves to one of these; `none` is no colour at all. */
+export type PaletteName = "dark" | "light" | "high-contrast";
+
+export const isThemeChoice = (value: unknown): value is ThemeChoice => (THEME_CHOICES as readonly unknown[]).includes(value);
+
 export interface ThemeOptions {
   /** SGR colours and attributes (bold, italic). The editor cursor is drawn even when this is off. */
   readonly color: boolean;
   /** ASCII fallbacks for glyphs and spinner frames. */
   readonly ascii: boolean;
+  /** Which colours to paint with (default: dark, the palette freevibe always had). */
+  readonly palette?: PaletteName;
+  /** One still mark instead of the animated spinner frames, so a waiting status repaints only when its text changes. */
+  readonly reducedMotion?: boolean;
+  /**
+   * Line mode (--plain, FREEVIBE_TUI=plain, the saved setting, TERM=dumb, a pipe): text is printed once,
+   * top to bottom, for screen readers and simple terminals. Views skip box art and hints about keys that
+   * line mode does not have.
+   */
+  readonly plain?: boolean;
 }
 
 export interface ThemeEnvironment {
@@ -25,15 +43,62 @@ export interface ThemeEnvironment {
   readonly platform: NodeJS.Platform;
   readonly isTTY: boolean;
   readonly mode: "rich" | "line";
+  /** The theme saved in app.json (/theme). FREEVIBE_THEME, when valid, wins over it. */
+  readonly saved?: ThemeChoice;
 }
 
-/** NO_COLOR wins, then FORCE_COLOR (not "0"), then a TTY whose TERM is not dumb. */
+/** COLORFGBG background fields that mean a light background (white and bright white). */
+const LIGHT_BACKGROUNDS: ReadonlySet<string> = new Set(["7", "15"]);
+
+/**
+ * The background some terminals report in COLORFGBG ("fg;bg" or "fg;default;bg"): light for 7 or 15,
+ * dark for any other colour number, undefined when the variable is missing or says nothing usable.
+ */
+export function paletteFromColorFgBg(value: string | undefined): PaletteName | undefined {
+  const background = value?.split(";").at(-1)?.trim();
+  if (background === undefined || !/^\d{1,3}$/u.test(background)) return undefined;
+  return LIGHT_BACKGROUNDS.has(background) ? "light" : "dark";
+}
+
+/** FREEVIBE_THEME (when it names a theme), else the saved choice, else auto. */
+export function themeChoice(env: Readonly<Record<string, string | undefined>>, saved?: ThemeChoice): ThemeChoice {
+  const fromEnv = env.FREEVIBE_THEME?.trim().toLowerCase();
+  return isThemeChoice(fromEnv) ? fromEnv : saved ?? "auto";
+}
+
+/** The palette for a choice; `auto` asks COLORFGBG and falls back to dark. */
+export function resolvePalette(env: Readonly<Record<string, string | undefined>>, saved?: ThemeChoice): PaletteName {
+  const choice = themeChoice(env, saved);
+  if (choice === "auto" || choice === "none") return paletteFromColorFgBg(env.COLORFGBG) ?? "dark";
+  return choice;
+}
+
+/**
+ * The environment with the saved theme filled in as FREEVIBE_THEME when the variable does not already
+ * name one, for code that builds its theme from an environment only (the rich screen's own theme).
+ */
+export function withSavedTheme(env: Readonly<Record<string, string | undefined>>, saved: ThemeChoice | undefined): Readonly<Record<string, string | undefined>> {
+  return saved === undefined ? env : { ...env, FREEVIBE_THEME: themeChoice(env, saved) };
+}
+
+/**
+ * Colour: the `none` theme and NO_COLOR (set and not empty) turn it off, then FORCE_COLOR (not "0")
+ * decides; without it, line mode is plain text and rich mode has colour on a TTY whose TERM is not dumb.
+ * The palette comes from FREEVIBE_THEME, the saved theme or COLORFGBG. FREEVIBE_REDUCED_MOTION=1 (and
+ * line mode) stills the spinner.
+ */
 export function themeOptions(environment: ThemeEnvironment): ThemeOptions {
-  const { env, platform, isTTY, mode } = environment;
-  const ascii = useAsciiGlyphs(env, platform, mode);
-  if (env.NO_COLOR !== undefined) return { color: false, ascii };
-  if (env.FORCE_COLOR !== undefined) return { color: env.FORCE_COLOR !== "0", ascii };
-  return { color: isTTY && env.TERM !== "dumb", ascii };
+  const { env, platform, isTTY, mode, saved } = environment;
+  const base = {
+    ascii: useAsciiGlyphs(env, platform, mode),
+    palette: resolvePalette(env, saved),
+    reducedMotion: mode === "line" || env.FREEVIBE_REDUCED_MOTION === "1",
+    plain: mode === "line",
+  };
+  if (themeChoice(env, saved) === "none") return { ...base, color: false };
+  if (env.NO_COLOR !== undefined && env.NO_COLOR !== "") return { ...base, color: false };
+  if (env.FORCE_COLOR !== undefined) return { ...base, color: env.FORCE_COLOR !== "0" };
+  return { ...base, color: mode === "rich" && isTTY && env.TERM !== "dumb" };
 }
 
 type Style = (text: SafeText) => SafeText;
@@ -41,7 +106,7 @@ type Style = (text: SafeText) => SafeText;
 export interface ThemeStyles {
   readonly bold: Style;
   readonly italic: Style;
-  /** The one brand accent (purple 135, the mascot's suit): prompt, spinner, the ● of answers and tools, selected rows. */
+  /** The one brand accent (purple, the mascot's suit): prompt, spinner, the ● of answers and tools, selected rows. */
   readonly accent: Style;
   /** Body text: the terminal's own foreground. */
   readonly text: Style;
@@ -90,34 +155,98 @@ export interface Theme {
   readonly spinner: readonly SafeText[];
 }
 
-/** The palette as SGR parameters (one accent; every other colour has a meaning). */
-export const PALETTE = Object.freeze({
+/** One palette: SGR parameters per token (one accent; every other colour has a meaning). An empty value paints nothing. */
+export type Palette = Readonly<Record<"accent" | "textMuted" | "textFaint" | "success" | "warning" | "danger" | "info" | "code" | "diffAddBg" | "diffDelBg", string>>;
+
+/**
+ * For dark backgrounds: the colours freevibe always had. Every text colour is at least 4.5:1 on black
+ * (tests/tui-theme-contrast.test.ts computes it); textFaint was 240 (2.95:1) before v0.4.
+ */
+export const PALETTE_DARK: Palette = Object.freeze({
   /** Brand purple #af5fff (xterm-256 135). */
   accent: "38;5;135",
   textMuted: "38;5;245",
-  textFaint: "38;5;240",
+  textFaint: "38;5;244",
   success: "38;5;114",
   warning: "38;5;179",
   danger: "38;5;203",
   info: "38;5;75",
   code: "38;5;152",
-  diffAddBg: "48;5;22",
-  diffDelBg: "48;5;52",
+  /* Diff rows set their own white text: with only a background, a white terminal still on this
+     palette showed its black text on dark red (1.49:1). */
+  diffAddBg: "38;5;231;48;5;22",
+  diffDelBg: "38;5;231;48;5;52",
 });
+
+/**
+ * For light backgrounds: every text colour is at least 4.5:1 on white and on Solarized light (#fdf6e3).
+ * Diff rows paint black text on a pale background, so they read the same whatever the terminal's own text colour is.
+ */
+export const PALETTE_LIGHT: Palette = Object.freeze({
+  /** Brand purple, darkened: #8700d7 (xterm-256 92). */
+  accent: "38;5;92",
+  textMuted: "38;5;239",
+  textFaint: "38;5;241",
+  success: "38;5;22",
+  warning: "38;5;94",
+  danger: "38;5;124",
+  info: "38;5;25",
+  code: "38;5;24",
+  diffAddBg: "38;5;16;48;5;194",
+  diffDelBg: "38;5;16;48;5;224",
+});
+
+/**
+ * High contrast on any background: no grey and no coloured text. Everything is written in the terminal's
+ * own text colour (the strongest contrast its profile has); emphasis is bold, code is underlined, and
+ * meaning is carried by the words and marks (✓ ✗ ! + −). Diff rows are black on a pale background.
+ */
+export const PALETTE_HIGH_CONTRAST: Palette = Object.freeze({
+  accent: "1",
+  textMuted: "",
+  textFaint: "",
+  success: "1",
+  warning: "1",
+  danger: "1",
+  info: "",
+  code: "4",
+  diffAddBg: "38;5;16;48;5;194",
+  diffDelBg: "38;5;16;48;5;224",
+});
+
+export const PALETTES: Readonly<Record<PaletteName, Palette>> = Object.freeze({ dark: PALETTE_DARK, light: PALETTE_LIGHT, "high-contrast": PALETTE_HIGH_CONTRAST });
+
+/** The dark palette under its old name (older views and tests read it). */
+export const PALETTE = PALETTE_DARK;
 
 const identity: Style = (text) => text;
 
+const COLOUR_PARAMS = /(?:^|;)[34]8;5;\d+/gu;
+
+/** The SGR parameters that undo `open`: 22 for bold, 24 for underline, 39 for a foreground, 49 for a background. */
+export function sgrClose(open: string): string {
+  const attributes = open.replace(COLOUR_PARAMS, "").split(";");
+  return [
+    ...(attributes.includes("1") ? ["22"] : []),
+    ...(attributes.includes("4") ? ["24"] : []),
+    ...(/(?:^|;)38;5;\d+/u.test(open) ? ["39"] : []),
+    ...(/(?:^|;)48;5;\d+/u.test(open) ? ["49"] : []),
+  ].join(";");
+}
+
 /**
  * A style that survives nesting: an inner close of the same attribute (or a full reset) inside the
- * text re-opens this style right after, so `muted("a " + accent("b") + " c")` keeps " c" muted.
+ * text re-opens this style right after, so `muted("a " + accent("b") + " c")` keeps " c" muted. A style
+ * that sets several attributes ("39;49") is re-opened after an inner close of any one of them.
  */
 const sgr = (open: string, close: string, enabled: boolean): Style => {
-  if (!enabled) return identity;
+  if (!enabled || open === "") return identity;
   const start = `\u001b[${open}m`;
   const end = `\u001b[${close}m`;
-  const reset = "\u001b[0m";
+  const parts = close.split(";");
+  const closers = ["\u001b[0m", end, ...(parts.length > 1 ? parts.map((part) => `\u001b[${part}m`) : [])];
   return (text) => {
-    const reopened = text.includes("\u001b") ? text.replaceAll(end, `${end}${start}`).replaceAll(reset, `${reset}${start}`) : text;
+    const reopened = text.includes("\u001b") ? closers.reduce((result, closer) => result.replaceAll(closer, `${closer}${start}`), text as string) : text;
     return trustAsSafeText(`${start}${reopened}${end}`);
   };
 };
@@ -129,18 +258,18 @@ function mintAll<K extends string>(table: Readonly<Record<K, string>>): Readonly
 
 export function createTheme(options: ThemeOptions): Theme {
   const on = options.color;
-  const fg = (code: string): Style => sgr(code, "39", on);
-  const bg = (code: string): Style => sgr(code, "49", on);
-  const textMuted = fg(PALETTE.textMuted);
-  const textFaint = fg(PALETTE.textFaint);
-  const success = fg(PALETTE.success);
-  const warning = fg(PALETTE.warning);
-  const danger = fg(PALETTE.danger);
-  const info = fg(PALETTE.info);
+  const palette = PALETTES[options.palette ?? "dark"];
+  const paint = (code: string): Style => sgr(code, sgrClose(code), on);
+  const textMuted = paint(palette.textMuted);
+  const textFaint = paint(palette.textFaint);
+  const success = paint(palette.success);
+  const warning = paint(palette.warning);
+  const danger = paint(palette.danger);
+  const info = paint(palette.info);
   const style: ThemeStyles = Object.freeze({
     bold: sgr("1", "22", on),
     italic: sgr("3", "23", on),
-    accent: fg(PALETTE.accent),
+    accent: paint(palette.accent),
     text: identity,
     textMuted,
     textFaint,
@@ -148,9 +277,9 @@ export function createTheme(options: ThemeOptions): Theme {
     warning,
     danger,
     info,
-    code: fg(PALETTE.code),
-    diffAddBg: bg(PALETTE.diffAddBg),
-    diffDelBg: bg(PALETTE.diffDelBg),
+    code: paint(palette.code),
+    diffAddBg: paint(palette.diffAddBg),
+    diffDelBg: paint(palette.diffDelBg),
     cursor: sgr("7", "27", true),
     dim: textMuted,
     red: danger,
@@ -164,7 +293,8 @@ export function createTheme(options: ThemeOptions): Theme {
     blue: info,
   });
   const glyph = mintAll(options.ascii ? ASCII_GLYPHS : UNICODE_GLYPHS);
-  const spinner = Object.freeze((options.ascii ? SPINNER_ASCII : SPINNER_UNICODE).map((frame) => trustAsSafeText(frame)));
+  const frames = options.reducedMotion ? [glyph.active] : (options.ascii ? SPINNER_ASCII : SPINNER_UNICODE).map((frame) => trustAsSafeText(frame));
+  const spinner = Object.freeze(frames);
   return Object.freeze({ options: Object.freeze({ ...options }), style, glyph, spinner });
 }
 

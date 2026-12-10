@@ -131,13 +131,15 @@
 .proj-link:focus-visible, .proj-row .icon-btn:focus-visible, .side-session:focus-visible, .side-more:focus-visible { outline-offset: -2px; }
 .side-sessions { list-style: none; margin: 1px 0 6px 14px; padding: 0 0 0 8px; border-left: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .side-session {
-  display: flex; align-items: baseline; gap: 8px; min-width: 0; min-height: 32px; padding: 6px 8px; border-radius: var(--radius);
+  position: relative; display: flex; align-items: baseline; gap: 8px; min-width: 0; min-height: 32px; padding: 6px 8px; border-radius: var(--radius);
   color: var(--muted); text-decoration: none; font-size: 14px;
 }
 .side-session:hover { background: var(--raised); color: var(--text); }
 .side-session[aria-current="true"] { background: var(--tint-accent); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
 .side-session-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-session-when { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* --muted on the accent tint of the current row is 4.08:1 in light (a2#7). */
+.side-session[aria-current="true"] .side-session-when { color: var(--text); }
 .side-more { min-height: 28px; padding: 2px 8px; border: 0; border-radius: var(--radius); background: transparent; color: var(--muted); font-size: 13px; text-align: left; }
 .side-more:hover { background: var(--raised); color: var(--text); }
 .side-hint { padding: 4px 8px; font-size: 13px; color: var(--muted); }

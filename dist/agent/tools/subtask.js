@@ -85,6 +85,8 @@ export function createRunSubtaskTool(deps) {
                 ok: result.ok,
                 content: context.redactor.redact(`[Subtask ${args.role} · ${result.model}]\n${replacedNote(pick)}${result.output}`),
                 summary: { en: summaryEn, es: summaryEs },
+                // The child's requests come out of the same quota: the turn summary adds them.
+                helper: { role: "subtask", requests: result.requests },
             };
         },
     };

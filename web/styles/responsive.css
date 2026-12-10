@@ -31,7 +31,16 @@
   .cmp-top { padding: 4px 14px 0; }
   .panes { padding: 0 14px; }
   .set-links a, .home-card, .text-input, .seg-lg button, .select-wrap select, .box textarea { min-height: 44px; }
-  .usage-detail summary { display: flex; align-items: center; min-height: 44px; }
+  .usage-detail summary { display: flex; align-items: center; min-height: 44px; min-width: 44px; }
+  /* The last three under 44 px (a2#10): the source links of Sistema › Uso and the project's location chip. */
+  .usage-detail a { display: inline-flex; align-items: center; min-height: 44px; }
+  /*
+   * The chip stays 26 px tall: with a card pending the phone header has no 18 px to spare (S5-R2-03 keeps the
+   * card's question and hint on screen). Its hit area grows instead, measured from inside the 1 px border:
+   * 24 + 7 + 13 = 44 px, which is 6 px above the chip (the row gap) and 12 px below it.
+   */
+  .loc-chip { position: relative; }
+  .loc-chip::after { content: ""; position: absolute; inset: -7px 0 -13px; }
   .set-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .set-nav { overflow: visible; padding: 8px 14px 0; border-right: 0; border-bottom: 1px solid var(--line); }
   /* The top bar already says "Ajustes": the page keeps its h1 for screen readers and focus only. */
@@ -58,6 +67,15 @@
   .bubble { max-width: 92%; }
   .home-cards { grid-template-columns: minmax(0, 1fr); }
   .entry-row { flex-direction: column; }
+  /*
+   * 320 px (a2#2). The settings column is a centred flex item, so it was as wide as its longest unbreakable
+   * child (350 px with "Cuenta gratuita de OpenRouter (recomendado)"): it now ends at the page, the
+   * onboarding buttons wrap, and a toggle (the four modes are 312 px) wraps instead of running past it.
+   */
+  .settings-col { min-width: 0; max-width: 100%; }
+  #welcome-choices .btn { max-width: 100%; height: auto; padding-top: 8px; padding-bottom: 8px; white-space: normal; text-align: left; }
+  .seg { flex-wrap: wrap; max-width: 100%; border-radius: 24px; }
+  .seg button { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

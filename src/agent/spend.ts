@@ -9,6 +9,12 @@ import type { ChatEvent, TokenUsage, TransportError } from "./types.js";
 export interface CallUsage {
   readonly provider: string;
   readonly model: string;
+  /**
+   * The model id the request asked the provider for, when the answer named another one (a free router
+   * such as kilo-auto/free answers with the model that served it). A request asked of a model known to
+   * be free is free whoever served it; absent, `model` alone prices the answer.
+   */
+  readonly requested?: string;
   readonly promptTokens: number;
   readonly completionTokens: number;
   readonly cachedTokens: number;
@@ -199,10 +205,13 @@ export function unfinishedCounts(promptEstimate: number, outputChars: number): T
   return { promptTokens: promptEstimate, completionTokens: estimateTokens(outputChars), cachedTokens: 0, cacheWriteTokens: promptEstimate };
 }
 
-/** Adds one answer of `ref` (`provider/model`) to the meter; returns its estimated cost. */
-export function billAnswer(billing: Billing, ref: string, tokens: TokenCounts): number {
+/**
+ * Adds one answer of `ref` (`provider/model`, the model that served it) to the meter; returns its estimated
+ * cost. `requested`: the model id asked of that provider when the answer named another one (CallUsage.requested).
+ */
+export function billAnswer(billing: Billing, ref: string, tokens: TokenCounts, requested?: string): number {
   if (billing.costOf === undefined) return 0;
-  const cost = billing.costOf({ ...splitRef(ref), ...tokens });
+  const cost = billing.costOf({ ...splitRef(ref), ...(requested === undefined ? {} : { requested }), ...tokens });
   billing.meter.add(cost);
   return cost;
 }

@@ -6,11 +6,15 @@ const cancelLabel = () => ui(COMMON_COPY.cancel);
 const pickerHint = () => ui(CONFIRM_COPY.pickerHint);
 /**
  * A picker with a Cancel row at the end. Enter on the first row picks it: pickers are for choosing,
- * not for confirming something that cannot be undone.
+ * not for confirming something that cannot be undone. Its body is prose and wraps at spaces.
  */
 export async function select(app, title, choices, body = []) {
     const back = { label: cancelLabel(), value: undefined };
-    return app.screen.choose({ title, body, options: [...choices, back], initialIndex: 0, cancelValue: undefined, tone: "normal", hint: pickerHint() });
+    return app.screen.choose({ title, body, bodyWrap: "words", options: [...choices, back], initialIndex: 0, cancelValue: undefined, tone: "normal", hint: pickerHint() });
+}
+/** A picker or panel whose body is prose: it wraps between words instead of cutting them (never for commands or paths to approve). */
+export function prose(prompt) {
+    return { ...prompt, bodyWrap: "words" };
 }
 /**
  * A yes/no question. Cancel is preselected, so a stray Enter (type-ahead, a double press) never

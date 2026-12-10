@@ -34,6 +34,15 @@ export function withPort(config, port) {
 export function dashboardUrl(config) {
     return `${appOrigin(config)}/`;
 }
+/** Under a running gateway that is not this CLI's version (an older one left running after an update): how to restart it. */
+export function versionMismatchNote(running, own = VERSION) {
+    if (running === own)
+        return undefined;
+    return {
+        en: `That gateway is another version than this freevibe (v${own}). Restart it with: freevibe stop, then freevibe start`,
+        es: `Ese gateway es de otra versión que este freevibe (v${own}). Reinícialo con: freevibe stop y después freevibe start`,
+    };
+}
 /** Asks a running gateway who it is. Returns its version, or undefined if nothing answers. */
 export async function probeGateway(config) {
     try {
@@ -307,6 +316,9 @@ export const statusCommand = {
         }
         else {
             out.ok(tr({ en: `Gateway: running (v${version}) at ${dashboardUrl(live)}`, es: `Gateway: funcionando (v${version}) en ${dashboardUrl(live)}` }));
+            const note = versionMismatchNote(version);
+            if (note)
+                out.hint(tr(note));
         }
         out.line();
         let status;

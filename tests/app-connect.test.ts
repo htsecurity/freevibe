@@ -66,7 +66,7 @@ afterEach(async () => { vi.restoreAllMocks(); await cleanup(); });
 
 describe("/apis key flow", () => {
   it("rejects a fake OpenRouter key, saves nothing and offers a retry instead of a check mark", async () => {
-    const fake = fakeApp([FAKE_OR_KEY], [undefined]);
+    const fake = fakeApp([FAKE_OR_KEY], ["paste", undefined]);
     await connectApi(fake.app, "openrouter", deps(fake.events));
     expect(await readStoredKeys()).toEqual({});
     const text = fake.committed.join("\n");
@@ -76,14 +76,33 @@ describe("/apis key flow", () => {
     expect(fake.events).not.toContain("restart");
   });
 
-  it("opens the key page before asking for the key", async () => {
-    const fake = fakeApp([""]);
+  it("opens the key page only when the user picks that option, before asking for the key", async () => {
+    const fake = fakeApp([""], ["open"]);
     await connectApi(fake.app, "openrouter", deps(fake.events));
     expect(fake.events.slice(0, 2)).toEqual(["open https://openrouter.ai/settings/keys", "readLine"]);
+    expect(fake.committed.join("\n")).toContain("Abierto https://openrouter.ai/settings/keys en tu navegador");
+  });
+
+  it("choosing a provider prints the link and opens nothing: the first row goes on to the key (v0.4 audit a7#15)", async () => {
+    const fake = fakeApp([""], ["paste"]);
+    await connectApi(fake.app, "openrouter", deps(fake.events));
+    expect(fake.events).toEqual(["readLine"]);
+    expect(fake.committed.join("\n")).toContain("https://openrouter.ai/settings/keys");
+    const step = fake.prompts[0];
+    expect(step?.initialIndex).toBe(0);
+    expect(step?.options.map((option) => option.value)).toEqual(["paste", "open", undefined]);
+    expect(plain(step?.options.map((option) => option.label) ?? [])).toEqual(["Ya tengo la clave: pegarla", "Abrir la página de claves", "Cancelar"]);
+  });
+
+  it("Esc at that step cancels without opening the page or asking for a key", async () => {
+    const fake = fakeApp([GOOD_OR_KEY], []);
+    await connectApi(fake.app, "openrouter", deps(fake.events));
+    expect(fake.events).toEqual([]);
+    expect(await readStoredKeys()).toEqual({});
   });
 
   it("saves a good OpenRouter key after a retry and shows its credit", async () => {
-    const fake = fakeApp([FAKE_OR_KEY, GOOD_OR_KEY], [true]);
+    const fake = fakeApp([FAKE_OR_KEY, GOOD_OR_KEY], ["paste", true]);
     await connectApi(fake.app, "openrouter", deps(fake.events));
     expect(await readStoredKeys()).toEqual({ OPENROUTER_API_KEY: GOOD_OR_KEY });
     const text = fake.committed.join("\n");
@@ -93,14 +112,14 @@ describe("/apis key flow", () => {
   });
 
   it("does not take a typed command as a key", async () => {
-    const fake = fakeApp(["/modo auto", ""]);
+    const fake = fakeApp(["/modo auto", ""], ["paste"]);
     await connectApi(fake.app, "kilo", deps(fake.events));
     expect(await readStoredKeys()).toEqual({});
     expect(fake.committed.join("\n")).toContain("no parece una clave");
   });
 
   it("checks the key pattern before calling the provider", async () => {
-    const fake = fakeApp(["gsk-wrong-prefix-123456", ""]);
+    const fake = fakeApp(["gsk-wrong-prefix-123456", ""], ["paste"]);
     const fetchImpl = fakeFetch(() => jsonResponse({ data: [] }));
     await connectApi(fake.app, "openrouter", { fetchImpl, openUrl: () => false });
     expect(fetchImpl.calls).toHaveLength(0);

@@ -79,6 +79,7 @@ async function runModels(only, all, json) {
     const single = only ? findProvider(runtime, only) : undefined;
     if (only && !single) {
         out.error(tr({ en: `unknown provider "${only}".`, es: `proveedor desconocido "${only}".` }));
+        out.hint(`${tr({ en: "Providers:", es: "Proveedores:" })} ${byRank(runtime.catalog.providers).map((provider) => provider.id).join(", ")}`);
         return 2;
     }
     const chosen = single ? [single] : byRank(runtime.catalog.providers).filter((provider) => all || isReady(provider, runtime));

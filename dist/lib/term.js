@@ -2,18 +2,31 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { tr } from "./lang.js";
-import { PALETTE } from "../tui/theme.js";
-/* Terminal output helpers. No dependencies; honours NO_COLOR and FORCE_COLOR. */
+import { ASCII_GLYPHS, UNICODE_GLYPHS, useAsciiGlyphs } from "../tui/glyphs.js";
+import { PALETTES, resolvePalette, sgrClose, themeChoice } from "../tui/theme.js";
+/* Terminal output helpers. No dependencies; honours NO_COLOR, FORCE_COLOR and FREEVIBE_THEME. */
 const useColor = () => {
-    if (process.env.NO_COLOR !== undefined)
+    if (themeChoice(process.env) === "none")
+        return false;
+    if (process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== "")
         return false;
     if (process.env.FORCE_COLOR !== undefined && process.env.FORCE_COLOR !== "0")
         return true;
     return Boolean(stdout.isTTY);
 };
+/** The mark to print: ASCII where the terminal cannot show UTF-8 (same rule as the interactive interface). */
+const glyph = (name) => (useAsciiGlyphs(process.env, process.platform, "rich") ? ASCII_GLYPHS : UNICODE_GLYPHS)[name];
 const paint = (open, close) => (text) => useColor() ? `\u001b[${open}m${text}\u001b[${close}m` : text;
-/** The brand accent, the same one the rich interface uses (theme.ts PALETTE). */
-const accent = (text) => (useColor() ? `\u001b[${PALETTE.accent}m${text}\u001b[39m` : text);
+/**
+ * The brand accent, the same one the rich interface uses (theme.ts PALETTES): the palette comes from
+ * FREEVIBE_THEME or the background the terminal reports, so it stays readable on a light terminal.
+ */
+const accent = (text) => {
+    if (!useColor())
+        return text;
+    const open = PALETTES[resolvePalette(process.env)].accent;
+    return `\u001b[${open}m${text}\u001b[${sgrClose(open)}m`;
+};
 export const c = {
     bold: paint(1, 22),
     dim: paint(2, 22),
@@ -34,19 +47,19 @@ export const out = {
         stdout.write(`${text}\n`);
     },
     title: (text) => {
-        stdout.write(`\n${c.bold(c.accent("▍"))} ${c.bold(text)}\n\n`);
+        stdout.write(`\n${c.bold(c.accent(glyph("mark")))} ${c.bold(text)}\n\n`);
     },
     ok: (text) => {
-        stdout.write(`  ${c.green("✓")} ${text}\n`);
+        stdout.write(`  ${c.green(glyph("ok"))} ${text}\n`);
     },
     warn: (text) => {
         stdout.write(`  ${c.yellow("!")} ${text}\n`);
     },
     fail: (text) => {
-        stdout.write(`  ${c.red("✗")} ${text}\n`);
+        stdout.write(`  ${c.red(glyph("fail"))} ${text}\n`);
     },
     info: (text) => {
-        stdout.write(`  ${c.cyan("›")} ${text}\n`);
+        stdout.write(`  ${c.cyan(glyph("prompt"))} ${text}\n`);
     },
     hint: (text) => {
         stdout.write(`    ${c.gray(text)}\n`);
@@ -90,13 +103,71 @@ export function ignoreBrokenPipe(stream) {
 export function isInteractive() {
     return Boolean(stdin.isTTY && stdout.isTTY) && process.env.CI === undefined;
 }
+/**
+ * Set while a classic command runs inside the app (app/suspend.ts). There every card closes with Esc, so
+ * a prompt does too, and the first prompt says how to leave. Outside the app (plain `freevibe setup`)
+ * prompts behave as any shell prompt.
+ */
+let appPrompts;
+export function promptsInsideApp(inside) {
+    appPrompts = inside ? { hinted: false } : undefined;
+}
+export function insideApp() {
+    return appPrompts !== undefined;
+}
+function cancelHintOnce() {
+    if (!appPrompts || appPrompts.hinted)
+        return;
+    appPrompts = { hinted: true };
+    out.hint(tr({ en: "Esc or Ctrl+C to cancel", es: "Esc o Ctrl+C para cancelar" }));
+}
+/** Words of `text` packed into rows of at most `width` cells; a word longer than a row keeps a row to itself. */
+export function wrapWords(text, width) {
+    const limit = Math.max(1, Math.floor(width));
+    return text.split("\n").flatMap((line) => {
+        const rows = [];
+        let row = "";
+        for (const word of line.split(" ")) {
+            const next = row === "" ? word : `${row} ${word}`;
+            if (row !== "" && visibleLength(next) > limit) {
+                rows.push(row);
+                row = word;
+            }
+            else
+                row = next;
+        }
+        return [...rows, row];
+    });
+}
+/** The width classic commands wrap to: the terminal's, less one cell, or 79 when it is unknown. */
+export function wrapWidth() {
+    return Math.max(20, (stdout.columns ?? 80) - 1);
+}
 export async function ask(question, fallback = "") {
+    cancelHintOnce();
     const rl = createInterface({ input: stdin, output: stdout });
+    const escape = new AbortController();
+    // readline reports a lone Esc as the key "escape" (an arrow key's sequence is a different key).
+    const onKeypress = (_text, key) => {
+        if (key?.name === "escape")
+            escape.abort();
+    };
+    const escCancels = insideApp() && stdin.isTTY === true;
+    if (escCancels)
+        stdin.on("keypress", onKeypress);
     try {
-        const answer = await rl.question(`  ${c.cyan("?")} ${question} `);
+        const answer = await rl.question(`  ${c.cyan("?")} ${question} `, { signal: escape.signal });
         return answer.trim() || fallback;
     }
+    catch (error) {
+        // Esc or Ctrl+C leaves the cursor on the prompt's row: end that row so what prints next starts clean.
+        if (insideApp() && stdout.isTTY && error instanceof Error && error.name === "AbortError")
+            stdout.write("\n");
+        throw error;
+    }
     finally {
+        if (escCancels)
+            stdin.off("keypress", onKeypress);
         rl.close();
     }
 }
@@ -133,6 +204,9 @@ export async function askSecret(question) {
             for (const char of chunk) {
                 if (char === "\u0003")
                     return finish(new Error("cancelled"));
+                // A lone Esc (the whole chunk: never part of a pasted key) cancels inside the app, like every card.
+                if (insideApp() && chunk === "\u001b")
+                    return finish(new Error("cancelled"));
                 if (char === "\r" || char === "\n")
                     return finish();
                 if (char === "\u007f" || char === "\b") {
@@ -144,7 +218,7 @@ export async function askSecret(question) {
                 }
                 if (char >= " ") {
                     value += char;
-                    stdout.write("•");
+                    stdout.write(useAsciiGlyphs(process.env, process.platform, "rich") ? "*" : "•");
                 }
             }
         };

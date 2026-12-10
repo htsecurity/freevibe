@@ -24,11 +24,17 @@ beforeEach(() => vi.clearAllMocks());
 
 const printed = (): string => deps.line.mock.calls.map((call) => String(call[0])).join("\n");
 
-describe("--help: the -p web rules", () => {
+describe("app --help: the -p web rules (the global --help points to it)", () => {
   it("English", async () => {
     await expect(main(["--help", "--lang", "en"])).resolves.toBe(0);
+    expect(printed()).toContain("--allow-web[=HOSTS]");
+    expect(printed()).toContain("What -p may do on the web, with your tests and in a new folder (--allow-web, --allow-tests, --trust): freevibe app --help");
+    expect(printed()).not.toContain("--trust: with -p");
+    deps.line.mockClear();
+    await expect(main(["app", "--help", "--lang", "en"])).resolves.toBe(0);
     const help = printed();
     expect(help).toContain("--allow-web[=HOSTS]");
+    expect(help).toContain("--trust: with -p in a folder freevibe has never opened, trust that folder and run");
     expect(help).toContain("without it, -p fetches only documentation sites (MDN, Python, Node, npm, PyPI, docs.rs, crates.io, Go, TypeScript, React, Next.js…); web search stays on");
     expect(help).toContain("--allow-web: any public site (prints a warning");
     expect(help).toContain("--allow-web=a.com,b.org: those exact sites too");
@@ -44,6 +50,10 @@ describe("--help: the -p web rules", () => {
 
   it("Spanish", async () => {
     await expect(main(["--help", "--lang", "es"])).resolves.toBe(0);
+    expect(printed()).toContain("--allow-web[=WEBS]");
+    expect(printed()).toContain("Qué puede hacer -p en la web, con tus tests y en una carpeta nueva (--allow-web, --allow-tests, --trust): freevibe app --help");
+    deps.line.mockClear();
+    await expect(main(["app", "--help", "--lang", "es"])).resolves.toBe(0);
     const help = printed();
     expect(help).toContain("--allow-web[=WEBS]");
     expect(help).toContain("sin él, -p solo descarga webs de documentación (MDN, Python, Node, npm, PyPI, docs.rs, crates.io, Go, TypeScript, React, Next.js…); la búsqueda web sigue activa");

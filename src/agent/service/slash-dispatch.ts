@@ -56,7 +56,7 @@ export function sandboxActionFor(name: string): SandboxAction | undefined {
 
 /** The usage lines the TUI prints for a rejected argument. */
 export const SLASH_USAGE = {
-  mode: { en: "Use manual, edit, auto, plan or full.", es: "Usa manual, editar, auto, plan o completo." },
+  mode: { en: "Use ask, auto-edit, auto, plan or full.", es: "Usa preguntar, auto-editar, auto, plan o completo." },
   effort: { en: "Use: /effort low | medium | high | max", es: "Usa: /esfuerzo bajo | medio | alto | max" },
   sandbox: {
     en: "Usage: /sandbox [enter | exit | status | net online|offline | exec <command> | rerun | diff | apply | reset | vm-stop]",

@@ -148,6 +148,20 @@ describe("/plan-uso quick plan", () => {
     expect(log.calls).toEqual([]);
   });
 
+  it("the quick plan's card is titled as a quick plan, not a custom one (v0.4 orch a5#10)", async () => {
+    const { app, log } = await fakeApp(["quick"]);
+    await usagePlanCommand(app, "");
+    const card = log.committed.join("\n");
+    expect(card).toMatch(/Plan rápido \(|Quick plan \(/u);
+    expect(card).not.toMatch(/Plan a medida \(|Custom plan \(/u);
+  });
+
+  it("a cancelled plan says so instead of ending in silence (v0.4 orch a5#10)", async () => {
+    const { app, log } = await fakeApp(["quick"]);
+    await usagePlanCommand(app, "");
+    expect(log.committed.at(-1)).toMatch(/^(Plan no aplicado\. Tus roles siguen igual\.|Plan not applied\. Your roles are unchanged\.)$/u);
+  });
+
   it.each<TierPreference>(["balanced", "free-first", "best-quality"])("the default prompt for %s round-trips through the planner's parser", (preference) => {
     expect(parseBudgetHints(quickPlanPrompt(preference)).preference).toBe(preference);
     expect(parseBudgetHints(quickPlanPrompt(preference, 12.5)).budgetUsd).toBe(12.5);

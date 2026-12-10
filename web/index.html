@@ -614,7 +614,8 @@
       </div>
       <div class="dock column" id="proj-dock">
         <div class="pcards" id="proj-cards" role="region" aria-label="Preguntas pendientes" data-i18n-aria="cardsLabel" hidden></div>
-        <p class="live-line" id="proj-live" role="status" aria-live="polite"></p>
+        <p class="live-line" id="proj-live" aria-hidden="true"></p>
+        <p class="sr-only" id="proj-live-say" role="status" aria-live="polite"></p>
         <p class="sr-only" id="proj-mode-live" role="status" aria-live="polite"></p>
         <div class="mode-toast" id="proj-mode-toast" hidden>
           <span class="mode-toast-text" id="proj-mode-toast-text"></span>
@@ -657,7 +658,7 @@
           <div class="box">
             <div class="file-chips" id="proj-chips" hidden></div>
             <label for="proj-prompt" class="sr-only" data-i18n="projPromptLabel">Tu tarea</label>
-            <textarea id="proj-prompt" rows="1" aria-autocomplete="list" aria-controls="proj-files" aria-expanded="false" data-i18n-ph="projPh" placeholder="Escribe tu tarea, @archivo o / para comandos"></textarea>
+            <textarea id="proj-prompt" rows="1" aria-autocomplete="list" aria-controls="proj-files" data-i18n-ph="projPh" placeholder="Escribe tu tarea, @archivo o / para comandos"></textarea>
             <div class="box-row">
               <div class="ctl-row" id="proj-controls">
                 <button type="button" class="ctl" id="ctl-model" aria-haspopup="dialog" aria-controls="model-picker" data-ctl="model"><span class="ctl-label" data-i18n="ctlModel">Modelo</span><span class="ctl-value" id="ctl-model-value"></span></button>
@@ -777,8 +778,17 @@
 </dialog>
 <dialog class="fv-dialog" id="help-dialog" aria-labelledby="help-title">
   <h2 class="dialog-title" id="help-title" tabindex="-1" data-i18n="helpTitle">Ayuda</h2>
-  <div id="help-commands" aria-live="polite"></div>
-  <div id="help-detail" hidden></div>
+  <h3 class="group-title" data-i18n="helpStartTitle">Primeros pasos</h3>
+  <ol class="help-steps">
+    <li data-i18n="helpStart1">Abre una carpeta.</li>
+    <li data-i18n="helpStart2">Escribe lo que quieres con tus palabras.</li>
+    <li data-i18n="helpStart3">freevibe pregunta antes de cambiar un archivo; pulsa 1 para decir que sí.</li>
+  </ol>
+  <details class="help-fold" id="help-fold">
+    <summary data-i18n="helpCommandsFold">Comandos (opcional)</summary>
+    <div id="help-commands" aria-live="polite"></div>
+    <div id="help-detail" hidden></div>
+  </details>
   <h3 class="group-title" data-i18n="helpKeys">Atajos de teclado</h3>
   <dl class="keys">
     <dt><kbd>?</kbd></dt><dd data-i18n="helpKeyHelp">Abrir esta ayuda</dd>

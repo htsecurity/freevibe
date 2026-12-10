@@ -5,14 +5,20 @@ import type { Executor, HostExecutor, SandboxCommandAutoApproval } from "./sandb
 import type { SessionWriter } from "./session-store.js";
 import type { WindowModelInfo } from "./session-window.js";
 import type { LiveRolePreferences } from "./orchestrator/live-scoring.js";
-import { webTools } from "./session-setup.js";
+import { gatewayFreeCheck, webTools } from "./session-setup.js";
+import { gatewayPrivacyInput } from "./model-privacy.js";
+import { advisorCandidates } from "./orchestrator/fallback-chain.js";
+import { helperTools } from "./orchestrator/helper-tools.js";
+import type { AgentRole, RoleAssignments } from "./orchestrator/roles.js";
+import { helperModels } from "./service/helper-privacy.js";
+import { DEFAULT_MAX_STEP_USD, gatewayModelProfile, gatewayModelTargets } from "./session-window.js";
 import type { ChangeTracker } from "./permissions/changes.js";
 import { buildAgentSession, headlessSessionMode } from "./service/session-factory.js";
-import { createSpendMeter, savedCeiling } from "./spend.js";
+import { createSpendMeter, savedCeiling, type Billing, type SpendMeter } from "./spend.js";
 import type { WebHostPolicy } from "./tools/web.js";
 import { DOCS_HOSTS, isDocsHost, normalizeHost } from "./tools/web-hosts.js";
 import type { LiveModelInfo } from "../providers/live-catalog.js";
-import type { AgentEvent, AgentHost, EscalationSignal, HistoryEntry, PermissionMode, TurnSummary } from "./types.js";
+import type { AgentEvent, AgentHost, EscalationSignal, HistoryEntry, PermissionMode, PermissionRequest, Tool, TurnSummary } from "./types.js";
 import type { Lang } from "../lib/lang.js";
 
 export interface HeadlessOptions {
@@ -62,10 +68,26 @@ export interface HeadlessOptions {
    * agents see what this run wrote and Auto here sees theirs. Absent: the session keeps its own.
    */
   readonly changes?: ChangeTracker;
-  /** --max-requests: a hard request cap for the turn (never extended); a run stopped by it exits 6. */
+  /**
+   * The saved team (/roles, /advisor, /subtasks), so `-p` has the same helpers as the app: ask_advisor when
+   * the advisor is on and run_subtask when subtasks are. A subtask asks headless's own permission rules
+   * (--allow-edits, --allow-command, --allow-tests), never wider ones. Absent: no helper tools. With
+   * `maxRequests` there are none either: a helper's requests are not counted by the cap.
+   */
+  readonly team?: HeadlessTeam;
+  /**
+   * --max-requests: a hard request cap for the turn (never extended); a run stopped by it exits 6. The
+   * run gets no helper tools (ask_advisor, run_subtask), as in v0.3.4, so the cap covers every request.
+   */
   readonly maxRequests?: number;
   /** --max-time: wall-clock ms for the run; past it the run is aborted and exits 6. */
   readonly deadlineMs?: number;
+}
+
+export interface HeadlessTeam {
+  readonly roles: RoleAssignments;
+  readonly autoAdvisor: boolean;
+  readonly autoSubtasks: boolean;
 }
 
 /** A run stopped by --max-time or --max-requests (Codex's sandbox runner code). */
@@ -76,6 +98,11 @@ export interface HeadlessResult {
   readonly summary: TurnSummary;
   /** A project test or build was refused on the host because --allow-tests was not given. */
   readonly refusedProjectTask: boolean;
+  /**
+   * What else the run was not allowed to do, each once, in order: a command as the model wrote it, a file's
+   * path, a web host. Untrusted text (the model's): the caller redacts and sanitizes it before printing.
+   */
+  readonly refusedActions: readonly string[];
 }
 
 /** For the model: why web_fetch did not reach a host (a -p run has nobody to approve it). */
@@ -97,14 +124,27 @@ function webFetchNote(extra: readonly string[]): string {
 
 /** For the model (English, like every tool result): why a test or build did not run on the host. */
 export const PROJECT_TASK_REFUSAL =
-  "Not run: tests and builds would run the code you may have just written on the user's computer, and freevibe -p runs them only with --allow-tests or --sandbox. Continue with the permitted actions only and tell the user how to run the tests.";
+  "Not run: tests and builds would run the code you may have just written on the user's computer, and freevibe -p runs them only with --allow-tests or --sandbox. Continue with the permitted actions only and tell the user how to run the tests. In your answer say it was not allowed in this run (it needs --allow-tests), not that the user declined it.";
 
-function wrapHostExecutor(hostExec: HostExecutor, allowed: (command: string) => boolean, onRefused: () => void): HostExecutor {
+/**
+ * For the model: any other action this run was not started with the option for (a5#12). The tool result
+ * reaches the model after "The user declined…", so the note says first that nobody did.
+ */
+export const ACTION_REFUSAL =
+  "Automatic reply from freevibe -p: nobody declined this by hand. This unattended run was started without the option that permits the action (--allow-command \"<the exact command>\" for a command, --allow-edits for file edits). Continue with the permitted actions only. In your answer say it was not allowed in this run and name the option, not that the user declined it.";
+
+/** How a refused request is named on stderr. */
+function refusedLabel(request: PermissionRequest): string {
+  if (request.kind === "command") return request.command;
+  return request.kind === "file" ? request.diff.path : request.host;
+}
+
+function wrapHostExecutor(hostExec: HostExecutor, allowed: (command: string) => boolean, onRefused: (command: string) => void): HostExecutor {
   return {
     ...hostExec,
     async run(request) {
       if (allowed(request.command)) return hostExec.run(request);
-      onRefused();
+      onRefused(request.command);
       return { kind: "ran", result: markNotStarted({ exitCode: null, timedOut: false, interrupted: false, output: "Headless mode requires explicit permission for this exact command.", droppedBytes: 0, ms: 0 }) };
     },
   };
@@ -142,17 +182,78 @@ function exitCode(summary: TurnSummary, refused: boolean, options: HeadlessOptio
   return summary.stoppedBy === "done" ? 0 : 1;
 }
 
+interface HeadlessHelperInput {
+  readonly options: HeadlessOptions;
+  readonly team: HeadlessTeam;
+  readonly executor: Executor;
+  readonly host: AgentHost;
+  readonly spend: SpendMeter;
+  readonly windowModels: readonly WindowModelInfo[];
+  readonly sessionModel: () => string;
+  readonly web: () => readonly Tool<unknown>[];
+}
+
+/**
+ * ask_advisor and run_subtask for a `-p` run, built by the app's own factory (orchestrator/helper-tools.ts).
+ * The child of a subtask runs on this run's executor and asks this run's askPermission, so it can do
+ * exactly what the run was allowed to do. It bills the run's one meter (/maxcost) and nobody is asked
+ * the $5 question: a `-p` run has no one to answer it.
+ */
+function headlessHelperTools(input: HeadlessHelperInput): readonly Tool<unknown>[] {
+  const { options, team, host } = input;
+  const { gateway } = options;
+  const privacy = gatewayPrivacyInput(gateway);
+  const stepUsd = options.maxStepUsd ?? DEFAULT_MAX_STEP_USD;
+  const check = gatewayFreeCheck(gateway, () => input.windowModels);
+  const billing: Billing = { meter: input.spend, ...check };
+  const role = (name: AgentRole): string | undefined => team.roles[name];
+  const helpers = helperModels({ sessionModel: input.sessionModel, runtime: () => gateway.runtime(), resolveRole: role, privacyOf: privacy.privacyOf, localInfo: () => gateway.localInfo() });
+  const fallback = options.fallback;
+  return helperTools({
+    autoAdvisor: team.autoAdvisor,
+    autoSubtasks: team.autoSubtasks,
+    transport: gateway.transport,
+    helpers,
+    billing,
+    sessionModel: input.sessionModel,
+    loopAdvisors: (coder) => fallback === undefined
+      ? []
+      : helpers.advisors(advisorCandidates({ coder, liveModels: fallback.liveModels, advisor: role("advisor"), prefs: fallback.prefs, ...privacy })),
+    emit: (event) => host.emit(event),
+    child: {
+      executor: input.executor,
+      transport: gateway.transport,
+      upstream: gateway.upstream,
+      globalSecrets: gateway.secrets(),
+      lang: options.lang,
+      shell: options.shell ?? resolveShell(),
+      ...(options.changes ? { changes: options.changes } : {}),
+      ...(options.autoApproval ? { autoApproval: options.autoApproval } : {}),
+      bench: gateway.bench,
+      window: (target) => gatewayModelProfile(gateway, target, input.windowModels, stepUsd).window,
+      freeModel: check.freeModel,
+      paidModel: check.paidModel,
+      routeCandidates: (model) => gatewayModelTargets(gateway, model),
+      extraTools: input.web(),
+      spend: input.spend,
+      costOf: check.costOf,
+      askPermission: (request) => host.askPermission(request),
+    },
+  });
+}
+
 export async function runHeadless(options: HeadlessOptions): Promise<HeadlessResult> {
   const { gateway } = options;
   const exactCommands = new Set(options.allowCommands ?? []);
   // Exact --allow-command values, plus each project task --allow-tests let through when it was asked.
   const approvedCommands = new Set(exactCommands);
   let refused = false;
+  const refusedActions = new Set<string>();
   let refusedProjectTask = false;
   let windowRequested = false;
   const executor: Executor = options.executor.kind === "sandbox"
     ? options.executor
-    : wrapHostExecutor(options.executor, (command) => approvedCommands.has(command), () => { refused = true; });
+    : wrapHostExecutor(options.executor, (command) => approvedCommands.has(command), (command) => { refused = true; refusedActions.add(command); });
   const host: AgentHost = {
     autonomous: true,
     escalate(signal) {
@@ -169,6 +270,7 @@ export async function runHeadless(options: HeadlessOptions): Promise<HeadlessRes
     async askPermission(request) {
       if (request.kind === "web") {
         refused = true;
+        refusedActions.add(refusedLabel(request));
         return { kind: "deny", note: WEB_HOST_REFUSAL };
       }
       if (request.kind === "file" ? options.allowEdits === true : exactCommands.has(request.command)) return { kind: "allow" };
@@ -182,7 +284,8 @@ export async function runHeadless(options: HeadlessOptions): Promise<HeadlessRes
         refusedProjectTask = true;
         return { kind: "deny", note: PROJECT_TASK_REFUSAL };
       }
-      return { kind: "deny", note: "This action was not allowed. Continue with the permitted actions only." };
+      refusedActions.add(refusedLabel(request));
+      return { kind: "deny", note: ACTION_REFUSAL };
     },
     async ask() {
       return { kind: "stop" };
@@ -191,13 +294,23 @@ export async function runHeadless(options: HeadlessOptions): Promise<HeadlessRes
   const fallback = options.fallback;
   const stepUsd = options.maxStepUsd;
   const windowModels = options.liveModels ?? fallback?.liveModels ?? [];
+  // One meter for the run: the session, the advisor and every subtask bill it, so /maxcost holds for all.
+  const spend = createSpendMeter(savedCeiling(options.budgetUsd));
+  const web = (): readonly Tool<unknown>[] => webTools(options.online ?? (() => true), headlessWebHosts(options, (request) => host.askPermission(request), () => { refused = true; }));
+  // The helper tools are built before the session they belong to: they read its model through this cell.
+  const live: { session?: { readonly model: () => string } } = {};
+  const team = options.team;
+  // Under --max-requests no helper is registered: their requests would not count against the hard cap.
+  const helpers = team === undefined || options.maxRequests !== undefined
+    ? []
+    : headlessHelperTools({ options, team, executor, host, spend, windowModels, sessionModel: () => live.session?.model() ?? options.model ?? "", web });
   // The same setup as the app: window, prices, privacy, fallback chain, the /maxcost ceiling and web tools.
   // The same build as the app (service/session-factory.ts); every option here is headless's own.
   const session = await buildAgentSession({
     setup: {
       gateway,
       windowModels: () => windowModels,
-      spend: createSpendMeter(savedCeiling(options.budgetUsd)),
+      spend,
       ...(stepUsd === undefined ? {} : { maxStepUsd: () => stepUsd }),
       ...(fallback === undefined ? {} : { fallback: { liveModels: () => fallback.liveModels, prefs: () => fallback.prefs, architect: () => fallback.architect } }),
     },
@@ -214,13 +327,14 @@ export async function runHeadless(options: HeadlessOptions): Promise<HeadlessRes
       history: options.history,
       writer: options.writer,
       ...(options.changes ? { changes: options.changes } : {}),
-      extraTools: webTools(options.online ?? (() => true), headlessWebHosts(options, (request) => host.askPermission(request), () => { refused = true; })),
+      extraTools: [...web(), ...helpers],
     },
   });
+  live.session = session;
   const deadline = withDeadline(options.signal, options.deadlineMs);
   try {
     const summary = await session.runTurn(options.prompt, deadline.signal);
-    return { code: exitCode(summary, refused, options, deadline), summary, refusedProjectTask };
+    return { code: exitCode(summary, refused, options, deadline), summary, refusedProjectTask, refusedActions: [...refusedActions] };
   } finally {
     deadline.clear();
     session.close();

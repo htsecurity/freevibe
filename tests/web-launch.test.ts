@@ -351,3 +351,52 @@ describe("openWebPanel (D6, T-SEC-A4)", () => {
     expect(asked).toEqual([rig.port]);
   });
 });
+
+describe("freevibe web says what it left running and how to get in (a6#3)", () => {
+  const BACKGROUND_ES = "freevibe sigue funcionando en segundo plano. Páralo con: freevibe stop";
+  const BACKGROUND_EN = "freevibe keeps running in the background. Stop it with: freevibe stop";
+
+  function startingDeps(rig: PlaneRig, overrides: Partial<PanelDeps> = {}): ReturnType<typeof panelDeps> {
+    let started = false;
+    return panelDeps(undefined, {
+      owner: () => Promise.resolve(started ? "me" : "none"),
+      ensureDaemon: () => { started = true; return Promise.resolve(true); },
+      readMint: () => Promise.resolve(started ? mintRecord(rig) : undefined),
+      ...overrides,
+    });
+  }
+
+  it("a launch that had to start the daemon says it keeps running and how to stop it", async () => {
+    const rig = await boot();
+    const deps = startingDeps(rig);
+    expect(await openWebPanel({ config: { host: "127.0.0.1", port: rig.port }, mode: "open" }, deps)).toBe(0);
+    expect(deps.lines).toContain(BACKGROUND_ES);
+    const english = startingDeps(rig, { lang: () => "en" });
+    expect(await openWebPanel({ config: { host: "127.0.0.1", port: rig.port }, mode: "code" }, english)).toBe(0);
+    expect(english.lines).toContain(BACKGROUND_EN);
+  });
+
+  it("a daemon that was already running is not announced as started", async () => {
+    const rig = await boot();
+    const deps = panelDeps(rig);
+    expect(await openWebPanel({ config: { host: "127.0.0.1", port: rig.port }, mode: "open" }, deps)).toBe(0);
+    expect(deps.lines.join("\n")).not.toContain("segundo plano");
+  });
+
+  it("--no-open tells the user to open the address and how to sign in, not what to do if a browser fails to open", async () => {
+    const rig = await boot();
+    const deps = startingDeps(rig);
+    expect(await openWebPanel({ config: { host: "127.0.0.1", port: rig.port }, mode: "print" }, deps)).toBe(0);
+    expect(deps.lines).toEqual([`Panel de freevibe: ${rig.origin}/`, "Abre esa dirección en tu navegador. Para entrar ejecuta: freevibe web --code", BACKGROUND_ES]);
+    const english = panelDeps(rig, { lang: () => "en" });
+    expect(await openWebPanel({ config: { host: "127.0.0.1", port: rig.port }, mode: "print" }, english)).toBe(0);
+    expect(english.lines).toEqual([`freevibe panel: ${rig.origin}/`, "Open that address in your browser. To sign in run: freevibe web --code"]);
+  });
+
+  it("opening a browser keeps the hint for a browser that does not open", async () => {
+    const rig = await boot();
+    const deps = panelDeps(rig, { lang: () => "en" });
+    expect(await openWebPanel({ config: { host: "127.0.0.1", port: rig.port }, mode: "open" }, deps)).toBe(0);
+    expect(deps.lines).toEqual([`freevibe panel: ${rig.origin}/`, "If the browser does not open, run `freevibe web --code` and paste the code into the page."]);
+  });
+});

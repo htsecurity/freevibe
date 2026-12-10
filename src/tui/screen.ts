@@ -17,6 +17,8 @@ export interface Screen {
   stop(): void;
   /** Prints lines once into the native scrollback, above the live region. */
   commit(lines: readonly SafeText[]): void;
+  /** Clears what is on screen and redraws the live region at the top (rich only); the scrollback is kept. */
+  clear?(): void;
   /** Replaces the live region (rich: redrawn at most 30 times per second; line: see §7.1). */
   setLive(state: LiveState): void;
   /** Opens the input editor and resolves when the user sends, interrupts or exits. */
@@ -104,7 +106,7 @@ export interface InputOptions {
 
 export type InputResult =
   | { readonly kind: "submit"; readonly text: string }
-  /** Ctrl+C twice within 1.5 s, or Ctrl+D on an empty input. */
+  /** Ctrl+C twice within 3 s (the footer says so after the first), or Ctrl+D on an empty input. */
   | { readonly kind: "exit" };
 
 export interface ChoiceOption<T> {
@@ -128,6 +130,8 @@ export interface ChoicePrompt<T> {
   readonly initialIndex: number;
   /** Returned on Esc. */
   readonly cancelValue: T;
+  /** Returned on Ctrl+C when it must not mean the same as Esc (the first-run cards: Ctrl+C quits). Default: `cancelValue`. */
+  readonly interruptValue?: T;
   /** "danger" draws the box in the error colour (red prompts, invisible characters). */
   readonly tone: "normal" | "danger";
   /** Pending type-ahead is discarded and keys are ignored for this long (permission prompts: 250). */
@@ -136,4 +140,9 @@ export interface ChoicePrompt<T> {
   readonly extraKeys?: Readonly<Record<string, T>>;
   /** The help line at the bottom, e.g. "1-3 o ↑↓ Enter · Esc = No". */
   readonly hint?: SafeText;
+  /**
+   * A picker that should stay short (it sits under text the user is reading): the box takes at most this
+   * many rows and the options scroll in a window. Ignored by guarded prompts and by the line screen.
+   */
+  readonly maxRows?: number;
 }

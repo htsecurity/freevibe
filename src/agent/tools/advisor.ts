@@ -169,6 +169,8 @@ export interface AdvisorToolDeps {
   readonly sessionModel?: () => string;
   /** Other advisors, in order, to ask instead when the advisor role is paid and the session is free. */
   readonly alternatives?: () => readonly string[];
+  /** Called once with what the meter billed for a consult, so /stats shows it as an advisor row. */
+  readonly onRequestDone?: (event: ConsultRequestDone) => void;
 }
 
 /** Shown to the model when a free session would have to pay for the advisor: nothing was sent. */
@@ -177,10 +179,10 @@ export const ADVISOR_PAID_TEXT = "Not sent: the advisor model is paid, this sess
 /** The tool card's reasons (ToolResult.reason): what the model reads above stays English. */
 const PAID_REASON: Localized = {
   en: "Not sent: the advisor is paid and this session uses only free models with no /maxcost cap.",
-  es: "No enviado: el asesor es de pago y esta sesión solo usa modelos gratis sin tope de gasto (/maxcost).",
+  es: "No enviado: el asesor es de pago y esta sesión solo usa modelos gratis sin tope de gasto (/presupuesto).",
 };
 const NONE_REASON: Localized = { en: "No advisor model is ready.", es: "No hay ningún modelo asesor listo." };
-const BUDGET_REASON: Localized = { en: "The session cost cap (/maxcost) is reached.", es: "Se alcanzó el tope de gasto de la sesión (/maxcost)." };
+const BUDGET_REASON: Localized = { en: "The session cost cap (/maxcost) is reached.", es: "Se alcanzó el tope de gasto de la sesión (/presupuesto)." };
 
 type AdvisorPick = { readonly model: string } | { readonly blocked: "none" | "paid" };
 
@@ -252,11 +254,14 @@ export function createAskAdvisorTool(deps: AdvisorToolDeps): Tool<AdvisorArgs> {
         ...(args.context ? { context: context.redactor.redact(args.context) } : {}),
         signal: context.signal,
         ...(deps.billing ? { billing: deps.billing } : {}),
+        ...(deps.onRequestDone ? { onRequestDone: deps.onRequestDone } : {}),
       });
       if (res.ok) deps.onConsult?.({ model: res.model, reason: args.question.slice(0, 80), advice: res.advice });
       const content = context.redactor.redact(`[Advisor: ${res.model}]\n${res.advice}`);
-      if (!res.ok) return { ok: false, content, ...failedConsult({ ...res, model: context.redactor.redact(res.model) }) };
-      return { ok: true, content, summary: { en: `advised by ${res.model}`, es: `consejo de ${res.model}` } };
+      // One request went out unless the cost cap stopped it first: the turn summary adds it.
+      const helper = { role: "advisor" as const, requests: res.failure === "budget" ? 0 : 1 };
+      if (!res.ok) return { ok: false, content, ...failedConsult({ ...res, model: context.redactor.redact(res.model) }), helper };
+      return { ok: true, content, summary: { en: `advised by ${res.model}`, es: `consejo de ${res.model}` }, helper };
     },
   };
 }

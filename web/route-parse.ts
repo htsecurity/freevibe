@@ -87,3 +87,27 @@ export function routeHash(route: Route): string {
       return `#/${route.name}`;
   }
 }
+
+/** `freevibe web --lang es|en` adds `lang=` to the address it opens or prints (src/web/launch/urls.ts). */
+const LAUNCH_LANG_QUERY = "lang";
+/** The per-launch query every URL `freevibe web` opens carries (`?l=<nonce>`). */
+const LAUNCH_NONCE_QUERY = "l";
+
+/** The launch language in `location.search`: exactly one `lang=es` or `lang=en`, else none. */
+export function launchLangOf(search: string): "es" | "en" | undefined {
+  const values = new URLSearchParams(search).getAll(LAUNCH_LANG_QUERY);
+  const [value] = values;
+  return values.length === 1 && (value === "es" || value === "en") ? value : undefined;
+}
+
+export type LaunchQueryLang = { readonly kind: "set"; readonly lang: "es" | "en" } | { readonly kind: "clear" } | { readonly kind: "keep" };
+
+/**
+ * What a page load does with this tab's launch language: `set` it from `lang=`, `clear` it on a launch
+ * without one (`?l=` alone: a plain `freevibe web`), or `keep` it (a reload, a bookmark).
+ */
+export function launchQueryLang(search: string): LaunchQueryLang {
+  const lang = launchLangOf(search);
+  if (lang !== undefined) return { kind: "set", lang };
+  return new URLSearchParams(search).has(LAUNCH_NONCE_QUERY) ? { kind: "clear" } : { kind: "keep" };
+}

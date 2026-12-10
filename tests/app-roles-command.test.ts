@@ -236,3 +236,136 @@ describe("/roles asks before switching the session to a paid model (review)", ()
     expect(log.committed.join("\n")).toContain("La sesión sigue en");
   });
 });
+
+describe("/roles refuses a model it does not know (v0.4 orch a5#6)", () => {
+  it("a made-up provider is not saved, and the answer says what to do in Spanish", async () => {
+    const { app, log } = await fakeApp([]);
+    await rolesCommand(app, "reviewer bogus/does-not-exist");
+    expect(app.state.roleModels.reviewer).toBeUndefined();
+    expect(log.committed).toEqual(["No conozco el modelo bogus/does-not-exist. Escribe /roles y elige uno de la lista."]);
+    expect(log.calls).toEqual([]);
+  });
+
+  it("the same in English, and for a bare name with no provider", async () => {
+    const { app, log } = await fakeApp([]);
+    app.view = () => viewContext(100, "en");
+    setLang("en");
+    await rolesCommand(app, "worker gpt-banana");
+    expect(app.state.roleModels.worker).toBeUndefined();
+    expect(log.committed).toEqual(["I don't know the model gpt-banana. Type /roles and pick one from the list."]);
+  });
+
+  it("a made-up coder never reaches the price card", async () => {
+    const { app, log } = await fakeApp(["activate"]);
+    await rolesCommand(app, "coder bogus/does-not-exist");
+    expect(log.prompts).toEqual([]);
+    expect(app.state.roleModels.coder).toBeUndefined();
+  });
+
+  it("a listed model, auto and freevibe's own routes are still accepted", async () => {
+    const { app, log } = await fakeApp([]);
+    await rolesCommand(app, "worker openrouter/orbit/lumen-4-flash:free");
+    expect(app.state.roleModels.worker).toBe("openrouter/orbit/lumen-4-flash:free");
+    await rolesCommand(app, "advisor freevibe/agent-private");
+    expect(app.state.roleModels.advisor).toBe("freevibe/agent-private");
+    await rolesCommand(app, "worker auto");
+    expect(app.state.roleModels.worker).toBeUndefined();
+    expect(log.committed.join("\n")).not.toContain("No conozco");
+    await rolesCommand(app, "advisor freevibe/not-a-route");
+    expect(app.state.roleModels.advisor).toBe("freevibe/agent-private");
+    expect(log.committed.at(-1)).toContain("No conozco el modelo freevibe/not-a-route");
+  });
+
+  it("a name a connected API does not list is saved with a warning", async () => {
+    const { app, log } = await fakeApp([]);
+    await rolesCommand(app, "reviewer openrouter/mystery/model-x");
+    expect(app.state.roleModels.reviewer).toBe("openrouter/mystery/model-x");
+    expect(log.committed.join("\n")).toContain("no aparece en la lista de modelos de OpenRouter");
+  });
+});
+
+describe("/roles names models as /model does (v0.4 orch a7#11)", () => {
+  const EMBER = model("meta/muse-ember-1.1:free", { displayName: "Meta: Muse Ember 1.1 (free)", inputPer1M: 0, outputPer1M: 0, isFree: true });
+  const VL = model("nvidia/nemotron-3.5-super-vl:free", { displayName: "NVIDIA: Nemotron 3.5 Super VL (free)", inputPer1M: 0, outputPer1M: 0, isFree: true });
+
+  async function emberApp(script: readonly unknown[], search?: string) {
+    const made = await fakeApp(script, search);
+    made.app.discoverModels = async () => [EMBER, VL];
+    made.app.roleAssignments = () => ({ architect: EMBER.ref, coder: EMBER.ref, advisor: VL.ref, worker: EMBER.ref, reviewer: VL.ref });
+    made.app.startCoder = () => EMBER.ref;
+    return made;
+  }
+
+  it("the role list keeps the dots of a version number", async () => {
+    const { app, log } = await emberApp([]);
+    await rolesCommand(app, "");
+    const prompt = log.prompts[0];
+    expect(prompt).toBeDefined();
+    if (!prompt) return;
+    const text = plain(renderPrompt(prompt, viewContext(140, "es"))).join("\n");
+    expect(text).toContain("Muse Ember 1.1 · gratis");
+    expect(text).toContain("Nemotron 3.5 Super VL · gratis");
+    expect(text).not.toContain("Muse Ember 1 1");
+    expect(text).not.toContain("(free)");
+  });
+
+  it("the model search of a role shows the same names", async () => {
+    const { app } = await emberApp(["advisor"]);
+    let labels: string[] = [];
+    app.screen.searchChoose = async <T>(prompt: SearchChoicePrompt<T>): Promise<T> => {
+      labels = plain(prompt.items.map((item) => item.label));
+      return prompt.cancelValue;
+    };
+    await rolesCommand(app, "");
+    expect(labels.join("\n")).toContain("Nemotron 3.5 Super VL");
+    expect(labels.join("\n")).toContain("Muse Ember 1.1");
+    expect(labels.join("\n")).not.toContain("Super Vl");
+  });
+
+  it("the confirmation of a typed role names the model the same way", async () => {
+    const { app, log } = await emberApp([]);
+    await rolesCommand(app, `advisor ${VL.ref}`);
+    expect(log.committed).toContain("Rol asesor → Nemotron 3.5 Super VL");
+  });
+});
+
+describe("/roles says what the architect really does (v0.4 orch a5#2)", () => {
+  it("the architect row no longer promises planning: it takes over when the coder gets stuck", async () => {
+    const { app, log } = await fakeApp([]);
+    await rolesCommand(app, "");
+    const prompt = log.prompts[0];
+    expect(prompt).toBeDefined();
+    if (!prompt) return;
+    expect(plain(renderPrompt(prompt, viewContext(140, "es"))).join("\n")).toContain("Arquitecto (entra cuando el programador se atasca)");
+    app.view = () => viewContext(140, "en");
+    await rolesCommand(app, "");
+    const english = log.prompts[1];
+    if (!english) return;
+    const text = plain(renderPrompt(english, viewContext(140, "en"))).join("\n");
+    expect(text).toContain("Architect (takes over when the coder gets stuck)");
+    expect(text).not.toContain("planning");
+  });
+});
+
+describe("/roles says when the team is one model (v0.4 orch a5#5)", () => {
+  const ONE = "openrouter/orbit/lumen-4-flash:free";
+  const NOTE_ES = "Equipo: 1 solo modelo para todos los roles. Añade una API gratis (/conectar) para tener un equipo de verdad.";
+  const NOTE_EN = "Team: 1 model for every role. Add a free API (/connect) to get a real team.";
+
+  it("one model in all five roles: the picker says so, in Spanish and English", async () => {
+    const { app, log } = await fakeApp([]);
+    app.roleAssignments = () => ({ architect: ONE, coder: ONE, advisor: ONE, worker: ONE, reviewer: ONE });
+    app.startCoder = () => ONE;
+    await rolesCommand(app, "");
+    expect(plain(log.prompts[0]?.body ?? [])).toEqual([NOTE_ES]);
+    app.view = () => viewContext(100, "en");
+    await rolesCommand(app, "");
+    expect(plain(log.prompts[1]?.body ?? [])).toEqual([NOTE_EN]);
+  });
+
+  it("a real team gets no note", async () => {
+    const { app, log } = await fakeApp([]);
+    await rolesCommand(app, "");
+    expect(log.prompts[0]?.body ?? []).toEqual([]);
+  });
+});

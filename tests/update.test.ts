@@ -1,8 +1,9 @@
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { CATALOG_BASE_URL, MAX_CATALOG_FILE_BYTES, updateCatalog } from "../src/commands/update.js";
+import { CATALOG_BASE_URL, MAX_CATALOG_FILE_BYTES, updateCatalog, updateCommand, writeAppUpdate } from "../src/commands/update.js";
 import { loadCatalogFrom } from "../src/catalog/load.js";
+import { INSTALL_COMMAND, INSTALLER_COMMAND } from "../src/lib/command-install.js";
 import { catalogFiles, fakeFetch, jsonResponse, richCatalog, useTempHome, writeCatalogDir } from "./helpers/catalog-files.js";
 
 let home: string;
@@ -79,5 +80,50 @@ describe("freevibe update", () => {
     const fetchImpl = fakeFetch((url) => (url.endsWith("meta.json") ? new Response(huge, { status: 200 }) : jsonResponse([])));
     await expect(updateCatalog({ fetchImpl })).rejects.toThrow(/larger than 2 MB/);
     expect(await leftovers()).toEqual([]);
+  });
+});
+
+describe("freevibe update: the app itself", () => {
+  const collect = (facts: Parameters<typeof writeAppUpdate>[0], lang: "en" | "es"): string[] => {
+    const rows: string[] = [];
+    writeAppUpdate(facts, { hint: (text) => rows.push(`hint:${text}`), line: (text) => rows.push(`line:${text}`) }, (text) => text[lang]);
+    return rows;
+  };
+
+  it("ends with the new version and the command that installs it, alone on its row", () => {
+    expect(collect({ latest: "0.4.0", current: "0.3.4", command: "npm install -g freevibe" }, "en")).toEqual(["hint:freevibe 0.4.0 is out (you have 0.3.4). Update:", "line:    npm install -g freevibe"]);
+    expect(collect({ latest: "0.4.0", current: "0.3.4", command: "npm install -g freevibe" }, "es")[0]).toBe("hint:Ya está disponible freevibe 0.4.0 (tienes la 0.3.4). Actualiza:");
+  });
+
+  it("otherwise says that the catalog, not the app, was updated", () => {
+    expect(collect({ latest: "0.3.4", current: "0.3.4", command: undefined }, "en")).toEqual(["hint:This updated the list of free models. The app itself is freevibe 0.3.4."]);
+    expect(collect({ latest: undefined, current: "0.3.4", command: undefined }, "es")).toEqual(["hint:Esto ha actualizado la lista de modelos gratis. La aplicación es freevibe 0.3.4."]);
+  });
+
+  it("on an installer install with no newer version known, ends with the installer line to run again", () => {
+    for (const latest of ["0.3.4", undefined]) {
+      expect(collect({ latest, current: "0.3.4", command: INSTALLER_COMMAND }, "en")).toEqual([
+        "hint:This updated the list of free models. The app itself is freevibe 0.3.4.",
+        "hint:When a new version of the app comes out, run the installer again to get it:",
+        `line:    ${INSTALLER_COMMAND}`,
+      ]);
+    }
+    expect(collect({ latest: "0.3.4", current: "0.3.4", command: INSTALLER_COMMAND }, "es").slice(1)).toEqual([
+      "hint:Cuando salga una versión nueva de la aplicación, vuelve a ejecutar el instalador para tenerla:",
+      `line:    ${INSTALLER_COMMAND}`,
+    ]);
+  });
+
+  it("on an npm install with no newer version known, ends with npm install -g freevibe", () => {
+    expect(collect({ latest: "0.3.4", current: "0.3.4", command: INSTALL_COMMAND }, "en").slice(1)).toEqual(["hint:When a new version of the app comes out, get it with:", "line:    npm install -g freevibe"]);
+    expect(collect({ latest: undefined, current: "0.3.4", command: INSTALL_COMMAND }, "es").slice(1)).toEqual(["hint:Cuando salga una versión nueva de la aplicación, instálala con:", "line:    npm install -g freevibe"]);
+  });
+
+  it("a newer version on an installer install names the installer line once", () => {
+    expect(collect({ latest: "0.4.0", current: "0.3.4", command: INSTALLER_COMMAND }, "en")).toEqual(["hint:freevibe 0.4.0 is out (you have 0.3.4). Update:", `line:    ${INSTALLER_COMMAND}`]);
+  });
+
+  it("the help says the catalog is not the app", () => {
+    expect(updateCommand.summary).toEqual({ en: "Download the latest free-tier catalog (the list of free models, not the app)", es: "Descarga el catálogo de planes gratis más reciente (la lista de modelos gratis, no la aplicación)" });
   });
 });

@@ -14,10 +14,13 @@
       "integrity": "sha384-bV/vtCf8BS0kdUnMJXd0QaRmfT5z+n/flhrp+r2MuVqNLJfI87jNQH2N7gIqlkSn"
     },
     "boot.js": {
-      "integrity": "sha384-ZQe1WFS//FnHWsn/EGuj303Glv4ZBkgMsbSA/Ic5LaZ1CwGcDQ38kXMZNFofk3Tr"
+      "integrity": "sha384-MiQpt4WBYfOuye7Z/d2XQHstfyL+IKxd+mzGQVNpBbRsVCkfQm3t7tHtz0HJx4qu"
     },
     "chat-store.js": {
       "integrity": "sha384-1WvwHmieXQUYs25ogzSXWsILyq9MGHnPCyOSXKW8jvGfvnV76PzLVaRyenyT3DHh"
+    },
+    "doc-title.js": {
+      "integrity": "sha384-U4O1Bfizzab2ykySxkIwyxKtMorDHCJ3+E9sMb1X0WPkQFzQwMdUoZAj3zXX/EuO"
     },
     "dom.js": {
       "integrity": "sha384-YC2I8kxvb0Z8RBLZIHhrZ74BcsBWGRcJLxvDss4nbPCk9MXMykVMPZ6jSrkMONkq"
@@ -32,7 +35,7 @@
       "integrity": "sha384-g0UAdvqZQQEivWyD/hI2/tnMIg/aQkSnDMvGJw9ZmrlXjhNz1Z9qZxv2u4yvREgo"
     },
     "i18n-admin.js": {
-      "integrity": "sha384-CKy8wdwhfBw5uS9C6sLxmbrR9AVndXuMUeDYH1jMBTEisFd/XR3/EA0xFl+y1Ute"
+      "integrity": "sha384-2U59ledl8sXsN9p3ayaoqsXHkkM1O6sK2JBFj8X/M82XhulrYx41bHbNF1JWQppi"
     },
     "i18n-models-settings.js": {
       "integrity": "sha384-9hJL/N7LzDnPo1j/D/CwErB10tURJuwRigODfQJUAPsxGttcHoqdKcBSfQY4TV2H"
@@ -41,7 +44,7 @@
       "integrity": "sha384-pvjYkL4iEC1VReZhMn8AyiGWJWtocVLpfhVRjC/lUEkZkX8OWXvHYEgFoRyd5LbG"
     },
     "i18n-project.js": {
-      "integrity": "sha384-wHG27dBkZVq5znAxp9cZ0jQAEI0KtO9lklrxwYQCymuIk7bdtQDVp/AYvVwojuH7"
+      "integrity": "sha384-mETIEmd4BprpIyDjvEXAACH6GaIZe1isquE55wP1WE6Wfz9dR6lyDm8753V5HhiL"
     },
     "i18n-sandbox-panel.js": {
       "integrity": "sha384-n96mrMqGraYQ/2eYUbQ93NqbBJPzjdky2WBIoxw3ZUhSdLrpAbdtG1Vx8vSs0cW9"
@@ -59,7 +62,7 @@
       "integrity": "sha384-7JpgougfSKM3QAS1QvETkyVl7Ch5rjYAV469yozMHng0H3a2kz/YTq2VfJrKUETJ"
     },
     "i18n.js": {
-      "integrity": "sha384-oFBSMVElFwHYCiDl57rIAqyaLNmn1n5UaantwEz1sEzncDZ3ImSIl6IC1sTXlu2D"
+      "integrity": "sha384-4IjC6g2Xj4vvkcn9zxJrt/vGv0AZDFXcGF0I5esbzWLLdhboixmBPYZeCrSNya8/"
     },
     "md-inline.js": {
       "integrity": "sha384-Z8P6I9hCcQvH6ysJOzG1PSMPbQnJ42/Min3ICf9huLFh/pPpErGxXJsnXJVaxQFO"
@@ -80,7 +83,7 @@
       "integrity": "sha384-WHAobkcXxSHrxe8o/YpNPXyXbY7+QM6rJiYQJ0vrk2rXjoAHcYWQo7Zgd57yizsD"
     },
     "project/card-view.js": {
-      "integrity": "sha384-yPfdLbdRvGVhCeSQ1DoMHzHwyBWBf+wtQxcmOtquVIPhPdFPo8x/S8LpBtpol0To"
+      "integrity": "sha384-3B9i0TcvH+ugTZHXv5db3rDcU7dCSORel7AQ34f7qjkR0tXsuUL1H+qdg4t5W+p1"
     },
     "project/cards.js": {
       "integrity": "sha384-xyB/gybw+m5uFVbSKFM28tPq4NChekfGygZS2d6L4zJPEFV5yCJpEMvFXd3Jg0lF"
@@ -95,7 +98,7 @@
       "integrity": "sha384-7g8Kmnoe1Kf6sbjnWTseegGJs0t0r7WVpUOmz9HVJqLi2v4mGcDhJdDwOdRzTYiM"
     },
     "project/composer.js": {
-      "integrity": "sha384-Y0VbKybZkJSu9//0WJyjZMgrN9ZhPbjtxEhluZTheSwAWTH19hvoHpUmGSBSShpI"
+      "integrity": "sha384-XJJqJmRJpq+0/XCQbPuIl33y31ZBZEcbSHiJ5emxAg3WmEKlqDcwoBJTo6MhPNXO"
     },
     "project/cost-chip.js": {
       "integrity": "sha384-dSpS0SZ9TIrLOLg1axCt+rxJMCVX1ffZI379ptHJpX/0ACNyMuUAhcqJFuWR0nh6"
@@ -104,7 +107,7 @@
       "integrity": "sha384-3cKjcTKo2gmKzGaLLHQJORi8X7olHWoIkfqkj6WEH7OZYW09WhxSJijSJHqmsmGn"
     },
     "project/file-complete.js": {
-      "integrity": "sha384-EwtBOh7HOTq7vy/qnuF0HyZKLerbWROLxGvTgYTOnLMXQphcZZquUx9SbO3xAlN+"
+      "integrity": "sha384-DzHqi1Suy2gt9uh7nqmueLH/KxrB2Yb5xkmoJ4YrqS0rvJBzspZHu6oTwkRohsic"
     },
     "project/file-words.js": {
       "integrity": "sha384-kTLce2Fb2Es5B+pGGV8VlTj14q0tLy/F6G91Y6UrynpcOtYHEpY1OZgQuL5DYBmi"
@@ -126,6 +129,9 @@
     },
     "project/labels.js": {
       "integrity": "sha384-hjY6HAxLDq6q6AlfKc21iWrYTWQnEy9EkPZpU5OAO/nYhOeowOrpHhaJD6hIQai/"
+    },
+    "project/live-say.js": {
+      "integrity": "sha384-21JVNk5QpKmApf+FuF9gasgtnUq97+nbRgURojbKvrQoHq/4fzyfnJK4+6N7L6od"
     },
     "project/meta.js": {
       "integrity": "sha384-Mz2/EomYnPq3WDjWRl1ZuKwYU1nhWHIb8CyXKebSGCXauUs56jcqT3yd4IVFHqD2"
@@ -152,7 +158,7 @@
       "integrity": "sha384-R6o0fyPQietZ9kh61xVqs1Qmrf41yoyMfaoL544cFmf11ECITAfjNpkc/OVVGz6m"
     },
     "project/page-state.js": {
-      "integrity": "sha384-AvIWPl7sv1yJORnTGXRxRb5WFXznjmOGK5P/n/zpMEUE6Gtysm2IqFLm1TU3+2rR"
+      "integrity": "sha384-uzhGGBG0meiCeojfQTxjCl33jYAunq16H4/GZIwUXlwurWLojYvZoMcj+SK9bD0W"
     },
     "project/page-typing.js": {
       "integrity": "sha384-MvJBYxWGCB2hAJ63p2wo00QBK7wA9p+NGW63snMgIuWQoLb0BIjJcruf4VvRXTYw"
@@ -179,13 +185,13 @@
       "integrity": "sha384-b/B7QfSZ+SDi2E0NjSUuG+H3BHlg0za72m+jMoJvtHyb5EMHPluw3AyDO4aQ25R1"
     },
     "project/side-sessions-model.js": {
-      "integrity": "sha384-i0AaVO2DrFM2kvxLtZx3C2ApnMNR+PkCkyFn7m+dVEvNQGtrxXCWVBr1NAiUHyoQ"
+      "integrity": "sha384-sIwB0h6Tt8jub44k8YuS+cJvTArIYfcG4DgNBRKep1MmBn09K6ybyX6ilJKBGOv5"
     },
     "project/side-sessions.js": {
-      "integrity": "sha384-0+spwbf7+bA57Xxfw9p0n4fzG69byPYNXRKrSOrA+wVaHwCf80ZfVLzviEafJdeF"
+      "integrity": "sha384-NHsjzijDoL5aXJUj3H2k81V0kWrXatX8NeAbYA7lIQ4SEzCtFjKRQtpBbtPIXsuH"
     },
     "project/slash-palette.js": {
-      "integrity": "sha384-ry25iHEU59bC5xV8z+igCMBzmtSE9T/i9VJwsaU/AavSxAQSF6LZqjrGJLA/jEQ4"
+      "integrity": "sha384-yAgvjrj0VdvVQ+liqHs8iaX8LilDEZDSdhnDRjTga628gMVzcHaZ3/IwMFB1ddta"
     },
     "project/stream-parse.js": {
       "integrity": "sha384-svpO9PaHRBV8ZlLU6mASrluSNalPYTqRYwQuMVqgKMhZRHD3H/H/w98YhxzezW0D"
@@ -224,10 +230,10 @@
       "integrity": "sha384-d+RuIjF07DG7r9kGGPN/ZPetqG8dgU4j6eRz5qz4mGLPnQJYLmh7ZeCo7ikDPcSh"
     },
     "route-parse.js": {
-      "integrity": "sha384-pdaa72EbwHvToX1hYN0TMiqzJheVIAegbwP1X8Fmehv6i8Htk+6rcY0TMSaxEU10"
+      "integrity": "sha384-GNU5anQ+nNv54902afd94agmXr87eVxLRVDfjfXSRHhIX1LiYsfEYvuVkYlQtcPx"
     },
     "router.js": {
-      "integrity": "sha384-XS50itUtf2bx//pg9R/Q3go8mBg41jyP1HCSxyMuI1CV5cdxlsYgxuHlm7pyRe6+"
+      "integrity": "sha384-Yc73Y2dZnntRhTWvXtsZQHJIhQTUEjyuncOaNsVHJiuzh3VFTEH39/Dw3kt1RTgo"
     },
     "sse.js": {
       "integrity": "sha384-THgZEi7WN5RRocMvi9vpx88SwNVCGkwiSTdUhguuXW1Y3Jrp4qAm6hgA87ey7nSg"
@@ -239,25 +245,25 @@
       "integrity": "sha384-dLFO3Rk1qtudU5/q4yg+wVPOxLqHTvl+F0cjyv7yrLzLhMIMxhIdRo9uP9Z0tmjl"
     },
     "storage.js": {
-      "integrity": "sha384-LzANNmE03KOJc+UZJeYXDypjKFlJ5FZPpovrphxLdHTpzjE60zQXwUdUjWlT3TNs"
+      "integrity": "sha384-Kvh+b7uGDAFdzOCgtgTlbOkG6yZTHdWcVjYvLg9AwuJ4dFaySGfPKW+dWxi1Nb48"
     },
     "styles/admin.css": {
-      "integrity": "sha384-/DVTAjZVs62KuyaQvD/ylsEIVzmCOYKBEtAYGnhRffFvM3VEUWrJk+/Ug2+8hc15"
+      "integrity": "sha384-tHtnSlNG3GRwcRBzMFRIEup3DrZWFqVfkp4K2rRaLtSv8qb3Tf9fOefkG78zq/uY"
     },
     "styles/app.css": {
-      "integrity": "sha384-0ZtX6QsJhQlDTfUHcV36QlNvqVfuBWoTEP/cm0qH6k3AaovV2RKTxV3+oSpK1I9s"
+      "integrity": "sha384-9EVumbMe0LxNWtlryYFmwiBs4AL3yWU6Mhdd35I/qikNLh8AIUuzAZ60ohiDTcXQ"
     },
     "styles/chat.css": {
-      "integrity": "sha384-jvXXNaTz843uzX2E18zPSEMa19G42N62ssA0h9ogsl3S00mxots9FA0+SPUuovbQ"
+      "integrity": "sha384-5TJoVcx79Q36wMzF4iUvLsXj7RAyDWJrYixLeHAYbL9egWE3NP2QIPOHSimNM38Z"
     },
     "styles/pages.css": {
       "integrity": "sha384-KIWBQXLbUULGhW999Xvi7UacLAexK+DB0xDINveK9weUhnRzqZkuj+mflD81DySV"
     },
     "styles/project.css": {
-      "integrity": "sha384-sXfoORyoSu3c8MveS3RCNEyiI15clMTCUHpYIOfmv5CvbEcOl9Kg4zBIbNC/Ngs/"
+      "integrity": "sha384-QiqNTkA3cXjK91CLIqB0dVqlgLoO6EFrxj+rmc+gFTzP/3DBJpPFbn2r2dG3O7pH"
     },
     "styles/responsive.css": {
-      "integrity": "sha384-gbChJnUDNA/5bUrL+Fcdk3XkQh/oaBfr0K0+0Zj0h1P3772idpYqJdYAZjxOywdE"
+      "integrity": "sha384-eDJgmrQOmCEU1SDscS23+NQPFlVjkgmSOmosFSB8piqOjN8NIsqfV+B3QtP+9PX6"
     },
     "styles/sandbox.css": {
       "integrity": "sha384-IhYed0t33/0Akkq7kHwpfJeY+GfyOKIt8ZefZe41Dj9LkytU6GI8APFRrB6/RNlG"
@@ -266,13 +272,13 @@
       "integrity": "sha384-G6DNK4MOLivyZF9dfSZKzHGPeP3Ut65XDxzdekgi7EB4cBxXtEj0CVzbun+yFZZN"
     },
     "styles/shell.css": {
-      "integrity": "sha384-PO4aODiiQBeFjDfGXxtVTAgiVbKmZ4VaZcquJLAv5XELwQecJoxy25IEtKx3zdsb"
+      "integrity": "sha384-REeewVzfw2rL0FgIlm5inLRhQwuLtE8lwuIvlEMH6BYvVVMOFOwzY72beI1pmvyd"
     },
     "styles/tokens.css": {
-      "integrity": "sha384-BmvDYBMZLRtd9s+3kkg6ykV518SW2klT+rjhlPXkDp2IBFRTpaAaGK80l59cfdux"
+      "integrity": "sha384-wOPlGoYhtLVZNI0PucuN4/8AaUBN9tYmbLuaA02DY4vmPk7yTzDkE/OOjMxxt1s1"
     },
     "styles/tools.css": {
-      "integrity": "sha384-IN+tzqS1G+y3n09vdgo66o6XUerpXZEmYZgbvYkJaGgtfvEcx3Pzh+n7bUQ7avQB"
+      "integrity": "sha384-GBLSFi23xoEa8Xxi2Zd7UxqL9CgG4WJ8q5JEYda2L64YBVzS8YMkgwcAOdPxlj/T"
     },
     "theme.js": {
       "integrity": "sha384-Kh+4+TUYyxyh9TuQmtY7nEXB5OERehFTnim51JLahLCD46j4LRUeHmeXxzaRa0fQ"
@@ -314,7 +320,7 @@
       "integrity": "sha384-frEknpuwv3p3u8rd3pzqXGvrpDgL8qurn7gDAMY0JseaamLoYbR94KOoOOIMP0dd"
     },
     "views/entry.js": {
-      "integrity": "sha384-7eZ98bfk3XxLubPxzaqaZIW9z9aT32uUGMxfHQoBlbf0F0XoM83CD8nkqQKA+F20"
+      "integrity": "sha384-IESlmC+c9soIo+5lLbEUi100D3PGHgq9BRGij3JsCIwKWlf/RoEUvlMrBWtFfe7R"
     },
     "views/feedback.js": {
       "integrity": "sha384-FSXlJfMkC+jRQHCbL+Pyrkymz+f/oqXMuSsM0qI83gpXSVzEvHIRunTsSheTyLYE"
@@ -323,7 +329,7 @@
       "integrity": "sha384-jQqSXz/C2VLmSlyh0+X2X6JL4B5bAmh3VFYs9Cl8ZqIpQTGMWqeYO+6y+K8cHTDF"
     },
     "views/help.js": {
-      "integrity": "sha384-IuT8TM3OwgCAZtE00jtY29yf065rLL1slfPqjFPIxvU5foWKAADGaRnR7WWky1Na"
+      "integrity": "sha384-NZqatRA4Mi1HS2b8YZ71mU/dzXcnVJTk8MTmcWZPCNyQHIsgUbD7nOYWrMPQPQ6t"
     },
     "views/inline-consent.js": {
       "integrity": "sha384-D2N8NwfGpNP2FnCapuy9pRYaTSxjV6Uomq2/fPQPPUfqNiyke8xq76UNS4+dHKqV"
@@ -347,7 +353,7 @@
       "integrity": "sha384-UWsiMYn+GWflzJIrkcoXODsf3aR7EfzdFUETI1hpBU83wp/kWvIo2a+DH948kbiB"
     },
     "views/onboarding.js": {
-      "integrity": "sha384-+8aQzpMHA0YY6ynQwWSsaNpeNPVXM4NFgdPWlABynqqwc4D5uWF6dbnHmoO1iT9c"
+      "integrity": "sha384-pJV4eNJ/SCBprKFZWV9ahVUxJOfpoCOwHXFEX5rFORgGo+9q4jFi3OC/JTdxJA6B"
     },
     "views/plan-view.js": {
       "integrity": "sha384-5gvByQnt9XLNI9Q9kcR5ieh33/QqP7SVBnOrxrRGIp+bQIOSvDkrbnGNgyvQlBTP"

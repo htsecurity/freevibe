@@ -38,7 +38,6 @@ export function initFileComplete(deps) {
         shown = undefined;
         list.hidden = true;
         list.replaceChildren();
-        box.setAttribute("aria-expanded", "false");
         box.removeAttribute("aria-activedescendant");
     }
     function pick(item, replace) {
@@ -70,7 +69,6 @@ export function initFileComplete(deps) {
             return option;
         }));
         list.hidden = false;
-        box.setAttribute("aria-expanded", "true");
         box.setAttribute("aria-activedescendant", `proj-file-${index}`);
     }
     async function ask() {

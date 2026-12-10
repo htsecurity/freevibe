@@ -85,7 +85,7 @@ async function created(deps: GateDeps, choice: Choice): Promise<FolderCheck | un
 }
 
 async function chatOnly(deps: GateDeps, from: string): Promise<GateOutcome> {
-  const choice = await ask(deps, "consent/trust-folder", chatOnlyCard());
+  const choice = await ask(deps, "consent/trust-folder", chatOnlyCard("web"));
   return choice.value === "trust" ? { kind: "chat-only", from } : { kind: "cancelled" };
 }
 
@@ -115,7 +115,7 @@ export async function runFolderGate(path: string, wantChatOnly: boolean, deps: G
   const root = placed.root;
   const state = await deps.readState();
   if (state.privacyAck && state.trustedFolders[root] === true) return { kind: "project", root };
-  const choice = await ask(deps, "consent/trust-folder", trustFolderCard(await deps.trustFacts()), root);
+  const choice = await ask(deps, "consent/trust-folder", trustFolderCard(await deps.trustFacts(), "web"), root);
   if (choice.value !== "trust") return { kind: "cancelled" };
   await deps.trust(root);
   return { kind: "project", root };

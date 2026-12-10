@@ -110,11 +110,14 @@ export function totalToolArgChars(chars) {
 export function unfinishedCounts(promptEstimate, outputChars) {
     return { promptTokens: promptEstimate, completionTokens: estimateTokens(outputChars), cachedTokens: 0, cacheWriteTokens: promptEstimate };
 }
-/** Adds one answer of `ref` (`provider/model`) to the meter; returns its estimated cost. */
-export function billAnswer(billing, ref, tokens) {
+/**
+ * Adds one answer of `ref` (`provider/model`, the model that served it) to the meter; returns its estimated
+ * cost. `requested`: the model id asked of that provider when the answer named another one (CallUsage.requested).
+ */
+export function billAnswer(billing, ref, tokens, requested) {
     if (billing.costOf === undefined)
         return 0;
-    const cost = billing.costOf({ ...splitRef(ref), ...tokens });
+    const cost = billing.costOf({ ...splitRef(ref), ...(requested === undefined ? {} : { requested }), ...tokens });
     billing.meter.add(cost);
     return cost;
 }

@@ -88,6 +88,17 @@ export function reasoningLine(chars, ctx) {
 export function waitingStatus(target, waitedMs) {
     return uiFormat({ en: "waiting for {p} › {m} · {t}", es: "esperando a {p} › {m} · {t}" }, { p: label(target.provider), m: target.name, t: elapsed(Math.floor(waitedMs / 1_000) * 1_000) });
 }
+/** A free model that has not started answering after this long gets the hint under the status line (a4#2). */
+export const SLOW_WAIT_HINT_MS = 10_000;
+/** Under the waiting status of a free model once the wait is long: this is normal when it is busy, and the two ways out. */
+export function slowWaitHint(waitedMs, ctx) {
+    if (waitedMs < SLOW_WAIT_HINT_MS)
+        return [];
+    return indented(ctx.theme.style.textMuted(ui({
+        en: "Free models can take a minute or more when they are busy. Esc stops · /model picks another",
+        es: "Los modelos gratis pueden tardar un minuto o más cuando están ocupados. Esc para parar · /modelo para elegir otro",
+    })), ctx);
+}
 export function thinkingStatus(chars, timer) {
     if (timer) {
         const t = elapsed(Math.floor(timer.elapsedMs / 1_000) * 1_000);
@@ -310,12 +321,26 @@ function stopText(summary) {
         case "sandbox-lost":
             return { ok: false, text: ui({ en: "The sandboxed copy stopped responding or changed. freevibe ran no command outside the copy.", es: "La copia aislada dejó de responder o cambió. freevibe no ejecutó ningún comando fuera de la copia." }) };
         case "budget":
-            return { ok: false, text: ui({ en: "It stopped at your cost limit for this session (/maxcost).", es: "Paró al llegar al tope de gasto de esta sesión (/maxcost)." }) };
+            return { ok: false, text: ui({ en: "It stopped at your cost limit for this session (/maxcost).", es: "Paró al llegar al tope de gasto de esta sesión (/presupuesto)." }) };
         default:
             return unreachable(stopped);
     }
 }
+/** `15 requests (coder 7 · subtasks 7 · advisor 1)`: the helpers use the same quota, so they are in the total. */
+function teamRequestsText(coder, helpers) {
+    const all = coder + helpers.subtasks + helpers.advisor;
+    const total = all === 1 ? ui({ en: "1 request", es: "1 petición" }) : uiFormat({ en: "{n} requests", es: "{n} peticiones" }, { n: count(all) });
+    const roles = dotted([
+        uiFormat({ en: "coder {n}", es: "programador {n}" }, { n: count(coder) }),
+        helpers.subtasks > 0 ? uiFormat({ en: "subtasks {n}", es: "subtareas {n}" }, { n: count(helpers.subtasks) }) : undefined,
+        helpers.advisor > 0 ? uiFormat({ en: "advisor {n}", es: "asesor {n}" }, { n: count(helpers.advisor) }) : undefined,
+    ]);
+    return joinSafe([total, ui({ en: " (", es: " (" }), roles, ui({ en: ")", es: ")" })]);
+}
 function requestsText(summary) {
+    const helpers = summary.helperRequests;
+    if (helpers !== undefined && helpers.subtasks + helpers.advisor > 0)
+        return teamRequestsText(summary.requests, helpers);
     const providers = Object.entries(summary.byProvider).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
     const total = summary.requests === 1 ? ui({ en: "1 request", es: "1 petición" }) : uiFormat({ en: "{n} requests", es: "{n} peticiones" }, { n: count(summary.requests) });
     if (providers.length === 0)

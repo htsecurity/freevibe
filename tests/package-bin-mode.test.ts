@@ -18,9 +18,13 @@ const PACK_TIMEOUT_MS = 120_000;
 const packageSchema = z.object({ bin: z.record(z.string(), z.string()) });
 const packResultSchema = z.tuple([z.object({ filename: z.string() })]);
 
-const BINS = Object.values(packageSchema.parse(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"))).bin).map(
-  (bin) => bin.replace(/^\.\//, ""),
-);
+/** The declared bin (the launcher) and the app it loads, which the installer's launcher and CI also run directly. */
+const BINS = [
+  ...new Set([
+    ...Object.values(packageSchema.parse(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"))).bin).map((bin) => bin.replace(/^\.\//, "")),
+    "dist/cli.js",
+  ]),
+];
 
 function tarRow(listing: string, path: string): string | undefined {
   return listing.split(/\r?\n/).find((row) => row.endsWith(` ${path}`));

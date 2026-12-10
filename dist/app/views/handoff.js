@@ -36,7 +36,7 @@ function endedText(ended) {
         case "deadline": return ui({ en: "time limit reached", es: "llegó a la hora límite" });
         case "stuck": return ui({ en: "it was not making progress", es: "no avanzaba" });
         case "sandbox-lost": return ui({ en: "the sandbox stopped responding", es: "la sandbox dejó de responder" });
-        case "budget": return ui({ en: "cost cap reached (/maxcost)", es: "llegó al tope de gasto (/maxcost)" });
+        case "budget": return ui({ en: "cost cap reached (/maxcost)", es: "llegó al tope de gasto (/presupuesto)" });
         default: return label(ended, 32);
     }
 }

@@ -1,15 +1,21 @@
 /**
  * The page language (P80, P86, D28): es-ES first. The choice is kept in this browser
  * (`localStorage["freevibe.lang"]`) and, with an app session, saved to `config.lang` so the TUI and `-p`
- * follow it; without one the panel follows freevibe's language from `/meta`, then the browser's. Switching re-renders every text without a reload: static markup through `data-i18n*`,
+ * follow it; without one the panel follows freevibe's language from `/meta`, then the browser's.
+ * `freevibe web --lang es|en` puts `lang=` in the launch URL: this tab shows that language first
+ * (this tab's session store, `freevibe.launchLang`, so a reload keeps it; kept in memory too, so a browser
+ * that blocks site storage still shows it for this page load) and saves nothing; picking a language here ends it. Switching re-renders every text without a reload: static markup through `data-i18n*`,
  * runtime text through stored I18N parts, and everything else through `onLangChange` listeners.
  */
 import { hasAppSession, planePut } from "./api.js";
+import { docTitleOf } from "./doc-title.js";
 import { checks } from "./envelope.js";
 import { formatDuration, formatElapsed } from "./format.js";
 import { isMessageKey, translate } from "./i18n-strings.js";
-import { storageGet, storageSet } from "./storage.js";
+import { launchQueryLang } from "./route-parse.js";
+import { sessionGet, sessionRemove, sessionSet, storageGet, storageSet } from "./storage.js";
 export const LANG_KEY = "freevibe.lang";
+export const LAUNCH_LANG_KEY = "freevibe.launchLang";
 let current = "es";
 let providerName = (id) => id;
 const listeners = [];
@@ -21,13 +27,37 @@ function storedLang() {
     const value = storageGet(LANG_KEY);
     return value === "es" || value === "en" ? value : undefined;
 }
+/** This page load's launch language, for a browser whose session store throws (blocked site storage). */
+let launchInMemory;
+/**
+ * This tab's launch language (`freevibe web --lang`), if any: the session store, else this page load's copy.
+ * While it is set the language was not the user's own choice, so nothing may treat it as one (onboarding).
+ */
+export function launchLanguage() {
+    const value = sessionGet(LAUNCH_LANG_KEY);
+    return value === "es" || value === "en" ? value : launchInMemory;
+}
+function endLaunchLang() {
+    launchInMemory = undefined;
+    sessionRemove(LAUNCH_LANG_KEY);
+}
+/** Reads `lang=` from the page's query before boot drops it: keeps it for this tab, or clears an old one. */
+export function noteLaunchLang(search) {
+    const found = launchQueryLang(search);
+    if (found.kind === "set") {
+        launchInMemory = found.lang;
+        sessionSet(LAUNCH_LANG_KEY, found.lang);
+    }
+    else if (found.kind === "clear")
+        endLaunchLang();
+}
 function browserLang() {
     const languages = navigator.languages.length > 0 ? navigator.languages : [navigator.language];
     return String(languages[0] ?? "es").toLowerCase().startsWith("en") ? "en" : "es";
 }
-/** Picks the language at boot: this browser's choice, then freevibe's (`/meta`), then the browser's. */
+/** Picks the language at boot: this launch's, this browser's choice, then freevibe's (`/meta`), then the browser's. */
 export function initLang(fromServer) {
-    current = storedLang() ?? fromServer ?? browserLang();
+    current = launchLanguage() ?? storedLang() ?? fromServer ?? browserLang();
 }
 export function t(key, vars) {
     return translate(current, key, vars);
@@ -99,9 +129,19 @@ function keyText(key) {
     return key !== undefined && isMessageKey(key) ? t(key) : undefined;
 }
 /** Static markup: `data-i18n` (text), `data-i18n-aria` (aria-label), `data-i18n-ph` (placeholder). */
+let docTitlePart = () => undefined;
+/** The tab's title (a2#9): the current page's name, then the product; the router says what the page is. */
+export function renderDocTitle() {
+    document.title = docTitleOf(docTitlePart(), t("docTitle"));
+}
+/** `part` names the page on show; it is read again on every language change. */
+export function setDocTitlePart(part) {
+    docTitlePart = part;
+    renderDocTitle();
+}
 export function applyStaticText(root = document) {
     document.documentElement.lang = current === "es" ? "es-ES" : "en";
-    document.title = t("docTitle");
+    renderDocTitle();
     for (const node of root.querySelectorAll("[data-i18n]")) {
         const text = keyText(node.dataset.i18n);
         if (text !== undefined)
@@ -147,15 +187,16 @@ function switchTo(value) {
 export function setLang(value) {
     if (value !== "es" && value !== "en")
         return;
+    endLaunchLang();
     storageSet(LANG_KEY, value);
     switchTo(value);
     if (!hasAppSession())
         return;
     planePut("/app/api/settings", { lang: value }, checks.any).then((result) => notifySaved(result.ok), () => notifySaved(false));
 }
-/** freevibe's own language (`/meta`), followed only while this browser has no choice of its own. */
+/** freevibe's own language (`/meta`), followed only while neither this launch nor this browser chose one. */
 export function adoptServerLang(value) {
-    if (storedLang() === undefined && value !== current)
+    if (launchLanguage() === undefined && storedLang() === undefined && value !== current)
         switchTo(value);
 }
 /** Localized text from the wire (`{es, en}`), in the current language. */

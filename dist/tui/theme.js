@@ -1,43 +1,154 @@
 import { trustAsSafeText } from "../lib/safe-text.js";
 import { ASCII_GLYPHS, HALF_BLOCK_LOWER, HALF_BLOCK_UPPER, SPINNER_ASCII, SPINNER_UNICODE, UNICODE_GLYPHS, useAsciiGlyphs } from "./glyphs.js";
 import { escapeLength } from "./width.js";
-/** NO_COLOR wins, then FORCE_COLOR (not "0"), then a TTY whose TERM is not dumb. */
-export function themeOptions(environment) {
-    const { env, platform, isTTY, mode } = environment;
-    const ascii = useAsciiGlyphs(env, platform, mode);
-    if (env.NO_COLOR !== undefined)
-        return { color: false, ascii };
-    if (env.FORCE_COLOR !== undefined)
-        return { color: env.FORCE_COLOR !== "0", ascii };
-    return { color: isTTY && env.TERM !== "dumb", ascii };
+/**
+ * Colours, glyphs and the few safe-text operations the rich engine needs (spec §7.1, §7.10).
+ *
+ * This is the only file under src/tui allowed to mint SafeText (tests/safe-text.test.ts). Nothing
+ * here turns an arbitrary string into SafeText: styles wrap SafeText in our own SGR codes, glyphs
+ * and padding come from our own constants, and safeSlice/expandTabs take SafeText and check at
+ * runtime that a cut never lands inside an escape sequence or a surrogate pair.
+ *
+ * Pure: options are passed in; nothing reads the environment or a stream at import.
+ */
+/** What the user can pick with /theme, the saved setting or FREEVIBE_THEME. */
+export const THEME_CHOICES = ["auto", "dark", "light", "high-contrast", "none"];
+export const isThemeChoice = (value) => THEME_CHOICES.includes(value);
+/** COLORFGBG background fields that mean a light background (white and bright white). */
+const LIGHT_BACKGROUNDS = new Set(["7", "15"]);
+/**
+ * The background some terminals report in COLORFGBG ("fg;bg" or "fg;default;bg"): light for 7 or 15,
+ * dark for any other colour number, undefined when the variable is missing or says nothing usable.
+ */
+export function paletteFromColorFgBg(value) {
+    const background = value?.split(";").at(-1)?.trim();
+    if (background === undefined || !/^\d{1,3}$/u.test(background))
+        return undefined;
+    return LIGHT_BACKGROUNDS.has(background) ? "light" : "dark";
 }
-/** The palette as SGR parameters (one accent; every other colour has a meaning). */
-export const PALETTE = Object.freeze({
+/** FREEVIBE_THEME (when it names a theme), else the saved choice, else auto. */
+export function themeChoice(env, saved) {
+    const fromEnv = env.FREEVIBE_THEME?.trim().toLowerCase();
+    return isThemeChoice(fromEnv) ? fromEnv : saved ?? "auto";
+}
+/** The palette for a choice; `auto` asks COLORFGBG and falls back to dark. */
+export function resolvePalette(env, saved) {
+    const choice = themeChoice(env, saved);
+    if (choice === "auto" || choice === "none")
+        return paletteFromColorFgBg(env.COLORFGBG) ?? "dark";
+    return choice;
+}
+/**
+ * The environment with the saved theme filled in as FREEVIBE_THEME when the variable does not already
+ * name one, for code that builds its theme from an environment only (the rich screen's own theme).
+ */
+export function withSavedTheme(env, saved) {
+    return saved === undefined ? env : { ...env, FREEVIBE_THEME: themeChoice(env, saved) };
+}
+/**
+ * Colour: the `none` theme and NO_COLOR (set and not empty) turn it off, then FORCE_COLOR (not "0")
+ * decides; without it, line mode is plain text and rich mode has colour on a TTY whose TERM is not dumb.
+ * The palette comes from FREEVIBE_THEME, the saved theme or COLORFGBG. FREEVIBE_REDUCED_MOTION=1 (and
+ * line mode) stills the spinner.
+ */
+export function themeOptions(environment) {
+    const { env, platform, isTTY, mode, saved } = environment;
+    const base = {
+        ascii: useAsciiGlyphs(env, platform, mode),
+        palette: resolvePalette(env, saved),
+        reducedMotion: mode === "line" || env.FREEVIBE_REDUCED_MOTION === "1",
+        plain: mode === "line",
+    };
+    if (themeChoice(env, saved) === "none")
+        return { ...base, color: false };
+    if (env.NO_COLOR !== undefined && env.NO_COLOR !== "")
+        return { ...base, color: false };
+    if (env.FORCE_COLOR !== undefined)
+        return { ...base, color: env.FORCE_COLOR !== "0" };
+    return { ...base, color: mode === "rich" && isTTY && env.TERM !== "dumb" };
+}
+/**
+ * For dark backgrounds: the colours freevibe always had. Every text colour is at least 4.5:1 on black
+ * (tests/tui-theme-contrast.test.ts computes it); textFaint was 240 (2.95:1) before v0.4.
+ */
+export const PALETTE_DARK = Object.freeze({
     /** Brand purple #af5fff (xterm-256 135). */
     accent: "38;5;135",
     textMuted: "38;5;245",
-    textFaint: "38;5;240",
+    textFaint: "38;5;244",
     success: "38;5;114",
     warning: "38;5;179",
     danger: "38;5;203",
     info: "38;5;75",
     code: "38;5;152",
-    diffAddBg: "48;5;22",
-    diffDelBg: "48;5;52",
+    /* Diff rows set their own white text: with only a background, a white terminal still on this
+       palette showed its black text on dark red (1.49:1). */
+    diffAddBg: "38;5;231;48;5;22",
+    diffDelBg: "38;5;231;48;5;52",
 });
+/**
+ * For light backgrounds: every text colour is at least 4.5:1 on white and on Solarized light (#fdf6e3).
+ * Diff rows paint black text on a pale background, so they read the same whatever the terminal's own text colour is.
+ */
+export const PALETTE_LIGHT = Object.freeze({
+    /** Brand purple, darkened: #8700d7 (xterm-256 92). */
+    accent: "38;5;92",
+    textMuted: "38;5;239",
+    textFaint: "38;5;241",
+    success: "38;5;22",
+    warning: "38;5;94",
+    danger: "38;5;124",
+    info: "38;5;25",
+    code: "38;5;24",
+    diffAddBg: "38;5;16;48;5;194",
+    diffDelBg: "38;5;16;48;5;224",
+});
+/**
+ * High contrast on any background: no grey and no coloured text. Everything is written in the terminal's
+ * own text colour (the strongest contrast its profile has); emphasis is bold, code is underlined, and
+ * meaning is carried by the words and marks (✓ ✗ ! + −). Diff rows are black on a pale background.
+ */
+export const PALETTE_HIGH_CONTRAST = Object.freeze({
+    accent: "1",
+    textMuted: "",
+    textFaint: "",
+    success: "1",
+    warning: "1",
+    danger: "1",
+    info: "",
+    code: "4",
+    diffAddBg: "38;5;16;48;5;194",
+    diffDelBg: "38;5;16;48;5;224",
+});
+export const PALETTES = Object.freeze({ dark: PALETTE_DARK, light: PALETTE_LIGHT, "high-contrast": PALETTE_HIGH_CONTRAST });
+/** The dark palette under its old name (older views and tests read it). */
+export const PALETTE = PALETTE_DARK;
 const identity = (text) => text;
+const COLOUR_PARAMS = /(?:^|;)[34]8;5;\d+/gu;
+/** The SGR parameters that undo `open`: 22 for bold, 24 for underline, 39 for a foreground, 49 for a background. */
+export function sgrClose(open) {
+    const attributes = open.replace(COLOUR_PARAMS, "").split(";");
+    return [
+        ...(attributes.includes("1") ? ["22"] : []),
+        ...(attributes.includes("4") ? ["24"] : []),
+        ...(/(?:^|;)38;5;\d+/u.test(open) ? ["39"] : []),
+        ...(/(?:^|;)48;5;\d+/u.test(open) ? ["49"] : []),
+    ].join(";");
+}
 /**
  * A style that survives nesting: an inner close of the same attribute (or a full reset) inside the
- * text re-opens this style right after, so `muted("a " + accent("b") + " c")` keeps " c" muted.
+ * text re-opens this style right after, so `muted("a " + accent("b") + " c")` keeps " c" muted. A style
+ * that sets several attributes ("39;49") is re-opened after an inner close of any one of them.
  */
 const sgr = (open, close, enabled) => {
-    if (!enabled)
+    if (!enabled || open === "")
         return identity;
     const start = `\u001b[${open}m`;
     const end = `\u001b[${close}m`;
-    const reset = "\u001b[0m";
+    const parts = close.split(";");
+    const closers = ["\u001b[0m", end, ...(parts.length > 1 ? parts.map((part) => `\u001b[${part}m`) : [])];
     return (text) => {
-        const reopened = text.includes("\u001b") ? text.replaceAll(end, `${end}${start}`).replaceAll(reset, `${reset}${start}`) : text;
+        const reopened = text.includes("\u001b") ? closers.reduce((result, closer) => result.replaceAll(closer, `${closer}${start}`), text) : text;
         return trustAsSafeText(`${start}${reopened}${end}`);
     };
 };
@@ -47,18 +158,18 @@ function mintAll(table) {
 }
 export function createTheme(options) {
     const on = options.color;
-    const fg = (code) => sgr(code, "39", on);
-    const bg = (code) => sgr(code, "49", on);
-    const textMuted = fg(PALETTE.textMuted);
-    const textFaint = fg(PALETTE.textFaint);
-    const success = fg(PALETTE.success);
-    const warning = fg(PALETTE.warning);
-    const danger = fg(PALETTE.danger);
-    const info = fg(PALETTE.info);
+    const palette = PALETTES[options.palette ?? "dark"];
+    const paint = (code) => sgr(code, sgrClose(code), on);
+    const textMuted = paint(palette.textMuted);
+    const textFaint = paint(palette.textFaint);
+    const success = paint(palette.success);
+    const warning = paint(palette.warning);
+    const danger = paint(palette.danger);
+    const info = paint(palette.info);
     const style = Object.freeze({
         bold: sgr("1", "22", on),
         italic: sgr("3", "23", on),
-        accent: fg(PALETTE.accent),
+        accent: paint(palette.accent),
         text: identity,
         textMuted,
         textFaint,
@@ -66,9 +177,9 @@ export function createTheme(options) {
         warning,
         danger,
         info,
-        code: fg(PALETTE.code),
-        diffAddBg: bg(PALETTE.diffAddBg),
-        diffDelBg: bg(PALETTE.diffDelBg),
+        code: paint(palette.code),
+        diffAddBg: paint(palette.diffAddBg),
+        diffDelBg: paint(palette.diffDelBg),
         cursor: sgr("7", "27", true),
         dim: textMuted,
         red: danger,
@@ -82,7 +193,8 @@ export function createTheme(options) {
         blue: info,
     });
     const glyph = mintAll(options.ascii ? ASCII_GLYPHS : UNICODE_GLYPHS);
-    const spinner = Object.freeze((options.ascii ? SPINNER_ASCII : SPINNER_UNICODE).map((frame) => trustAsSafeText(frame)));
+    const frames = options.reducedMotion ? [glyph.active] : (options.ascii ? SPINNER_ASCII : SPINNER_UNICODE).map((frame) => trustAsSafeText(frame));
+    const spinner = Object.freeze(frames);
     return Object.freeze({ options: Object.freeze({ ...options }), style, glyph, spinner });
 }
 const colourIndex = (pixel) => pixel !== undefined && Number.isInteger(pixel) && pixel >= 0 && pixel <= 255 ? pixel : undefined;

@@ -110,6 +110,32 @@ for (const lang of ["es", "en"] as const) {
   }
 }
 
+/** Elements whose box ends past the right edge of the viewport (a2#2), the drawer and fixed layers aside. */
+const PAST_RIGHT_EDGE = `(() => {
+  const vw = innerWidth;
+  const clipped = (e) => { for (let n = e; n; n = n.parentElement) if (getComputedStyle(n).clip === "rect(0px, 0px, 0px, 0px)") return true; return false; };
+  return [...document.querySelectorAll("body *")].filter((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width && r.height && s.visibility !== "hidden" && s.position !== "fixed" && !e.closest(".side") && !clipped(e) && r.right > vw + 1; }).map((e) => (e.tagName + "#" + e.id + "." + e.className + " right=" + Math.round(e.getBoundingClientRect().right)).slice(0, 100)).slice(0, 12);
+})()`;
+
+for (const lang of ["es", "en"] as const) {
+  test(`a2#2: at 320 px nothing runs past the right edge, onboarding and General included (${lang})`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await prepare(page, lang, "light");
+    await page.setViewportSize({ width: 320, height: 640 });
+    for (const hash of [...PAGES, "#/bienvenida"]) {
+      await page.goto(`${rig.origin}/${hash}`);
+      await page.waitForTimeout(150);
+      await settled(page);
+      expect((await page.evaluate(PAST_RIGHT_EDGE)) as string[], `${lang} 320 ${hash}`).toEqual([]);
+    }
+    // The onboarding choices wrap instead of being cut: each button shows its whole label.
+    await page.goto(`${rig.origin}/#/bienvenida`);
+    await settled(page);
+    const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-page="bienvenida"] .btn, [data-page="bienvenida"] .row-desc')].filter((node) => node.getBoundingClientRect().width > 0 && node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent.trim().slice(0, 40)));
+    expect(cut, `${lang} cut labels`).toEqual([]);
+  });
+}
+
 /**
  * S4-R2-04: an absolutely positioned `.sr-only` span takes its containing block from the nearest positioned
  * ancestor. With none, it is placed against the initial containing block at its spot inside a scroller, so

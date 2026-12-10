@@ -59,12 +59,13 @@
 .version { font-size: 12px; }
 .verified { font-size: 12px; line-height: 1.5; }
 .lang-foot-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--gold); }
-.seg { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
+.seg { display: inline-flex; padding: 2px; border: 1px solid var(--control-line); border-radius: 999px; }
 .seg button {
   min-width: 40px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 999px;
   background: transparent; color: var(--muted); font-size: 13px; font-weight: 500;
 }
-.seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); }
+/* The chosen option carries an accent ring too: the fill alone is about 1.1:1 against the bar (a2#8). */
+.seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 2px var(--accent); }
 .seg button:hover:not([aria-pressed="true"]) { color: var(--text); }
 
 .scrim { display: none; }

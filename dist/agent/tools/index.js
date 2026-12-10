@@ -191,10 +191,18 @@ function repeatNote(runner, call, result, entry) {
         runner.escalate({ reason: "repeat", tool: toolName(call), times: entry.times, detail: entry.firstLine });
     return { ...result, content: `${result.content}\n${sameResultNote(entry.firstLine)}` };
 }
+/** `counts` plus what one call's helper used. */
+export function addHelperRequests(counts, helper) {
+    const before = counts ?? { subtasks: 0, advisor: 0 };
+    const requests = Math.max(0, helper.requests);
+    return helper.role === "subtask" ? { ...before, subtasks: before.subtasks + requests } : { ...before, advisor: before.advisor + requests };
+}
 function afterDone(tally, outcome) {
     const diff = outcome.result.diff;
+    const helper = outcome.result.helper;
     return {
         ...tally,
+        ...(helper === undefined ? {} : { helperRequests: addHelperRequests(tally.helperRequests, helper) }),
         malformed: 0,
         files: diff === undefined ? tally.files : mergeFile(tally.files, { path: diff.path, added: diff.added, removed: diff.removed }),
         commandsRun: tally.commandsRun + (outcome.toolKind === "command" && outcome.ran ? 1 : 0),

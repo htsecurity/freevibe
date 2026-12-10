@@ -4,9 +4,9 @@ import { HELP_COMMANDS } from "../src/app/views/help.js";
 
 /** Web spec §1.2 parity.ts, §4 gate (a): every HELP_COMMANDS id has a web entry, as data. */
 describe("WEB_PARITY", () => {
-  it("lists exactly the 44 HELP_COMMANDS ids, in order", () => {
+  it("lists exactly the 45 HELP_COMMANDS ids, in order", () => {
     expect(HELP_COMMAND_IDS).toEqual(HELP_COMMANDS.map((entry) => entry.id));
-    expect(HELP_COMMAND_IDS).toHaveLength(44);
+    expect(HELP_COMMAND_IDS).toHaveLength(45);
     expect(Object.keys(WEB_PARITY).sort()).toEqual([...HELP_COMMAND_IDS].sort());
   });
 

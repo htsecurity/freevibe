@@ -105,9 +105,10 @@ export function footerStop(stoppedBy: TurnSummary["stoppedBy"], ctx: ViewContext
 }
 
 function contextText(context: NonNullable<FooterModel["context"]>): SafeText {
-  if (context.limit === undefined || context.limit <= 0) return uiFormat({ en: "ctx ~{e}", es: "ctx ~{e}" }, { e: compact(context.estimate) });
+  // "Memory" is how much of the conversation the model can still hold (its context window); /contexto has the detail.
+  if (context.limit === undefined || context.limit <= 0) return uiFormat({ en: "memory ~{e}", es: "memoria ~{e}" }, { e: compact(context.estimate) });
   const percent = Math.min(999, Math.round((context.estimate / context.limit) * 100));
-  return uiFormat({ en: "ctx {p}% of {l}", es: "ctx {p}% de {l}" }, { p: percent, l: compact(context.limit) });
+  return uiFormat({ en: "memory {p}% of {l}", es: "memoria {p}% de {l}" }, { p: percent, l: compact(context.limit) });
 }
 
 /** The status line's privacy token: short, shown while the model that answered may keep prompts. */
@@ -117,7 +118,7 @@ export function privacyToken(privacy: PrivacyClass, ctx: ViewContext): SafeText 
     switch (privacy) {
       case "yes":
       case "opt-out":
-        return ui({ en: "may train", es: "entrena" });
+        return ui({ en: "may train on what you send", es: "puede entrenar con lo que envías" });
       case "unknown":
         return ui({ en: "privacy unclear", es: "privacidad dudosa" });
       case "leaves-machine":
@@ -193,13 +194,23 @@ function meterSegments(model: FooterModel, ctx: ViewContext): Segment[] {
     .map((item, index) => ({ text: style.warning(joinSafe([label(item.provider), SPACE(), meterText(item.meter, ctx, item.quota, false)])), drop: 7 + index }));
 }
 
-function hintSegment(model: FooterModel, ctx: ViewContext): Segment {
+/**
+ * The key hints that end the line. While a turn runs: Esc, the one hint on screen (F5), so it outlasts
+ * the other facts on a narrow line. Idle: how to change mode, then, when the line has room, where the
+ * commands are and how to quit; those two are the first segments to go on a narrow terminal.
+ */
+function hintSegments(model: FooterModel, ctx: ViewContext): Segment[] {
   const { style, glyph } = ctx.theme;
-  const text = model.running
-    ? ui({ en: "Esc stop", es: "Esc parar" })
+  if (model.running) return [{ text: style.textMuted(ui({ en: "Esc stop", es: "Esc parar" })), drop: 2 }];
+  // Line mode has no Shift+Tab: it names the command instead.
+  const modeHint = ctx.theme.options.plain
+    ? ui({ en: "change mode: /mode", es: "cambiar modo: /modo" })
     : joinSafe([glyph.shift, ui({ en: "Tab mode", es: "Tab modo" })]);
-  // While a turn runs this is the one Esc hint on screen (F5), so it outlasts the other facts on a narrow line.
-  return { text: style.textMuted(text), drop: model.running ? 2 : 9 };
+  return [
+    { text: style.textMuted(modeHint), drop: 9 },
+    { text: style.textMuted(ui({ en: "/help", es: "/ayuda" })), drop: 10 },
+    { text: style.textMuted(ui({ en: "Ctrl+C twice: quit", es: "Ctrl+C dos veces: salir" })), drop: 11 },
+  ];
 }
 
 function sandboxSegment(sandbox: NonNullable<FooterModel["sandbox"]>, ctx: ViewContext): Segment {
@@ -223,7 +234,7 @@ function statusSegments(model: FooterModel, ctx: ViewContext): Segment[] {
     ...(model.sandbox ? [sandboxSegment(model.sandbox, ctx)] : []),
     ...(model.running && model.turnRequests > 0 ? [{ text: style.textMuted(uiFormat({ en: "{n} req.", es: "{n} pet." }, { n: count(model.turnRequests) })), drop: 8 }] : []),
     ...meterSegments(model, ctx),
-    hintSegment(model, ctx),
+    ...hintSegments(model, ctx),
   ];
 }
 
@@ -248,8 +259,8 @@ function joinLine(segments: readonly Segment[], ctx: ViewContext): SafeText {
 }
 
 /**
- * The status line (spec §6): `⏵ Preguntar · Nemotron 3 Ultra gratis · esf. medio · ctx 1% de 1M ·
- * $0.00/$20 ████ · ⇧Tab modo`. A second line appears only for a notice, a stop reason, or a privacy
+ * The status line (spec §6): `⏵ Preguntar · Nemotron 3 Ultra gratis · esf. medio · memoria 1% de 1M ·
+ * $0.00/$20 ████ · ⇧Tab modo · /ayuda · Ctrl+C dos veces: salir`. A second line appears only for a notice, a stop reason, or a privacy
  * warning that did not fit.
  */
 export function footerLines(model: FooterModel, ctx: ViewContext): SafeText[] {

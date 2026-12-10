@@ -47,7 +47,7 @@ sys.exit(os.waitstatus_to_exitcode(status))
 try {
   const refused = spawnSync(process.execPath, [cli, "-p", "Print hello"], { cwd: root, env, encoding: "utf8", timeout: 5000 });
   assert.equal(refused.status, 2);
-  assert.match(refused.stderr, /confirm this folder first/);
+  assert.match(refused.stderr, /This folder is not trusted yet/);
   const child = spawn("python3", ["-c", bridge, process.execPath, cli, ...(plain ? ["--plain"] : [])], { cwd: root, env, stdio: ["pipe", "pipe", "pipe"] });
   let visible = "";
   let step = 0;
@@ -68,11 +68,11 @@ try {
       if (step === 0 && visible.includes("Yes, trust this folder and start")) {
         step += 1;
         child.stdin.write(plain ? "1\r" : "1");
-      } else if (step === 1 && readyAfter("/model · /help")) {
+      } else if (step === 1 && readyAfter("/model changes the AI")) {
         step += 1;
         from = visible.length;
         child.stdin.write("/help\r");
-      } else if (step === 2 && readyAfter("git and everything else still ask")) {
+      } else if (step === 2 && readyAfter("without asking: /help all")) {
         step += 1;
         from = visible.length;
         child.stdin.write("/quit\r");

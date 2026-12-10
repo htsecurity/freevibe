@@ -108,14 +108,14 @@ describe("wrapExact (box bodies: a command must read back exactly, §7.4)", () =
     expect(rows[0]?.endsWith("\x1b[0m")).toBe(true);
     expect(rows[1]?.startsWith("\x1b[1m")).toBe(true);
     const gapped = wrapExact(color.style.bold(safe("abc日")), 4, color.style.textFaint(gap));
-    expect(gapped[0]).toBe("\x1b[1mabc\x1b[0m\x1b[38;5;240m·\x1b[39m");
+    expect(gapped[0]).toBe("\x1b[1mabc\x1b[0m\x1b[38;5;244m·\x1b[39m");
   }, HEAVY_TEST_TIMEOUT_MS);
 
   it("tracks background colours too: a diff background is closed at a break and reopened", () => {
     const rows = wrapExact(color.style.diffAddBg(safe("uno dos tres")), 5, gap);
     expect(rows[0]?.endsWith("\x1b[0m")).toBe(true);
-    expect(rows[1]?.startsWith("\x1b[48;5;22m")).toBe(true);
-    expect(wrapText(color.style.diffAddBg(safe("ab")), 5)).toEqual(["\x1b[48;5;22mab\x1b[49m"]);
+    expect(rows[1]?.startsWith("\x1b[38;5;231;48;5;22m")).toBe(true);
+    expect(wrapText(color.style.diffAddBg(safe("ab")), 5)).toEqual(["\x1b[38;5;231;48;5;22mab\x1b[39;49m"]);
   });
 
   it("wraps a 200 KB line in linear time and never exceeds the width", async () => {

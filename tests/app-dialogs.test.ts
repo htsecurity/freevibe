@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { confirm, select, type DialogApp } from "../src/app/commands/dialogs.js";
+import { confirm, prose, select, type DialogApp } from "../src/app/commands/dialogs.js";
 import { setLang } from "../src/lib/lang.js";
 import { ui } from "../src/lib/safe-text.js";
 import type { ChoicePrompt } from "../src/tui/screen.js";
@@ -52,5 +52,22 @@ describe("pickers", () => {
     const picked = await select(app, ui({ en: "Language", es: "Idioma" }), [{ label: ui({ en: "Spanish", es: "Español" }), value: "es" }]);
     expect(picked).toBe("es");
     expect(prompts[0]?.initialIndex).toBe(0);
+  });
+});
+
+describe("prose bodies (v0.4 audit a7#8)", () => {
+  it("a picker's body wraps between words", async () => {
+    const { app, prompts } = enterOnDefault();
+    await select(app, title(), [{ label: ui({ en: "One", es: "Uno" }), value: 1 }], [ui({ en: "Some prose.", es: "Un texto." })]);
+    expect(prompts[0]?.bodyWrap).toBe("words");
+  });
+
+  it("prose() marks a panel's body as prose and changes nothing else; a confirm stays exact by default", async () => {
+    const { app, prompts } = enterOnDefault();
+    await confirm(app, title(), [ui({ en: "rm -rf dist", es: "rm -rf dist" })]);
+    const exact = prompts[0];
+    if (!exact) throw new Error("no prompt");
+    expect(exact.bodyWrap).toBe("exact");
+    expect(prose(exact)).toEqual({ ...exact, bodyWrap: "words" });
   });
 });

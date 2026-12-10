@@ -1,11 +1,11 @@
 /**
- * `freevibe web [folder] [--port 4141] [--code] [--no-open]` (web spec SC-1, SC-2, §6.1): opens the web
- * panel signed in, starting the background gateway when nothing listens on the port. A folder is
+ * `freevibe web [folder] [--port 4141] [--code] [--no-open] [--lang es|en]` (web spec SC-1, SC-2, §6.1): opens the web
+ * panel signed in (in the `--lang` language for this launch), starting the background gateway when nothing listens on the port. A folder is
  * realpathed here and bound to the launch code; it never goes into a URL.
  */
 import { realpath, stat } from "node:fs/promises";
 import { loadConfig } from "../lib/config.js";
-import { getLang, tr } from "../lib/lang.js";
+import { getLang, langOf, tr } from "../lib/lang.js";
 import { hasInvisible, revealInvisible } from "../lib/sanitize.js";
 import { out } from "../lib/term.js";
 import { openWebPanel } from "../web/launch/panel.js";
@@ -46,10 +46,31 @@ export function webMode(flags) {
         return "code";
     return flagBool(flags, "no-open") ? "print" : "open";
 }
+/**
+ * The language of the launch lines: the one cli.ts already resolved (flag > FREEVIBE_LANG > saved > system).
+ * Reading the saved one here again would make it beat `--lang` (a6#2).
+ */
+export function webLaunchLang() {
+    return getLang();
+}
+/**
+ * The panel's language for this launch: the `--lang` flag only, never FREEVIBE_LANG or the saved language,
+ * so a plain `freevibe web` leaves the panel on its own choice (Settings, General, Language). It rides in
+ * the URL the command opens and prints; the page shows it without saving it.
+ */
+export function webPanelLang(flags) {
+    return langOf(flagString(flags, "lang"));
+}
+/** `--lang` sets the terminal lines and, for this launch, the panel (webPanelLang). */
+const WEB_USAGE = {
+    en: "freevibe web [folder] [--port 4141] [--code] [--no-open] [--lang es|en]",
+    es: "freevibe web [carpeta] [--port 4141] [--code] [--no-open] [--lang es|en]",
+};
 export const webCommand = {
     name: "web",
     summary: { en: "Open the web panel in your browser", es: "Abre el panel web en el navegador" },
-    usage: "freevibe web [folder] [--port 4141] [--code] [--no-open]",
+    // A getter: cli.ts prints `usage` as a plain string, and this one is read in the language of that moment.
+    get usage() { return tr(WEB_USAGE); },
     run: async ({ args, flags }) => {
         const [input] = args;
         const folder = input === undefined ? undefined : await resolveWebFolder(input);
@@ -59,9 +80,10 @@ export const webCommand = {
         }
         const config = withPort(await loadConfig(), flagString(flags, "port"));
         const ensureDaemon = async () => (await probeGateway(config)) !== undefined || spawnDaemon(config);
-        const deps = systemPanelDeps({ ensureDaemon, answersAsFreevibe: answersAsFreevibe(config), lang: config.lang ?? getLang() });
+        const deps = systemPanelDeps({ ensureDaemon, answersAsFreevibe: answersAsFreevibe(config), lang: webLaunchLang() });
         const mode = webMode(flags);
-        const code = await openWebPanel({ config, mode, ...(folder?.ok ? { folder: folder.folder } : {}) }, deps);
+        const panelLang = webPanelLang(flags);
+        const code = await openWebPanel({ config, mode, ...(folder?.ok ? { folder: folder.folder } : {}), ...(panelLang !== undefined ? { panelLang } : {}) }, deps);
         const hint = code === 0 && mode !== "code" ? commandHint(commandState()) : undefined;
         if (hint)
             writeCommandHint(hint, out, tr);

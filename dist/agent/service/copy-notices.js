@@ -25,7 +25,7 @@ export const NOTICE_COPY = {
     loopDetectedAdvisor: { en: "Loop detected ({k}): {s} · advisor {a} stepped in.", es: "Bucle detectado ({k}): {s} · intervino el asesor {a}." },
     premiumWindow: {
         en: "Long request to a premium model: ~{t} tokens ≈ {c} without cache. freevibe trims what it sends and aims at about {cap} per request with the cache (change it in /settings); requests that trim old messages or summarize cost more. /compact shrinks the conversation; /maxcost caps the total.",
-        es: "Petición larga a un modelo premium: ~{t} tokens ≈ {c} sin caché. freevibe recorta lo que envía y apunta a unos {cap} por petición con la caché (cámbialo en /ajustes); las que recortan mensajes antiguos o resumen cuestan más. /compactar reduce la conversación; /maxcost limita el total.",
+        es: "Petición larga a un modelo premium: ~{t} tokens ≈ {c} sin caché. freevibe recorta lo que envía y apunta a unos {cap} por petición con la caché (cámbialo en /ajustes); las que recortan mensajes antiguos o resumen cuestan más. /compactar reduce la conversación; /presupuesto limita el total.",
     },
     advisorUnavailable: { en: "advisor unavailable ({r})", es: "asesor no disponible ({r})" },
     advisorUnavailableFallback: { en: "advisor unavailable ({r}) · {m} reflected on its own instead", es: "asesor no disponible ({r}) · {m} ha reflexionado por su cuenta" },

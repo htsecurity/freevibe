@@ -61,7 +61,15 @@ export function requestsText(requests: number, t: Translate): string {
  * whose prompts start alike can be told apart while the row itself stays one clean line.
  */
 export function sideRowName(row: SideSessionRow, when: string, t: Translate): string {
-  return `${row.label ?? t("sessionUntitled")} — ${requestsText(row.requests, t)} · ${when}`;
+  return `${row.label ?? t("sessionUntitled")}${sideRowSpoken(row, t)}${when}`;
+}
+
+/**
+ * What a screen reader hears between the row's visible title and time (a2#7): the row's accessible name is
+ * its own text, so the visible words are in the name (WCAG 2.5.3) and it still equals `sideRowName`.
+ */
+export function sideRowSpoken(row: SideSessionRow, t: Translate): string {
+  return ` — ${requestsText(row.requests, t)} · `;
 }
 
 export type RelativeWhen =

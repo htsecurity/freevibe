@@ -138,6 +138,7 @@ async function recommendedPage(app: ModelSelectApp, offers: readonly Offer[], li
     title: ui({ en: "Models · Recommended", es: "Modelos · Recomendados" }),
     body: [ui({ en: "The best models with tools by score (★, dim when estimated), recent first. Prices per 1M tokens.", es: "Los mejores modelos con herramientas por puntuación (★, atenuada si es estimada), primero los recientes. Precios por 1 M de tokens." }),
       joinSafe([spaces(OPTION_PREFIX_W), recommendedLine(EMPTY_SAFE, header.label, header.right, app)])],
+    bodyWrap: "words",
     options: [auto, ...rows, all, cancel],
     initialIndex: 0,
     cancelValue: undefined,
@@ -200,7 +201,7 @@ async function askToActivate(app: PaidConsentApp, card: CardSpec, view: ConsentV
   const options = [...answers.slice(0, -1), ...pricing, ...answers.slice(-1)];
   const initialIndex = Math.max(0, options.findIndex((option) => option.value === value(card.defaultValue)));
   for (;;) {
-    const action = await app.screen.choose<string | undefined>({ title: view.title, body: view.body, options, initialIndex, cancelValue: undefined, tone: "normal", hint: ui(CONFIRM_COPY.pickerHint) });
+    const action = await app.screen.choose<string | undefined>({ title: view.title, body: view.body, bodyWrap: "words", options, initialIndex, cancelValue: undefined, tone: "normal", hint: ui(CONFIRM_COPY.pickerHint) });
     if (action !== PRICING || !view.url) return action === ACTIVATE;
     await (deps.openUrl ?? openInBrowser)(view.url);
   }

@@ -43,10 +43,22 @@ export function renderEntry(): void {
   other.replaceChildren(...(origin !== undefined && !canonical ? withOriginLink("entryOther", origin) : []));
 }
 
+/**
+ * The message is an alert, heard once; the field also points at it (a2#11) so it is read again when the
+ * user comes back to the field, until they type or the code is accepted.
+ */
 function showCodeError(text: string): void {
   const error = byId("code-error", HTMLElement);
+  const input = byId("code-input", HTMLInputElement);
   error.hidden = text === "";
   error.textContent = text;
+  if (text === "") {
+    input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-describedby");
+    return;
+  }
+  input.setAttribute("aria-invalid", "true");
+  input.setAttribute("aria-describedby", "code-error");
 }
 
 async function submitCode(): Promise<void> {
@@ -77,6 +89,7 @@ async function submitCode(): Promise<void> {
 export function initEntry(signedIn: () => void): void {
   onSignedIn = signedIn;
   byId("code-submit", HTMLButtonElement).addEventListener("click", () => void submitCode());
+  byId("code-input", HTMLInputElement).addEventListener("input", () => showCodeError(""));
   byId("code-input", HTMLInputElement).addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();

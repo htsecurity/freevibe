@@ -2,6 +2,15 @@ import { providerAvailability } from "../gateway/targets.js";
 import { hasKey } from "../providers/readiness.js";
 import { buildProviderUsage } from "../usage/view.js";
 import { quotaOf } from "./views/format.js";
+/**
+ * What /usage may say about Ollama. The gateway only asks Ollama about the chosen local model, so with
+ * no model chosen nothing was probed: that is "no local model", never "not running" (/doctor and /local
+ * ask Ollama directly and may well find it open).
+ */
+export function localProbe(modelAnswered, model) {
+    const chosen = model !== undefined && model !== "";
+    return { running: modelAnswered || !chosen, model };
+}
 export function appUsageRows(gateway, now = Date.now(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
     const runtime = gateway.runtime();
     const store = gateway.usage();
@@ -13,7 +22,7 @@ export function appUsageRows(gateway, now = Date.now(), timeZone = Intl.DateTime
         usage: buildProviderUsage({
             provider, availability: providerAvailability(provider, runtime), hasKey: hasKey(provider, runtime),
             cooldowns, events, daily, now, timeZone,
-            ...(provider.kind === "local" ? { local: { running: gateway.localInfo() !== undefined, model: runtime.config.localModel } } : {}),
+            ...(provider.kind === "local" ? { local: localProbe(gateway.localInfo() !== undefined, runtime.config.localModel) } : {}),
         }),
     }));
 }

@@ -1,18 +1,29 @@
+/** `{lang}` is ` --lang es|en` when this launch had the flag (web --lang), else empty: the command stays as typed. */
 const PORT_TAKEN = {
-    es: "Otro programa está usando el puerto {port}. Para la otra copia o usa `freevibe web --port {other}`.",
-    en: "Another program is using port {port}. Stop it or use `freevibe web --port {other}`.",
+    es: "Otro programa está usando el puerto {port}. Para la otra copia o usa `freevibe web --port {other}{lang}`.",
+    en: "Another program is using port {port}. Stop it or use `freevibe web --port {other}{lang}`.",
 };
 const FREEVIBE_RUNNING = {
-    es: "freevibe ya está funcionando en el puerto {port}, pero sin el panel web. Páralo (`freevibe stop`, o Ctrl+C en su terminal) y vuelve a ejecutar `freevibe web`, o usa `freevibe web --port {other}`.",
-    en: "freevibe is already running on port {port}, but without the web panel. Stop it (`freevibe stop`, or Ctrl+C in its terminal) and run `freevibe web` again, or use `freevibe web --port {other}`.",
+    es: "freevibe ya está funcionando en el puerto {port}, pero sin el panel web. Páralo (`freevibe stop`, o Ctrl+C en su terminal) y vuelve a ejecutar `freevibe web{lang}`, o usa `freevibe web --port {other}{lang}`.",
+    en: "freevibe is already running on port {port}, but without the web panel. Stop it (`freevibe stop`, or Ctrl+C in its terminal) and run `freevibe web{lang}` again, or use `freevibe web --port {other}{lang}`.",
 };
 const NO_BROWSER = {
-    es: "Si el navegador no se abre, ejecuta `freevibe web --code` y pega el código en la página.",
-    en: "If the browser does not open, run `freevibe web --code` and paste the code into the page.",
+    es: "Si el navegador no se abre, ejecuta `freevibe web --code{lang}` y pega el código en la página.",
+    en: "If the browser does not open, run `freevibe web --code{lang}` and paste the code into the page.",
+};
+/** `--no-open`: no browser was asked for, so the hint says how to get in by hand (a6#3). */
+const OPEN_YOURSELF = {
+    es: "Abre esa dirección en tu navegador. Para entrar ejecuta: freevibe web --code{lang}",
+    en: "Open that address in your browser. To sign in run: freevibe web --code{lang}",
+};
+/** Printed only when this launch had to start the background gateway (a6#3). */
+const BACKGROUND = {
+    es: "freevibe sigue funcionando en segundo plano. Páralo con: freevibe stop",
+    en: "freevibe keeps running in the background. Stop it with: freevibe stop",
 };
 const RETRY = {
-    es: "freevibe no responde ahora mismo. Vuelve a ejecutar `freevibe web` en unos segundos.",
-    en: "freevibe is not answering right now. Run `freevibe web` again in a few seconds.",
+    es: "freevibe no responde ahora mismo. Vuelve a ejecutar `freevibe web{lang}` en unos segundos.",
+    en: "freevibe is not answering right now. Run `freevibe web{lang}` again in a few seconds.",
 };
 const CODE = {
     es: "Abre {url} y pega este código (caduca en 2 minutos): {code}",
@@ -26,11 +37,18 @@ const NOT_STARTED = {
 function fill(template, values) {
     return template.replace(/\{(\w+)\}/gu, (whole, key) => values[key] ?? whole);
 }
+/** The `--lang` a suggested `freevibe web` command repeats, so following it keeps the panel's language. */
+function langFlag(panelLang) {
+    return panelLang === undefined ? "" : ` --lang ${panelLang}`;
+}
+/** `lang` is the terminal's language; `panelLang` the `--lang` of this launch, repeated in the commands it suggests. */
 export const launchCopy = {
-    portTaken: (lang, port) => fill(PORT_TAKEN[lang], { port: String(port), other: String(port + 1) }),
-    freevibeRunning: (lang, port) => fill(FREEVIBE_RUNNING[lang], { port: String(port), other: String(port + 1) }),
-    noBrowser: (lang) => NO_BROWSER[lang],
-    retry: (lang) => RETRY[lang],
+    portTaken: (lang, port, panelLang) => fill(PORT_TAKEN[lang], { port: String(port), other: String(port + 1), lang: langFlag(panelLang) }),
+    freevibeRunning: (lang, port, panelLang) => fill(FREEVIBE_RUNNING[lang], { port: String(port), other: String(port + 1), lang: langFlag(panelLang) }),
+    noBrowser: (lang, panelLang) => fill(NO_BROWSER[lang], { lang: langFlag(panelLang) }),
+    openYourself: (lang, panelLang) => fill(OPEN_YOURSELF[lang], { lang: langFlag(panelLang) }),
+    background: (lang) => BACKGROUND[lang],
+    retry: (lang, panelLang) => fill(RETRY[lang], { lang: langFlag(panelLang) }),
     code: (lang, url, code) => fill(CODE[lang], { url, code }),
     opening: (lang, url) => fill(OPENING[lang], { url }),
     notStarted: (lang) => NOT_STARTED[lang],

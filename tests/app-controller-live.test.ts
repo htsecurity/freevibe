@@ -201,7 +201,7 @@ describe("controller: context meter", () => {
   });
   /** What the live catalog gives a local Ollama model: the OpenRouter market match's context, not num_ctx. */
   const marketMatched: readonly LiveModelInfo[] = [liveModel("local", "qwen3-coder:30b", 262_144, "local"), liveModel("alpha", "m", 128_000, "key")];
-  const ctxPart = (screen: FakeScreen): string => stripSgr(screen.live().footer.join(" ")).match(/ctx (?:~[\d,]+k|\d+% de \d+k)/u)?.[0] ?? "";
+  const ctxPart = (screen: FakeScreen): string => stripSgr(screen.live().footer.join(" ")).match(/memoria (?:~[\d,]+k|\d+% de \d+k)/u)?.[0] ?? "";
   const localAnswer: AgentEvent = { type: "answer", origin: { provider: "local", model: "qwen3-coder:30b", served: "qwen3-coder:30b" }, privacy: "local" };
   const cloudAnswer: AgentEvent = { type: "answer", origin: { provider: "alpha", model: "m" }, privacy: "unknown" };
 
@@ -215,21 +215,21 @@ describe("controller: context meter", () => {
   it("meters a local answer against the local window, never the market model's context", async () => {
     const { controller, screen } = await withHistory({ localWindow: 16_384 });
     controller.emit(localAnswer);
-    expect(ctxPart(screen)).toMatch(/^ctx \d+% de 16k$/u);
+    expect(ctxPart(screen)).toMatch(/^memoria \d+% de 16k$/u);
     expect(ctxPart(screen)).not.toContain("262k");
   });
 
   it("shows only the estimate while the local window is still unknown", async () => {
     const { controller, screen } = await withHistory({ localWindow: undefined });
     controller.emit(localAnswer);
-    expect(ctxPart(screen)).toMatch(/^ctx ~\d+(,\d)?k$/u);
+    expect(ctxPart(screen)).toMatch(/^memoria ~\d+(,\d)?k$/u);
   });
 
   it("uses the catalog context for a cloud answer, also right after a local one", async () => {
     const { controller, screen } = await withHistory({ localWindow: 16_384 });
     controller.emit(localAnswer);
     controller.emit(cloudAnswer);
-    expect(ctxPart(screen)).toMatch(/^ctx \d+% de 128k$/u);
+    expect(ctxPart(screen)).toMatch(/^memoria \d+% de 128k$/u);
   });
 
   it("meters a paid cloud model against the capped session window the loop prunes at, not its full context", async () => {
@@ -237,7 +237,7 @@ describe("controller: context meter", () => {
     controller.liveModels = [{ ...liveModel("alpha", "big", 1_000_000, "key"), isFree: false, inputPer1M: 0.5, outputPer1M: 2 }];
     controller.session.history = () => [{ role: "user", text: "z".repeat(40_000) }];
     controller.render();
-    expect(ctxPart(screen)).toMatch(/^ctx \d+% de 128k$/u);
+    expect(ctxPart(screen)).toMatch(/^memoria \d+% de 128k$/u);
   });
 
   it("before any answer, a local session model is metered against the local window", async () => {
@@ -245,6 +245,6 @@ describe("controller: context meter", () => {
     controller.liveModels = marketMatched;
     controller.session.history = () => [{ role: "user", text: "z".repeat(40_000) }];
     controller.render();
-    expect(ctxPart(screen)).toMatch(/^ctx \d+% de 16k$/u);
+    expect(ctxPart(screen)).toMatch(/^memoria \d+% de 16k$/u);
   });
 });

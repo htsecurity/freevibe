@@ -5,6 +5,7 @@
  */
 import { fill } from "./card-spec.js";
 import { COMMON_COPY, CONFIRM_COPY, FOLDER_COPY, REFUSED_FOLDER_COPY } from "./copy.js";
+import { FOLDER_COPY_WEB } from "./copy-confirm.js";
 const YES_CANCEL = [
     { value: "yes", label: COMMON_COPY.yes },
     { value: "cancel", label: COMMON_COPY.cancel },
@@ -15,34 +16,42 @@ export function yesCancelCard(title, body = [], tone = "normal") {
 }
 /** The yes/cancel structure alone (the TUI's dialogs.confirm draws its own title and body). */
 export const YES_CANCEL_CARD = yesCancelCard({ en: "Confirm", es: "Confirmar" });
-function keylessLines(keyless) {
+/** The lines that differ by surface; everything else is the same card. */
+function surfaceCopy(surface) {
+    if (surface === "web")
+        return { ...FOLDER_COPY_WEB, decline: FOLDER_COPY_WEB.notNow };
+    return { keylessReady: FOLDER_COPY.keylessReady, keylessMayTrain: FOLDER_COPY.keylessMayTrain, noProvider: FOLDER_COPY.noProvider, localDetected: FOLDER_COPY.localDetected, decline: COMMON_COPY.quit };
+}
+function keylessLines(keyless, surface) {
+    const copy = surfaceCopy(surface);
     const limit = keyless.hourlyLimit === undefined
         ? FOLDER_COPY.keylessFreeTier
         : fill(keyless.sharedNetwork ? FOLDER_COPY.keylessShared : FOLDER_COPY.keylessHourly, { n: keyless.hourlyLimit });
-    const ready = fill(FOLDER_COPY.keylessReady, { p: keyless.name, l: limit });
-    return keyless.mayTrain ? [ready, fill(FOLDER_COPY.keylessMayTrain, { p: keyless.name })] : [ready];
+    const ready = fill(copy.keylessReady, { p: keyless.name, l: limit });
+    return keyless.mayTrain ? [ready, fill(copy.keylessMayTrain, { p: keyless.name })] : [ready];
 }
-/** The first-run trust card (`consent/trust-folder`): trust and start, or quit. */
-export function trustFolderCard(facts) {
-    const provider = facts.keyless ? keylessLines(facts.keyless) : [FOLDER_COPY.noProvider];
-    const local = facts.localSuggestion !== undefined ? [fill(FOLDER_COPY.localDetected, { m: facts.localSuggestion })] : [];
+/** The first-run trust card (`consent/trust-folder`): trust and start, or quit (in the web panel: not now). */
+export function trustFolderCard(facts, surface = "terminal") {
+    const copy = surfaceCopy(surface);
+    const provider = facts.keyless ? keylessLines(facts.keyless, surface) : [copy.noProvider];
+    const local = facts.localSuggestion !== undefined ? [fill(copy.localDetected, { m: facts.localSuggestion })] : [];
     return {
         title: FOLDER_COPY.trustTitle,
         body: [FOLDER_COPY.trustIntro, ...provider, ...local],
         tone: "normal",
-        options: [{ value: "trust", label: FOLDER_COPY.trustYes }, { value: "exit", label: COMMON_COPY.quit }],
+        options: [{ value: "trust", label: FOLDER_COPY.trustYes }, { value: "exit", label: copy.decline }],
         defaultValue: "trust",
         cancelValue: "exit",
         keyGuardMs: 0,
     };
 }
 /** The trust card of a chat-only workspace: no files, no commands; Quit preselected. */
-export function chatOnlyCard() {
+export function chatOnlyCard(surface = "terminal") {
     return {
         title: FOLDER_COPY.trustTitle,
         body: [FOLDER_COPY.chatOnlyNote],
         tone: "normal",
-        options: [{ value: "trust", label: FOLDER_COPY.chatOnlyContinue }, { value: "exit", label: COMMON_COPY.quit }],
+        options: [{ value: "trust", label: FOLDER_COPY.chatOnlyContinue }, { value: "exit", label: surfaceCopy(surface).decline }],
         defaultValue: "exit",
         cancelValue: "exit",
         keyGuardMs: 0,

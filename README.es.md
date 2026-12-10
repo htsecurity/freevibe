@@ -20,11 +20,45 @@
   <a href="https://youtu.be/wOt-kT0huo8"><img alt="Vídeo tutorial en YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
 </p>
 
-<p align="center"><a href="#empieza">Empieza</a> | <a href="#mira-el-tutorial">Vídeo</a> | <a href="#novedades-de-la-v03">Novedades</a> | <a href="#así-se-ve">Capturas</a> | <a href="#preguntas-frecuentes">Preguntas frecuentes</a></p>
+<p align="center"><a href="#instalar">Instalar</a> | <a href="#empieza">Empieza</a> | <a href="#mira-el-tutorial">Vídeo</a> | <a href="#novedades-de-la-v04">Novedades</a> | <a href="#así-se-ve">Capturas</a> | <a href="#preguntas-frecuentes">Preguntas frecuentes</a></p>
+
+## Instalar
+
+**macOS y Linux:** pega una línea. No hace falta Node.js, ni `sudo`, ni contraseña.
 
 ```bash
-npx freevibe
+curl -fsSL https://raw.githubusercontent.com/htsecurity/freevibe/main/install.sh | sh
 ```
+
+**Windows, o si ya tienes [Node.js 22 o superior](https://nodejs.org):**
+
+```bash
+npm install -g freevibe
+```
+
+Después abre una terminal nueva y escribe `freevibe`. Para probarlo sin instalar nada, ejecuta `npx freevibe`.
+
+<details>
+<summary>¿Nunca has usado una terminal?</summary>
+
+1. En un Mac, pulsa Cmd+Espacio, escribe `Terminal` y pulsa Enter. Se abre una ventana en la que puedes escribir.
+2. Copia la primera línea de arriba (la que empieza por `curl`), pégala en esa ventana y pulsa Enter.
+3. Espera a que diga que freevibe está instalado. Abre una ventana nueva de Terminal, escribe `freevibe` y pulsa Enter.
+
+Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la primera vez. Escribe `y` y pulsa Enter.
+
+</details>
+
+<details>
+<summary>Qué hace el instalador, cómo actualizar y cómo desinstalar</summary>
+
+- **Qué hace.** Todo se guarda en la carpeta `.freevibe` de tu carpeta personal. Si tu ordenador no tiene Node.js 22 o superior, el instalador descarga el oficial de nodejs.org (unos 50 MB, con la suma de comprobación verificada) solo para freevibe. Si ya tienes un Node.js, no lo toca.
+- **Actualizar.** Ejecuta la misma línea otra vez, o `npm install -g freevibe` otra vez si lo instalaste con npm. freevibe te avisa cuando hay una versión nueva y te dice cuál de las dos usar. Nunca se actualiza solo. Volver a ejecutar la línea también actualiza el Node.js propio de freevibe si está anticuado; si la descarga falla, se queda el anterior y sigue funcionando.
+- **Desinstalar si usaste el instalador.** Borra `~/.freevibe/bin`, `~/.freevibe/pkg` y `~/.freevibe/runtime`, y después borra la línea `# freevibe` y la que tiene debajo en el archivo de inicio de tu shell (por ejemplo `~/.zshrc`).
+- **Desinstalar si usaste npm.** Ejecuta `npm uninstall -g freevibe`.
+- Tus ajustes y claves son los demás archivos de `~/.freevibe`. Borra también esa carpeta solo si quieres eliminarlos.
+
+</details>
 
 <p align="center">
   <a href="docs/media/v0.2/demo-es.svg"><img src="docs/media/v0.2/demo-es.svg" width="100%" alt="Grabación de terminal: freevibe se abre con su capibara pixelada, le pides arreglar el total de una factura, lee el código, ejecuta los tests que fallan, pide permiso antes de cambiar una línea y los tests pasan, todo con un modelo gratis"></a>
@@ -32,9 +66,25 @@ npx freevibe
 </p>
 
 > [!NOTE]
-> **Vista previa v0.3.** Los comandos que apruebas se ejecutan en tu ordenador, salvo que uses el sandbox (Mac con Apple silicon y Colima).
+> **Vista previa v0.4.** Los comandos que apruebas se ejecutan en tu ordenador, salvo que uses el sandbox (Mac con Apple silicon y Colima).
 
-## Novedades de la v0.3
+## Novedades de la v0.4
+
+- **Se instala con una línea.** Un [instalador](#instalar) nuevo para macOS y Linux que no necesita Node.js. Si tu Node.js es demasiado antiguo, freevibe te lo dice con palabras claras y te enseña la línea que pegar.
+- **Empieza con la tarea.** `freevibe "añade un formulario de contacto"` abre la app y se pone con ello. En un script, `freevibe -p "tarea" --trust` funciona también en una carpeta que freevibe no ha abierto nunca.
+- **Temas y un modo de texto simple de verdad.** `/tema` cambia entre oscuro, claro, alto contraste y sin colores. `freevibe --plain` está pensado para lectores de pantalla: no se redibuja nada y los menús son listas numeradas. Mira la [guía de accesibilidad](docs/accesibilidad.md).
+- **Tus propios comandos y reglas.** Un archivo Markdown en `~/.freevibe/commands/` se convierte en un comando tuyo, y `~/.freevibe/AGENTS.md` guarda tus reglas para todos los proyectos. Mira [Haz freevibe a tu medida](docs/personalizacion.md).
+- **`/ajustes` enseña lo que hay puesto.** Cada preferencia aparece con su valor actual.
+- **Menús que caben en terminales pequeñas.** Un menú más alto que tu ventana se desplaza y te dice cuántas filas quedan ocultas.
+- **Ayudantes también con `-p`.** Con `/advisor` y `/subtareas` activados, una ejecución con `-p` puede usarlos (no con `--max-requests`, para que ese tope cuente todas las peticiones). Una sesión que solo ha usado modelos gratis marca 0,00 $ en `/estadisticas`.
+- **Un idioma por pantalla.** En español ves los comandos en español y en inglés los ves en inglés. Los nombres antiguos siguen funcionando. `freevibe help <comando>` explica cada opción con ejemplos.
+- **Una app web más accesible.** Los lectores de pantalla oyen «Trabajando» y «Terminado» una sola vez en lugar de un contador, los campos y botones tienen un borde que se ve, y los Ajustes caben en un móvil de 320 px.
+- **Aviso cuando hay una versión nueva.** freevibe te lo dice y te enseña el comando para actualizar. Para saberlo pregunta a `registry.npmjs.org` cuál es la última versión, como mucho una vez al día, y no envía nada sobre ti. Se desactiva con `FREEVIBE_NO_UPDATE_CHECK=1`.
+
+<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Notas de cada versión</a></p>
+
+<details>
+<summary>Novedades de la v0.3</summary>
 
 <table>
 <tr>
@@ -47,7 +97,7 @@ npx freevibe
 </tr>
 </table>
 
-<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Notas de cada versión</a></p>
+</details>
 
 <details>
 <summary>Novedades de la v0.2</summary>
@@ -58,7 +108,7 @@ npx freevibe
 <td valign="top" width="50%"><b>Todos los modelos, con el precio de hoy</b><br><code>/modelo</code> muestra modelos gratis, baratos y premium con precios en vivo. <code>/plan-uso</code> elige uno por rol dentro de tu presupuesto.</td>
 </tr>
 <tr>
-<td valign="top"><b>Modelos premium por menos</b><br>Caché de prompts, una ventana de contexto según el coste y una pausa cada 5 $ si no pones <code>/maxcost</code>.</td>
+<td valign="top"><b>Modelos premium por menos</b><br>Caché de prompts, una ventana de contexto según el coste y una pausa cada 5 $ si no pones <code>/presupuesto</code>.</td>
 <td valign="top"><b>Seguro desde el principio</b><br><code>web_fetch</code> pide permiso por web, git pide permiso incluso en modo completo y <code>/sandbox</code> ejecuta el agente en una VM lejos de tus archivos.</td>
 </tr>
 </table>
@@ -76,7 +126,7 @@ npx freevibe
 </tr>
 <tr>
 <td valign="top"><img src="docs/media/v0.2/icons/asks.svg" width="48" height="48" alt=""><br><b>Pregunta antes de actuar</b><br>Editar archivos y ejecutar comandos espera tu permiso, salvo que elijas un modo más rápido.</td>
-<td valign="top"><img src="docs/media/v0.2/icons/cap.svg" width="48" height="48" alt=""><br><b>Gasto con tope</b><br><code>/maxcost 20</code> para antes de llegar a 20 $. Los modelos gratis no cuentan.</td>
+<td valign="top"><img src="docs/media/v0.2/icons/cap.svg" width="48" height="48" alt=""><br><b>Gasto con tope</b><br><code>/presupuesto 20</code> para antes de llegar a 20 $. Los modelos gratis no cuentan.</td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/media/v0.2/icons/private.svg" width="48" height="48" alt=""><br><b>Privado cuando lo necesitas</b><br>Las peticiones a la IA se quedan en tu ordenador con Ollama.</td>
@@ -88,10 +138,10 @@ npx freevibe
 
 | | Por tu cuenta | Con freevibe |
 | --- | --- | --- |
-| Cuentas | Una web y una app por proveedor | Un programa: `/conectar` abre cada página de claves y comprueba la clave |
+| Cuentas | Una web y una app por proveedor | Un programa: `/conectar` te da el enlace a cada página de claves y comprueba la clave |
 | Se agota un límite gratis | Cambias a mano | Responde la siguiente IA |
 | Qué IA respondió | Depende de la app | Lo ves en cada respuesta |
-| Gasto | Un panel por proveedor | Tope con `/maxcost` y `/estadisticas` por modelo |
+| Gasto | Un panel por proveedor | Tope con `/presupuesto` y `/estadisticas` por modelo |
 | Código privado | Cosa tuya | `/local` con Ollama |
 | Tu editor | Configuras cada herramienta | `freevibe configure` |
 
@@ -119,34 +169,32 @@ https://github.com/user-attachments/assets/a9ae7003-71a5-4bbe-80d9-4bb693de321d
 
 ## Empieza
 
-Necesitas [Node.js 22 o posterior](https://nodejs.org).
+Primero [instala freevibe](#instalar). Es una línea.
 
 ¿Nunca has usado la terminal? El [tutorial de 4 minutos](#mira-el-tutorial) enseña cada paso, de la instalación a tu primera app.
 
 1. Abre una terminal en la carpeta de tu proyecto y ejecuta:
    ```bash
-   npx freevibe
+   freevibe
    ```
 2. La primera vez, elige tu idioma y deja que freevibe trabaje en esta carpeta.
-3. Escribe lo que quieres con tus palabras, por ejemplo `añade un formulario de contacto`.
-4. Para tener más IA gratis, escribe `/conectar`: freevibe abre la página de la clave, la comprueba y la guarda.
+3. Escribe lo que quieres con tus palabras, por ejemplo `añade un formulario de contacto`. También puedes darle la tarea al abrirlo: `freevibe "añade un formulario de contacto"`.
+4. Para tener más IA gratis, escribe `/conectar`: freevibe te da el enlace a la página de la clave, comprueba la que pegues y la guarda.
+
+Los modelos gratis pueden responder en unos segundos o tardar uno o dos minutos cuando están ocupados (en nuestras pruebas una respuesta tardó 112 segundos). Pulsa Esc para parar, o escribe `/modelo` para elegir otro.
 
 > [!WARNING]
 > Los modelos gratis de Kilo pueden guardar y usar lo que envías. Para código privado, mira [Privacidad y sandbox](#privacidad-y-sandbox).
 
-### Escribe solo `freevibe`
+### Si algo falla
 
-`npx` ejecuta freevibe sin instalarlo, así que `freevibe` a secas todavía no es un comando. Instálalo una vez:
+`npx freevibe` ejecuta freevibe sin instalarlo, así que después `freevibe` a secas todavía no es un comando. [Instálalo](#instalar) una vez y ya lo será.
 
-```bash
-npm install -g freevibe
-```
-
-Después escribe `freevibe` en la carpeta de cualquier proyecto. Cuando lo abres con `npx`, freevibe te recuerda esta línea.
-
-- ¿`command not found` después de instalarlo? Ejecuta `npx freevibe doctor`: te da la línea exacta que pegar en tu terminal.
+- ¿Dice `command not found: npx` (o `npm`)? Tu ordenador no tiene Node.js. Usa el instalador de una línea, que trae el suyo.
+- ¿Dice <i>freevibe necesita Node.js 22 o superior</i>? Pega la línea del instalador que te enseña. freevibe tendrá su propia copia y tu Node.js se queda como está.
+- ¿`command not found` al escribir `freevibe` justo después de instalarlo? Abre una ventana nueva de la terminal. Si sigue fallando, ejecuta `~/.freevibe/bin/freevibe doctor` (si usaste el instalador) o `npx freevibe doctor` (si usaste npm): te da la línea exacta que pegar en tu terminal.
 - ¿`permission denied` al escribir `freevibe`, o lo instalaste antes con `npm install -g github:…`? Ejecuta `npm install -g freevibe` otra vez.
-- ¿`EACCES` (permiso denegado) al instalar? No uses `sudo`: sigue la guía de npm para [instalar los paquetes globales en tu carpeta personal](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally) y vuelve a instalar.
+- ¿`EACCES` (permiso denegado) al instalar con npm? No uses `sudo`. Usa el instalador de una línea, que instala en tu carpeta personal, o sigue la guía de npm para [instalar los paquetes globales en tu carpeta personal](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally).
 
 <details>
 <summary>Que las peticiones a la IA no salgan de tu ordenador (Ollama)</summary>
@@ -258,9 +306,9 @@ freevibe -p "Arregla el error de compilación y comprueba el resultado" --sandbo
 
 ## Controla lo que gastas
 
-<p align="center"><a href="docs/media/v0.2/cost-es.svg"><img src="docs/media/v0.2/cost-es.svg" width="100%" alt="La tarjeta /plan-uso con un modelo por rol y su coste previsto, encima de la barra de presupuesto y el desglose por modelo de /estadisticas"></a></p>
+<p align="center"><a href="docs/media/v0.2/cost-es.svg"><img src="docs/media/v0.2/cost-es.svg" width="100%" alt="La tarjeta del plan de uso con un modelo por rol y su coste previsto, encima de la barra de presupuesto y el desglose por modelo de /estadisticas"></a></p>
 
-`/plan-uso toda la tarde, los mejores resultados, menos de 20$` elige un modelo por rol y pone el tope al aplicarlo. `/maxcost 20` es un tope duro. `/estadisticas` enseña coste, tokens y velocidad por modelo.
+`/plan-uso toda la tarde, los mejores resultados, menos de 20$` elige un modelo por rol y pone el tope al aplicarlo. `/presupuesto 20` es un tope duro. `/estadisticas` enseña coste, tokens y velocidad por modelo.
 
 ## Comandos
 
@@ -269,11 +317,11 @@ freevibe -p "Arregla el error de compilación y comprueba el resultado" --sandbo
 | Español | Inglés | Qué hace |
 | --- | --- | --- |
 | `/conectar` | `/connect` | Conectar cualquier API (Anthropic, OpenAI, Gemini, Groq, custom...) |
-| `/modelo` | `/model` | Cambiar el modelo principal o ruta automática |
-| `/plan-uso` | `/plan-uso` | Plan IA a medida según tu estilo y presupuesto (ej. /plan-uso toda la tarde < 20$) |
+| `/modelo` | `/model` | Elige qué IA responde (o deja que freevibe elija) |
+| `/plan-uso` | `/plan` | Plan IA a medida según tu estilo y presupuesto (ej. /plan-uso toda la tarde < 20$) |
 | `/roles` | `/roles` | Asignar modelos por rol (arquitecto, programador, asesor, subtareas) |
-| `/maxcost` | `/maxcost` | Tope duro de USD para la sesión; las peticiones paran al llegar |
-| `/estadisticas` | `/stats` | Estadísticas: coste, barra de presupuesto, tokens, velocidad, ahorro y desglose |
+| `/presupuesto` | `/maxcost` | Límite de gasto en dólares: la IA de pago para al alcanzarlo |
+| `/estadisticas` | `/stats` | Lo que ha usado esta sesión: coste, tokens, velocidad y ahorro |
 | `/uso` | `/usage` | Consumo, límites y reinicios por proveedor |
 | `/modo` | `/mode` | Modo de permisos: Preguntar, Auto-editar, Auto, Solo plan o Permisos completos (⇧Tab) |
 | `/continuar` | `/continue` | Continuar la última sesión de este proyecto |
@@ -281,7 +329,9 @@ freevibe -p "Arregla el error de compilación y comprueba el resultado" --sandbo
 | `/seguridad` | `/security` | ¿Está aislada la sesión? Qué puede salir del ordenador |
 | `/privacidad` | `/privacy` | Qué hace cada proveedor con tus datos y cómo evitarlo |
 | `/local` | `/local` | Usar un modelo privado de Ollama en tu equipo |
-| `/sandbox` | `/sandbox` | VM sandbox persistente (enter, rerun, exec, net, diff, apply) |
+| `/sandbox` | `/sandbox` | Ejecuta la IA en una caja segura: trabaja en una copia, lejos de tus archivos |
+| `/tema` | `/theme` | Colores: oscuro, claro, alto contraste o ninguno |
+| `/ajustes` | `/settings` | Modo por defecto, pasos, coste por petición premium, interfaz e idioma |
 | `/ayuda` | `/help` | Mostrar comandos (/ayuda <cmd> para detalle) |
 
 Escribe `/` para verlos y `/ayuda todo` para la lista completa. Pulsa Enter para dejar un mensaje en cola mientras la IA responde, y Esc para interrumpir.
@@ -294,7 +344,7 @@ Escribe `/` para verlos y `/ayuda todo` para la lista completa. Pulsa Enter para
 | --- | --- |
 | `freevibe app` | Abre la app de terminal |
 | `freevibe setup` | Configura paso a paso los proveedores de IA gratis |
-| `freevibe connect` | Conecta cualquier API del mercado (Anthropic, OpenAI, custom...) |
+| `freevibe connect` | Conecta cualquier API de IA (Anthropic, OpenAI, Gemini, Groq, custom...) |
 | `freevibe web` | Abre el panel web en el navegador |
 | `freevibe start` | Arranca el gateway en segundo plano |
 | `freevibe stop` | Para el gateway en segundo plano |
@@ -308,9 +358,9 @@ Escribe `/` para verlos y `/ayuda todo` para la lista completa. Pulsa Enter para
 | `freevibe tools` | Explora el catálogo de herramientas gratis |
 | `freevibe doctor` | Comprueba que tu ordenador está listo para vibecodear |
 | `freevibe token` | Muestra la URL base y la API key para cualquier herramienta compatible con OpenAI |
-| `freevibe update` | Descarga el catálogo de planes gratis más reciente |
+| `freevibe update` | Descarga el catálogo de planes gratis más reciente (la lista de modelos gratis, no la aplicación) |
 
-`freevibe` a secas abre la app; `-c` continúa la última sesión y `-p "tarea"` ejecuta una tarea sin la interfaz. Todos los comandos hablan español e inglés (`--lang es|en`).
+`freevibe` a secas abre la app, y `freevibe "tarea"` la abre y empieza con esa tarea. `-c` continúa la última sesión y `-p "tarea"` ejecuta una tarea sin la interfaz. La primera vez que uses `-p` en una carpeta, añade `--trust`: es lo mismo que responder que sí a la pregunta de confianza en la app. `freevibe help <comando>` explica cada opción y da ejemplos. Todos los comandos hablan español e inglés (`--lang es|en`). En `freevibe web`, `--lang` abre además el panel en ese idioma, solo esa vez; el idioma guardado en el panel (Ajustes, General, Idioma) no cambia.
 
 </details>
 
@@ -318,7 +368,7 @@ Escribe `/` para verlos y `/ayuda todo` para la lista completa. Pulsa Enter para
 
 <details><summary>¿De verdad es gratis?</summary>
 
-Los modelos gratis de Kilo responden sin cuenta y sin clave. Gemini, NVIDIA, Groq, OpenRouter, Cloudflare, Cohere, Z.ai y Requesty dan claves gratis, casi todas sin tarjeta (mira la tabla de arriba). `/uso` enseña el límite de cada proveedor y cuándo se reinicia. Los modelos de pago solo se usan si tú los eliges, y `/maxcost` pone tope al gasto.
+Los modelos gratis de Kilo responden sin cuenta y sin clave. Gemini, NVIDIA, Groq, OpenRouter, Cloudflare, Cohere, Z.ai y Requesty dan claves gratis, casi todas sin tarjeta (mira la tabla de arriba). `/uso` enseña el límite de cada proveedor y cuándo se reinicia. Los modelos de pago solo se usan si tú los eliges, y `/presupuesto` pone tope al gasto.
 
 </details>
 
@@ -330,7 +380,7 @@ Va a la IA que responde. Algunos planes gratis guardan y usan lo que envías (Ge
 
 <details><summary>¿Funciona en Windows y Linux?</summary>
 
-macOS, Linux y Windows: sí. La CI ejecuta todos los tests en los tres con Node 22 y 24 en cada cambio, y la rama main actual los pasa. Windows es lo más reciente, así que si algo falla ahí, abre un issue. El sandbox necesita un Mac con Apple silicon y Colima.
+macOS, Linux y Windows: sí. La CI ejecuta todos los tests en los tres con Node 22 y 24 en cada cambio, y la rama main actual los pasa. Windows es lo más reciente, así que si algo falla ahí, abre un issue. El instalador de una línea es para macOS y Linux; en Windows se instala con npm. El sandbox necesita un Mac con Apple silicon y Colima.
 
 </details>
 
@@ -354,13 +404,13 @@ No. freevibe es independiente. Usa la API oficial de cada proveedor con una clav
 
 <details><summary>¿Cómo lo paro o lo quito?</summary>
 
-`freevibe stop` para el gateway de fondo. `npm uninstall -g freevibe` quita una instalación global. Tus ajustes y claves están en `~/.freevibe`.
+`freevibe stop` para el gateway de fondo. `npm uninstall -g freevibe` quita una instalación hecha con npm. Si usaste el instalador de una línea, borra `~/.freevibe/bin`, `~/.freevibe/pkg` y `~/.freevibe/runtime`, y la línea `# freevibe` y la que tiene debajo en el archivo de inicio de tu shell (por ejemplo `~/.zshrc`). Tus ajustes y claves están en `~/.freevibe`.
 
 </details>
 
 ## Más
 
-[Catálogo](docs/catalogo.md) | [Buenas prácticas](docs/buenas-practicas.md) | [Guía para principiantes](docs/guia-principiantes.md) | [Ejecutar y desarrollar](RUN.md) | [Contribuir](CONTRIBUTING.md) | [Seguridad](SECURITY.md)
+[Catálogo](docs/catalogo.md) | [Buenas prácticas](docs/buenas-practicas.md) | [Guía para principiantes](docs/guia-principiantes.md) | [Accesibilidad](docs/accesibilidad.md) | [Haz freevibe a tu medida](docs/personalizacion.md) | [Ejecutar y desarrollar](RUN.md) | [Contribuir](CONTRIBUTING.md) | [Seguridad](SECURITY.md)
 
 MIT © htsecurity
 

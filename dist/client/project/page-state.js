@@ -20,10 +20,16 @@ export function showPanel(lines, actions = [], tone = "info") {
     });
     panel.replaceChildren(...lines.map((line) => el("p", { text: line })), ...(buttons.length > 0 ? [el("div", { className: "set-actions" }, buttons)] : []));
 }
+let headerListener = () => undefined;
+/** Told when the project's name changes: the router shows it in the top bar and the tab's title (a2#9). */
+export function onHeader(listener) {
+    headerListener = listener;
+}
 export function setHeader(name, path) {
     // SC-9: invisible and bidi characters in a folder name or path are spelled as ⟨U+…⟩.
     byId("proj-h1", HTMLElement).textContent = revealText(name);
     byId("proj-path", HTMLElement).textContent = revealText(path);
+    headerListener();
 }
 /** The parts of the page a live session uses: hidden while the panel stands in for it. */
 export function setLive(live, readOnlyLog = false) {

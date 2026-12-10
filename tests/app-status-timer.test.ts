@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startStatusTicker } from "../src/app/status-ticker.js";
 import { shortModel } from "../src/app/views/format.js";
-import { thinkingStatus, waitingStatus } from "../src/app/views/turn.js";
+import { SLOW_WAIT_HINT_MS, slowWaitHint, thinkingStatus, waitingStatus } from "../src/app/views/turn.js";
 import { setLang } from "../src/lib/lang.js";
-import { plain } from "./app-views-fixtures.js";
+import { overflowing, plain, viewContext } from "./app-views-fixtures.js";
 
 beforeEach(() => setLang("es"));
 
@@ -25,6 +25,21 @@ describe("thinking status with a live timer", () => {
 
   it("the waiting status counts whole seconds", () => {
     expect(plain([waitingStatus({ provider: "kilo", name: shortModel("kilo-auto/free") }, 61_900)])[0]).toContain("esperando a kilo › Kilo Auto · 1 min");
+  });
+});
+
+describe("slow free model hint (a4#2)", () => {
+  it("appears under the waiting status once a free model has kept the user waiting 10 s, in both languages", () => {
+    expect(slowWaitHint(SLOW_WAIT_HINT_MS - 1, viewContext(120, "en"))).toEqual([]);
+    expect(plain(slowWaitHint(SLOW_WAIT_HINT_MS, viewContext(120, "en"))).join(" ").trim()).toBe("Free models can take a minute or more when they are busy. Esc stops · /model picks another");
+    expect(plain(slowWaitHint(41_000, viewContext(120, "es"))).join(" ").trim()).toBe("Los modelos gratis pueden tardar un minuto o más cuando están ocupados. Esc para parar · /modelo para elegir otro");
+  });
+
+  it("wraps instead of overflowing a narrow terminal", () => {
+    const ctx = viewContext(40, "es");
+    const rows = slowWaitHint(20_000, ctx);
+    expect(rows.length).toBeGreaterThan(1);
+    expect(overflowing(rows, ctx.width)).toEqual([]);
   });
 });
 

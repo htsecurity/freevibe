@@ -37,22 +37,23 @@ import { label as safeLabel, shortModel, type ViewContext } from "../views/forma
 import { modeLabel } from "../views/footer.js";
 import { helpFor } from "../views/help.js";
 import { connectApi } from "./connect.js";
-import { confirm, select } from "./dialogs.js";
+import { confirm, prose, select } from "./dialogs.js";
 import { chooseModel } from "./model-select.js";
 import { sessionModeCommand } from "./mode.js";
 import { usagePlanCommand } from "./plan-usage.js";
 import { privacyCommand } from "./privacy.js";
 import { rolesCommand } from "./roles.js";
 import { sandboxCommand } from "./sandbox.js";
-import { STEP_COST_LABEL, stepCostSetting } from "./step-cost.js";
+import { stepCostSetting } from "./step-cost.js";
+import { settingsRows, settingsSavedLine } from "./settings-rows.js";
+import { themeCommand } from "./theme.js";
 import { keyDetailPrompt, keysPanelPrompt } from "../views/keys-panel.js";
 import { fullDiffLines } from "../views/permission-prompt.js";
 import { statsPanelLines, styledEffort } from "../views/stats-panel.js";
 import { statusPanelLines } from "../views/status-panel.js";
 import { toolGroupsPrompt, toolsPrompt, type ToolItem } from "../views/tools-panel.js";
-import { usageDetailLines, usagePanelPrompt } from "../views/usage-panel.js";
+import { usageDetailLines, usagePanelLines, usagePanelPrompt } from "../views/usage-panel.js";
 
-const back = ui({ en: "Back", es: "Volver" });
 
 async function save(app: AppController, change: Partial<AppState>): Promise<void> {
   app.state = await updateAppState((state) => ({ ...state, ...change }));
@@ -67,7 +68,7 @@ async function launchKeys(app: AppController, arg: string): Promise<void> {
     return provider ? [{ ...row, providerId: provider.id, state: state.find(({ usage }) => usage.provider === provider.id)?.usage.state }] : [];
   });
   const selected = arg && providers.find((provider) => provider.id === arg);
-  const choice = selected ? { kind: "details" as const, provider: selected.id } : await app.screen.choose(keysPanelPrompt(rows, app.view()));
+  const choice = selected ? { kind: "details" as const, provider: selected.id } : await app.screen.choose(prose(keysPanelPrompt(rows, app.view())));
   if (choice.kind === "close") return;
   if (choice.kind === "add" || choice.kind === "remove") {
     const id = await select(app, ui({ en: "Choose a provider", es: "Elige un proveedor" }), providers.filter(({ keyEnv }) => keyEnv).map(({ id, name }) => ({ label: safeLabel(name), value: id })));
@@ -77,9 +78,9 @@ async function launchKeys(app: AppController, arg: string): Promise<void> {
   } else if (choice.kind === "details") {
     const provider = providers.find((item) => item.id === choice.provider);
     if (!provider) return;
-    const detail = await app.screen.choose(keyDetailPrompt(provider));
+    const detail = await app.screen.choose(prose(keyDetailPrompt(provider)));
     if (detail === "add" && provider.keyEnv) await app.classic(keysCommand, ["add", provider.id], true);
-    if (detail === "open") await openUrl(provider.urls.signup);
+    if (detail === "open") await openAndSay(app, provider.urls.signup);
   }
 }
 
@@ -120,18 +121,50 @@ async function usage(app: AppController): Promise<void> {
       if (reading) app.gateway.usage().recordLive("openrouter", undefined, "openrouter-key", reading);
     },
   });
+  // The table is printed once, like /stats; only the short "which provider?" menu is a card.
+  let rows = appUsageRows(app.gateway);
+  app.commit(...usagePanelLines(rows, app.view()));
   for (;;) {
-    const rows = appUsageRows(app.gateway);
-    const selection = await app.screen.choose(usagePanelPrompt(rows, app.view()));
+    const selection = await app.screen.choose(usagePanelPrompt(rows));
     if (selection.kind === "close") return;
     if (selection.kind === "detail") {
       const row = rows.find(({ usage }) => usage.provider === selection.provider);
-      if (row) await app.screen.choose({ title: safeLabel(row.usage.name), body: usageDetailLines(row, app.view()), options: [{ label: back, value: true }], initialIndex: 0, cancelValue: true, tone: "normal" });
+      if (row) app.commit(...usageDetailLines(row, app.view()));
     } else {
       await app.gateway.usage().refresh();
       await poller.poll("usage-panel");
+      rows = appUsageRows(app.gateway);
+      app.commit(...usagePanelLines(rows, app.view()));
     }
   }
+}
+
+/** Under this estimate a summary is longer than what it replaces, so /compact spends a request to grow the context. */
+const MIN_COMPACT_TOKENS = 1_000;
+
+async function compact(app: AppController): Promise<void> {
+  const estimate = (): number => estimateTokens(app.session.history().reduce((sum, item) => sum + entryChars(item), 0));
+  const before = estimate();
+  if (before < MIN_COMPACT_TOKENS) { app.commit(ui({ en: "Nothing to compact yet.", es: "Aún no hay nada que compactar." })); return; }
+  let cancelled = false;
+  const done = await app.activity(async (signal) => {
+    const compacted = await app.session.compact(signal);
+    cancelled = signal.aborted;
+    return compacted;
+  }, "compact");
+  if (done) app.commit(uiFormat({ en: "Context estimate: ~{before} → ~{after} tokens.", es: "Contexto estimado: ~{before} → ~{after} tokens." }, { before, after: estimate() }));
+  else if (cancelled) app.commit(ui({ en: "Compaction cancelled.", es: "Compactación cancelada." }));
+  else app.commit(ui({ en: "Could not compact the conversation.", es: "No se pudo compactar la conversación." }));
+}
+
+/** /new and /clear: a clean screen and one line that says what happened (the old session stays in /resume). */
+async function newSession(app: AppController): Promise<void> {
+  app.pendingNote = undefined;
+  await app.open();
+  app.screen.clear?.();
+  app.commit(app.chatOnly
+    ? ui({ en: "New session started.", es: "Sesión nueva." })
+    : ui({ en: "New session started. The previous one is in /resume.", es: "Sesión nueva. La anterior está en /reanudar." }));
 }
 
 async function status(app: AppController): Promise<void> {
@@ -157,16 +190,25 @@ function toolItem(item: { name: string }): ToolItem {
   return { id, name: item.name, url, configurator: findTarget(id) ? id : undefined };
 }
 
+/** Opens a page the user asked for and says so: a browser opening behind the terminal is easy to miss. */
+async function openAndSay(app: AppController, url: string): Promise<void> {
+  const shown = safeLabel(url, 200);
+  app.commit(await openUrl(url)
+    ? uiFormat({ en: "Opened {url} in your browser", es: "Abierto {url} en tu navegador" }, { url: shown })
+    : uiFormat({ en: "Could not open the browser. Open {url} yourself.", es: "No se ha podido abrir el navegador. Abre {url} tú." }, { url: shown }));
+}
+
 async function tools(app: AppController): Promise<void> {
   const catalog = app.gateway.runtime().catalog;
-  const group = await app.screen.choose(toolGroupsPrompt(TOOL_GROUPS.map((group) => ({ group, items: groupItems(catalog, group).length }))));
+  const group = await app.screen.choose(prose(toolGroupsPrompt(TOOL_GROUPS.map((group) => ({ group, items: groupItems(catalog, group).length })))));
   if (!group) return;
-  const result = await app.screen.choose(toolsPrompt(group, groupItems(catalog, group).map(toolItem), app.view()));
+  const result = await app.screen.choose(prose(toolsPrompt(group, groupItems(catalog, group).map(toolItem), app.view())));
   if (result.kind === "configure") await configure(app, result.id);
-  if (result.kind === "open") await openUrl(result.url);
+  if (result.kind === "open") await openAndSay(app, result.url);
 }
 
 async function permissions(app: AppController): Promise<void> {
+  if (app.service.grants().length === 0) { app.commit(ui({ en: "No command permissions granted this session.", es: "No has dado permisos de comandos en esta sesión." })); return; }
   const command = await select(app, ui({ en: "Revoke a session command grant", es: "Quita un permiso de comando de la sesión" }), app.service.grants().map((command) => ({ label: safeLabel(command, 200), value: command })), [ui({ en: "Grants are for exactly one command. Protected paths and unsafe combinations still ask.", es: "Los permisos valen para un comando exacto. Las rutas protegidas y las combinaciones inseguras siguen preguntando." })]);
   if (command) app.service.revokeGrant(command);
 }
@@ -178,7 +220,7 @@ async function pickMode(app: AppController, arg: string) {
 }
 
 async function language(app: AppController, arg: string): Promise<void> {
-  const choices: readonly ChoiceOption<Lang>[] = [{ value: "es", label: ui({ en: "Spanish", es: "Español" }) }, { value: "en", label: ui({ en: "English", es: "Inglés" }) }];
+  const choices: readonly ChoiceOption<Lang>[] = [{ value: "es", label: ui({ en: "Español", es: "Español" }) }, { value: "en", label: ui({ en: "English", es: "English" }) }];
   const lang = arg === "es" || arg === "en" ? arg : await select(app, ui({ en: "Language", es: "Idioma" }), choices);
   if (!lang) return;
   setLang(lang);
@@ -186,18 +228,13 @@ async function language(app: AppController, arg: string): Promise<void> {
   await app.restartGateway();
 }
 
+function theme(app: AppController, arg: string): Promise<void> {
+  return themeCommand({ screen: app.screen, state: app.state, commit: (...lines) => app.commit(...lines), saveTheme: (choice) => save(app, { theme: choice }) }, arg);
+}
+
 async function settings(app: AppController, argument: string): Promise<void> {
   const [field, ...args] = argument.split(/\s+/u);
-  const key = field || await select(app, ui({ en: "Settings", es: "Ajustes" }), [
-    { label: ui({ en: "Default mode", es: "Modo por defecto" }), value: "mode" },
-    { label: ui({ en: "Step limit", es: "Límite de pasos" }), value: "steps" },
-    { label: STEP_COST_LABEL, value: "cost" },
-    { label: ui({ en: "Local context", es: "Contexto local" }), value: "context" },
-    { label: ui({ en: "Local thinking", es: "Pensamiento local" }), value: "thinking" },
-    { label: ui({ en: "Interface", es: "Interfaz" }), value: "ui" },
-    { label: ui({ en: "Shell executable", es: "Ejecutable de la shell" }), value: "shell" },
-    { label: ui({ en: "Language", es: "Idioma" }), value: "lang" },
-  ]);
+  const key = field || await select(app, ui({ en: "Settings", es: "Ajustes" }), settingsRows(app.state), [settingsSavedLine()]);
   const arg = args.join(" ");
   if (key === "mode") {
     const mode = await pickMode(app, arg);
@@ -209,17 +246,40 @@ async function settings(app: AppController, argument: string): Promise<void> {
     await save(app, key === "steps" ? { stepCap: value } : { localNumCtx: value });
     await app.restartGateway();
   } else if (key === "cost" || key === "coste") await stepCostSetting(app, arg);
+  else if (key === "effort" || key === "esfuerzo") await effortCmd(app, arg);
+  else if (key === "advisor" || key === "asesor") {
+    const picked = arg || await pickOnOff(app, ui({ en: "Advisor", es: "Asesor" }));
+    if (picked) await advisorCmd(app, picked);
+  } else if (key === "subtasks" || key === "subtareas") {
+    const picked = arg || await pickOnOff(app, ui({ en: "Subtasks", es: "Subtareas" }));
+    if (picked) await subtasksCmd(app, picked);
+  } else if (key === "net" || key === "red") {
+    const network = arg === "online" || arg === "offline" ? arg : await select<AppState["sandboxNetwork"]>(app, ui({ en: "Sandbox network", es: "Red del sandbox" }), [
+      { label: ui({ en: "Online", es: "Con conexión" }), value: "online" }, { label: ui({ en: "Offline", es: "Sin conexión" }), value: "offline" },
+    ]);
+    if (network) await sandboxCommand(app, `net ${network}`, { saveNetwork: (sandboxNetwork) => save(app, { sandboxNetwork }) });
+  } else if (key === "budget" || key === "tope") {
+    const typed = arg || await app.screen.readLine(ui({ en: "Spend cap in USD (for example 5):", es: "Tope de gasto en USD (por ejemplo 5):" }));
+    if (typed) await maxcostCmd(app, typed);
+  }
   else if (key === "thinking") await think(app, arg);
   else if (key === "lang") await language(app, arg);
+  else if (key === "theme" || key === "tema") await theme(app, arg);
   else if (key === "shell") {
     const shell = arg || await app.screen.readLine(ui({ en: "Absolute path to the executable (auto resets):", es: "Ruta absoluta al ejecutable (auto restablece):" }));
     if (shell) { await save(app, { shell: shell === "auto" ? undefined : shell }); await app.restartGateway(); }
   } else if (key === "ui") {
-    const mode = arg === "plain" || arg === "rich" || arg === "auto" ? arg : await select<AppState["ui"]>(app, ui({ en: "Interface", es: "Interfaz" }), [
-      { label: ui({ en: "Auto", es: "Automática" }), value: "auto" }, { label: ui({ en: "Plain", es: "Simple" }), value: "plain" }, { label: ui({ en: "Rich", es: "Rica" }), value: "rich" },
+    const mode = arg === "plain" || arg === "rich" || arg === "auto" ? arg : await select<AppState["ui"]>(app, ui({ en: "Screen mode", es: "Modo de pantalla" }), [
+      { label: ui({ en: "Automatic", es: "Automático" }), value: "auto", detail: ui({ en: "Rich on a normal terminal, simple text where it cannot be drawn", es: "Completo en una terminal normal, texto simple donde no se puede dibujar" }) },
+      { label: ui({ en: "Simple text", es: "Texto simple" }), value: "plain", detail: ui({ en: "No animations, boxes or redrawing: for screen readers and old terminals (same as --plain)", es: "Sin animaciones, recuadros ni redibujado: para lectores de pantalla y terminales antiguas (igual que --plain)" }) },
+      { label: ui({ en: "Rich", es: "Completo" }), value: "rich", detail: ui({ en: "Boxes, colours and a live status line", es: "Recuadros, colores y línea de estado en vivo" }) },
     ]);
-    if (mode) { await save(app, { ui: mode }); app.commit(ui({ en: "The new interface applies the next time you open freevibe.", es: "La nueva interfaz se aplica la próxima vez que abras freevibe." })); }
+    if (mode) { await save(app, { ui: mode }); app.commit(ui({ en: "The new screen mode applies the next time you open freevibe.", es: "El nuevo modo de pantalla se aplica la próxima vez que abras freevibe." })); }
   }
+}
+
+function pickOnOff(app: AppController, title: SafeText): Promise<"on" | "off" | undefined> {
+  return select<"on" | "off">(app, title, [{ label: ui({ en: "On", es: "Activado" }), value: "on" }, { label: ui({ en: "Off", es: "Desactivado" }), value: "off" }]);
 }
 
 async function think(app: AppController, arg: string): Promise<void> {
@@ -232,6 +292,7 @@ async function think(app: AppController, arg: string): Promise<void> {
 async function resume(app: AppController): Promise<void> {
   if (app.chatOnly) return;
   const rows = await app.store.list(app.root);
+  if (rows.length === 0) { app.commit(ui({ en: "No earlier sessions in this project.", es: "No hay sesiones anteriores en este proyecto." })); return; }
   const id = await select(app, ui({ en: "Resume a session", es: "Reanuda una sesión" }), rows.map((row) => ({
     label: safeLabel(new Date(row.updatedAt).toLocaleString()), value: row.id,
     detail: uiFormat({ en: "{p} · {n} requests", es: "{p} · {n} peticiones" }, { p: safeLabel(row.firstPrompt), n: row.requests }),
@@ -252,7 +313,9 @@ async function undo(app: AppController): Promise<void> {
 }
 
 async function diff(app: AppController): Promise<void> {
-  const index = await select(app, ui({ en: "Files changed in this session", es: "Archivos cambiados en esta sesión" }), app.service.changedFiles().map(({ index, path, added, removed }) => ({
+  const changed = app.service.changedFiles();
+  if (changed.length === 0) { app.commit(ui({ en: "No files changed in this session yet.", es: "Aún no hay archivos cambiados en esta sesión." })); return; }
+  const index = await select(app, ui({ en: "Files changed in this session", es: "Archivos cambiados en esta sesión" }), changed.map(({ index, path, added, removed }) => ({
     label: uiFormat({ en: "{p} +{a} −{r}", es: "{p} +{a} −{r}" }, { p: safeLabel(path), a: added, r: removed }), value: index,
   })));
   const item = index === undefined ? undefined : app.service.diffAt(index);
@@ -290,15 +353,15 @@ async function advisorCmd(app: AppController, arg: string): Promise<void> {
     // The service keeps the question within the session's privacy, bills it and counts it (advisor-control.ts).
     const res = await app.askAdvisor(trimmed);
     if (res.status === "refused" && res.code === "no-advisor") {
-      app.commit(ui({ en: "No advisor model ready. Connect an API with /apis.", es: "No hay ningún modelo de asesor listo. Conecta una API con /apis." }));
+      app.commit(ui({ en: "No advisor model ready. Connect an API with /connect.", es: "No hay ningún modelo de asesor listo. Conecta una API con /conectar." }));
       return;
     }
     if (res.status === "refused" && res.code === "paid-advisor") {
-      app.commit(ui({ en: "Advisor not asked: it is paid and this session uses only free models with no /maxcost cap. Set /maxcost or pick a free advisor with /roles.", es: "Asesor no consultado: es de pago y esta sesión solo usa modelos gratis sin tope de gasto (/maxcost). Pon un tope con /maxcost o elige un asesor gratis con /roles." }));
+      app.commit(ui({ en: "Advisor not asked: it is paid and this session uses only free models with no /maxcost cap. Set /maxcost or pick a free advisor with /roles.", es: "Asesor no consultado: es de pago y esta sesión solo usa modelos gratis sin tope de gasto (/presupuesto). Pon un tope con /presupuesto o elige un asesor gratis con /roles." }));
       return;
     }
     if (res.status === "refused" && res.code === "budget") {
-      app.commit(ui({ en: "Advisor skipped: the session cost cap (/maxcost) is reached.", es: "Asesor omitido: se alcanzó el tope de gasto de la sesión (/maxcost)." }));
+      app.commit(ui({ en: "Advisor skipped: the session cost cap (/maxcost) is reached.", es: "Asesor omitido: se alcanzó el tope de gasto de la sesión (/presupuesto)." }));
       return;
     }
     if (res.status === "refused") return;
@@ -349,12 +412,12 @@ async function statsCmd(app: AppController): Promise<void> {
   app.commit(EMPTY_SAFE, ...statsPanelLines(snap, app.view(), (ref) => app.modelFacts(ref)), EMPTY_SAFE);
 }
 
-const GOAL_USAGE = { en: "Use: /goal <what to do> /maxcost 20 · or /maxcost 20 · or /goal <what to do> · /goal borrar", es: "Usa: /goal <qué hacer> /maxcost 20 · o /maxcost 20 · o /goal <qué hacer> · /goal borrar" } as const;
+const GOAL_USAGE = { en: "Use: /goal <what to do> /maxcost 20 · or /maxcost 20 · or /goal <what to do> · /goal clear", es: "Usa: /objetivo <qué hacer> /presupuesto 20 · o /presupuesto 20 · o /objetivo <qué hacer> · /objetivo borrar" } as const;
 const BUDGET_ERROR = { en: "The budget must be a number up to 10000, or off to remove it.", es: "El presupuesto debe ser un número hasta 10000, u off para quitarlo." } as const;
 const CAP_REMOVED = { en: "Cost cap removed: no spending limit.", es: "Tope eliminado: sin límite de gasto." } as const;
 const FREE_ONLY = {
   en: "● Free models only: paid requests stop, free models never do. Remove it with /maxcost off",
-  es: "● Solo modelos gratis: las peticiones de pago se detienen y las gratis nunca. Quítalo con /maxcost off",
+  es: "● Solo modelos gratis: las peticiones de pago se detienen y las gratis nunca. Quítalo con /presupuesto off",
 } as const;
 
 const GOAL_TOO_LONG = {
@@ -380,11 +443,11 @@ export interface BudgetCommandApp {
 /** The current ceiling and spend; `withHint` adds how to remove it. */
 function capStatusLine(app: BudgetCommandApp, withHint: boolean): SafeText {
   const current = app.spend.limit();
-  if (current === undefined) return ui({ en: "No session cost limit. Set one with /maxcost 20", es: "Sin tope de gasto. Pon uno con /maxcost 20" });
-  if (current === 0) return withHint ? ui(FREE_ONLY) : ui({ en: "Free models only (/maxcost 0)", es: "Solo modelos gratis (/maxcost 0)" });
+  if (current === undefined) return ui({ en: "No session cost limit. Set one with /maxcost 20", es: "Sin tope de gasto. Pon uno con /presupuesto 20" });
+  if (current === 0) return withHint ? ui(FREE_ONLY) : ui({ en: "Free models only (/maxcost 0)", es: "Solo modelos gratis (/presupuesto 0)" });
   const values = { b: safeLabel(formatUsd(current), 14), s: safeLabel(formatUsd(app.session.spentUsd()), 14) };
   return withHint
-    ? uiFormat({ en: "Session cost limit: {b} (spent ~{s}). Remove it with /maxcost off", es: "Tope de gasto de la sesión: {b} (gastado ~{s}). Quítalo con /maxcost off" }, values)
+    ? uiFormat({ en: "Session cost limit: {b} (spent ~{s}). Remove it with /maxcost off", es: "Tope de gasto de la sesión: {b} (gastado ~{s}). Quítalo con /presupuesto off" }, values)
     : uiFormat({ en: "Session cost limit: {b} (spent ~{s})", es: "Tope de gasto de la sesión: {b} (gastado ~{s})" }, values);
 }
 
@@ -480,7 +543,7 @@ async function subtasksCmd(app: AppController, arg: string): Promise<void> {
       s: app.state.autoSubtasks ? ui({ en: "on", es: "activas" }) : ui({ en: "off", es: "inactivas" }),
       m: safeLabel(worker, 60),
     }),
-    ui({ en: "Change worker model in /roles or toggle with /subtareas on|off.", es: "Cambia el modelo de subtareas en /roles o activa/desactiva con /subtareas on|off." }),
+    ui({ en: "Change worker model in /roles or toggle with /subtasks on|off.", es: "Cambia el modelo de subtareas en /roles o activa/desactiva con /subtareas on|off." }),
   );
 }
 
@@ -546,14 +609,8 @@ export async function runSlash(app: AppController, name: string, arg: string): P
       if (limit !== undefined) app.commit(uiFormat({ en: "Local context window: {n} tokens", es: "Ventana de contexto local: {n} tokens" }, { n: limit }));
       break;
     }
-    case "/compactar": {
-      const chars = () => estimateTokens(app.session.history().reduce((sum, item) => sum + entryChars(item), 0));
-      const before = chars();
-      if (await app.activity((signal) => app.session.compact(signal), "compact")) app.commit(uiFormat({ en: "Context estimate: ~{before} → ~{after} tokens.", es: "Contexto estimado: ~{before} → ~{after} tokens." }, { before, after: chars() }));
-      else app.commit(ui({ en: "Could not compact the conversation.", es: "No se pudo compactar la conversación." }));
-      break;
-    }
-    case "/nuevo": app.pendingNote = undefined; await app.open(); break;
+    case "/compactar": await compact(app); break;
+    case "/nuevo": await newSession(app); break;
     case "/reanudar": await resume(app); break;
     case "/continuar": if (!app.chatOnly && !await app.continueLatest()) app.commit(ui({ en: "No earlier session in this project.", es: "No hay una sesión anterior en este proyecto." })); break;
     case "/deshacer": await undo(app); break;
@@ -569,6 +626,7 @@ export async function runSlash(app: AppController, name: string, arg: string): P
     case "/probar": if (await confirm(app, ui(CONFIRM_COPY.providersTestTitle))) await app.classic(testCommand); break;
     case "/doctor": await app.classic(doctorCommand); break;
     case "/actualizar": await app.classic(updateCommand, [], true); break;
+    case "/tema": await theme(app, arg); break;
     case "/idioma": await language(app, arg); break;
     case "/salir": app.stop(); break;
   }

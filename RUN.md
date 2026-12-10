@@ -64,6 +64,24 @@ Install the released version from npm (what the app and the README tell users):
 npm install -g freevibe
 ```
 
+Or with the one-line installer (macOS and Linux, from v0.4; it needs no Node.js and installs into `~/.freevibe`, without sudo). It installs the version published on npm:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/htsecurity/freevibe/main/install.sh | sh
+```
+
+To try `install.sh` against this checkout before a release, pack the build and point `FREEVIBE_PACKAGE` at the tarball (an absolute path to a `.tgz`), with a scratch `HOME` so your real `~/.freevibe` and startup file are not touched:
+
+```bash
+pnpm build
+mkdir -p /tmp/fv-pack /tmp/fv-install-home
+npm pack --pack-destination /tmp/fv-pack
+HOME=/tmp/fv-install-home FREEVIBE_PACKAGE="$(ls /tmp/fv-pack/freevibe-*.tgz)" sh install.sh
+/tmp/fv-install-home/.freevibe/bin/freevibe --version
+```
+
+With your own Node.js 22 or newer on PATH it downloads nothing. To see the path a computer without Node.js takes (it downloads Node.js from nodejs.org, about 50 MB), run the installer line as `env -i HOME=/tmp/fv-install-home PATH=/usr/bin:/bin FREEVIBE_PACKAGE=... sh install.sh`. `tests/install-sh.test.ts` covers the same flow inside `pnpm check`.
+
 Releasing: after main is pushed, CI is green and the GitHub release exists, publish the same commit to npm (the owner signs in with their security key; the steps are in `docs/decisions.md`, 2026-12-10), then check that `npm view freevibe version` prints the new version. Until then `npm install -g freevibe` installs the previous release.
 
 ## Quick manual test (playground)

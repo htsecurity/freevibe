@@ -207,7 +207,7 @@
 .queue-text { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .ctl {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--control-line); border-radius: 999px;
   background: transparent; color: var(--text); font-size: 12px; cursor: default;
 }
 .ctl-label { color: var(--muted); }

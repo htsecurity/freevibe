@@ -6,7 +6,7 @@ import { loadRuntime, type Runtime } from "../lib/runtime.js";
 import { c, out } from "../lib/term.js";
 import { isOllamaBaseUrl, listOllamaModels, LOCAL_OTHER_USER, ollamaOriginOf, sameModel } from "../providers/ollama.js";
 import { probeProvider, probeVerdict, type ProbeVerdict, type ProviderAccess } from "../providers/probe.js";
-import { findProvider, readyAccess, readyProviders } from "../providers/readiness.js";
+import { byRank, findProvider, readyAccess, readyProviders } from "../providers/readiness.js";
 import { flagBool, type Command } from "./types.js";
 
 const CLOUD_CHAT_TIMEOUT_MS = 30_000;
@@ -142,6 +142,7 @@ async function runTest(only: string | undefined, withChat: boolean): Promise<num
   const single = only ? findProvider(runtime, only) : undefined;
   if (only && !single) {
     out.error(tr({ en: `unknown provider "${only}".`, es: `proveedor desconocido "${only}".` }));
+    out.hint(`${tr({ en: "Providers:", es: "Proveedores:" })} ${byRank(runtime.catalog.providers).map((provider) => provider.id).join(", ")}`);
     return 2;
   }
   const targets = single ? [single] : readyProviders(runtime);

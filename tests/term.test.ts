@@ -5,7 +5,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { c, ignoreBrokenPipe } from "../src/lib/term.js";
+import { c, ignoreBrokenPipe, out } from "../src/lib/term.js";
 
 describe("classic CLI accent", () => {
   afterEach(() => {
@@ -15,13 +15,67 @@ describe("classic CLI accent", () => {
   it("paints the brand purple (256-colour 135), the same accent as the rich interface", () => {
     vi.stubEnv("NO_COLOR", undefined);
     vi.stubEnv("FORCE_COLOR", "1");
+    vi.stubEnv("FREEVIBE_THEME", undefined);
+    vi.stubEnv("COLORFGBG", undefined);
     expect(c.accent("freevibe")).toBe("\u001b[38;5;135mfreevibe\u001b[39m");
     expect(c.lime).toBe(c.accent);
+  });
+
+  it("uses the light palette's accent when FREEVIBE_THEME or COLORFGBG says the background is light", () => {
+    vi.stubEnv("NO_COLOR", undefined);
+    vi.stubEnv("FORCE_COLOR", "1");
+    vi.stubEnv("FREEVIBE_THEME", "light");
+    expect(c.accent("freevibe")).toBe("\u001b[38;5;92mfreevibe\u001b[39m");
+    vi.stubEnv("FREEVIBE_THEME", undefined);
+    vi.stubEnv("COLORFGBG", "0;15");
+    expect(c.accent("freevibe")).toBe("\u001b[38;5;92mfreevibe\u001b[39m");
+    vi.stubEnv("FREEVIBE_THEME", "high-contrast");
+    expect(c.accent("freevibe")).toBe("\u001b[1mfreevibe\u001b[22m");
+    vi.stubEnv("FREEVIBE_THEME", "none");
+    expect(c.accent("freevibe")).toBe("freevibe");
+    expect(c.bold("freevibe")).toBe("freevibe");
   });
 
   it("prints plain text under NO_COLOR", () => {
     vi.stubEnv("NO_COLOR", "1");
     expect(c.accent("freevibe")).toBe("freevibe");
+  });
+
+  it("ignores an empty NO_COLOR, as the NO_COLOR convention says", () => {
+    vi.stubEnv("NO_COLOR", "");
+    vi.stubEnv("FORCE_COLOR", "1");
+    expect(c.bold("freevibe")).toBe("\u001b[1mfreevibe\u001b[22m");
+  });
+});
+
+describe("classic CLI glyphs", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  const printed = (run: () => void): string => {
+    const chunks: string[] = [];
+    vi.spyOn(process.stdout, "write").mockImplementation((chunk) => { chunks.push(String(chunk)); return true; });
+    run();
+    vi.restoreAllMocks();
+    return chunks.join("");
+  };
+
+  it("prints ASCII marks when the locale is not UTF-8", () => {
+    vi.stubEnv("NO_COLOR", "1");
+    vi.stubEnv("LC_ALL", "C");
+    const text = printed(() => { out.title("Status"); out.ok("ready"); out.fail("broken"); out.info("note"); });
+    expect(text).toBe("\n| Status\n\n  + ready\n  x broken\n  > note\n");
+    expect(text.replaceAll("\n", "")).toMatch(/^[\x20-\x7e]+$/);
+  });
+
+  it("keeps the Unicode marks on a UTF-8 locale", () => {
+    vi.stubEnv("NO_COLOR", "1");
+    vi.stubEnv("LC_ALL", "en_US.UTF-8");
+    vi.stubEnv("TERM", "xterm-256color");
+    vi.stubEnv("FREEVIBE_ASCII", undefined);
+    expect(printed(() => { out.title("Status"); out.ok("ready"); })).toBe("\n▍ Status\n\n  ✓ ready\n");
   });
 });
 

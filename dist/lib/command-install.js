@@ -8,6 +8,8 @@ import { accessSync, constants, existsSync, realpathSync, statSync } from "node:
 import { homedir } from "node:os";
 import { posix, win32 } from "node:path";
 import { hasInvisible } from "./sanitize.js";
+import { cachedLatest, latestVersion, updateNotice } from "./version-check.js";
+import { VERSION } from "../version.js";
 /**
  * What makes `freevibe` a command: the npm package (`latest` there since 0.3.2, 2026-12-10; a 15 MB
  * install). Each release has to be published to npm too, or this installs the previous one. GitHub's
@@ -17,6 +19,12 @@ import { hasInvisible } from "./sanitize.js";
  * script) with a second global install that collides with the first (ENOTEMPTY).
  */
 export const INSTALL_COMMAND = "npm install -g freevibe";
+/**
+ * The one-line installer for macOS and Linux (install.sh at the repo root): it needs no Node.js, npm or
+ * sudo, and gives freevibe its own Node.js when the computer has none or an old one. The Node.js guard
+ * (bin/freevibe.cjs) prints the same line; tests/lib-command-install.test.ts keeps them equal.
+ */
+export const INSTALLER_COMMAND = "curl -fsSL https://raw.githubusercontent.com/htsecurity/freevibe/main/install.sh | sh";
 /** Windows' default PATHEXT, when the variable is missing. */
 const DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
 /**
@@ -44,6 +52,7 @@ export function processProbe() {
         globalPrefix: process.env.npm_config_global_prefix,
         shell: process.env.SHELL,
         home: homedir(),
+        launcherDir: process.env.FREEVIBE_LAUNCHER_DIR,
         runnable: (file) => isRunnable(file, process.platform),
         realpath: realpathSync,
     };
@@ -134,9 +143,47 @@ function globalBinDir(real, platform) {
     const at = real.lastIndexOf("/lib/node_modules/freevibe/");
     return at > 0 ? `${real.slice(0, at)}/bin` : at === 0 ? "/bin" : undefined;
 }
+/** The installer's launcher folder, when the launcher said where it is and the command is really there. */
+function launcherFolder(probe) {
+    const dir = probe.launcherDir;
+    if (dir === undefined || !pathsFor(probe.platform).isAbsolute(dir))
+        return undefined;
+    return holdsCommand(probe, dir) ? dir : undefined;
+}
+/**
+ * Whether this freevibe was installed by install.sh (started through its launcher), and whether it
+ * runs on the Node.js the installer downloaded (`~/.freevibe/runtime`) or on the user's own.
+ */
+export function installerLayout(probe = processProbe(), execPath = process.execPath) {
+    const dir = launcherFolder(probe);
+    if (dir === undefined)
+        return undefined;
+    const paths = pathsFor(probe.platform);
+    const runtime = paths.join(paths.dirname(dir), "runtime");
+    return { ownNode: execPath.startsWith(`${runtime}${paths.sep}`) };
+}
+/**
+ * The command that updates this install: the installer again for an installer install, npm for a
+ * global npm install. Undefined for npx (it installs nothing) and for a checkout.
+ */
+export function updateCommandFor(probe = processProbe()) {
+    if (launcherFolder(probe) !== undefined)
+        return INSTALLER_COMMAND;
+    if (probe.script === undefined)
+        return undefined;
+    const real = safeRealpath(probe, probe.script);
+    if (isOneShot(segmentsOf(real)))
+        return undefined;
+    return globalBinDir(real, probe.platform) !== undefined ? INSTALL_COMMAND : undefined;
+}
 export function commandState(probe = processProbe()) {
     if (onPath(probe))
         return { kind: "on-path" };
+    // Before npm's folders: under the installer npm's own link (~/.freevibe/pkg/bin/freevibe) starts with
+    // "#!/usr/bin/env node" and fails on a computer without Node.js. The launcher is the command.
+    const launcher = launcherFolder(probe);
+    if (launcher !== undefined)
+        return { kind: "off-path", binDir: launcher, layout: "installer" };
     if (probe.script === undefined)
         return { kind: "unknown" };
     const real = safeRealpath(probe, probe.script);
@@ -155,7 +202,7 @@ const PLAIN_DIR = /^[\p{L}\p{N}\p{M} /._~+@,%=-]+$/u;
 const PLAIN_WINDOWS_DIR = /^[\p{L}\p{N}\p{M} \\/._~+@,:%=()'-]+$/u;
 const isPlain = (dir, pattern) => pattern.test(dir) && !hasInvisible(dir);
 export function processShell() {
-    return { shell: process.env.SHELL, platform: process.platform, home: homedir(), exists: existsSync };
+    return { shell: process.env.SHELL, platform: process.platform, home: homedir(), exists: existsSync, zdotdir: process.env.ZDOTDIR };
 }
 /** `$HOME/…` for a folder inside the home folder, so the line reads as the user knows it. */
 function homeRelative(dir, home) {
@@ -170,6 +217,18 @@ function bashStartupFile(setup) {
         return "~/.bashrc";
     const found = [".bash_profile", ".bash_login", ".profile"].find((name) => setup.exists?.(posix.join(setup.home, name)) === true);
     return `~/${found ?? ".bash_profile"}`;
+}
+/**
+ * The .zshrc a new zsh reads: in ZDOTDIR when that is an absolute folder (install.sh believes the same),
+ * else ~/.zshrc. A ZDOTDIR that cannot go between double quotes gives undefined: no line to paste.
+ */
+function zshStartupFile(setup) {
+    const zdotdir = setup.zdotdir;
+    if (zdotdir === undefined || !zdotdir.startsWith("/"))
+        return "~/.zshrc";
+    if (!isPlain(zdotdir, PLAIN_DIR))
+        return undefined;
+    return `"${homeRelative(posix.join(zdotdir, ".zshrc"), setup.home)}"`;
 }
 /**
  * One line to paste that puts `binDir` on PATH for new terminals, for the user's shell, or undefined
@@ -188,7 +247,9 @@ export function pathFixLine(binDir, setup = processShell()) {
     const shell = posix.basename(setup.shell ?? "");
     if (shell === "fish")
         return `fish_add_path "${dir}"`;
-    const profile = shell === "zsh" ? "~/.zshrc" : shell === "bash" ? bashStartupFile(setup) : "~/.profile";
+    const profile = shell === "zsh" ? zshStartupFile(setup) : shell === "bash" ? bashStartupFile(setup) : "~/.profile";
+    if (profile === undefined)
+        return undefined;
     return `printf '\\n%s\\n' 'export PATH="${dir}:$PATH"' >> ${profile}`;
 }
 /** What to do when the folder's name cannot go into a pasted line (doctor's fix and the hint). */
@@ -202,16 +263,45 @@ export function pasteHere(platform) {
     return platform === "win32" ? { en: "paste this into PowerShell", es: "pega esto en PowerShell" } : { en: "paste this", es: "pega esto" };
 }
 /**
+ * "A newer freevibe is out", for startup: from what the last check saved, so nothing waits for the
+ * network; when that answer is a day old a new check runs in the background for next time. Nothing
+ * is read or asked for npx or a checkout, which have no update command, or with the check turned off.
+ */
+export function pendingUpdateHint(probe = processProbe(), options = {}) {
+    const command = updateCommandFor(probe);
+    if (command === undefined)
+        return undefined;
+    const cached = cachedLatest(options);
+    if (cached.stale)
+        (options.refresh ?? (() => void latestVersion(options).catch(() => undefined)))();
+    return updateNotice({ latest: cached.latest, current: VERSION, command });
+}
+/**
  * The hint for the CLI (home, web) and the welcome card. A bin folder is named only when its name is
  * plain enough to paste (pathFixLine), so no control character from a path reaches the terminal.
+ * When typing `freevibe` already works, the one thing left to say is that a newer version is out.
  */
-export function commandHint(state, fixLine = (dir) => pathFixLine(dir), platform = process.platform) {
+export function commandHint(state, fixLine = (dir) => pathFixLine(dir), platform = process.platform, pendingUpdate = () => pendingUpdateHint()) {
     if (state.kind === "one-shot") {
         return { lead: { en: "To type just freevibe (and use its commands), install it once:", es: "Para escribir solo freevibe (y usar sus comandos), instálalo una vez:" }, command: INSTALL_COMMAND };
     }
+    if (state.kind === "on-path")
+        return pendingUpdate();
     if (state.kind !== "off-path")
         return undefined;
     const line = fixLine(state.binDir);
+    if (state.layout === "installer") {
+        // The installer already wrote the PATH line for new terminals; the line is for when it could not.
+        if (line === undefined)
+            return { lead: { en: "freevibe is installed. Open a new terminal and type freevibe.", es: "freevibe está instalado. Abre una terminal nueva y escribe freevibe." } };
+        return {
+            lead: {
+                en: "freevibe is installed. Open a new terminal and type freevibe. If it says command not found, paste this and open another one:",
+                es: "freevibe está instalado. Abre una terminal nueva y escribe freevibe. Si dice «command not found», pega esto y abre otra:",
+            },
+            command: line,
+        };
+    }
     if (line === undefined) {
         const byHand = addFolderByHand(platform);
         return {

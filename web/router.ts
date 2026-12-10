@@ -6,9 +6,10 @@
 import { hasAppSession } from "./api.js";
 import { byId, closestFrom } from "./dom.js";
 import type { MessageKey } from "./i18n-strings.js";
-import { onLangChange, t } from "./i18n.js";
+import { onLangChange, renderDocTitle, setDocTitlePart, t } from "./i18n.js";
 import { hubCardHoldsFocus, startHub, stopHub } from "./project/hub.js";
 import { leaveProject, showProject } from "./project/page.js";
+import { onHeader } from "./project/page-state.js";
 import { launchCode, parseHash, type Route } from "./route-parse.js";
 import { refreshIdlePanes } from "./views/compare-panes.js";
 import { dockComposer, focusComposer } from "./views/composer.js";
@@ -64,6 +65,18 @@ function syncSessionParts(): void {
   else stopHub();
 }
 
+/** The page's own name (a2#9): a project is named by its folder, as its h1 shows it; the rest by their title. */
+function pageTitle(): string {
+  const project = currentPage === "project" ? byId("proj-h1", HTMLElement).textContent.trim() : "";
+  return project !== "" ? project : t(TITLES[currentPage]);
+}
+
+/** The top bar and the browser tab say the same thing. */
+function renderTitles(): void {
+  byId("top-title", HTMLElement).textContent = pageTitle();
+  renderDocTitle();
+}
+
 function show(route: Route, moveFocus: boolean): void {
   currentRoute = route;
   const page = pageOf(route);
@@ -78,10 +91,8 @@ function show(route: Route, moveFocus: boolean): void {
   }
   const isChat = page === "chat";
   byId("model-wrap", HTMLElement).hidden = !isChat;
-  const title = byId("top-title", HTMLElement);
-  title.hidden = isChat;
-  title.dataset.i18n = TITLES[page];
-  title.textContent = t(TITLES[page]);
+  byId("top-title", HTMLElement).hidden = isChat;
+  renderTitles();
   closeModelMenu(false);
   // One composer, docked in whichever page sends prompts.
   if (page === "comparar") {
@@ -168,7 +179,7 @@ export function initRouter(onLaunchCode: (code: string) => Promise<void>): void 
     if (currentPage === "chat" || currentPage === "comparar") focusComposer();
     else headingOf(currentPage, currentRoute)?.focus();
   });
-  onLangChange(() => {
-    byId("top-title", HTMLElement).textContent = t(TITLES[currentPage]);
-  });
+  onLangChange(renderTitles);
+  onHeader(renderTitles);
+  setDocTitlePart(pageTitle);
 }

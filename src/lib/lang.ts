@@ -15,7 +15,8 @@ export interface DetectOptions {
   readonly system?: () => Lang | undefined;
 }
 
-function langOf(candidate: string | undefined): Lang | undefined {
+/** "es…" is es, "en…" is en, in any case; anything else is no language. */
+export function langOf(candidate: string | undefined): Lang | undefined {
   const lower = candidate?.toLowerCase() ?? "";
   if (lower.startsWith("es")) return "es";
   if (lower.startsWith("en")) return "en";

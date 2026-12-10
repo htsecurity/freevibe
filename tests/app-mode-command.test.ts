@@ -140,7 +140,7 @@ describe("/modo", () => {
     const { app, log } = fakeApp();
     await sessionModeCommand(app, "turbo");
     expect(log.modes).toEqual([]);
-    expect(log.committed).toEqual(["Usa manual, editar, auto, plan o completo."]);
+    expect(log.committed).toEqual(["Usa preguntar, auto-editar, auto, plan o completo."]);
   });
 });
 

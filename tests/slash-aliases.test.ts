@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { classifyInput, suggestCommand, unknownCommandText } from "../src/app/slash.js";
+import { classifyInput, completeSlash, suggestCommand, unknownCommandText } from "../src/app/slash.js";
 import { allNames, HELP_COMMANDS } from "../src/app/views/help.js";
 import { setLang } from "../src/lib/lang.js";
 
@@ -42,11 +42,12 @@ const EXPECTED: readonly (readonly [string, string])[] = [
   ["/compactar", "/compactar"], ["/compact", "/compactar"],
   ["/contexto", "/contexto"], ["/context", "/contexto"],
   ["/estado", "/estado"], ["/status", "/estado"],
-  ["/ajustes", "/ajustes"], ["/settings", "/ajustes"],
+  ["/ajustes", "/ajustes"], ["/settings", "/ajustes"], ["/config", "/ajustes"], ["/preferences", "/ajustes"], ["/preferencias", "/ajustes"],
   ["/ide", "/ide"], ["/editor", "/ide"],
   ["/gateway", "/gateway"],
   ["/doctor", "/doctor"], ["/revisar", "/doctor"],
   ["/actualizar", "/actualizar"], ["/update", "/actualizar"],
+  ["/tema", "/tema"], ["/theme", "/tema"],
   ["/idioma", "/idioma"], ["/lang", "/idioma"],
   ["/ayuda", "/ayuda"], ["/?", "/ayuda"], ["/help", "/ayuda"],
   ["/salir", "/salir"], ["/exit", "/salir"], ["/quit", "/salir"],
@@ -101,5 +102,50 @@ describe("unknown command reply", () => {
     expect(String(unknownCommandText("/qqqqq"))).toBe("Comando desconocido /qqqqq. Prueba /ayuda.");
     setLang("en");
     expect(String(unknownCommandText("/hlep"))).toBe("Unknown command /hlep. Did you mean /help?");
+  });
+});
+
+describe("accents in a command name", () => {
+  it("runs the command when a Spanish speaker types the accent", () => {
+    expect(classifyInput("/estadísticas")).toEqual({ kind: "slash", name: "/estadisticas", arg: "", known: true });
+    expect(classifyInput("/ESTADÍSTICAS hoy")).toEqual({ kind: "slash", name: "/estadisticas", arg: "hoy", known: true });
+    expect(classifyInput("/sesión")).toMatchObject({ kind: "slash", name: "/sesión", known: false });
+  });
+
+  it("completes a prefix typed with the accent", () => {
+    setLang("es");
+    expect(completeSlash("/estadí", 7)?.candidates.map((candidate) => candidate.insert)).toEqual(["/estadisticas"]);
+  });
+});
+
+describe("typo suggestions", () => {
+  it("counts two swapped letters as one typo, so /modle means /model", () => {
+    setLang("en");
+    expect(suggestCommand("/modle")).toBe("/model");
+    expect(String(unknownCommandText("/modle"))).toBe("Unknown command /modle. Did you mean /model?");
+  });
+
+  it("only ever suggests a name of the interface language", () => {
+    setLang("es");
+    expect(suggestCommand("/modle")).toBe("/modelo");
+    expect(suggestCommand("/nope")).toBe("/modo");
+    expect(suggestCommand("/hlep")).toBe("/ayuda");
+    setLang("en");
+    expect(suggestCommand("/ayda")).toBe("/help");
+  });
+});
+
+describe("commands known from other agents", () => {
+  it("says what freevibe has instead, and /hooks no longer suggests /loops", () => {
+    setLang("en");
+    expect(String(unknownCommandText("/hooks"))).toBe("freevibe has no /hooks yet. See /help for what it can do today.");
+    expect(String(unknownCommandText("/memory"))).toBe("freevibe has no /memory yet. Closest today: your rules for every project in ~/.freevibe/AGENTS.md, or /init for this project.");
+    expect(String(unknownCommandText("/skills"))).toBe("freevibe has no /skills yet. Closest today: your own commands, Markdown files in ~/.freevibe/commands/.");
+    expect(String(unknownCommandText("/agents"))).toBe("freevibe has no /agents yet. Closest today: /roles.");
+    setLang("es");
+    expect(String(unknownCommandText("/hooks"))).toBe("freevibe todavía no tiene /hooks. Mira /ayuda para ver lo que sí hace hoy.");
+    expect(String(unknownCommandText("/memoria"))).toBe("freevibe todavía no tiene /memoria. Lo más parecido hoy: tus reglas para todos los proyectos en ~/.freevibe/AGENTS.md, o /init para este proyecto.");
+    expect(String(unknownCommandText("/comandos"))).toBe("freevibe todavía no tiene /comandos. Lo más parecido hoy: tus propios comandos, archivos Markdown en ~/.freevibe/commands/.");
+    for (const name of ["/mcp", "/keybindings", "/statusline"]) expect(String(unknownCommandText(name))).toContain("todavía no tiene");
   });
 });
