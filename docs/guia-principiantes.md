@@ -19,13 +19,13 @@ node --version
 ## 2. Arranca freevibe
 
 ```bash
-npx github:htsecurity/freevibe
+npx freevibe
 ```
 
 La primera vez te explica qué hace. Después:
 
 ```bash
-npx github:htsecurity/freevibe setup
+npx freevibe setup
 ```
 
 El asistente te ayuda a:
@@ -38,12 +38,12 @@ No hace falta ninguna clave para empezar: los modelos gratis de Kilo funcionan s
 Arranca el gateway y abre el panel:
 
 ```bash
-npx github:htsecurity/freevibe start --open
+npx freevibe start --open
 ```
 
 En el panel (<http://127.0.0.1:4141/>) ves qué proveedores están listos y puedes probar los modelos en el *playground*.
 
-> Consejo: instálalo para escribir solo `freevibe`: `npm install -g freevibe`. Si después tu terminal dice `command not found`, ejecuta `npx github:htsecurity/freevibe doctor`: te dice la línea que pegar.
+> Consejo: instálalo para escribir solo `freevibe`: `npm install -g freevibe`. Si después tu terminal dice `command not found`, ejecuta `npx freevibe doctor`: te dice la línea que pegar. Si dice `permission denied` (por ejemplo, tras una instalación antigua desde GitHub), ejecuta `npm install -g freevibe` otra vez.
 
 ## 3. Elige dónde programar
 

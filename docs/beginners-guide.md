@@ -19,13 +19,13 @@ node --version
 ## 2. Start freevibe
 
 ```bash
-npx github:htsecurity/freevibe
+npx freevibe
 ```
 
 The first time, it explains what it does. Then:
 
 ```bash
-npx github:htsecurity/freevibe setup
+npx freevibe setup
 ```
 
 The wizard helps you:
@@ -38,12 +38,12 @@ You need no key to start: Kilo's free models work without an account (200 reques
 Start the gateway and open the dashboard:
 
 ```bash
-npx github:htsecurity/freevibe start --open
+npx freevibe start --open
 ```
 
 The dashboard (<http://127.0.0.1:4141/>) shows which providers are ready and lets you try models in the playground.
 
-> Tip: install it to type just `freevibe`: `npm install -g freevibe`. If your terminal then says `command not found`, run `npx github:htsecurity/freevibe doctor`: it tells you the line to paste.
+> Tip: install it to type just `freevibe`: `npm install -g freevibe`. If your terminal then says `command not found`, run `npx freevibe doctor`: it tells you the line to paste. If it says `permission denied` (for example after an older install from GitHub), run `npm install -g freevibe` once more.
 
 ## 3. Pick where you code
 

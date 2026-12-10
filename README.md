@@ -20,10 +20,10 @@
   <a href="https://youtu.be/KeApv_OvuEQ"><img alt="Video tutorial on YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
 </p>
 
-<p align="center"><a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v02">What's new</a> | <a href="#see-it">Screenshots</a>&nbsp;|&#8288;&nbsp;<a href="#faq">FAQ</a></p>
+<p align="center"><a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v03">What's new</a> | <a href="#see-it">Screenshots</a>&nbsp;|&#8288;&nbsp;<a href="#faq">FAQ</a></p>
 
 ```bash
-npx github:htsecurity/freevibe
+npx freevibe
 ```
 
 <p align="center">
@@ -32,9 +32,25 @@ npx github:htsecurity/freevibe
 </p>
 
 > [!NOTE]
-> **v0.3.0 preview.** Commands you approve run on your computer unless you use the sandbox (Apple silicon Mac with Colima).
+> **v0.3 preview.** Commands you approve run on your computer unless you use the sandbox (Apple silicon Mac with Colima).
 
-## What's new in v0.2
+## What's new in v0.3
+
+<table>
+<tr>
+<td valign="top" width="50%"><b>The agent in your browser</b><br><code>freevibe web</code> opens a local app: your projects, the same approval cards, and Mode, Effort, Model and where it runs, always in view. It fits a phone screen too.</td>
+<td valign="top" width="50%"><b>Review the sandbox before it lands</b><br>See what changed in the isolated copy, file by file, before it goes into your project. Files a git hook or a config can run come flagged and unticked.</td>
+</tr>
+<tr>
+<td valign="top"><b>Type just <code>freevibe</code></b><br>Install it with <code>npm install -g freevibe</code>. If your terminal then says <i>command not found</i>, <code>npx freevibe doctor</code> gives you the exact line to paste.</td>
+<td valign="top"><b>Your keys stay yours</b><br>The web app listens only on 127.0.0.1 and keeps your keys on your computer. A key split by invisible characters or glued to another is hidden whole in command output.</td>
+</tr>
+</table>
+
+<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Release notes for every version</a></p>
+
+<details>
+<summary>New in v0.2</summary>
 
 <table>
 <tr>
@@ -48,6 +64,8 @@ npx github:htsecurity/freevibe
 </table>
 
 <p align="center"><a href="https://github.com/htsecurity/freevibe/releases/tag/v0.2.0">Full release notes</a></p>
+
+</details>
 
 ## Why freevibe
 
@@ -97,6 +115,8 @@ https://github.com/user-attachments/assets/823e9dc4-e649-4e4f-8a15-68e099f1527d
 
 <sub>Chapters: <a href="https://youtu.be/KeApv_OvuEQ?t=15">0:15&nbsp;Install</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=43">0:43&nbsp;Your&nbsp;first&nbsp;app</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=102">1:42&nbsp;Pick&nbsp;your&nbsp;AI</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=141">2:21&nbsp;Work&nbsp;safely</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=167">2:47&nbsp;Cost</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=182">3:02&nbsp;In&nbsp;the&nbsp;browser</a> · <a href="https://youtu.be/KeApv_OvuEQ?t=208">3:28&nbsp;In&nbsp;your&nbsp;editor</a> · <a href="https://youtu.be/wOt-kT0huo8">Spanish&nbsp;version</a> · MP4 on the <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.2.0">v0.2.0&nbsp;release&nbsp;page</a></sub>
 
+<sub>Real example: <a href="https://youtu.be/6awlkdtrnnU">installing AbueloOS by asking freevibe</a>, in Spanish, made with freevibe 0.3.0 · <a href="https://youtube.com/shorts/R6EomOn8PAM">Short</a> · <a href="https://github.com/htsecurity/movil-abuelos#instalar-abueloos-gratis-pidi%C3%A9ndoselo-a-una-ia">step-by-step guide</a></sub>
+
 ## Quick start
 
 You need [Node.js 22 or newer](https://nodejs.org).
@@ -105,7 +125,7 @@ New to the terminal? The [4-minute tutorial](#watch-the-tutorial) shows each ste
 
 1. Open a terminal in your project folder and run:
    ```bash
-   npx github:htsecurity/freevibe
+   npx freevibe
    ```
 2. The first time, pick your language and let freevibe work in this folder.
 3. Type what you want in your own words, for example `add a contact form`.
@@ -124,7 +144,8 @@ npm install -g freevibe
 
 Then type `freevibe` in any project folder. When you start it with `npx`, freevibe reminds you of this line.
 
-- `command not found` after installing? Run `npx github:htsecurity/freevibe doctor`: it gives you the exact line to paste for your terminal.
+- `command not found` after installing? Run `npx freevibe doctor`: it gives you the exact line to paste for your terminal.
+- `permission denied` when you type `freevibe`, or you installed it before with `npm install -g github:…`? Run `npm install -g freevibe` once more.
 - `EACCES` (permission denied) while installing? Don't use `sudo`: follow npm's guide to [install global packages in your home folder](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally), then install again.
 
 <details>
@@ -139,7 +160,7 @@ Install [Ollama](https://ollama.com), type `/local` to pick a model, then `/priv
 The same agent in your browser: your projects, the approval cards, and Mode, Effort, Model and where it runs, always in view. It listens only on 127.0.0.1, and your keys stay on your computer.
 
 ```bash
-npx github:htsecurity/freevibe web
+npx freevibe web
 ```
 
 <p align="center"><a href="docs/media/v0.3/web-app.png"><img src="docs/media/v0.3/web-app.png" width="100%" alt="The freevibe web app: a project open, with its mode, model, effort and where it runs shown above the task box"></a></p>
