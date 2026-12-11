@@ -176,6 +176,7 @@ const attemptSchema = z.looseObject({
   model: z.string(),
   outcome: z.string(),
   status: z.number().int().optional().catch(undefined),
+  message: z.string().optional().catch(undefined),
 });
 
 const errorBodySchema = z.looseObject({
@@ -199,10 +200,30 @@ function attemptsOf(body: ErrorBody | undefined): readonly AttemptSummary[] {
   return raw.slice(0, MAX_ATTEMPTS_KEPT).flatMap((item) => {
     const parsed = attemptSchema.safeParse(item);
     if (!parsed.success) return [];
-    const { provider, model, outcome, status } = parsed.data;
+    const { provider, model, outcome, status, message } = parsed.data;
     const kind = ATTEMPT_KINDS.find((known) => known === outcome) ?? "upstream";
-    return [{ provider: oneLine(provider, LABEL_CHARS), model: oneLine(model, LABEL_CHARS), kind, ...(status === undefined ? {} : { status }) }];
+    const said = message === undefined ? "" : attemptMessage(message);
+    return [{ provider: oneLine(provider, LABEL_CHARS), model: oneLine(model, LABEL_CHARS), kind, ...(status === undefined ? {} : { status }), ...(said === "" ? {} : { message: said }) }];
   });
+}
+
+/** How many JSON error bodies wrapped in one another an attempt message is unwrapped through (Ollama's `{"error":"<body>"}`). */
+const MAX_ERROR_NESTING = 3;
+
+/**
+ * An attempt's message on one line. The gateway passes a provider's error body through as it came: when
+ * it is a JSON error body (possibly wrapped in another), only its message is kept, decoded, so no escaped
+ * control character survives.
+ */
+function attemptMessage(message: string): string {
+  let text = message;
+  for (let depth = 0; depth < MAX_ERROR_NESTING; depth += 1) {
+    const body = parseErrorBody(text);
+    const inner = typeof body?.error === "string" ? body.error : body?.error?.message;
+    if (inner === undefined) break;
+    text = inner;
+  }
+  return oneLine(text, ERROR_MESSAGE_CHARS);
 }
 
 function retryAfterMs(headers: Headers): number | undefined {

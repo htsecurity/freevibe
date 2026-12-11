@@ -1,6 +1,7 @@
 /**
  * `freevibe arena "task"` (design "Terminal"): checks the folder like -p does (it must be trusted, or
- * --trust given), starts the gateway, picks or checks the models, shows the plan and asks before paid
+ * --trust given; in a terminal without --json it asks once instead), starts the gateway, picks the default
+ * lanes (at least two when two models can race) or checks the named ones, shows the plan and asks before paid
  * models spend (or requires --yes without a terminal), runs the arena with the live board, plain lines or
  * JSON, and prints the podium, the table, each copy's folder and what to do next. With --judge, the AI
  * judge is checked before the race, its cost joins the plan and the one question, and it judges at the end
@@ -9,7 +10,7 @@
  * Exit codes: 0 when at least one lane finished, 1 when none did (or nothing could start), 2 for a usage
  * problem or a refusal before anything was spent, 130 when you stopped the run with Ctrl+C.
  */
-import { estimateWorstCase, modelProblems, parseArenaSpec, pickDefaultModels } from "../arena/index.js";
+import { defaultArenaModels, estimateWorstCase, MIN_DEFAULT_LANES, modelProblems, parseArenaSpec } from "../arena/index.js";
 import { gatewayModelTargets } from "../agent/session-window.js";
 import { JUDGE_DEFAULT_MAX_USD } from "../arena/judge-model.js";
 import { trustedNowLines, untrustedFolderMessage } from "../app/headless-start.js";
@@ -26,6 +27,11 @@ import { attachBoard, attachJson, attachPlain, printColumns, viewContextFor, wri
 const EXIT_USAGE = 2;
 const EXIT_FAILED = 1;
 const EXIT_STOPPED = 130;
+/** A default race found a single model that can race: it still runs, and this says how to get more lanes. */
+const ONE_LANE_HINT = {
+    en: "Only one model can race right now. For more lanes, add another provider's key with freevibe setup, or name models with --models.",
+    es: "Ahora solo puede competir un modelo. Para tener más carriles, añade la clave de otro proveedor con freevibe setup o nombra modelos con --models.",
+};
 function errorLine(io, text) {
     io.stderr.write(`error ${safeLabel(text, Number.POSITIVE_INFINITY)}\n`);
 }
@@ -38,7 +44,16 @@ export function useBoard(options, io, state) {
 export function arenaTheme(io, board, state) {
     return createTheme(themeOptions({ env: io.env, platform: io.platform, isTTY: io.stdout.isTTY === true, mode: board ? "rich" : "line", ...(state.theme !== undefined ? { saved: state.theme } : {}) }));
 }
-/** The -p folder rule: a normal project folder, trusted before or trusted now with --trust. */
+const READS_ONLY = { en: "The arena only reads it; each model works in its own copy.", es: "La arena solo la lee; cada modelo trabaja en su propia copia." };
+/** The trust question of a terminal run, in the words of the app's trust card («Yes, trust this folder and start»). */
+function trustQuestion(root) {
+    const folder = safeLabel(root, Number.POSITIVE_INFINITY);
+    return tr({
+        en: `This folder is not trusted yet: ${folder}. ${READS_ONLY.en} Trust this folder and start?`,
+        es: `Esta carpeta aún no es de confianza: ${folder}. ${READS_ONLY.es} ¿Confiar en esta carpeta y empezar?`,
+    });
+}
+/** The -p folder rule: a normal project folder, trusted before or trusted now (--trust, or a yes in a terminal). */
 async function folderGate(options, io) {
     const folder = await io.folder(io.cwd());
     if (folder.kind !== "normal") {
@@ -52,12 +67,15 @@ async function folderGate(options, io) {
     const trusted = state.privacyAck && state.trustedFolders[folder.root] === true;
     if (trusted)
         return { ok: true, root: folder.root, state, trustedNow: false };
-    if (!options.trust) {
+    // In a terminal (not --json) the one question replaces --trust; a pipe, CI or --json still needs the flag.
+    const agreed = options.trust || (io.interactive() && !options.json && (await io.confirm(trustQuestion(folder.root))));
+    if (!agreed) {
         errorLine(io, untrustedFolderMessage());
         return { ok: false, code: EXIT_USAGE };
     }
     const next = await io.trust(folder.root);
-    io.stderr.write(`! ${safeLabel(tr({ en: `Trusted this folder from now on (--trust): ${folder.root}. The arena only reads it; each model works in its own copy.`, es: `Esta carpeta queda como de confianza (--trust): ${folder.root}. La arena solo la lee; cada modelo trabaja en su propia copia.` }), Number.POSITIVE_INFINITY)}\n`);
+    const how = options.trust ? " (--trust)" : "";
+    io.stderr.write(`! ${safeLabel(tr({ en: `Trusted this folder from now on${how}: ${folder.root}. ${READS_ONLY.en}`, es: `Esta carpeta queda como de confianza${how}: ${folder.root}. ${READS_ONLY.es}` }), Number.POSITIVE_INFINITY)}\n`);
     return { ok: true, root: folder.root, state: next, trustedNow: true };
 }
 function specInput(options, models, root) {
@@ -111,7 +129,9 @@ async function follow(started, options, io, theme, board) {
 }
 async function race(options, io, root, state, lease) {
     const live = await io.liveModels(lease.gateway);
-    const models = options.models ?? pickDefaultModels(live);
+    const models = options.models ?? defaultArenaModels(live, { minLanes: MIN_DEFAULT_LANES, fillFromLocal: false });
+    if (options.models === undefined && models.length === 1)
+        io.stderr.write(`${tr(ONE_LANE_HINT)}\n`);
     if (models.length === 0) {
         errorLine(io, tr({
             en: "No connected model can race (the arena needs models that call tools). Connect one with freevibe setup, or name them with --models.",

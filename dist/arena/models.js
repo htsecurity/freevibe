@@ -1,5 +1,7 @@
 import { arenaSpecInputSchema, DEFAULT_CHECK_SECONDS, DEFAULT_MAX_COST_USD, DEFAULT_MAX_REQUESTS, DEFAULT_MINUTES, } from "./types.js";
 export const DEFAULT_LANES = 3;
+/** A race started without --models gets at least this many lanes when that many models can race. */
+export const MIN_DEFAULT_LANES = 2;
 /** Validates a caller's spec (strict) and fills every cap: per lane defaults to the total split evenly. */
 export function parseArenaSpec(input) {
     const parsed = arenaSpecInputSchema.safeParse(input);
@@ -118,4 +120,24 @@ export function estimateWorstCase(spec, live) {
     const paid = lanes.reduce((sum, lane) => sum + lane.capUsd, 0);
     const worstCaseUsd = Math.min(spec.caps.maxCostUsd, paid);
     return { worstCaseUsd, needsConfirmation: lanes.some((lane) => !lane.isFree) && worstCaseUsd > 0, lanes };
+}
+/** The order models are offered in (the web picker, the fill below): free first, then the coding score, then the shown name. */
+export function arenaPickerOrder(a, b) {
+    return Number(b.isFree) - Number(a.isFree) || b.coding - a.coding || a.displayName.localeCompare(b.displayName);
+}
+/**
+ * The lanes a race starts with when no models are named, shared by `freevibe arena` and the web page so
+ * the two cannot drift: one model per provider (pickDefaultModels); when that gives fewer than `minLanes`
+ * (one ready provider, as on a fresh install with only the keyless free models), the best `minLanes`
+ * distinct capable models in picker order instead. Fewer come back only when fewer can race.
+ */
+export function defaultArenaModels(live, options) {
+    const picked = pickDefaultModels(live);
+    if (picked.length >= options.minLanes)
+        return picked;
+    return live
+        .filter((model) => arenaCapable(model) && (options.fillFromLocal || model.keyState !== "local"))
+        .sort(arenaPickerOrder)
+        .slice(0, options.minLanes)
+        .map((model) => model.ref);
 }

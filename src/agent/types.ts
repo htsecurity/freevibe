@@ -92,6 +92,8 @@ export interface AttemptSummary {
   readonly model: string;
   readonly kind: FailureKind | "cooldown" | "no_key";
   readonly status?: number;
+  /** The gateway's own words for this attempt (already redacted by the gateway), on one line. */
+  readonly message?: string;
 }
 
 export type TransportError =

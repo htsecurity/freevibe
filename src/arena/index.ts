@@ -2,7 +2,7 @@
 export { startArena, DEFAULT_THROTTLE_MS, type ArenaDeps } from "./run.js";
 export { listRuns, loadRun, saveVote, saveJudge, leaderboard, leaderboardOf, loadLaneDiffs, type JudgeSaveResult, type LeaderboardRow, type VoteResult } from "./store.js";
 export { startPreviewServer, type PreviewServer, type PreviewOptions } from "./preview.js";
-export { parseArenaSpec, pickDefaultModels, estimateWorstCase, arenaCapable, modelProblems, DEFAULT_LANES, type CostEstimate, type LaneEstimate, type ParsedSpec } from "./models.js";
+export { parseArenaSpec, pickDefaultModels, defaultArenaModels, arenaPickerOrder, estimateWorstCase, arenaCapable, modelProblems, DEFAULT_LANES, MIN_DEFAULT_LANES, type CostEstimate, type DefaultLaneOptions, type LaneEstimate, type ParsedSpec } from "./models.js";
 export { arenaCopiesRoot, arenaMetaRoot, isRunId } from "./paths.js";
 export {
   judgeEntriesRoom, judgeRun, judgeFailureMessage, judgeFailureText, prepareJudge, sendJudge,

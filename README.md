@@ -26,7 +26,7 @@
 </p>
 <p align="center"><sub>The waits for the model are sped up. The real session took about 3 minutes.</sub></p>
 
-<p align="center"><a href="#install">Install</a> | <a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v04">What's new</a> | <a href="#see-it">Screenshots</a>&nbsp;|&#8288;&nbsp;<a href="#faq">FAQ</a></p>
+<p align="center"><a href="#install">Install</a> | <a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v05">What's new</a> | <a href="#see-it">Screenshots</a>&nbsp;|&#8288;&nbsp;<a href="#faq">FAQ</a></p>
 
 ## Install
 
@@ -72,9 +72,21 @@ If you start it with `npx freevibe` instead, npm may ask `Ok to proceed? (y)` th
 </p>
 
 > [!NOTE]
-> **v0.4 preview.** Commands you approve run on your computer unless you use the sandbox (Apple silicon Mac with Colima).
+> **v0.5 preview.** Commands you approve run on your computer unless you use the sandbox (Apple silicon Mac with Colima).
 
-## What's new in v0.4
+## What's new in v0.5
+
+- **The same task, several models.** `freevibe arena "task"` gives one task to up to 6 models at once. Each one works in its own copy of your folder in `~/freevibe-arena`, so your project never changes. Without `--models` it picks up to 3 from different providers, free ones first, and at least 2 when 2 can race.
+- **Each model's cost, live.** A board shows what each one spends, its tokens and what it is doing. Paid models ask before they start, and `--max-cost` (default $1) caps the whole race.
+- **Results side by side.** The ranking puts the ones that finished first, then the ones that pass your `--check` command, then the cheapest and the fastest. `freevibe arena open <run> [lane]` previews what each one built in your browser, read-only and isolated.
+- **An AI judge.** `freevibe arena judge <run> [model]`, or `--judge auto` on a race, reads each result's code without knowing which model wrote it, picks the best, says why, and says what each other one gets wrong. It has its own cost cap: `--max-cost` (default $0.25; `--judge-max-cost` on a race).
+- **Your vote and your history.** `freevibe arena vote <run> <lane>` picks the winner, and `freevibe arena history` shows past races and your leaderboard per model. The judge's pick is kept apart from your votes.
+- **An Arena page in the web app**, with the same live race, the results, a preview of each site, the judge and the history.
+
+<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Release notes for every version</a></p>
+
+<details>
+<summary>New in v0.4</summary>
 
 - **Install with one line.** A new [installer](#install) for macOS and Linux that needs no Node.js. On a Node.js that is too old, freevibe now says so in plain words and shows the line to paste.
 - **Start with the task.** `freevibe "add a contact form"` opens the app and starts on it. In a script, `freevibe -p "task" --trust` also works in a folder freevibe has never opened.
@@ -87,7 +99,7 @@ If you start it with `npx freevibe` instead, npm may ask `Ok to proceed? (y)` th
 - **A more accessible web app.** Screen readers hear "Working" and "Finished" once instead of a timer, boxes and buttons have borders you can see, and Settings fits a 320 px phone.
 - **A notice when a new version is out.** freevibe tells you and shows the command to update. For this it asks `registry.npmjs.org` which version is the latest, at most once a day, and sends nothing about you. Turn it off with `FREEVIBE_NO_UPDATE_CHECK=1`.
 
-<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Release notes for every version</a></p>
+</details>
 
 <details>
 <summary>New in v0.3</summary>
@@ -370,7 +382,7 @@ Type `/` to see them all, and `/help all` for the full list. Press Enter to queu
 
 `freevibe` alone opens the app, and `freevibe "task"` opens it and starts on that task. `-c` continues the last session and `-p "task"` runs one task without the interface. The first time you use `-p` in a folder, add `--trust`: it is the same as answering yes to the trust question in the app. `freevibe help <command>` explains each option and gives examples. Every command speaks English and Spanish (`--lang en|es`). For `freevibe web`, `--lang` also opens the panel in that language, for that launch only; the language saved in the panel (Settings, General, Language) does not change.
 
-`freevibe arena "task"` gives the same task to several models at once (up to 6; without `--models`, up to 3 from different providers, free ones first). Each one works in its own copy of the folder in `~/freevibe-arena`, so your project is never changed. A live board shows each model's cost, tokens and what it is doing, and the results rank them: finished first, then a passed `--check` command, then the cheapest and the fastest. Paid models ask before they start, and `--max-cost` (default $1) caps the whole race; a request already under way still finishes. `freevibe arena vote` picks a winner for your leaderboard (`freevibe arena history`). `freevibe arena judge <run> [model]` asks an AI model which result is best, why, and what each other one gets wrong (`--judge auto` does it at the end of a race): it reads the code anonymously, not the rendered page, a paid judge asks first and `--max-cost` (default $0.25; `--judge-max-cost` on a race) caps it, and its pick is shown apart from your own votes. The web app has the same race on its Arena page.
+`freevibe arena "task"` gives the same task to several models at once (up to 6 with `--models`). Without `--models`, the arena picks up to 3 models from different providers, free ones first, and at least 2 when 2 can race (two from the same provider if only one is ready, e.g. Kilo's free models with no keys; never a local model). If only one model can race, it races that one and tells you how to add more (`freevibe setup` or `--models`). Each one works in its own copy of the folder in `~/freevibe-arena`, so your project is never changed. In a terminal, a folder freevibe has never opened gets one question first: trust it and start (No by default)? The arena only reads it. In a pipe, in CI or with `--json` there is no question: add `--trust`. A live board shows each model's cost, tokens and what it is doing, and the results rank them: finished first, then a passed `--check` command, then the cheapest and the fastest. Paid models ask before they start, and `--max-cost` (default $1) caps the whole race; a request already under way still finishes. `freevibe arena vote` picks a winner for your leaderboard (`freevibe arena history`). `freevibe arena judge <run> [model]` asks an AI model which result is best, why, and what each other one gets wrong (`--judge auto` does it at the end of a race): it reads the code anonymously, not the rendered page, a paid judge asks first and `--max-cost` (default $0.25; `--judge-max-cost` on a race) caps it, and its pick is shown apart from your own votes. The web app has the same race on its Arena page.
 
 </details>
 

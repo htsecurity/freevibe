@@ -3,8 +3,10 @@
  * user picked reads every lane of a finished run as an anonymous entry and names the best one, why, and
  * what each entry gets wrong. prepareJudge checks everything and builds the real prompt with its worst
  * case before anything is sent, so the CLI and the web ask about exactly the figure that is enforced;
- * sendJudge sends it: one non-streamed request pinned to that model (the lane transport: no fallback,
- * resent only after a provider error status, which nothing was billed for), with `max_tokens`; one
+ * sendJudge sends it: one streamed request pinned to that model (the lane transport: no fallback,
+ * resent only after a provider error status, which nothing was billed for), with `max_tokens`; streamed
+ * because a provider path can close a request that sends no byte for 60 s (Kilo does), which cut a
+ * non-streamed judge on a slow model before its answer was ready; one
  * repair request when its JSON is invalid and the repair's own worst case still fits under the figure
  * the user confirmed (the worst case, never more than the cap) after what the first request really
  * cost. Its cost is the lanes' own `costOfCall` on what the provider reported; a request that left and
@@ -200,8 +202,8 @@ function knownUnbilled(error: TransportError): boolean {
 
 /**
  * The judge's resend: only after the provider answered with a 5xx status (or every attempt was benched),
- * which nothing was billed for. A timeout or a lost answer is never resent: a non-streamed request may
- * have been generated and billed in full, and three of them would pass the worst case the user agreed to.
+ * which nothing was billed for. A timeout or a lost answer is never resent: the request may have been
+ * generated and billed in full, and three of them would pass the worst case the user agreed to.
  */
 export function judgeResendable(error: TransportError): boolean {
   if (error.kind === "http") return error.status >= 500;
@@ -211,7 +213,7 @@ export function judgeResendable(error: TransportError): boolean {
 
 /** Sends one request and reads it to its end. A served request that broke is billed as the lanes bill it. */
 async function exchange(asked: Asked, messages: readonly WireMessage[]): Promise<Exchange> {
-  const request: ChatRequest = { model: asked.model, stream: false, messages, maxTokens: asked.maxTokens };
+  const request: ChatRequest = { model: asked.model, stream: true, messages, maxTokens: asked.maxTokens };
   const promptTokens = judgePromptTokens(messageChars(messages));
   let served: Served | undefined;
   let outputChars = 0;
@@ -264,7 +266,8 @@ function errorText(error: TransportError, secrets: readonly string[]): Localized
       if (first === undefined) return { en: "every attempt failed", es: "todos los intentos fallaron" };
       const words = ATTEMPT_WORDS[first.kind];
       const status = first.status !== undefined ? ` (HTTP ${first.status})` : "";
-      return { en: `${words.en}${status}`, es: `${words.es}${status}` };
+      const said = quoted(first.message ?? "");
+      return { en: `${words.en}${status}${said === "" ? "" : `: “${said}”`}`, es: `${words.es}${status}${said === "" ? "" : `: «${said}»`}` };
     }
     case "stream_broken": return { en: "the answer broke off", es: "la respuesta se cortó a medias" };
     case "stall": return { en: "the answer stalled", es: "la respuesta se quedó parada" };
@@ -273,8 +276,16 @@ function errorText(error: TransportError, secrets: readonly string[]): Localized
 }
 
 function errorDetail(error: TransportError, secrets: readonly string[]): string {
-  const text = error.kind === "http" ? `http ${error.status}: ${error.message}` : error.kind === "network" ? `network: ${error.message}` : error.kind;
-  return cleanText(text, secrets, DETAIL_CHARS);
+  return cleanText(rawErrorDetail(error), secrets, DETAIL_CHARS);
+}
+
+function rawErrorDetail(error: TransportError): string {
+  if (error.kind === "http") return `http ${error.status}: ${error.message}`;
+  if (error.kind === "network") return `network: ${error.message}`;
+  const first = error.kind === "all_failed" ? error.attempts[0] : undefined;
+  if (first === undefined) return error.kind;
+  const status = first.status === undefined ? "" : ` http ${first.status}`;
+  return `all_failed: ${first.kind}${status}${first.message === undefined ? "" : `: ${first.message}`}`;
 }
 
 interface Spent {

@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
-import { estimateWorstCase, parseArenaSpec, pickDefaultModels, startArena } from "../src/arena/index.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { defaultArenaModels, estimateWorstCase, parseArenaSpec, pickDefaultModels, startArena } from "../src/arena/index.js";
 import { LIMIT_EXIT_CODE, type HeadlessResult } from "../src/agent/headless.js";
 import type { TurnSummary } from "../src/agent/types.js";
 import { stopReasonOf } from "../src/arena/lane.js";
@@ -52,6 +52,38 @@ it("pickDefaultModels: one per provider, free first, best coder first", () => {
   ];
   expect(pickDefaultModels(live)).toEqual(["a/strong-free", "c/free", "b/paid"]);
   expect(pickDefaultModels(live, 1)).toEqual(["a/strong-free"]);
+});
+
+describe("defaultArenaModels: the lanes a race starts with when no models are named", () => {
+  const cli = { minLanes: 2, fillFromLocal: false } as const;
+
+  it("one model per provider when two or more providers are ready (pickDefaultModels)", () => {
+    const live = [liveModel("a/x", { coding: 50 }), liveModel("a/y", { coding: 40 }), liveModel("b/z", { coding: 10 })];
+    expect(defaultArenaModels(live, cli)).toEqual(["a/x", "b/z"]);
+  });
+
+  it("fills to two distinct models from one provider, free first, never a local, ineligible or tool-less model", () => {
+    const live = [
+      liveModel("kilo/paid", { isFree: false, coding: 90 }),
+      liveModel("kilo/weak-free", { coding: 10 }),
+      liveModel("kilo/strong-free", { coding: 50 }),
+      liveModel("ollama/loc", { keyState: "local", coding: 99 }),
+      liveModel("kilo/notools", { supportsTools: false, coding: 99 }),
+      liveModel("kilo/old", { eligible: false, coding: 99 }),
+    ];
+    expect(defaultArenaModels(live, cli)).toEqual(["kilo/strong-free", "kilo/weak-free"]);
+  });
+
+  it("keeps one lane when only one model can race, and none when nothing can", () => {
+    expect(defaultArenaModels([liveModel("kilo/only"), liveModel("ollama/loc", { keyState: "local" })], cli)).toEqual(["kilo/only"]);
+    expect(defaultArenaModels([], cli)).toEqual([]);
+  });
+
+  it("with fillFromLocal, the fill ranks every capable model as the web picker does (shown name breaks ties)", () => {
+    const web = { minLanes: 2, fillFromLocal: true } as const;
+    expect(defaultArenaModels([liveModel("kilo/a", { coding: 40 }), liveModel("kilo/b", { coding: 30 }), liveModel("ollama/loc", { keyState: "local", coding: 99 })], web)).toEqual(["ollama/loc", "kilo/a"]);
+    expect(defaultArenaModels([liveModel("kilo/z-ref", { displayName: "Able" }), liveModel("kilo/a-ref", { displayName: "Zed" })], web)).toEqual(["kilo/z-ref", "kilo/a-ref"]);
+  });
 });
 
 it("estimateWorstCase: free lanes cost nothing, paid lanes up to their cap, never above the arena cap", () => {

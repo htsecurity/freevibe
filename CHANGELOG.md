@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.5.1 — Arena: al menos dos carriles y un juez en streaming / Arena: at least two lanes and a streamed judge (2026-12-11)
+
+### Español
+
+- **Al menos dos carriles por defecto.** Sin `--models`, `freevibe arena` sigue eligiendo un modelo por proveedor, pero si eso da uno solo (una instalación nueva sin claves solo tiene los modelos gratis de Kilo), completa hasta dos con los siguientes de la misma lista: gratis primero y nunca un modelo local. Si solo un modelo puede competir, la carrera empieza con un carril y freevibe dice cómo tener más (`freevibe setup` o `--models`).
+- **La arena pregunta una vez si confías en una carpeta nueva.** En una terminal (sin `--json`), `freevibe arena "tarea"` en una carpeta que freevibe nunca ha abierto pregunta si confías en ella y empieza (por defecto No), en lugar de salir con error. Sin terminal (una tubería, CI) o con `--json` sigue haciendo falta `--trust`.
+- **El juez IA recibe su respuesta en streaming.** Con un modelo gratis lento, Kilo cerraba la petición del juez a los 60 segundos más o menos si aún no había llegado nada, antes de que la respuesta estuviera lista; ahora la respuesta llega a medida que el modelo la escribe.
+- **Errores del juez con su motivo.** Cuando el proveedor del juez falla, el mensaje cita lo que dijo el proveedor (sin tus claves) en lugar de solo «error de red». Si un proveedor cierra la conexión, el error lo dice (por ejemplo «other side closed») en lugar de solo «fetch failed».
+- **README:** «Novedades de la v0.5» (la arena) va primero y la v0.4 queda plegada; los README en portugués, francés e italiano tienen un párrafo sobre la arena.
+
+### English
+
+- **At least two lanes by default.** Without `--models`, `freevibe arena` still picks one model per provider, but when that gives only one (a fresh install with no keys has only Kilo's free models), it fills to two with the next ones from the same list: free first and never a local model. When only one model can race, the race starts with one lane and freevibe says how to get more (`freevibe setup` or `--models`).
+- **The arena asks once whether to trust a new folder.** In a terminal (without `--json`), `freevibe arena "task"` in a folder freevibe has never opened asks whether to trust it and start (default No) instead of exiting with an error. Without a terminal (a pipe, CI) or with `--json`, `--trust` is still needed.
+- **The AI judge gets its answer streamed.** With a slow free model, Kilo closed the judge's request after about 60 seconds with nothing sent yet, before the answer was ready; now the answer arrives as the model writes it.
+- **Judge errors give their reason.** When the judge's provider fails, the message quotes what the provider said (without your keys) instead of only "network error". When a provider closes the connection, the error says so (for example "other side closed") instead of only "fetch failed".
+- **README:** "What's new in v0.5" (the arena) comes first and v0.4 is folded away; the Portuguese, French and Italian READMEs gain a paragraph about the arena.
+
 ## v0.5.0 — Arena: varios modelos, una tarea / Arena: one task, several models (2026-12-11)
 
 ### Español

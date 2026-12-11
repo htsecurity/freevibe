@@ -28,7 +28,7 @@ const P = (tag: string): string => `\x1b[31m${tag}\x1b]0;pwn\x07 ‮${SECRET.sli
 const OUT = (tag: string): string => `${P(tag)} ${ENV_SECRET}`;
 
 const origin = { provider: P("provider"), model: P("model"), served: P("served") };
-const attempts = [{ provider: P("p"), model: P("m"), kind: "rate_limited" as const, status: 429 }];
+const attempts = [{ provider: P("p"), model: P("m"), kind: "rate_limited" as const, status: 429, message: P("attempt message") }];
 
 const NOTICES: { readonly [K in Notice["kind"]]: Extract<Notice, { readonly kind: K }> } = {
   "no-tools-used": { kind: "no-tools-used", provider: P("provider"), served: P("served") },

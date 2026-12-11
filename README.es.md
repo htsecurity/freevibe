@@ -26,7 +26,7 @@
 </p>
 <p align="center"><sub>Las esperas al modelo están aceleradas. La sesión real duró unos 3 minutos.</sub></p>
 
-<p align="center"><a href="#instalar">Instalar</a> | <a href="#empieza">Empieza</a> | <a href="#mira-el-tutorial">Vídeo</a> | <a href="#novedades-de-la-v04">Novedades</a> | <a href="#así-se-ve">Capturas</a> | <a href="#preguntas-frecuentes">Preguntas frecuentes</a></p>
+<p align="center"><a href="#instalar">Instalar</a> | <a href="#empieza">Empieza</a> | <a href="#mira-el-tutorial">Vídeo</a> | <a href="#novedades-de-la-v05">Novedades</a> | <a href="#así-se-ve">Capturas</a> | <a href="#preguntas-frecuentes">Preguntas frecuentes</a></p>
 
 ## Instalar
 
@@ -72,9 +72,21 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 </p>
 
 > [!NOTE]
-> **Vista previa v0.4.** Los comandos que apruebas se ejecutan en tu ordenador, salvo que uses el sandbox (Mac con Apple silicon y Colima).
+> **Vista previa v0.5.** Los comandos que apruebas se ejecutan en tu ordenador, salvo que uses el sandbox (Mac con Apple silicon y Colima).
 
-## Novedades de la v0.4
+## Novedades de la v0.5
+
+- **La misma tarea, varios modelos.** `freevibe arena "tarea"` da una tarea a hasta 6 modelos a la vez. Cada uno trabaja en su propia copia de tu carpeta, en `~/freevibe-arena`, así que tu proyecto no cambia. Sin `--models` elige hasta 3 de proveedores distintos, los gratis primero, y al menos 2 si pueden competir 2.
+- **El coste de cada modelo, en directo.** Un panel muestra lo que gasta cada uno, sus tokens y lo que está haciendo. Los modelos de pago preguntan antes de empezar y `--max-cost` (1 $ por defecto) limita toda la carrera.
+- **Resultados lado a lado.** La clasificación pone primero a los que terminan, luego a los que pasan tu comando `--check` y luego al más barato y al más rápido. `freevibe arena open <carrera> [carril]` te enseña en el navegador lo que ha hecho cada uno, en solo lectura y aislado.
+- **Un juez IA.** `freevibe arena judge <carrera> [modelo]`, o `--judge auto` en una carrera, lee el código de cada resultado sin saber de qué modelo es, elige el mejor, explica por qué y dice en qué falla cada uno de los demás. Tiene su propio límite de gasto: `--max-cost` (0,25 $ por defecto; `--judge-max-cost` en una carrera).
+- **Tu voto y tu historial.** `freevibe arena vote <carrera> <carril>` elige el ganador, y `freevibe arena history` muestra las carreras anteriores y tu clasificación por modelo. La elección del juez se guarda aparte de tus votos.
+- **Página Arena en la app web**, con la misma carrera en directo, los resultados, la vista previa de cada web, el juez y el historial.
+
+<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Notas de cada versión</a></p>
+
+<details>
+<summary>Novedades de la v0.4</summary>
 
 - **Se instala con una línea.** Un [instalador](#instalar) nuevo para macOS y Linux que no necesita Node.js. Si tu Node.js es demasiado antiguo, freevibe te lo dice con palabras claras y te enseña la línea que pegar.
 - **Empieza con la tarea.** `freevibe "añade un formulario de contacto"` abre la app y se pone con ello. En un script, `freevibe -p "tarea" --trust` funciona también en una carpeta que freevibe no ha abierto nunca.
@@ -87,7 +99,7 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 - **Una app web más accesible.** Los lectores de pantalla oyen «Trabajando» y «Terminado» una sola vez en lugar de un contador, los campos y botones tienen un borde que se ve, y los Ajustes caben en un móvil de 320 px.
 - **Aviso cuando hay una versión nueva.** freevibe te lo dice y te enseña el comando para actualizar. Para saberlo pregunta a `registry.npmjs.org` cuál es la última versión, como mucho una vez al día, y no envía nada sobre ti. Se desactiva con `FREEVIBE_NO_UPDATE_CHECK=1`.
 
-<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Notas de cada versión</a></p>
+</details>
 
 <details>
 <summary>Novedades de la v0.3</summary>
@@ -370,7 +382,7 @@ Escribe `/` para verlos y `/ayuda todo` para la lista completa. Pulsa Enter para
 
 `freevibe` a secas abre la app, y `freevibe "tarea"` la abre y empieza con esa tarea. `-c` continúa la última sesión y `-p "tarea"` ejecuta una tarea sin la interfaz. La primera vez que uses `-p` en una carpeta, añade `--trust`: es lo mismo que responder que sí a la pregunta de confianza en la app. `freevibe help <comando>` explica cada opción y da ejemplos. Todos los comandos hablan español e inglés (`--lang es|en`). En `freevibe web`, `--lang` abre además el panel en ese idioma, solo esa vez; el idioma guardado en el panel (Ajustes, General, Idioma) no cambia.
 
-`freevibe arena "tarea"` da la misma tarea a varios modelos a la vez (hasta 6; sin `--models`, hasta 3 de proveedores distintos, los gratis primero). Cada uno trabaja en su propia copia de la carpeta, en `~/freevibe-arena`, así que tu proyecto no cambia. Un panel en directo muestra el coste, los tokens y lo que hace cada modelo, y al final los ordena: primero los que terminan, luego los que pasan el comando `--check`, luego el más barato y el más rápido. Los modelos de pago preguntan antes de empezar, y `--max-cost` (1 $ por defecto) limita toda la carrera; una petición que ya está en curso termina. `freevibe arena vote` elige un ganador para tu clasificación (`freevibe arena history`). `freevibe arena judge <carrera> [modelo]` pregunta a un modelo de IA qué resultado es mejor, por qué y en qué falla cada uno de los demás (`--judge auto` lo hace al final de una carrera): lee el código sin saber de qué modelo es; no ve la página en el navegador; un juez de pago pregunta antes, `--max-cost` (0,25 $ por defecto; `--judge-max-cost` en una carrera) lo limita, y su elección se muestra aparte de tus votos. La app web tiene la misma carrera en su página Arena.
+`freevibe arena "tarea"` da la misma tarea a varios modelos a la vez (hasta 6 con `--models`). Sin `--models`, la arena elige hasta 3 modelos de proveedores distintos, primero los gratis, y al menos 2 si pueden competir 2 (dos del mismo proveedor si solo hay uno listo, por ejemplo los modelos gratis de Kilo sin claves; nunca un modelo local). Si solo puede competir un modelo, compite ese y te dice cómo añadir más (`freevibe setup` o `--models`). Cada uno trabaja en su propia copia de la carpeta, en `~/freevibe-arena`, así que tu proyecto no cambia. En una terminal, una carpeta que freevibe no ha abierto nunca recibe antes una pregunta: ¿confiar en ella y empezar? (No por defecto). La arena solo la lee. En una tubería, en CI o con `--json` no hay pregunta: añade `--trust`. Un panel en directo muestra el coste, los tokens y lo que hace cada modelo, y al final los ordena: primero los que terminan, luego los que pasan el comando `--check`, luego el más barato y el más rápido. Los modelos de pago preguntan antes de empezar, y `--max-cost` (1 $ por defecto) limita toda la carrera; una petición que ya está en curso termina. `freevibe arena vote` elige un ganador para tu clasificación (`freevibe arena history`). `freevibe arena judge <carrera> [modelo]` pregunta a un modelo de IA qué resultado es mejor, por qué y en qué falla cada uno de los demás (`--judge auto` lo hace al final de una carrera): lee el código sin saber de qué modelo es; no ve la página en el navegador; un juez de pago pregunta antes, `--max-cost` (0,25 $ por defecto; `--judge-max-cost` en una carrera) lo limita, y su elección se muestra aparte de tus votos. La app web tiene la misma carrera en su página Arena.
 
 </details>
 

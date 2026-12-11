@@ -39,6 +39,8 @@ export interface EmbeddedOptions {
    * injected (tests), where no listener is probed without an injected owner.
    */
   readonly owner?: OwnerCheck;
+  /** How long a stream may take to show its first data line (default the router's 60 s); tests shorten it. */
+  readonly firstDataTimeoutMs?: number;
 }
 
 export interface EmbeddedGateway {
@@ -147,6 +149,7 @@ export async function startEmbeddedGateway(options: EmbeddedOptions = {}): Promi
       usageSource: "app",
       log,
       ...(usagePath === undefined ? {} : { usagePath }),
+      ...(options.firstDataTimeoutMs === undefined ? {} : { firstDataTimeoutMs: options.firstDataTimeoutMs }),
     });
     interceptor.setContext(context);
     interceptor.setLocalSettings(local);

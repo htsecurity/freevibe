@@ -127,8 +127,8 @@ describe("LoopbackTransport against the real embedded gateway", () => {
         error: {
           kind: "all_failed",
           attempts: [
-            { provider: "alpha", model: "alpha-coder", kind: "upstream", status: 500 },
-            { provider: "beta", model: "beta-coder", kind: "auth", status: 401 },
+            { provider: "alpha", model: "alpha-coder", kind: "upstream", status: 500, message: "boom" },
+            { provider: "beta", model: "beta-coder", kind: "auth", status: 401, message: "bad key" },
           ],
         },
       },

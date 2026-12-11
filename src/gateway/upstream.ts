@@ -212,7 +212,10 @@ function networkErrorCode(error: Error): string | undefined {
   return undefined;
 }
 
+/** "fetch failed: other side closed (UND_ERR_SOCKET)": Node's fetch keeps the socket's own words on `cause`. */
 function describeNetworkError(error: Error): string {
   const code = networkErrorCode(error);
-  return code ? `${error.message} (${code})` : error.message;
+  const cause = (error as Error & { cause?: unknown }).cause;
+  const said = cause instanceof Error && cause.message !== "" && cause.message !== error.message ? `: ${cause.message}` : "";
+  return `${error.message}${said}${code ? ` (${code})` : ""}`;
 }

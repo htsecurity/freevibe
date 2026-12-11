@@ -9,7 +9,7 @@
 import { fill } from "../../agent/service/card-spec.js";
 import { wireText } from "../../agent/service/detail-reveal.js";
 import { redactValue } from "../../agent/service/event-redact.js";
-import { arenaCapable, DEFAULT_MAX_COST_USD, DEFAULT_MAX_REQUESTS, DEFAULT_MINUTES, MAX_LANES, estimateWorstCase, leaderboardOf, listRuns, loadLaneDiffs, loadRun, parseArenaSpec, pickDefaultModels, saveVote, } from "../../arena/index.js";
+import { arenaCapable, arenaPickerOrder, DEFAULT_MAX_COST_USD, DEFAULT_MAX_REQUESTS, DEFAULT_MINUTES, MAX_LANES, defaultArenaModels, estimateWorstCase, leaderboardOf, listRuns, loadLaneDiffs, loadRun, parseArenaSpec, saveVote, } from "../../arena/index.js";
 import { ARENA_DIFFS_PATH, arenaRunPath, arenaStartBodySchema, arenaVoteBodySchema, WEB_MIN_LANES } from "../arena/schemas.js";
 import { judge, judgeChoices } from "../arena/judge-route.js";
 import { leaderWire, laneWire, recordWire, snapshotWire, summaryWire } from "../arena/wire.js";
@@ -49,19 +49,14 @@ function modelWire(model) {
         inPer1M: model.inputPer1M, outPer1M: model.outputPer1M, ...(model.capabilitySource === "measured" ? { score: model.coding } : {}),
     };
 }
-/** Free first, then the measured coding score, then the name. */
-function pickerOrder(a, b) {
-    return Number(b.isFree) - Number(a.isFree) || b.coding - a.coding || a.displayName.localeCompare(b.displayName);
-}
 async function models(context) {
     const { services } = context;
     // One discovery for both lists: the race's models are the tool-capable ones among the judge's.
     const [judges, projects, features] = await Promise.all([services.arena.judgeModels(), services.hub.projects(), services.features()]);
     const live = judges.live.filter(arenaCapable);
-    const defaults = pickDefaultModels(live);
     const wire = {
-        models: [...live].sort(pickerOrder).map(modelWire),
-        defaults: defaults.length >= WEB_MIN_LANES ? defaults : [...live].sort(pickerOrder).slice(0, WEB_MIN_LANES).map((model) => model.ref),
+        models: [...live].sort(arenaPickerOrder).map(modelWire),
+        defaults: defaultArenaModels(live, { minLanes: WEB_MIN_LANES, fillFromLocal: true }),
         minLanes: WEB_MIN_LANES, maxLanes: MAX_LANES,
         caps: { maxCostUsd: DEFAULT_MAX_COST_USD, maxCostPerLaneUsd: DEFAULT_MAX_COST_USD, maxRequests: DEFAULT_MAX_REQUESTS, minutes: DEFAULT_MINUTES },
         projects: projects.filter((project) => project.trusted && !project.chatOnly).map((project) => ({ pid: project.pid, name: project.name })),

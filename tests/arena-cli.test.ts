@@ -8,7 +8,7 @@ import { runArenaCommand } from "../src/commands/arena.js";
 import type { ArenaIo, ArenaStream } from "../src/commands/arena-io.js";
 import { useBoard } from "../src/commands/arena-run.js";
 import { getLang, setLang } from "../src/lib/lang.js";
-import { ALPHA, arenaRig, BETA, LIVE, scripted, type ArenaRig } from "./helpers/arena-fixtures.js";
+import { ALPHA, arenaRig, BETA, LIVE, liveModel, scripted, type ArenaRig } from "./helpers/arena-fixtures.js";
 import { createHeadlessScreen, stripSgr } from "./helpers/fake-tty.js";
 
 /**
@@ -100,10 +100,15 @@ describe("arguments", () => {
       const en = stripSgr(written.splice(0).join(""));
       for (const flag of ["--models", "--max-cost", "--max-requests", "--minutes", "--check", "--allow", "--yes", "--trust", "--plain", "--json", "history", "open <run> [lane]", "vote <run> <lane>"]) expect(en).toContain(flag);
       expect(en).toContain('freevibe arena "build a landing page for a bakery"');
+      // The default-lanes rule and the trust question, as the race does them.
+      expect(en).toContain("at least 2 when 2 can race (two from the same provider if only one is ready; never a local model)");
+      expect(en).toContain("In a terminal the arena asks once instead; without one (a pipe, CI) or with --json the flag is needed");
       expect(await main(["help", "arena", "--lang", "es"])).toBe(0);
       const es = stripSgr(written.splice(0).join(""));
       expect(es).toContain('freevibe arena "tarea"');
       expect(es).toContain("Lo máximo que puede gastar toda la arena");
+      expect(es).toContain("al menos 2 si pueden competir 2 (dos del mismo proveedor si solo hay uno listo; nunca un modelo local)");
+      expect(es).toContain("En una terminal la arena lo pregunta una vez; sin terminal (una tubería, CI) o con --json hace falta la opción");
       expect(await main(["--help", "--lang", "en"])).toBe(0);
       expect(stripSgr(written.splice(0).join(""))).toMatch(/arena\s+Race several AI models/u);
     } finally {
@@ -286,6 +291,39 @@ describe("a whole race", () => {
     expect(made.alpha.requests).toHaveLength(0);
   });
 
+  it("starts two lanes by default when only one provider is ready (a fresh install with Kilo's free models)", async () => {
+    setLang("en");
+    const made = await rig();
+    const second = "alpha/alpha-mini";
+    const h = await harness(made, { liveModels: async () => [liveModel(ALPHA, { coding: 50 }), liveModel(second, { coding: 30 }), liveModel("local/llama", { keyState: "local", coding: 99 })] });
+    expect(await runArenaCommand({ args: ["build a page"], flags: {} }, h.io)).toBe(0);
+    expect(h.calls.confirm).toEqual([]);
+    const shown = text(h.out);
+    expect(shown).toContain(`1 ${ALPHA}`);
+    expect(shown).toContain(`2 ${second}`);
+    expect(shown).not.toContain("local/llama");
+    expect(new Set(h.calls.gateway === 1 ? made.alpha.requests.map(({ body }) => body.model) : [])).toEqual(new Set(["alpha-coder", "alpha-mini"]));
+    expect(text(h.err)).not.toContain("Only one model");
+  });
+
+  it("races one lane when only one model can, and says once how to get more", async () => {
+    setLang("en");
+    const made = await rig();
+    const h = await harness(made, { liveModels: async () => [liveModel(ALPHA)] });
+    expect(await runArenaCommand({ args: ["build a page"], flags: {} }, h.io)).toBe(0);
+    const hint = "Only one model can race right now. For more lanes, add another provider's key with freevibe setup, or name models with --models.";
+    expect(text(h.err).split(hint)).toHaveLength(2);
+    expect(text(h.out)).not.toContain("Only one model");
+    // Named models never get the hint, even just one.
+    const named = await harness(made, { liveModels: async () => [liveModel(ALPHA)] });
+    expect(await runArenaCommand({ args: ["build a page"], flags: { models: ALPHA } }, named.io)).toBe(0);
+    expect(text(named.err)).not.toContain("Only one model");
+    setLang("es");
+    const spanish = await harness(made, { liveModels: async () => [liveModel(ALPHA)] });
+    expect(await runArenaCommand({ args: ["build a page"], flags: {} }, spanish.io)).toBe(0);
+    expect(text(spanish.err)).toContain("Ahora solo puede competir un modelo. Para tener más carriles, añade la clave de otro proveedor con freevibe setup o nombra modelos con --models.");
+  });
+
   it("refuses paid models without a terminal unless --yes is given, and spends nothing", async () => {
     setLang("en");
     const made = await rig();
@@ -335,6 +373,46 @@ describe("a whole race", () => {
     expect(await runArenaCommand({ args: ["build a page"], flags: { models: ALPHA, trust: true } }, trusted.io)).toBe(0);
     expect(trusted.calls.trust).toBe(1);
     expect(text(trusted.err)).toContain("Trusted this folder from now on (--trust)");
+  });
+
+  it("asks once in a terminal whether to trust a new folder: yes trusts it and races, no refuses as before", async () => {
+    setLang("en");
+    const made = await rig();
+    const question = `This folder is not trusted yet: ${made.project.root}. The arena only reads it; each model works in its own copy. Trust this folder and start?`;
+    const yes = await harness(made, { trusted: false, interactive: () => true, answer: true });
+    expect(await runArenaCommand({ args: ["build a page"], flags: { models: ALPHA } }, yes.io)).toBe(0);
+    expect(yes.calls.confirm).toEqual([question]);
+    expect(yes.calls.trust).toBe(1);
+    expect(text(yes.err)).toContain(`Trusted this folder from now on: ${made.project.root}. The arena only reads it; each model works in its own copy.`);
+
+    const no = await harness(made, { trusted: false, interactive: () => true, answer: false });
+    expect(await runArenaCommand({ args: ["build a page"], flags: { models: ALPHA } }, no.io)).toBe(2);
+    expect(no.calls.confirm).toEqual([question]);
+    expect(text(no.err)).toContain("add --trust to this command");
+    expect(no.calls.trust).toBe(0);
+    expect(no.calls.gateway).toBe(0);
+
+    setLang("es");
+    const spanish = await harness(made, { trusted: false, interactive: () => true, answer: false });
+    await runArenaCommand({ args: ["build a page"], flags: { models: ALPHA } }, spanish.io);
+    expect(spanish.calls.confirm).toEqual([`Esta carpeta aún no es de confianza: ${made.project.root}. La arena solo la lee; cada modelo trabaja en su propia copia. ¿Confiar en esta carpeta y empezar?`]);
+  });
+
+  it("never asks about trust without a terminal or with --json, and --trust never asks", async () => {
+    setLang("en");
+    const made = await rig();
+    const piped = await harness(made, { trusted: false, answer: true });
+    expect(await runArenaCommand({ args: ["build a page"], flags: { models: ALPHA } }, piped.io)).toBe(2);
+    expect(piped.calls.confirm).toEqual([]);
+    expect(text(piped.err)).toContain("add --trust to this command");
+    const json = await harness(made, { trusted: false, interactive: () => true, answer: true });
+    expect(await runArenaCommand({ args: ["build a page"], flags: { models: ALPHA, json: true } }, json.io)).toBe(2);
+    expect(json.calls.confirm).toEqual([]);
+    expect(json.calls.gateway).toBe(0);
+    const flagged = await harness(made, { trusted: false, interactive: () => true, answer: false });
+    expect(await runArenaCommand({ args: ["build a page"], flags: { models: ALPHA, trust: true } }, flagged.io)).toBe(0);
+    expect(flagged.calls.confirm).toEqual([]);
+    expect(text(flagged.err)).toContain("Trusted this folder from now on (--trust)");
   });
 
   it("refuses the home folder and freevibe's own folders", async () => {

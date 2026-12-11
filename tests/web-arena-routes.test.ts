@@ -14,7 +14,8 @@ import { arenaStartBodySchema, arenaVoteBodySchema } from "../src/web/arena/sche
 import type { ArenaDiffsWire, ArenaEventWire, ArenaHistoryWire, ArenaModelsWire, ArenaRunWire } from "../src/web/protocol-arena.js";
 import type { WireFrame } from "../src/web/protocol.js";
 import { SHELL_CSP, shellCsp } from "../src/web/static.js";
-import { ALPHA, arenaRig, BETA, LIVE, scripted, type ArenaRig } from "./helpers/arena-fixtures.js";
+import { ALPHA, arenaRig, BETA, LIVE, liveModel, scripted, type ArenaRig } from "./helpers/arena-fixtures.js";
+import type { LiveModelInfo } from "../src/providers/live-catalog.js";
 import { updateAppState } from "../src/app/app-state.js";
 import { registerLiveModelPrice } from "../src/agent/orchestrator/pricing.js";
 import { jsonOf, rawRequest, type RawResponse } from "./helpers/raw-http.js";
@@ -34,12 +35,12 @@ interface Rig {
 
 const PAGE = { tool: "write_file", args: { path: "index.html", content: "<h1>beta</h1>\n" } } as const;
 
-async function rig(options: { readonly webShell?: boolean; readonly files?: Readonly<Record<string, string>> } = {}): Promise<Rig> {
+async function rig(options: { readonly webShell?: boolean; readonly files?: Readonly<Record<string, string>>; readonly live?: () => readonly LiveModelInfo[] } = {}): Promise<Rig> {
   const arena = await arenaRig(options.files ?? {});
   cleanup.push(arena.close);
   const api = await apiRig({
     plane: {
-      arena: { gateway: async () => arena.gateway, discover: async () => LIVE, throttleMs: 10 },
+      arena: { gateway: async () => arena.gateway, discover: async () => options.live?.() ?? LIVE, throttleMs: 10 },
       ...(options.webShell === false ? { features: () => Promise.resolve({ nativePicker: false, sandboxEngine: "none", webShell: false }) } : {}),
     },
   });
@@ -130,6 +131,21 @@ describe("arena routes over HTTP", () => {
     expect(wire.models[1]).toMatchObject({ free: false, inPer1M: 1000, outPer1M: 1000 });
     expect(wire.defaults).toEqual([ALPHA, BETA]);
     expect(wire).toMatchObject({ minLanes: 2, maxLanes: 6, checkAllowed: true, projects: [] });
+  });
+
+  it("fills the default pick to two lanes from the same ranking when only one provider is ready (unchanged since v0.5.0)", async () => {
+    let live: readonly LiveModelInfo[] = [];
+    const r = await rig({ live: () => live });
+    const defaultsOf = async (): Promise<readonly string[]> => data<ArenaModelsWire>(await r.api.get("/app/api/arena/models")).defaults;
+    // One cloud provider: its two best models, ties broken by the shown name.
+    live = [liveModel("kilo/z-ref", { displayName: "Able", coding: 40 }), liveModel("kilo/a-ref", { displayName: "Zed", coding: 40 }), liveModel("kilo/weak", { coding: 10 })];
+    expect(await defaultsOf()).toEqual(["kilo/z-ref", "kilo/a-ref"]);
+    // A tool-capable local model ranks in this fill (the CLI's fill leaves local models out).
+    live = [liveModel("kilo/a", { coding: 40 }), liveModel("kilo/b", { coding: 30 }), liveModel("ollama/loc", { keyState: "local", coding: 99 })];
+    expect(await defaultsOf()).toEqual(["ollama/loc", "kilo/a"]);
+    // Only one model: one default (the page asks for a second).
+    live = [liveModel("kilo/only")];
+    expect(await defaultsOf()).toEqual(["kilo/only"]);
   });
 
   it("a paid run needs the owner's yes: 409 with the worst case and nothing spent, then it runs", async () => {

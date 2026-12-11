@@ -66,7 +66,7 @@ it.skipIf(process.platform === "win32")("sends one pinned, anonymous request wit
   expect(body.max_tokens).toBe(judgeBudget(LIVE[0] ?? {}).maxOutputTokens);
   expect(body.max_tokens).toBe(JUDGE_MAX_OUTPUT_TOKENS);
   expect(body).not.toHaveProperty("maxTokens");
-  expect(body.stream).toBe(false);
+  expect(body.stream).toBe(true);
   expect(body).not.toHaveProperty("tools");
 
   const prompt = promptOf(made);

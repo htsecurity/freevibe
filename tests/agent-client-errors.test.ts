@@ -31,8 +31,10 @@ describe("gateway error mapping", () => {
       kind: "rate_limited",
       retryAfterMs: 42_000,
       attempts: [
-        { provider: "kilo", model: "kilo-auto/free", kind: "rate_limited", status: 429 },
-        { provider: "groq", model: "openai/gpt-oss-120b", kind: "cooldown" },
+        // The message is kept as one line: the gateway redacts known keys before it answers, and each
+        // caller that shows it redacts again with its own secrets (the judge's cleanText).
+        { provider: "kilo", model: "kilo-auto/free", kind: "rate_limited", status: 429, message: "slow down sk-secret" },
+        { provider: "groq", model: "openai/gpt-oss-120b", kind: "cooldown", message: "resting" },
         { provider: "x [2J", model: "m", kind: "upstream" },
       ],
     });
@@ -46,6 +48,24 @@ describe("gateway error mapping", () => {
   it("502 all_providers_failed lists the attempts", async () => {
     const response = json(502, { error: { code: "all_providers_failed", attempts: [{ provider: "a", model: "b", outcome: "auth", status: 401 }] } });
     expect(await errorFromResponse(response, signal(), CLOUD_STALL_MS)).toEqual({ kind: "all_failed", attempts: [{ provider: "a", model: "b", kind: "auth", status: 401 }] });
+  });
+
+  it("502 all_providers_failed keeps each attempt's own message, on one line", async () => {
+    const response = json(502, { error: { code: "all_providers_failed", attempts: [{ provider: "kilo", model: "m", outcome: "network", message: "fetch failed\n(UND_ERR_SOCKET)" }] } });
+    const error = await errorFromResponse(response, signal(), CLOUD_STALL_MS);
+    expect(error).toEqual({ kind: "all_failed", attempts: [{ provider: "kilo", model: "m", kind: "network", message: "fetch failed (UND_ERR_SOCKET)" }] });
+  });
+
+  it("an attempt message that is a provider's JSON error body keeps only its message, control characters dropped", async () => {
+    const said = JSON.stringify({ error: { message: "Invalid key \u001b]52;c;cHduZWQ=\u0007\u001b[2J", code: 401 } });
+    const response = json(502, { error: { code: "all_providers_failed", attempts: [{ provider: "a", model: "b", outcome: "auth", status: 401, message: said }] } });
+    const error = await errorFromResponse(response, signal(), CLOUD_STALL_MS);
+    expect(error).toEqual({ kind: "all_failed", attempts: [{ provider: "a", model: "b", kind: "auth", status: 401, message: "Invalid key ]52;c;cHduZWQ= [2J" }] });
+    // eslint-disable-next-line no-control-regex
+    expect(JSON.stringify(error)).not.toMatch(/\u001b|\\u001b|\u0007|\\u0007/);
+    // Ollama's error shape wraps the provider's body in a string: it is unwrapped too.
+    const wrapped = json(502, { error: { code: "all_providers_failed", attempts: [{ provider: "local", model: "q", outcome: "auth", status: 401, message: JSON.stringify({ error: said }) }] } });
+    expect(await errorFromResponse(wrapped, signal(), CLOUD_STALL_MS)).toEqual({ kind: "all_failed", attempts: [{ provider: "local", model: "q", kind: "auth", status: 401, message: "Invalid key ]52;c;cHduZWQ= [2J" }] });
   });
 
   it("503 no_providers", async () => {
