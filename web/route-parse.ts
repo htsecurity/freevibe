@@ -14,6 +14,8 @@ export type Route =
   | { readonly name: "proveedores" }
   | { readonly name: "bienvenida" }
   | { readonly name: "ajustes"; readonly page: SettingsPage }
+  /** Arena: the new-run form, a run (`#/arena/<runId>`) or the history (`#/arena/historial`). */
+  | { readonly name: "arena"; readonly runId?: string; readonly history?: true }
   | { readonly name: "project"; readonly pid: string; readonly sessionId?: string };
 
 export type PageName = Route["name"];
@@ -29,6 +31,8 @@ export const LEGACY_HASHES: Readonly<Record<string, string>> = {
 
 const PID = /^[0-9a-f]{16}$/;
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const ARENA_RUN = /^\d{8}-\d{6}-[0-9a-f]{6}$/;
+const ARENA_HISTORY = "historial";
 
 function isSettingsPage(value: string): value is SettingsPage {
   return (SETTINGS_PAGES as readonly string[]).includes(value);
@@ -58,6 +62,12 @@ export function parseHash(rawHash: string): ParsedHash {
   const [head, second, third, fourth] = parts;
   if (head === undefined) return { route: { name: "home" } };
   if ((head === "chat" || head === "comparar" || head === "entrar" || head === "proveedores" || head === "bienvenida") && second === undefined) return { route: { name: head } };
+  if (head === "arena" && third === undefined) {
+    if (second === undefined) return { route: { name: "arena" } };
+    if (second === ARENA_HISTORY) return { route: { name: "arena", history: true } };
+    if (ARENA_RUN.test(second)) return { route: { name: "arena", runId: second } };
+    return { route: { name: "arena" }, redirect: "#/arena" };
+  }
   if (head === "ajustes") {
     if (second !== undefined && isSettingsPage(second) && third === undefined) return { route: { name: "ajustes", page: second } };
     return { route: { name: "ajustes", page: "general" }, redirect: "#/ajustes/general" };
@@ -81,6 +91,8 @@ export function routeHash(route: Route): string {
       return "#/";
     case "ajustes":
       return `#/ajustes/${route.page}`;
+    case "arena":
+      return route.runId !== undefined ? `#/arena/${route.runId}` : route.history === true ? `#/arena/${ARENA_HISTORY}` : "#/arena";
     case "project":
       return route.sessionId === undefined ? `#/p/${route.pid}` : `#/p/${route.pid}/s/${route.sessionId}`;
     default:

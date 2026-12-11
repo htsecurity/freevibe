@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { extractJsonObject } from "../../lib/json-object.js";
 import { analyzeMarket } from "../../models/capability.js";
 import { discoverAllReadyModels, lastMarketIndex, unconnectedFreeOptions } from "../../providers/live-catalog.js";
 import { readyProviders } from "../../providers/readiness.js";
@@ -305,18 +306,6 @@ function buildDataPlan(ctx, liveModels, req, now) {
         overBudget,
     };
     return { result, models, prefs };
-}
-function extractJsonObject(raw) {
-    const start = raw.indexOf("{");
-    const end = raw.lastIndexOf("}");
-    if (start === -1 || end <= start)
-        return undefined;
-    try {
-        return JSON.parse(raw.slice(start, end + 1));
-    }
-    catch {
-        return undefined;
-    }
 }
 /** The few best options per role the LLM may choose from (all already within the user's means). */
 function shortlistFor(models, prefs, chosen) {

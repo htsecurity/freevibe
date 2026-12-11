@@ -1,0 +1,182 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`history > lists runs with their winner and the leaderboard from the votes 1`] = `
+" ▍Arena history
+
+   Leaderboard (wins come from your votes)
+   Model                               Wins  Runs  Finished  Median cost  Median time
+   ★ anthropic/claude-sonnet-4-6          1     1      100%      $0.0512         1:01
+     openrouter/qwen/qwen3-coder:free     0     1      100%      $0.0000         0:41
+     groq/openai/gpt-oss-120b             0     1        0%            -            -
+
+   Runs, newest first
+   Run                     When       Models     Cost  Winner                             Task          
+   20261210-153000-a1b2c3  1 min ago       3  $0.0634  ★ ● 2 anthropic/claude-sonnet-4-6  "Build a page"
+
+   Open one: freevibe arena open <run> [lane] · vote: freevibe arena vote <run> <lane>"
+`;
+
+exports[`the live board > draws a race in progress at 80 columns 1`] = `
+" ▍freevibe arena  "Build a landing page for a bakery with a contact f…  ⠸ 1:12 
+   $0.0634 of $1.00 cap  █░░░░░░░░░░░░░░ 6%             2 working · 1 finished 
+───────────────────────────────────────────────────────────────────────────────
+
+ ● 1 qwen/qwen3-coder:free    ⠸ running     $0.0000  ░░░░░░░░░░░░░ 
+     41k in · 3.1k out · 6 req · 1:10   ✎ writing index.html
+
+ ● 2 claude-sonnet-4-6        ⠸ running     $0.0512  █████████████ 
+     22k in · 2k out · 4 req · 1:10 · 81% of spend   › running npm test
+
+ ● 3 openai/gpt-oss-120b      ✓ finished    $0.0122  ███░░░░░░░░░░ 
+     52k in · 4.4k out · 9 req · 0:51 · 19% of spend   done
+───────────────────────────────────────────────────────────────────────────────
+   Ctrl+C stops every lane (the results are still saved)."
+`;
+
+exports[`the live board > draws a race in progress at 120 columns 1`] = `
+" ▍freevibe arena  "Build a landing page for a bakery with a contact form"                                       ⠸ 1:12 
+   $0.0634 of $1.00 cap  █░░░░░░░░░░░░░░░░░░░░░░ 6%                                             2 working · 1 finished 
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+ ● 1 openrouter/qwen/qwen3-coder:free   $ █▀█   █▀█ █▀█ █▀█ █▀█   ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  
+     ⠸ running · 1:10                     █ █   █ █ █ █ █ █ █ █   41k tokens in · 3.1k out · 6 requests
+     ✎ writing index.html                 ▀▀▀ ▀ ▀▀▀ ▀▀▀ ▀▀▀ ▀▀▀   nothing spent
+
+ ● 2 anthropic/claude-sonnet-4-6        $ █▀█   █▀█ █▀▀ ▄█  ▀▀█   ███████████████████████████████████████  
+     ⠸ running · 1:10                     █ █   █ █ ▀▀█  █  █▀▀   22k tokens in · 2k out · 4 requests
+     › running npm test                   ▀▀▀ ▀ ▀▀▀ ▀▀▀ ▀▀▀ ▀▀▀   81% of the spend
+
+ ● 3 groq/openai/gpt-oss-120b           $ █▀█   █▀█ ▄█  ▀▀█ ▀▀█   █████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  
+     ✓ finished · 0:51                    █ █   █ █  █  █▀▀ █▀▀   52k tokens in · 4.4k out · 9 requests
+     done                                 ▀▀▀ ▀ ▀▀▀ ▀▀▀ ▀▀▀ ▀▀▀   19% of the spend
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Ctrl+C stops every lane (the results are still saved)."
+`;
+
+exports[`the live board > draws the finished board at 80 columns 1`] = `
+" ▍freevibe arena  "Build a landing page for a bakery with a contact f…  ✓ 1:35 
+   $0.0634 of $1.00 cap  █░░░░░░░░░░░░░░ 6%                         3 finished 
+───────────────────────────────────────────────────────────────────────────────
+
+ ● 1 qwen/qwen3-coder:free    ✓ finished    $0.0000  ░░░░░░░░░░░░░ ★ cheapest
+     41k in · 3.1k out · 6 req · 0:30   done
+
+ ● 2 claude-sonnet-4-6        ✓ finished    $0.0512  █████████████ 
+     22k in · 2k out · 4 req · 0:30 · 81% of spend   done
+
+ ● 3 openai/gpt-oss-120b      ✓ finished    $0.0122  ███░░░░░░░░░░ 
+     52k in · 4.4k out · 9 req · 0:51 · 19% of spend   done
+───────────────────────────────────────────────────────────────────────────────
+   ✓ Every lane is done."
+`;
+
+exports[`the live board > draws the finished board at 120 columns 1`] = `
+" ▍freevibe arena  "Build a landing page for a bakery with a contact form"                                       ✓ 1:35 
+   $0.0634 of $1.00 cap  █░░░░░░░░░░░░░░░░░░░░░░ 6%                                                         3 finished 
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+ ● 1 openrouter/qwen/qwen3-coder:free   $ █▀█   █▀█ █▀█ █▀█ █▀█   ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  ★ cheapest
+     ✓ finished · 0:30                    █ █   █ █ █ █ █ █ █ █   41k tokens in · 3.1k out · 6 requests
+     done                                 ▀▀▀ ▀ ▀▀▀ ▀▀▀ ▀▀▀ ▀▀▀   nothing spent
+
+ ● 2 anthropic/claude-sonnet-4-6        $ █▀█   █▀█ █▀▀ ▄█  ▀▀█   ███████████████████████████████████████  
+     ✓ finished · 0:30                    █ █   █ █ ▀▀█  █  █▀▀   22k tokens in · 2k out · 4 requests
+     done                                 ▀▀▀ ▀ ▀▀▀ ▀▀▀ ▀▀▀ ▀▀▀   81% of the spend
+
+ ● 3 groq/openai/gpt-oss-120b           $ █▀█   █▀█ ▄█  ▀▀█ ▀▀█   █████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  
+     ✓ finished · 0:51                    █ █   █ █  █  █▀▀ █▀▀   52k tokens in · 4.4k out · 9 requests
+     done                                 ▀▀▀ ▀ ▀▀▀ ▀▀▀ ▀▀▀ ▀▀▀   19% of the spend
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   ✓ Every lane is done."
+`;
+
+exports[`the live board > shows an all-free race without dividing by zero and marks no lane cheapest 1`] = `
+" ▍freevibe arena  "Build a landing page for a bakery with a contact f…  ⠙ 1:12 
+   $0.0000 cap $0: free models only                                  2 working 
+───────────────────────────────────────────────────────────────────────────────
+
+ ● 1 alpha/alpha-coder    ⠙ running     $0.0000  ░░░░░░░░░░░░░░░░░ 
+     0 in · 0 out · 3 req · 1:10   ✻ thinking
+
+ ● 2 kilo/kilo-auto/free  ⠙ running     $0.0000  ░░░░░░░░░░░░░░░░░ 
+     0 in · 0 out · 2 req · 1:10   ✻ thinking
+───────────────────────────────────────────────────────────────────────────────
+   Ctrl+C stops every lane (the results are still saved)."
+`;
+
+exports[`the live board > speaks Spanish 1`] = `
+" ▍freevibe arena  "Build a landing page for a bakery with a contact f…  ⠹ 1:12 
+   $0.0634 de $1.00 de tope  █░░░░░░░░░░░░░░ 6 %    2 trabajando · 1 terminado 
+───────────────────────────────────────────────────────────────────────────────
+
+ ● 1 qwen/qwen3-coder:free    ⠹ trabajando  $0.0000  ░░░░░░░░░░░░░ 
+     41k ent. · 3,1k sal. · 6 pet. · 1:10   ✎ escribiendo index.html
+
+ ● 2 claude-sonnet-4-6        ⠹ trabajando  $0.0512  █████████████ 
+     22k ent. · 2k sal. · 4 pet. · 1:10 · 81 % del gasto   › ejecutando npm te…
+
+ ● 3 openai/gpt-oss-120b      ✓ terminado   $0.0122  ███░░░░░░░░░░ 
+     52k ent. · 4,4k sal. · 9 pet. · 0:51 · 19 % del gasto   hecho
+───────────────────────────────────────────────────────────────────────────────
+   ! Parando: cada carril acaba su petición y se guardan los resultados."
+`;
+
+exports[`the results > prints the podium, the table, the copies and the next commands at 80 columns 1`] = `
+" ▍Arena results · 20261210-153000-a1b2c3
+   $0.0634 spent in total · 1:35
+
+                                     ★ 1st ★                                   
+             2nd              qwen/qwen3-coder:free                            
+      claude-sonnet-4-6           $0.0000 · 0:41                 3rd           
+        $0.0512 · 1:01        ██████████████████████     openai/gpt-oss-120b   
+    ██████████████████████    ██████████████████████   $0.0122 · 0:41 · ! limit
+    ██████████████████████    ██████████████████████    ██████████████████████ 
+
+   #  Lane  Model                  Status         Cost  Time  Check   
+   1  ● 1   qwen/qwen3-coder:free  ✓ finished  $0.0000  0:41  ✓ passed
+   2  ● 2   claude-sonnet-4-6      ✓ finished  $0.0512  1:01  ✓ passed
+   3  ● 3   openai/gpt-oss-120b    ! limit     $0.0122  0:41  ✗ failed
+
+   ● 3 ! answered by another model: groq/openai/gpt-oss-20b
+   ● 3 request limit reached
+
+   Copies (each model's work, your project is untouched)
+   ● 1  ~/freevibe-arena/20261210-153000-a1b2c3/1-lane  · preview index.html
+   ● 2  ~/freevibe-arena/20261210-153000-a1b2c3/2-lane  · preview index.html
+   ● 3  ~/freevibe-arena/20261210-153000-a1b2c3/3-lane
+
+   Next
+     freevibe arena open 20261210-153000-a1b2c3 1   preview a result
+     freevibe arena vote 20261210-153000-a1b2c3 1   pick the winner
+     freevibe arena history                         runs and leaderboard"
+`;
+
+exports[`the results > prints the podium, the table, the copies and the next commands at 120 columns 1`] = `
+" ▍Arena results · 20261210-153000-a1b2c3
+   $0.0634 spent in total · 1:35
+
+                                              ★ 1st ★                                            
+                2nd                    qwen/qwen3-coder:free                                     
+         claude-sonnet-4-6                 $0.0000 · 0:41                       3rd              
+           $0.0512 · 1:01           ████████████████████████████        openai/gpt-oss-120b      
+    ████████████████████████████    ████████████████████████████      $0.0122 · 0:41 · ! limit   
+    ████████████████████████████    ████████████████████████████    ████████████████████████████ 
+
+   #  Lane  Model                  Status         Cost  Time  Req  Tokens in/out  Files          Check   
+   1  ● 1   qwen/qwen3-coder:free  ✓ finished  $0.0000  0:41    5     12k / 1.5k  1 file +40 -0  ✓ passed
+   2  ● 2   claude-sonnet-4-6      ✓ finished  $0.0512  1:01    5     12k / 1.5k  1 file +40 -0  ✓ passed
+   3  ● 3   openai/gpt-oss-120b    ! limit     $0.0122  0:41    5     12k / 1.5k  1 file +40 -0  ✗ failed
+
+   ● 3 ! answered by another model: groq/openai/gpt-oss-20b
+   ● 3 request limit reached
+
+   Copies (each model's work, your project is untouched)
+   ● 1  ~/freevibe-arena/20261210-153000-a1b2c3/1-lane  · preview index.html
+   ● 2  ~/freevibe-arena/20261210-153000-a1b2c3/2-lane  · preview index.html
+   ● 3  ~/freevibe-arena/20261210-153000-a1b2c3/3-lane
+
+   Next
+     freevibe arena open 20261210-153000-a1b2c3 1   preview a result
+     freevibe arena vote 20261210-153000-a1b2c3 1   pick the winner
+     freevibe arena history                         runs and leaderboard"
+`;

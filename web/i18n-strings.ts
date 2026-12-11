@@ -11,6 +11,7 @@ import { MODELS_EN, MODELS_ES } from "./i18n-models.js";
 import { MODEL_SETTINGS_EN, MODEL_SETTINGS_ES } from "./i18n-models-settings.js";
 import { SANDBOX_EN, SANDBOX_ES } from "./i18n-sandbox.js";
 import { SANDBOX_PANEL_EN, SANDBOX_PANEL_ES } from "./i18n-sandbox-panel.js";
+import { ARENA_EN, ARENA_ES } from "./i18n-arena.js";
 
 export const ES = {
   skip: "Saltar al contenido",
@@ -198,6 +199,7 @@ export const ES = {
   ...MODEL_SETTINGS_ES,
   ...SANDBOX_ES,
   ...SANDBOX_PANEL_ES,
+  ...ARENA_ES,
 } as const satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof ES;
@@ -388,6 +390,7 @@ export const EN: Readonly<Record<MessageKey, string>> = {
   ...MODEL_SETTINGS_EN,
   ...SANDBOX_EN,
   ...SANDBOX_PANEL_EN,
+  ...ARENA_EN,
 };
 
 export type Lang = "es" | "en";

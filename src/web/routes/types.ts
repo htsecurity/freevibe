@@ -18,6 +18,7 @@ import type { SseRegistry } from "../sse.js";
 import type { AdminServices } from "../admin.js";
 import type { LocalModelsDeps } from "../../agent/service/local-models.js";
 import type { ModelConsents } from "../model-consents.js";
+import type { ArenaService } from "../arena/service.js";
 
 /** `public`: no credential (challenge, exchange); `mint`: the CLI's HMAC route (SC-2); `session`: SC-3. */
 export type RouteAccess = "public" | "mint" | "session";
@@ -83,6 +84,8 @@ export interface PlaneServices {
   readonly localDisk: () => Promise<number | undefined>;
   /** S9: freevibe's sandbox VM (availability, Apagar la VM). */
   readonly sandboxVm: SandboxVmPort;
+  /** Arena: web runs, their gateway and the preview server. */
+  readonly arena: ArenaService;
 }
 
 export interface LaunchOutcomes {

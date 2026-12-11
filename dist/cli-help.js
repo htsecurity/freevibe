@@ -98,6 +98,44 @@ export const COMMAND_HELP = {
     token: { options: [], examples: ["freevibe token"] },
     update: { options: [], examples: ["freevibe update"] },
 };
+/**
+ * Help of the commands added after v0.3.4 (tests/words-cli-help.test.ts pins COMMAND_HELP to the 16
+ * commands of that version). `helpDetail` reads both.
+ */
+export const ADDED_COMMAND_HELP = {
+    arena: {
+        options: [
+            { flag: '"task"', text: { en: "What every model must do, in quotes. Each model works in its own copy of this folder; your project is never changed", es: "Lo que debe hacer cada modelo, entre comillas. Cada modelo trabaja en su propia copia de esta carpeta; tu proyecto nunca cambia" } },
+            { flag: "--models a,b,c", text: { en: "Up to 6 models (provider/model, see freevibe models); without it, up to 3 models from different providers, free ones first", es: "Hasta 6 modelos (proveedor/modelo, mira freevibe models); sin él, hasta 3 modelos de proveedores distintos, primero los gratis" } },
+            { flag: "--max-cost 1", text: { en: "Most the whole arena may spend, in dollars (default 1); each lane gets an equal share. Paid models ask before starting", es: "Lo máximo que puede gastar toda la arena, en dólares (1 por defecto); cada carril recibe una parte igual. Los modelos de pago preguntan antes de empezar" } },
+            { flag: "--max-requests 40", text: { en: "Most requests each lane may make (default 40)", es: "Máximo de peticiones por carril (40 por defecto)" } },
+            { flag: "--minutes 10", text: { en: "Most minutes each lane may work (default 10)", es: "Máximo de minutos que trabaja cada carril (10 por defecto)" } },
+            { flag: '--check "npm test"', text: { en: "A command run in each copy when its lane ends: passing it ranks a lane higher (the models may run it too)", es: "Un comando que se ejecuta en cada copia al terminar su carril: pasarlo sube el carril en la clasificación (los modelos también pueden ejecutarlo)" } },
+            { flag: '--allow "cmd"', text: { en: "Another exact command the models may run in their copies (repeat it for more); any other command is refused", es: "Otro comando exacto que los modelos pueden ejecutar en sus copias (repítelo para más); cualquier otro se rechaza" } },
+            { flag: "--yes", text: { en: "Start paid models without asking (needed without a terminal)", es: "Empieza con modelos de pago sin preguntar (hace falta sin terminal)" } },
+            { flag: "--trust", text: { en: "Trust this folder now if freevibe has never opened it (as with -p)", es: "Confía ahora en esta carpeta si freevibe no la ha abierto nunca (como con -p)" } },
+            { flag: "--plain", text: { en: "One line per event instead of the live board (also FREEVIBE_TUI=plain or a pipe)", es: "Una línea por evento en lugar del tablero en directo (también con FREEVIBE_TUI=plain o una tubería)" } },
+            { flag: "--json", text: { en: "Every arena event as one JSON line, for scripts and recordings", es: "Cada evento de la arena como una línea JSON, para scripts y grabaciones" } },
+            { flag: "history", text: { en: "Past runs and your leaderboard per model (wins from your votes, finish rate, median cost and time)", es: "Carreras anteriores y tu clasificación por modelo (victorias según tus votos, tasa de finalización, coste y tiempo medianos)" } },
+            { flag: "open <run> [lane]", text: { en: "Preview a result in your browser (read-only, sandboxed), or show its folder", es: "Previsualiza un resultado en el navegador (solo lectura, aislado) o muestra su carpeta" } },
+            { flag: "vote <run> <lane>", text: { en: "Pick the winner of a run for your leaderboard", es: "Elige el ganador de una carrera para tu clasificación" } },
+            { flag: "judge <run> [model]", text: { en: "Ask an AI which result is best, why, and what the others get wrong (no model: freevibe picks one). It reads the code, not the page; --max-cost caps it (default 0.25)", es: "Pregunta a una IA qué resultado es mejor, por qué y en qué fallan los demás (sin modelo: freevibe elige uno). Lee el código, no la página; --max-cost lo limita (0,25 por defecto)" } },
+            { flag: "--judge <model|auto>", text: { en: "After the race, the AI judge reads every result (as arena judge does). Checked before the race starts; its cost joins the plan and the one question", es: "Al terminar la carrera, el juez IA lee todos los resultados (como arena judge). Se comprueba antes de empezar; su coste entra en el plan y en la única pregunta" } },
+            { flag: "--judge-max-cost 0.25", text: { en: "Most the AI judge may spend, in dollars (default 0.25); a judge whose reading of the results would cost more is skipped", es: "Lo máximo que puede gastar el juez IA, en dólares (0,25 por defecto); si leer los resultados costara más, no se hace" } },
+        ],
+        examples: [
+            'freevibe arena "build a landing page for a bakery"',
+            'freevibe arena "add a contact form" --models groq/openai/gpt-oss-120b,openrouter/qwen/qwen3-coder:free --check "npm test"',
+            "freevibe arena history",
+            'freevibe arena "build a todo app" --judge auto',
+            "freevibe arena judge 20261210-153000-a1b2c3",
+        ],
+    },
+};
+/** The help of one shell command, wherever it is kept. */
+export function helpDetail(name) {
+    return COMMAND_HELP[name] ?? ADDED_COMMAND_HELP[name];
+}
 /** Most edits a typo may be from a real name to get a suggestion. */
 const MAX_SUGGEST_DISTANCE = 2;
 function editDistance(a, b) {

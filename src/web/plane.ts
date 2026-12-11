@@ -52,8 +52,11 @@ import { CATALOG_ROUTES } from "./routes/catalog.js";
 import { createCatalogUpdates } from "./catalog-updates.js";
 import type { UpdateResult } from "../commands/update.js";
 import { SANDBOX_ROUTES } from "./routes/sandbox.js";
+import { ARENA_ROUTES } from "./routes/arena.js";
+import { createArenaService, type ArenaServiceOptions } from "./arena/service.js";
 import { createSseRegistry, type SseOptions } from "./sse.js";
 import { promptWire } from "./wire.js";
+import { registerFrameSource } from "./static.js";
 import type { AdminOptions } from "./admin.js";
 import { createAdminServices } from "./admin-services.js";
 import { ADMIN_ROUTES } from "./routes/admin-routes.js";
@@ -93,7 +96,7 @@ export const ROUTES: readonly RouteSpec[] = [
   ...PROJECT_ROUTES, ...FS_ROUTES, ...SESSION_ROUTES, ...FILE_ROUTES, ...EVENT_ROUTES, ...ADMIN_ROUTES,
   ...SESSION_TOOL_ROUTES,
   ...SPENDING_ROUTES, ...MODEL_ROUTES, ...LOCAL_ROUTES, ...LOCAL_SETUP_ROUTES, ...CATALOG_ROUTES, ...LOOPS_ROUTES,
-  ...SANDBOX_ROUTES,
+  ...SANDBOX_ROUTES, ...ARENA_ROUTES,
 ];
 
 /** What the plane hands the hub it builds: the hub broker, the hub stream, the language and the log. */
@@ -138,6 +141,8 @@ export interface AppPlaneOptions {
   readonly updateCatalog?: () => Promise<UpdateResult>;
   /** S9: freevibe's sandbox VM (state, other users, stop); tests inject a fake, default the real Colima. */
   readonly sandboxVm?: SandboxVmPort;
+  /** Arena: the gateway, live models and preview server of web runs (tests inject mock upstreams). */
+  readonly arena?: ArenaServiceOptions;
 }
 
 export interface AppPlane {
@@ -275,6 +280,7 @@ function buildServices(options: AppPlaneOptions, auth: AppAuth, secrets: SecretH
     localPulls: createLocalPulls({ ...(options.localModels ?? {}), clock, publish: (event) => hubEvents.publish(event) }),
     localDisk: options.localDisk ?? ollamaFreeDisk,
     sandboxVm: options.sandboxVm ?? REAL_SANDBOX_VM,
+    arena: createArenaService(options.arena),
   };
 }
 
@@ -375,6 +381,9 @@ export function createAppPlane(options: AppPlaneOptions): AppPlane {
   };
   const sweepTimer = setInterval(() => void sweep(), SWEEP_INTERVAL_MS);
   sweepTimer.unref();
+  // The shell of this instance allows frames from the arena's preview server once it runs (static.ts).
+  const instanceId = randomToken(16);
+  const unregisterFrames = registerFrameSource(instanceId, () => services.arena.frameOrigin());
 
   async function dispatch(req: IncomingMessage, res: ServerResponse, appOrigin: string): Promise<void> {
     const method = req.method ?? "GET";
@@ -389,7 +398,7 @@ export function createAppPlane(options: AppPlaneOptions): AppPlane {
 
   return {
     auth,
-    instanceId: randomToken(16),
+    instanceId,
     redact,
     async handle(req, res, appOrigin) {
       try {
@@ -411,11 +420,12 @@ export function createAppPlane(options: AppPlaneOptions): AppPlane {
     flush: () => services.audit.flush(),
     hub: services.hub,
     async shutdown() {
-      await services.hub.shutdown();
+      await Promise.all([services.hub.shutdown(), services.arena.shutdown()]);
       services.sse.closeAll();
     },
     close: () => {
       clearInterval(sweepTimer);
+      unregisterFrames();
       services.consent.close();
       services.localPulls.close();
     },

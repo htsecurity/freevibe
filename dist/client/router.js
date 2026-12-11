@@ -8,6 +8,7 @@ import { byId, closestFrom } from "./dom.js";
 import { onLangChange, renderDocTitle, setDocTitlePart, t } from "./i18n.js";
 import { hubCardHoldsFocus, startHub, stopHub } from "./project/hub.js";
 import { leaveProject, showProject } from "./project/page.js";
+import { leaveArena, showArena } from "./arena/page.js";
 import { onHeader } from "./project/page-state.js";
 import { launchCode, parseHash } from "./route-parse.js";
 import { refreshIdlePanes } from "./views/compare-panes.js";
@@ -26,6 +27,7 @@ const TITLES = {
     entrar: "entryShort",
     project: "projects",
     bienvenida: "welcomeTitle",
+    arena: "navArena",
 };
 /** S8: pages that load their data when shown (Proveedores, onboarding). */
 const pageListeners = [];
@@ -79,6 +81,10 @@ function show(route, moveFocus) {
         showProject(route);
     else
         leaveProject();
+    if (page === "arena" && route.name === "arena")
+        showArena(route.runId !== undefined ? { view: "run", runId: route.runId } : route.history === true ? { view: "history" } : { view: "new" });
+    else
+        leaveArena();
     for (const node of document.querySelectorAll("[data-page]"))
         node.hidden = node.dataset.page !== page;
     for (const link of document.querySelectorAll(".nav a[data-route]")) {

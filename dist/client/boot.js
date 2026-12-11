@@ -28,6 +28,7 @@ import { storageGet } from "./storage.js";
 import { initTheme } from "./theme.js";
 import { initCopyButtons } from "./views/clipboard.js";
 import { initCompare } from "./views/compare-panes.js";
+import { initArena } from "./arena/page.js";
 import { initComposer } from "./views/composer.js";
 import { hideKey, initConnect } from "./views/connect.js";
 import { startTicking } from "./views/countdown.js";
@@ -120,6 +121,7 @@ function initViews() {
     initHeader();
     initModels();
     initCompare();
+    initArena();
     initComposer();
     initRecents(() => {
         closeDrawer(false);

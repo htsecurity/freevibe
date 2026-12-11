@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.5.0 — Arena: varios modelos, una tarea / Arena: one task, several models (2026-12-11)
+
+### Español
+
+- **`freevibe arena "tarea"`: la misma tarea a varios modelos a la vez.** Hasta 6 con `--models`; sin él, hasta 3 de proveedores distintos, los gratis primero. Cada modelo trabaja en su propia copia de la carpeta, en `~/freevibe-arena`, así que tu proyecto no cambia.
+- **El coste de cada modelo, en directo.** Un panel muestra lo que gasta cada uno, sus tokens y lo que está haciendo. Los modelos de pago preguntan antes de empezar y `--max-cost` (1 $ por defecto) limita toda la carrera; una petición que ya está en curso termina.
+- **Resultados lado a lado.** Al acabar, la clasificación pone primero a los que terminan, luego a los que pasan el comando `--check` y luego al más barato y al más rápido. `freevibe arena open <carrera> [carril]` abre en el navegador lo que ha hecho cada uno (solo lectura, aislado).
+- **Juez IA.** `freevibe arena judge <carrera> [modelo]`, o `--judge auto` al final de una carrera, pide a un modelo que lea el código de cada resultado sin saber de qué modelo es, elija el mejor, explique por qué y diga en qué falla cada uno de los demás. Lee el código, no la página en el navegador. Un juez de pago pregunta antes, y `--max-cost` (0,25 $ por defecto; `--judge-max-cost` en una carrera) limita lo que gasta. Su elección se guarda aparte de tus votos.
+- **Tu clasificación.** `freevibe arena vote <carrera> <carril>` elige el ganador, y `freevibe arena history` muestra las carreras anteriores y tu clasificación por modelo: victorias (tus votos), veces que el juez lo eligió, carreras terminadas, y coste y tiempo medianos.
+- **Página Arena en la app web**, con la misma carrera en directo, los resultados, la vista previa de cada web, el juez y el historial.
+- **OpenRouter:** si su lista de modelos con tu clave tarda en llegar, los modelos de pago ya no desaparecen del selector.
+- **README en francés, italiano y portugués**, y el GIF de la demo al principio de cada README.
+- **Una estrella, una sola vez.** Después de tres sesiones de la app que terminan sin error, freevibe pide una vez una estrella en GitHub. El contador se queda en `~/.freevibe/star-prompt.json` y no se envía nada por la red. `FREEVIBE_NO_STAR_PROMPT=1` lo desactiva; tampoco aparece en CI, sin terminal ni con `-p`.
+
+### English
+
+- **`freevibe arena "task"`: the same task for several models at once.** Up to 6 with `--models`; without it, up to 3 from different providers, free ones first. Each model works in its own copy of the folder, in `~/freevibe-arena`, so your project never changes.
+- **Each model's cost, live.** A board shows what each one spends, its tokens and what it is doing. Paid models ask before they start, and `--max-cost` (default $1) caps the whole race; a request already under way still finishes.
+- **Results side by side.** When the race ends, the ranking puts the ones that finished first, then the ones that pass the `--check` command, then the cheapest and the fastest. `freevibe arena open <run> [lane]` opens what each one built in your browser (read-only, isolated).
+- **AI judge.** `freevibe arena judge <run> [model]`, or `--judge auto` at the end of a race, asks a model to read each result's code without knowing which model wrote it, pick the best, say why, and say what each other one gets wrong. It reads the code, not the rendered page. A paid judge asks first, and `--max-cost` (default $0.25; `--judge-max-cost` on a race) caps what it spends. Its pick is kept apart from your own votes.
+- **Your leaderboard.** `freevibe arena vote <run> <lane>` picks the winner, and `freevibe arena history` shows past races and your ranking per model: wins (your votes), times the judge picked it, finished races, and median cost and time.
+- **An Arena page in the web app**, with the same live race, the results, a preview of each site, the judge and the history.
+- **OpenRouter:** when its model list for your key is slow to arrive, its paid models no longer disappear from the picker.
+- **READMEs in French, Italian and Portuguese**, and the demo GIF near the top of every README.
+- **One star, asked once.** After three app sessions that end without an error, freevibe asks once for a GitHub star. The counter stays in `~/.freevibe/star-prompt.json` and nothing is sent over the network. `FREEVIBE_NO_STAR_PROMPT=1` turns it off; it also stays quiet in CI, without a terminal and with `-p`.
+
 ## v0.4.0 — Se instala con una línea / Install with one line (2026-12-10)
 
 ### Español

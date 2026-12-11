@@ -86,12 +86,27 @@ function effortFields(effort: string | undefined, target: Target, efforts: Reaso
 }
 
 /**
+ * OpenAI's own API refuses `max_tokens` on its reasoning models (gpt-5, o-series: "use
+ * max_completion_tokens"), and every chat model there takes `max_completion_tokens`. A request that
+ * carries `max_tokens` (the arena judge, Aider) has it renamed for provider `openai`; a request without
+ * one is never given a cap. An explicit null counts as a missing field (clients that serialize every
+ * optional field send it), so a numeric cap is never dropped for a null. Unverified against the live
+ * API (docs/decisions.md).
+ */
+function openAiTokenField(body: Record<string, unknown>, target: Target): Record<string, unknown> {
+  if (target.provider.id !== "openai" || body.max_tokens === undefined) return body;
+  const { max_tokens: maxTokens, ...rest } = body;
+  if (maxTokens === null) return rest;
+  return rest.max_completion_tokens == null ? { ...rest, max_completion_tokens: maxTokens } : rest;
+}
+
+/**
  * The body sent upstream: the tool's request with this target's model and without fields the provider
  * rejects. OpenRouter also gets its prompt-cache and sticky-routing fields (openrouter-cache.ts).
  */
 export function upstreamBody(body: Readonly<Record<string, unknown>>, target: Target, efforts?: ReasoningEfforts): Record<string, unknown> {
   const drop = new Set([...target.provider.dropParams, "freevibe_effort", SESSION_FIELD]);
-  const kept = Object.fromEntries(Object.entries(body).filter(([key]) => !drop.has(key)));
+  const kept = openAiTokenField(Object.fromEntries(Object.entries(body).filter(([key]) => !drop.has(key))), target);
   const effort = typeof body.freevibe_effort === "string" ? body.freevibe_effort : undefined;
   const reasoning = effortFields(effort, target, efforts);
   const shaped = target.provider.id === "openrouter" && isOpenRouterAnthropic(target.model) ? anthropicOnOpenRouter(kept, target.model, reasoning) : { body: kept, reasoning };

@@ -3,6 +3,7 @@ import { bundledCatalogDir, loadCatalogFrom } from "../src/catalog/load.js";
 import { userConfigSchema } from "../src/lib/config.js";
 import { mergeCustomProviders } from "../src/lib/runtime.js";
 import { clearLiveCatalogCache, discoverAllReadyModels } from "../src/providers/live-catalog.js";
+import { clearMarketCache } from "../src/models/market-source.js";
 import { clearLiveModelPrices, modelCostProfile } from "../src/agent/orchestrator/pricing.js";
 import { buildCustomPlan, cleanPlanPrompt, parseBudgetHints } from "../src/agent/orchestrator/custom-planner.js";
 import { assignRolesFromLive } from "../src/agent/orchestrator/live-scoring.js";
@@ -147,6 +148,25 @@ describe("live model catalog (OpenRouter unlocks every free & paid model with re
     const models = await discoverAllReadyModels(ctx, { fetchImpl });
     expect(models.some((m) => m.ref === "mock/moonshotai/kimi-k2-0905")).toBe(true);
     expect(models.some((m) => m.ref === "mock/z-ai/glm-4.7")).toBe(true);
+  });
+
+  it("keeps OpenRouter's paid models when its keyed list stalls, from the public list with the same prices", async () => {
+    clearLiveCatalogCache();
+    clearLiveModelPrices();
+    clearMarketCache();
+    // OpenRouter's keyed /models can stall for minutes while the public one answers at once (seen 2026-12-10).
+    const keyedStalls: FetchLike = async (url, init) => {
+      const headers = new Headers(init?.headers);
+      if (url.includes("openrouter.ai") && headers.has("authorization")) throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+      return fetchImpl(url, init);
+    };
+    const models = await discoverAllReadyModels(ctxWith(), { fetchImpl: keyedStalls });
+    const paid = models.find((m) => m.ref === "openrouter/deepseek/deepseek-chat-v3.1");
+    expect(paid?.isFree).toBe(false);
+    expect(paid?.keyState).toBe("key");
+    expect(paid?.eligible).toBe(true);
+    expect(paid?.outputPer1M).toBeCloseTo(0.8, 3);
+    expect(models.some((m) => m.ref === "openrouter/anthropic/claude-sonnet-4.6")).toBe(true);
   });
 
   it("assigns live roles per preference, not the same static free catalog", async () => {

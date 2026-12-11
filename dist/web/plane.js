@@ -46,8 +46,11 @@ import { LOOPS_ROUTES, restartLiveProjects } from "./routes/agent-settings.js";
 import { CATALOG_ROUTES } from "./routes/catalog.js";
 import { createCatalogUpdates } from "./catalog-updates.js";
 import { SANDBOX_ROUTES } from "./routes/sandbox.js";
+import { ARENA_ROUTES } from "./routes/arena.js";
+import { createArenaService } from "./arena/service.js";
 import { createSseRegistry } from "./sse.js";
 import { promptWire } from "./wire.js";
+import { registerFrameSource } from "./static.js";
 import { createAdminServices } from "./admin-services.js";
 import { ADMIN_ROUTES } from "./routes/admin-routes.js";
 import { redirectFileSchema } from "./schemas.js";
@@ -81,7 +84,7 @@ export const ROUTES = [
     ...PROJECT_ROUTES, ...FS_ROUTES, ...SESSION_ROUTES, ...FILE_ROUTES, ...EVENT_ROUTES, ...ADMIN_ROUTES,
     ...SESSION_TOOL_ROUTES,
     ...SPENDING_ROUTES, ...MODEL_ROUTES, ...LOCAL_ROUTES, ...LOCAL_SETUP_ROUTES, ...CATALOG_ROUTES, ...LOOPS_ROUTES,
-    ...SANDBOX_ROUTES,
+    ...SANDBOX_ROUTES, ...ARENA_ROUTES,
 ];
 function findRoute(method, path) {
     for (const route of ROUTES) {
@@ -189,6 +192,7 @@ function buildServices(options, auth, secrets) {
         localPulls: createLocalPulls({ ...(options.localModels ?? {}), clock, publish: (event) => hubEvents.publish(event) }),
         localDisk: options.localDisk ?? ollamaFreeDisk,
         sandboxVm: options.sandboxVm ?? REAL_SANDBOX_VM,
+        arena: createArenaService(options.arena),
     };
 }
 /** §1.7 steps 1–2 for S8's admin routes: the hub's live projects restart as D21 says (S7's rule, §13 join). */
@@ -289,6 +293,9 @@ export function createAppPlane(options) {
     };
     const sweepTimer = setInterval(() => void sweep(), SWEEP_INTERVAL_MS);
     sweepTimer.unref();
+    // The shell of this instance allows frames from the arena's preview server once it runs (static.ts).
+    const instanceId = randomToken(16);
+    const unregisterFrames = registerFrameSource(instanceId, () => services.arena.frameOrigin());
     async function dispatch(req, res, appOrigin) {
         const method = req.method ?? "GET";
         if (method === "OPTIONS")
@@ -303,7 +310,7 @@ export function createAppPlane(options) {
     }
     return {
         auth,
-        instanceId: randomToken(16),
+        instanceId,
         redact,
         async handle(req, res, appOrigin) {
             try {
@@ -326,11 +333,12 @@ export function createAppPlane(options) {
         flush: () => services.audit.flush(),
         hub: services.hub,
         async shutdown() {
-            await services.hub.shutdown();
+            await Promise.all([services.hub.shutdown(), services.arena.shutdown()]);
             services.sse.closeAll();
         },
         close: () => {
             clearInterval(sweepTimer);
+            unregisterFrames();
             services.consent.close();
             services.localPulls.close();
         },

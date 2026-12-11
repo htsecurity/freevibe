@@ -11,6 +11,7 @@ import { MODELS_EN, MODELS_ES } from "./i18n-models.js";
 import { MODEL_SETTINGS_EN, MODEL_SETTINGS_ES } from "./i18n-models-settings.js";
 import { SANDBOX_EN, SANDBOX_ES } from "./i18n-sandbox.js";
 import { SANDBOX_PANEL_EN, SANDBOX_PANEL_ES } from "./i18n-sandbox-panel.js";
+import { ARENA_EN, ARENA_ES } from "./i18n-arena.js";
 export const ES = {
     skip: "Saltar al contenido",
     navLabel: "Secciones",
@@ -197,6 +198,7 @@ export const ES = {
     ...MODEL_SETTINGS_ES,
     ...SANDBOX_ES,
     ...SANDBOX_PANEL_ES,
+    ...ARENA_ES,
 };
 export const EN = {
     skip: "Skip to content",
@@ -384,6 +386,7 @@ export const EN = {
     ...MODEL_SETTINGS_EN,
     ...SANDBOX_EN,
     ...SANDBOX_PANEL_EN,
+    ...ARENA_EN,
 };
 export const MESSAGES = { es: ES, en: EN };
 /** The text of `key` in `lang` with `{name}` variables filled in. */

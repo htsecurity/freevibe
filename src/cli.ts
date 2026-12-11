@@ -19,15 +19,17 @@ import { updateCommand } from "./commands/update.js";
 import { connectCommand } from "./commands/connect.js";
 import { homeCommand } from "./commands/home.js";
 import { webCommand } from "./commands/web.js";
+import { arenaCommand, runArenaCommand } from "./commands/arena.js";
 import { readTextIfExists } from "./lib/fsx.js";
 import { freevibePaths } from "./lib/paths.js";
-import { COMMAND_HELP, nearestName } from "./cli-help.js";
+import { helpDetail, nearestName } from "./cli-help.js";
 import { safeLabel } from "./lib/sanitize.js";
 
 export const COMMANDS: readonly Command[] = [
   setupCommand,
   connectCommand,
   webCommand,
+  arenaCommand,
   startCommand,
   stopCommand,
   statusCommand,
@@ -44,7 +46,7 @@ export const COMMANDS: readonly Command[] = [
 ];
 
 /** Flags that take the next word as their value (`--port 4141`); every other flag is a switch. `--allow-web` takes a host list only when the next word is not a flag. */
-const VALUE_FLAGS: readonly string[] = ["lang", "port", "editor", "model", "extension", "provider", "shell", "prompt", "allow-command", "mode", "sandbox-net", "max-time", "max-requests", "allow-web"];
+const VALUE_FLAGS: readonly string[] = ["lang", "port", "editor", "model", "extension", "provider", "shell", "prompt", "allow-command", "mode", "sandbox-net", "max-time", "max-requests", "allow-web", "models", "max-cost", "minutes", "check", "allow", "judge", "judge-max-cost"];
 
 export interface ParsedArgs {
   command: string | undefined;
@@ -53,6 +55,8 @@ export interface ParsedArgs {
   allowCommands?: readonly string[];
   /** Every --allow-web occurrence, in order (a bare one is `true`); the app merges them. */
   allowWeb?: readonly (string | true)[];
+  /** Every `freevibe arena --allow "cmd"` value, in order. */
+  allow?: readonly string[];
 }
 
 /** Minimal, predictable parser: `--name value`, `--name=value`, `--flag`, `-h`, `-v`. */
@@ -61,6 +65,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   const flags: Record<string, string | boolean> = {};
   const allowCommands: string[] = [];
   const allowWeb: (string | true)[] = [];
+  const allow: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index] ?? "";
     if (arg === "--") {
@@ -86,10 +91,11 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
       const value = flags[name];
       if (name === "allow-command" && typeof value === "string") allowCommands.push(value);
       if (name === "allow-web" && value !== undefined && value !== false) allowWeb.push(value);
+      if (name === "allow" && typeof value === "string") allow.push(value);
     } else positional.push(arg);
   }
   const [command, ...args] = positional;
-  return { command, args, flags, ...(allowCommands.length > 0 ? { allowCommands } : {}), ...(allowWeb.length > 0 ? { allowWeb } : {}) };
+  return { command, args, flags, ...(allowCommands.length > 0 ? { allowCommands } : {}), ...(allowWeb.length > 0 ? { allowWeb } : {}), ...(allow.length > 0 ? { allow } : {}) };
 }
 
 export function findCommand(name: string): Command | undefined {
@@ -176,7 +182,7 @@ function printAppHelp(): void {
 function printCommandHelp(command: Command): void {
   out.line(c.bold(command.usage));
   out.line(`  ${tr(command.summary)}`);
-  const detail = COMMAND_HELP[command.name];
+  const detail = helpDetail(command.name);
   if (detail === undefined) return;
   if (detail.options.length > 0) {
     const width = Math.max(...detail.options.map((option) => option.flag.length));
@@ -296,6 +302,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     printCommandHelp(command);
     return 0;
   }
+  if (command === arenaCommand) return runArenaCommand({ args: parsed.args, flags: parsed.flags, ...(parsed.allow ? { allow: parsed.allow } : {}) });
   return command.run({ args: parsed.args, flags: parsed.flags });
 }
 

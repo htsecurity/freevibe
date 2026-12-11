@@ -1,4 +1,5 @@
-/* Settings-style pages: providers, routes, connect. */
+/* Settings-style pages: providers, routes, connect. The Arena page's own sheet comes first. */
+@import url("arena.css");
 /* ---------- settings pages ---------- */
 .settings { flex: 1; min-height: 0; overflow-y: auto; }
 .settings-col { max-width: 720px; margin: 0 auto; padding: 20px 24px 64px; }

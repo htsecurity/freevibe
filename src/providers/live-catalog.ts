@@ -6,7 +6,7 @@ import type { TargetContext } from "../gateway/targets.js";
 import type { FetchLike } from "../gateway/upstream.js";
 import { knownModelPrice, modelCostProfile, notFreeOnGateway, registerLiveModelPrice, type ModelCostProfile } from "../agent/orchestrator/pricing.js";
 import type { OllamaModelInfo } from "../agent/gateway/ollama-native.js";
-import type { ModelEntry } from "./model-list.js";
+import { parseModelList, type ModelEntry } from "./model-list.js";
 import { fetchModelList } from "./probe.js";
 import { hasKey, readyAccess, readyProviders } from "./readiness.js";
 
@@ -335,7 +335,11 @@ export async function discoverAllReadyModels(ctx: TargetContext, options: Discov
     return matched && found ? { market: matched, signals: found } : { signals: NEUTRAL_SIGNALS };
   };
 
-  const perProvider = listings.map(({ provider, keyState, entries }): LiveModelInfo[] => {
+  // OpenRouter's keyed /models can stall for minutes while its public list (the market data: the same models and
+  // prices) answers at once; a keyed OpenRouter whose own list failed uses that one instead of the free-only catalog.
+  const publicOpenRouter = market !== undefined && market.source !== "keyed-list" ? parseModelList(market.listBody) : undefined;
+  const perProvider = listings.map(({ provider, keyState, entries: listed }): LiveModelInfo[] => {
+    const entries = listed ?? (provider.id === "openrouter" && keyState === "key" ? publicOpenRouter : undefined);
     // Only the anonymous Kilo gateway is a shared keyless pool with no access to paid models.
     const keylessAnonymous = keyState === "keyless" && provider.id === "kilo";
     const fallback = catalogFallbackModels(provider, keyState, enrichFor, ctx.config.localModel, options.localInfo);

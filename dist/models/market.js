@@ -143,7 +143,7 @@ export function modelStem(id) {
         .replace(/-(?:latest|instruct|it|preview|exp)$/u, ""));
 }
 /** Builds the lookup index; concrete ids beat `~aliases`, base ids beat `:variants`. */
-export function buildMarketIndex(models, fetchedAt, source) {
+export function buildMarketIndex(models, fetchedAt, source, listBody) {
     const byIdMap = new Map();
     const byLoose = new Map();
     const byStem = new Map();
@@ -162,6 +162,7 @@ export function buildMarketIndex(models, fetchedAt, source) {
         models,
         fetchedAt,
         source,
+        ...(listBody !== undefined ? { listBody } : {}),
         byId: (id) => byIdMap.get(id),
         match(providerModelId, vendorHint) {
             const exact = byIdMap.get(providerModelId);

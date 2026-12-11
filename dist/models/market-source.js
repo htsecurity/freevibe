@@ -57,7 +57,7 @@ async function writeDisk(cacheDir, value) {
 }
 function indexOf(value, source) {
     const models = parseMarketList(value.models, parseProgrammingRanking(value.programming));
-    return models.length > 0 ? buildMarketIndex(models, value.fetchedAt, source) : undefined;
+    return models.length > 0 ? buildMarketIndex(models, value.fetchedAt, source, value.models) : undefined;
 }
 /**
  * Returns the market index: memory (TTL) → network → disk copy (any age, better than nothing).

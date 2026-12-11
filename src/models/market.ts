@@ -196,13 +196,15 @@ export interface MarketIndex {
   readonly models: readonly MarketModel[];
   readonly fetchedAt: number;
   readonly source: "live" | "cache" | "keyed-list";
+  /** The OpenRouter `/models` body the index was built from (`{ data: [...] }`), for callers that need its raw entries. */
+  readonly listBody?: unknown;
   byId(id: string): MarketModel | undefined;
   /** Finds the market record of a provider model id (`gemini-4-hydrogen`, `openai/gpt-oss-120b`, …). */
   match(providerModelId: string, vendorHint?: string): MarketModel | undefined;
 }
 
 /** Builds the lookup index; concrete ids beat `~aliases`, base ids beat `:variants`. */
-export function buildMarketIndex(models: readonly MarketModel[], fetchedAt: number, source: MarketIndex["source"]): MarketIndex {
+export function buildMarketIndex(models: readonly MarketModel[], fetchedAt: number, source: MarketIndex["source"], listBody?: unknown): MarketIndex {
   const byIdMap = new Map<string, MarketModel>();
   const byLoose = new Map<string, MarketModel>();
   const byStem = new Map<string, MarketModel[]>();
@@ -219,6 +221,7 @@ export function buildMarketIndex(models: readonly MarketModel[], fetchedAt: numb
     models,
     fetchedAt,
     source,
+    ...(listBody !== undefined ? { listBody } : {}),
     byId: (id) => byIdMap.get(id),
     match(providerModelId, vendorHint) {
       const exact = byIdMap.get(providerModelId);

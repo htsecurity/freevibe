@@ -18,14 +18,16 @@ import { updateCommand } from "./commands/update.js";
 import { connectCommand } from "./commands/connect.js";
 import { homeCommand } from "./commands/home.js";
 import { webCommand } from "./commands/web.js";
+import { arenaCommand, runArenaCommand } from "./commands/arena.js";
 import { readTextIfExists } from "./lib/fsx.js";
 import { freevibePaths } from "./lib/paths.js";
-import { COMMAND_HELP, nearestName } from "./cli-help.js";
+import { helpDetail, nearestName } from "./cli-help.js";
 import { safeLabel } from "./lib/sanitize.js";
 export const COMMANDS = [
     setupCommand,
     connectCommand,
     webCommand,
+    arenaCommand,
     startCommand,
     stopCommand,
     statusCommand,
@@ -41,13 +43,14 @@ export const COMMANDS = [
     updateCommand,
 ];
 /** Flags that take the next word as their value (`--port 4141`); every other flag is a switch. `--allow-web` takes a host list only when the next word is not a flag. */
-const VALUE_FLAGS = ["lang", "port", "editor", "model", "extension", "provider", "shell", "prompt", "allow-command", "mode", "sandbox-net", "max-time", "max-requests", "allow-web"];
+const VALUE_FLAGS = ["lang", "port", "editor", "model", "extension", "provider", "shell", "prompt", "allow-command", "mode", "sandbox-net", "max-time", "max-requests", "allow-web", "models", "max-cost", "minutes", "check", "allow", "judge", "judge-max-cost"];
 /** Minimal, predictable parser: `--name value`, `--name=value`, `--flag`, `-h`, `-v`. */
 export function parseArgs(argv) {
     const positional = [];
     const flags = {};
     const allowCommands = [];
     const allowWeb = [];
+    const allow = [];
     for (let index = 0; index < argv.length; index += 1) {
         const arg = argv[index] ?? "";
         if (arg === "--") {
@@ -81,12 +84,14 @@ export function parseArgs(argv) {
                 allowCommands.push(value);
             if (name === "allow-web" && value !== undefined && value !== false)
                 allowWeb.push(value);
+            if (name === "allow" && typeof value === "string")
+                allow.push(value);
         }
         else
             positional.push(arg);
     }
     const [command, ...args] = positional;
-    return { command, args, flags, ...(allowCommands.length > 0 ? { allowCommands } : {}), ...(allowWeb.length > 0 ? { allowWeb } : {}) };
+    return { command, args, flags, ...(allowCommands.length > 0 ? { allowCommands } : {}), ...(allowWeb.length > 0 ? { allowWeb } : {}), ...(allow.length > 0 ? { allow } : {}) };
 }
 export function findCommand(name) {
     return COMMANDS.find((command) => command.name === name || command.aliases?.includes(name));
@@ -168,7 +173,7 @@ function printAppHelp() {
 function printCommandHelp(command) {
     out.line(c.bold(command.usage));
     out.line(`  ${tr(command.summary)}`);
-    const detail = COMMAND_HELP[command.name];
+    const detail = helpDetail(command.name);
     if (detail === undefined)
         return;
     if (detail.options.length > 0) {
@@ -289,6 +294,8 @@ export async function main(argv) {
         printCommandHelp(command);
         return 0;
     }
+    if (command === arenaCommand)
+        return runArenaCommand({ args: parsed.args, flags: parsed.flags, ...(parsed.allow ? { allow: parsed.allow } : {}) });
     return command.run({ args: parsed.args, flags: parsed.flags });
 }
 /** True when run as the `freevibe` binary (npm links it through a symlink), false when imported by tests. */

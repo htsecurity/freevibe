@@ -1,0 +1,132 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`history > gains a Judge column per run and in the leaderboard, beside your own wins 1`] = `
+" ▍Arena history
+
+   Leaderboard (wins come from your votes)
+   Model                               Wins  Judge  Runs  Finished  Median cost  Median time
+   ★ openrouter/qwen/qwen3-coder:free     2      0     2      100%      $0.0100         0:41
+     anthropic/claude-sonnet-4-6          0      1     2      100%      $0.0200         0:41
+     groq/openai/gpt-oss-120b             0      0     2      100%      $0.0300         0:41
+
+   Runs, newest first
+   Run                     When       Models     Cost  Judge  Winner                       Task                                           …
+   20261210-153000-a1b2c3  2 min ago       3  $0.0600  ● 2    ★ ● 1 qwen/qwen3-coder:free  "Build a landing page for a bakery with a conta…
+   20261210-120000-bbbbbb  1 h ago         3  $0.0600  -      ★ ● 1 qwen/qwen3-coder:free  "Build a landing page for a bakery with a conta…
+
+   Open one: freevibe arena open <run> [lane] · vote: freevibe arena vote <run> <lane>"
+`;
+
+exports[`history > keeps the task where it was at 120 columns (en): the judge's column comes out of the winner's model name 1`] = `
+" ▍Arena history
+
+   Leaderboard (wins come from your votes)
+   Model                               Wins  Judge  Runs  Finished  Median cost  Median time
+   ★ openrouter/qwen/qwen3-coder:free     1      0     2      100%      $0.0100         0:41
+     anthropic/claude-sonnet-4-6          0      1     2      100%      $0.0200         0:41
+     groq/openai/gpt-oss-120b             0      0     2      100%      $0.0300         0:41
+
+   Runs, newest first
+   Run                     When       Models     Cost  Judge  Winner                                     Task         …
+   20261210-153000-a1b2c3  2 min ago       3  $0.0600  ● 2    ★ ● 1 qwen/qwen3-coder:free                "Build a land…
+   20261210-120000-bbbbbb  1 h ago         3  $0.0600  -      no vote · best: ● 1 qwen/qwen3-coder:free  "Build a land…
+
+   Open one: freevibe arena open <run> [lane] · vote: freevibe arena vote <run> <lane>"
+`;
+
+exports[`history > keeps the task where it was at 120 columns (es): the judge's column comes out of the winner's model name 1`] = `
+" ▍Historial de la arena
+
+   Clasificación (las victorias salen de tus votos)
+   Modelo                              Victorias  Juez  Carreras  Terminadas  Coste mediano  Tiempo mediano
+   ★ openrouter/qwen/qwen3-coder:free          1     0         2       100 %        $0.0100            0:41
+     anthropic/claude-sonnet-4-6               0     1         2       100 %        $0.0200            0:41
+     groq/openai/gpt-oss-120b                  0     0         2       100 %        $0.0300            0:41
+
+   Ejecuciones, la más reciente primero
+   Ejecución               Cuándo      Modelos    Coste  Juez  Ganador                                      Tarea     …
+   20261210-153000-a1b2c3  hace 2 min        3  $0.0600  ● 2   ★ ● 1 qwen/qwen3-coder:free                  "Build a l…
+   20261210-120000-bbbbbb  hace 1 h          3  $0.0600  -     sin voto · mejor: ● 1 qwen/qwen3-coder:free  "Build a l…
+
+   Abre una: freevibe arena open <carrera> [carril] · vota: freevibe arena vote <carrera> <carril>"
+`;
+
+exports[`history > shows the judge's pick at 80 columns, before the winner (en) 1`] = `
+" ▍Arena history
+
+   Leaderboard (wins come from your votes)
+   Model                               Wins  Judge  Runs  Finished  Median cos…
+   ★ openrouter/qwen/qwen3-coder:free     1      0     2      100%      $0.010…
+     anthropic/claude-sonnet-4-6          0      1     2      100%      $0.020…
+     groq/openai/gpt-oss-120b             0      0     2      100%      $0.030…
+
+   Runs, newest first
+   Run                     When       Models     Cost  Judge  Winner          …
+   20261210-153000-a1b2c3  2 min ago       3  $0.0600  ● 2    ★ ● 1 qwen/qwen3…
+   20261210-120000-bbbbbb  1 h ago         3  $0.0600  -      no vote · best: …
+
+   Open one: freevibe arena open <run> [lane] · vote: freevibe arena vote <run> 
+<lane>"
+`;
+
+exports[`history > shows the judge's pick at 80 columns, before the winner (es) 1`] = `
+" ▍Historial de la arena
+
+   Clasificación (las victorias salen de tus votos)
+   Modelo                              Victorias  Juez  Carreras  Terminadas  …
+   ★ openrouter/qwen/qwen3-coder:free          1     0         2       100 %  …
+     anthropic/claude-sonnet-4-6               0     1         2       100 %  …
+     groq/openai/gpt-oss-120b                  0     0         2       100 %  …
+
+   Ejecuciones, la más reciente primero
+   Ejecución               Cuándo      Modelos    Coste  Juez  Ganador        …
+   20261210-153000-a1b2c3  hace 2 min        3  $0.0600  ● 2   ★ ● 1 qwen/qwen…
+   20261210-120000-bbbbbb  hace 1 h          3  $0.0600  -     sin voto · mejo…
+
+   Abre una: freevibe arena open <carrera> [carril] · vota: freevibe arena vote 
+<carrera> <carril>"
+`;
+
+exports[`the verdict > shows the winner, the summary and every other lane best score first at 80 columns 1`] = `
+" ▍AI judge · openrouter/google/gemini-3.8-flash
+   ★ Best: ● 2 anthropic/claude-sonnet-4-6 (B) · 9/10 · Complete, accessible
+   and tidy.
+     Lane 2 does everything the task asks, with a working form and tidy markup;
+     lane 1 forgets the form and lane 3 breaks the layout.
+     ✓ Working contact form with labels
+     ✓ Semantic HTML
+
+   ● 1 openrouter/qwen/qwen3-coder:free (A) · 5/10 · A plain page without the
+   contact form.
+     ✗ No contact form
+     ✗ Headings skip levels
+   ● 3 groq/openai/gpt-oss-120b (C) · 3/10 · The layout breaks on small
+   screens.
+     ✗ The CSS grid has no fallback
+     ✗ The button has no text
+
+   The judge read each model's code and check output; it did not see the page
+   in a browser.
+   Judge cost: $0.0123
+   You pick the winner: freevibe arena vote 20261210-153000-a1b2c3 <lane>"
+`;
+
+exports[`the verdict > shows the winner, the summary and every other lane best score first at 120 columns 1`] = `
+" ▍AI judge · openrouter/google/gemini-3.8-flash
+   ★ Best: ● 2 anthropic/claude-sonnet-4-6 (B) · 9/10 · Complete, accessible and tidy.
+     Lane 2 does everything the task asks, with a working form and tidy markup; lane 1 forgets the form and lane 3
+     breaks the layout.
+     ✓ Working contact form with labels
+     ✓ Semantic HTML
+
+   ● 1 openrouter/qwen/qwen3-coder:free (A) · 5/10 · A plain page without the contact form.
+     ✗ No contact form
+     ✗ Headings skip levels
+   ● 3 groq/openai/gpt-oss-120b (C) · 3/10 · The layout breaks on small screens.
+     ✗ The CSS grid has no fallback
+     ✗ The button has no text
+
+   The judge read each model's code and check output; it did not see the page in a browser.
+   Judge cost: $0.0123
+   You pick the winner: freevibe arena vote 20261210-153000-a1b2c3 <lane>"
+`;

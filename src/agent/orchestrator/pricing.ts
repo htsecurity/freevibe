@@ -160,6 +160,19 @@ export function freeByRequestedModel(provider: string, served: string, requested
   return knownModelPrice(`${provider}/${served}`)?.isFree !== false;
 }
 
+/**
+ * The ref to price an answer with: the model that served it when any price list knows it; else the
+ * model the request asked for when that one is known (a provider answering with a dated or prefixed
+ * id of the same model, e.g. `gpt-4o-2024-08-06`, would otherwise fall to the $1/$3 guess); else the
+ * served one (the guess).
+ */
+export function pricedServedRef(provider: string, served: string, requested: string | undefined): string {
+  const servedRef = `${provider}/${served}`;
+  if (requested === undefined || knownModelPrice(servedRef) !== undefined || LIVE_PRICING.has(servedRef)) return servedRef;
+  const requestedRef = `${provider}/${requested}`;
+  return knownModelPrice(requestedRef) !== undefined || LIVE_PRICING.has(requestedRef) ? requestedRef : servedRef;
+}
+
 export function modelCostProfile(ref: string): ModelCostProfile {
   return knownModelPrice(ref) ?? LIVE_PRICING.get(ref) ?? UNKNOWN_PRICE;
 }

@@ -8,7 +8,7 @@ import { LOCAL_MODEL } from "../gateway/targets.js";
 import type { LiveModelInfo } from "../providers/live-catalog.js";
 import type { EmbeddedGateway } from "./gateway/embedded.js";
 import type { AgentSessionOptions } from "./loop.js";
-import { estimateCallCostUsdCached, freeByRequestedModel } from "./orchestrator/pricing.js";
+import { estimateCallCostUsdCached, freeByRequestedModel, pricedServedRef } from "./orchestrator/pricing.js";
 import { gatewayPrivacyInput, targetPrivacy } from "./model-privacy.js";
 import { escalationTarget, fallbackChain } from "./orchestrator/fallback-chain.js";
 import type { LiveRolePreferences } from "./orchestrator/live-scoring.js";
@@ -26,12 +26,13 @@ const COST_REPORTING_PROVIDERS: ReadonlySet<string> = new Set(["openrouter"]);
  * known to be free and nothing prices the model that served it as paid (the free Kilo router answers
  * with the id of whoever served it, which no price list knows: it used to be priced at the $1/$3 guess,
  * so a session with no keys showed a cost); else the price table the model picker shows, for the model
- * that served it. A paid served model is never $0 because of the id asked for.
+ * that served it (or, when no list knows that id, the model asked for). A paid served model is never
+ * $0 because of the id asked for.
  */
 export const costOfCall: CostOf = (usage) => {
   if (usage.costUsd !== undefined && Number.isFinite(usage.costUsd) && usage.costUsd >= 0 && COST_REPORTING_PROVIDERS.has(usage.provider)) return usage.costUsd;
   if (freeByRequestedModel(usage.provider, usage.model, usage.requested)) return 0;
-  return estimateCallCostUsdCached(`${usage.provider}/${usage.model}`, usage.promptTokens, usage.completionTokens, usage.cachedTokens, usage.cacheWriteTokens ?? 0);
+  return estimateCallCostUsdCached(pricedServedRef(usage.provider, usage.model, usage.requested), usage.promptTokens, usage.completionTokens, usage.cachedTokens, usage.cacheWriteTokens ?? 0);
 };
 
 /**

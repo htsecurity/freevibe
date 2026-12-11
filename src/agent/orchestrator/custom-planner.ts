@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { TargetContext } from "../../gateway/targets.js";
 import type { FetchLike } from "../../gateway/upstream.js";
 import type { Lang } from "../../lib/lang.js";
+import { extractJsonObject } from "../../lib/json-object.js";
 import { analyzeMarket, type CapabilitySource, type TaskDomain } from "../../models/capability.js";
 import { discoverAllReadyModels, lastMarketIndex, unconnectedFreeOptions, type LiveModelInfo, type UnconnectedFreeOption } from "../../providers/live-catalog.js";
 import { readyProviders } from "../../providers/readiness.js";
@@ -397,17 +398,6 @@ function buildDataPlan(ctx: TargetContext, liveModels: readonly LiveModelInfo[],
     overBudget,
   };
   return { result, models, prefs };
-}
-
-function extractJsonObject(raw: string): unknown {
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start === -1 || end <= start) return undefined;
-  try {
-    return JSON.parse(raw.slice(start, end + 1)) as unknown;
-  } catch {
-    return undefined;
-  }
 }
 
 /** The few best options per role the LLM may choose from (all already within the user's means). */

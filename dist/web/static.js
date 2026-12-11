@@ -34,6 +34,33 @@ export const SHELL_CSP = [
     "require-trusted-types-for 'script'",
     "trusted-types 'none'",
 ].join("; ");
+/** The only origin a shell may frame: the arena's preview server on the IPv4 loopback. */
+const FRAME_ORIGIN = /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/u;
+/**
+ * SC-7 plus `frame-src <origin>` when the arena's preview server runs (design "Web": model-written pages
+ * load only from that loopback origin, inside `sandbox="allow-scripts"` iframes). Without one, or with
+ * anything that is not exactly `http://127.0.0.1:<port>`, it is SHELL_CSP byte for byte.
+ */
+export function shellCsp(frameOrigin) {
+    return frameOrigin !== undefined && FRAME_ORIGIN.test(frameOrigin) ? `${SHELL_CSP}; frame-src ${frameOrigin}` : SHELL_CSP;
+}
+/**
+ * The arena's frame origin by app-plane instance: the plane registers it (src/web/plane.ts) and the shell
+ * of the same instance reads it, so the gateway server needs no new option.
+ */
+let frameSources = new Map();
+/** Registers the frame origin of an app-plane instance; the returned function removes it. */
+export function registerFrameSource(instanceId, source) {
+    frameSources = new Map([...frameSources, [instanceId, source]]);
+    return () => {
+        if (frameSources.get(instanceId) === source)
+            frameSources = new Map([...frameSources].filter(([id]) => id !== instanceId));
+    };
+}
+function frameOriginOf(instanceId) {
+    const origin = frameSources.get(instanceId)?.();
+    return origin !== undefined && FRAME_ORIGIN.test(origin) ? origin : undefined;
+}
 export const STATIC_PREFIX = "/app/static/";
 const LAUNCH_QUERY = "l";
 const META_SLOT = "<!--fv:meta-->";
@@ -125,12 +152,14 @@ export function createWebStatic(options) {
         files.set(name, loaded);
         return loaded;
     };
-    const renderShell = (raw) => {
+    const renderShell = (raw, frame) => {
         const origin = options.appOrigin();
         const token = options.pageToken();
         const metas = [
             ...(origin !== undefined ? [metaTag("fv-app-origin", origin)] : []),
             ...(token !== undefined ? [metaTag("fv-gateway-token", token)] : []),
+            // The arena page compares it with the preview origin it is given: the CSP of this page allows exactly it.
+            ...(frame !== undefined ? [metaTag("fv-frame-origin", frame)] : []),
         ].join("\n");
         return raw.split(INSTANCE_SLOT).join(options.instanceId).split(META_SLOT).join(metas);
     };
@@ -138,12 +167,13 @@ export function createWebStatic(options) {
         instanceId: options.instanceId,
         async serveShell(req, res) {
             template ??= options.shellTemplate !== undefined ? Promise.resolve(options.shellTemplate) : readFile(join(dir, "index.html"), "utf8");
-            const html = renderShell(await template);
+            const frame = frameOriginOf(options.instanceId);
+            const html = renderShell(await template, frame);
             const launch = new URL(req.url ?? "/", "http://127.0.0.1").searchParams.has(LAUNCH_QUERY);
             res.writeHead(200, {
                 "content-type": "text/html; charset=utf-8",
                 "cache-control": "no-store",
-                "content-security-policy": SHELL_CSP,
+                "content-security-policy": shellCsp(frame),
                 ...(launch ? { "clear-site-data": "\"cache\"" } : {}),
             });
             res.end(html);

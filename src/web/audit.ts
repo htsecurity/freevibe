@@ -22,7 +22,11 @@ export type AuditEvent =
   | "mode.change"
   | "catalog.update" | "local.pull"
   /** S9B-R1-01, SC-18, D22: sandbox exec and rerun from the browser (the command redacted), run or refused; on, off and network. */
-  | "sandbox.exec" | "sandbox.exec.refused" | "sandbox.on" | "sandbox.off" | "sandbox.network";
+  | "sandbox.exec" | "sandbox.exec.refused" | "sandbox.on" | "sandbox.off" | "sandbox.network"
+  /** Arena (design "Web"): a run started from the browser, or refused, with its models and check command (redacted). */
+  | "arena.start" | "arena.start.refused"
+  /** Arena AI judge (judge-design "Web"): a verdict saved, or a judge refused or failed, with its model, reason and cost. */
+  | "arena.judge" | "arena.judge.refused";
 export type AuditValue = string | number | boolean;
 
 export interface AuditLog {

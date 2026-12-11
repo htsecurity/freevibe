@@ -353,6 +353,7 @@ Type `/` to see them all, and `/help all` for the full list. Press Enter to queu
 | `freevibe setup` | Set up free AI providers step by step |
 | `freevibe connect` | Connect any AI API (Anthropic, OpenAI, Gemini, Groq, custom...) |
 | `freevibe web` | Open the web panel in your browser |
+| `freevibe arena` | Race several AI models on the same task and compare cost and results live |
 | `freevibe start` | Start the gateway in the background |
 | `freevibe stop` | Stop the background gateway |
 | `freevibe status` | Show which free providers are ready and today's usage |
@@ -368,6 +369,8 @@ Type `/` to see them all, and `/help all` for the full list. Press Enter to queu
 | `freevibe update` | Download the latest free-tier catalog (the list of free models, not the app) |
 
 `freevibe` alone opens the app, and `freevibe "task"` opens it and starts on that task. `-c` continues the last session and `-p "task"` runs one task without the interface. The first time you use `-p` in a folder, add `--trust`: it is the same as answering yes to the trust question in the app. `freevibe help <command>` explains each option and gives examples. Every command speaks English and Spanish (`--lang en|es`). For `freevibe web`, `--lang` also opens the panel in that language, for that launch only; the language saved in the panel (Settings, General, Language) does not change.
+
+`freevibe arena "task"` gives the same task to several models at once (up to 6; without `--models`, up to 3 from different providers, free ones first). Each one works in its own copy of the folder in `~/freevibe-arena`, so your project is never changed. A live board shows each model's cost, tokens and what it is doing, and the results rank them: finished first, then a passed `--check` command, then the cheapest and the fastest. Paid models ask before they start, and `--max-cost` (default $1) caps the whole race; a request already under way still finishes. `freevibe arena vote` picks a winner for your leaderboard (`freevibe arena history`). `freevibe arena judge <run> [model]` asks an AI model which result is best, why, and what each other one gets wrong (`--judge auto` does it at the end of a race): it reads the code anonymously, not the rendered page, a paid judge asks first and `--max-cost` (default $0.25; `--judge-max-cost` on a race) caps it, and its pick is shown apart from your own votes. The web app has the same race on its Arena page.
 
 </details>
 

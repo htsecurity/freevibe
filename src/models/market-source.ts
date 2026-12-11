@@ -75,7 +75,7 @@ async function writeDisk(cacheDir: string | undefined, value: CachedMarket): Pro
 
 function indexOf(value: CachedMarket, source: MarketIndex["source"]): MarketIndex | undefined {
   const models = parseMarketList(value.models, parseProgrammingRanking(value.programming));
-  return models.length > 0 ? buildMarketIndex(models, value.fetchedAt, source) : undefined;
+  return models.length > 0 ? buildMarketIndex(models, value.fetchedAt, source, value.models) : undefined;
 }
 
 /**

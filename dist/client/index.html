@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/app/static/{{V}}/styles/tokens.css" integrity="sha384-wOPlGoYhtLVZNI0PucuN4/8AaUBN9tYmbLuaA02DY4vmPk7yTzDkE/OOjMxxt1s1">
 <link rel="stylesheet" href="/app/static/{{V}}/styles/shell.css" integrity="sha384-REeewVzfw2rL0FgIlm5inLRhQwuLtE8lwuIvlEMH6BYvVVMOFOwzY72beI1pmvyd">
 <link rel="stylesheet" href="/app/static/{{V}}/styles/chat.css" integrity="sha384-5TJoVcx79Q36wMzF4iUvLsXj7RAyDWJrYixLeHAYbL9egWE3NP2QIPOHSimNM38Z">
-<link rel="stylesheet" href="/app/static/{{V}}/styles/pages.css" integrity="sha384-KIWBQXLbUULGhW999Xvi7UacLAexK+DB0xDINveK9weUhnRzqZkuj+mflD81DySV">
+<link rel="stylesheet" href="/app/static/{{V}}/styles/pages.css" integrity="sha384-X2yEThqjw66Oq37pU1WIA/rLJO8RjCjpW97oXVoVh6veOQ5bBwq17n4w8Quw2k4F">
 <link rel="stylesheet" href="/app/static/{{V}}/styles/app.css" integrity="sha384-9EVumbMe0LxNWtlryYFmwiBs4AL3yWU6Mhdd35I/qikNLh8AIUuzAZ60ohiDTcXQ">
 <link rel="stylesheet" href="/app/static/{{V}}/styles/project.css" integrity="sha384-QiqNTkA3cXjK91CLIqB0dVqlgLoO6EFrxj+rmc+gFTzP/3DBJpPFbn2r2dG3O7pH">
 <link rel="stylesheet" href="/app/static/{{V}}/styles/admin.css" integrity="sha384-tHtnSlNG3GRwcRBzMFRIEup3DrZWFqVfkp4K2rRaLtSv8qb3Tf9fOefkG78zq/uY">
@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="/app/static/{{V}}/styles/settings-models.css" integrity="sha384-G6DNK4MOLivyZF9dfSZKzHGPeP3Ut65XDxzdekgi7EB4cBxXtEj0CVzbun+yFZZN">
 <link rel="stylesheet" href="/app/static/{{V}}/styles/sandbox.css" integrity="sha384-IhYed0t33/0Akkq7kHwpfJeY+GfyOKIt8ZefZe41Dj9LkytU6GI8APFRrB6/RNlG">
 <link rel="stylesheet" href="/app/static/{{V}}/styles/responsive.css" integrity="sha384-eDJgmrQOmCEU1SDscS23+NQPFlVjkgmSOmosFSB8piqOjN8NIsqfV+B3QtP+9PX6">
-<script type="module" src="/app/static/{{V}}/boot.js" integrity="sha384-MiQpt4WBYfOuye7Z/d2XQHstfyL+IKxd+mzGQVNpBbRsVCkfQm3t7tHtz0HJx4qu"></script>
+<script type="module" src="/app/static/{{V}}/boot.js" integrity="sha384-6P41IP4A1R6YuXSU6HyDOGx0kaRt3Wph9wRF+BcuIMVwBSw25kQL/4C4V78Txjbe"></script>
 </head>
 <body>
 <a class="skip" href="#main" id="skip" data-i18n="skip">Saltar al contenido</a>
@@ -46,6 +46,7 @@
             <p class="recents-empty" id="recents-empty" data-i18n="noRecents" hidden>Tus chats se guardan aquí, solo en este navegador.</p>
           </li>
           <li><a href="#/comparar" data-route="comparar"><span class="ic" data-icon="compare"></span><span data-i18n="navCompareModels">Comparar modelos</span></a></li>
+          <li><a href="#/arena" data-route="arena"><span class="ic" data-icon="arena"></span><span data-i18n="navArena">Arena</span></a></li>
           <li><a href="#/proveedores" data-route="proveedores"><span class="ic" data-icon="providers"></span><span data-i18n="navProviders">Proveedores</span><span class="nav-count" id="nav-prov-count"></span></a></li>
           <li><a href="#/ajustes/general" data-route="ajustes"><span class="ic" data-icon="settings"></span><span data-i18n="navSettings">Ajustes</span></a></li>
         </ul>
@@ -200,6 +201,24 @@
         <div class="panes" id="panes"></div>
       </div>
       <div class="dock column" id="dock-compare"></div>
+    </section>
+
+    <!-- Arena: one task, several pinned models, live cost (web/arena/) -->
+    <section class="page arena" data-page="arena" aria-labelledby="arena-h1" hidden>
+      <div class="arena-col">
+        <header class="arena-head">
+          <div class="arena-title">
+            <h1 id="arena-h1" tabindex="-1" data-i18n="arTitle">Arena</h1>
+            <p class="lede" data-i18n="arLede">La misma tarea a varios modelos a la vez, cada uno en su copia. Mira lo que cuesta cada uno mientras trabaja.</p>
+          </div>
+          <nav class="arena-tabs" aria-labelledby="arena-h1">
+            <a href="#/arena" data-arena-tab="new" data-i18n="arTabNew">Nueva carrera</a>
+            <a href="#/arena/historial" data-arena-tab="history" data-i18n="arTabHistory">Historial</a>
+          </nav>
+        </header>
+        <p class="sr-only" id="arena-live" role="status"></p>
+        <div id="arena-body"></div>
+      </div>
     </section>
 
     <!-- Proveedores (read-only until the keys slice) -->

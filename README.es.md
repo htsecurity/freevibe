@@ -353,6 +353,7 @@ Escribe `/` para verlos y `/ayuda todo` para la lista completa. Pulsa Enter para
 | `freevibe setup` | Configura paso a paso los proveedores de IA gratis |
 | `freevibe connect` | Conecta cualquier API de IA (Anthropic, OpenAI, Gemini, Groq, custom...) |
 | `freevibe web` | Abre el panel web en el navegador |
+| `freevibe arena` | Pon a varios modelos de IA con la misma tarea y compara coste y resultados en directo |
 | `freevibe start` | Arranca el gateway en segundo plano |
 | `freevibe stop` | Para el gateway en segundo plano |
 | `freevibe status` | Muestra qué proveedores gratis están listos y el uso de hoy |
@@ -368,6 +369,8 @@ Escribe `/` para verlos y `/ayuda todo` para la lista completa. Pulsa Enter para
 | `freevibe update` | Descarga el catálogo de planes gratis más reciente (la lista de modelos gratis, no la aplicación) |
 
 `freevibe` a secas abre la app, y `freevibe "tarea"` la abre y empieza con esa tarea. `-c` continúa la última sesión y `-p "tarea"` ejecuta una tarea sin la interfaz. La primera vez que uses `-p` en una carpeta, añade `--trust`: es lo mismo que responder que sí a la pregunta de confianza en la app. `freevibe help <comando>` explica cada opción y da ejemplos. Todos los comandos hablan español e inglés (`--lang es|en`). En `freevibe web`, `--lang` abre además el panel en ese idioma, solo esa vez; el idioma guardado en el panel (Ajustes, General, Idioma) no cambia.
+
+`freevibe arena "tarea"` da la misma tarea a varios modelos a la vez (hasta 6; sin `--models`, hasta 3 de proveedores distintos, los gratis primero). Cada uno trabaja en su propia copia de la carpeta, en `~/freevibe-arena`, así que tu proyecto no cambia. Un panel en directo muestra el coste, los tokens y lo que hace cada modelo, y al final los ordena: primero los que terminan, luego los que pasan el comando `--check`, luego el más barato y el más rápido. Los modelos de pago preguntan antes de empezar, y `--max-cost` (1 $ por defecto) limita toda la carrera; una petición que ya está en curso termina. `freevibe arena vote` elige un ganador para tu clasificación (`freevibe arena history`). `freevibe arena judge <carrera> [modelo]` pregunta a un modelo de IA qué resultado es mejor, por qué y en qué falla cada uno de los demás (`--judge auto` lo hace al final de una carrera): lee el código sin saber de qué modelo es; no ve la página en el navegador; un juez de pago pregunta antes, `--max-cost` (0,25 $ por defecto; `--judge-max-cost` en una carrera) lo limita, y su elección se muestra aparte de tus votos. La app web tiene la misma carrera en su página Arena.
 
 </details>
 

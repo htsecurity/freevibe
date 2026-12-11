@@ -56,6 +56,12 @@ export interface ChatRequest {
   readonly effort?: EffortLevel;
   /** Stable per session; the gateway sends it to OpenRouter as `session_id` (sticky routing, its cache). */
   readonly sessionId?: string;
+  /**
+   * Most output tokens the answer may use, sent as `max_tokens`. The agent leaves it out (a cut answer
+   * breaks a tool call); a one-shot call with a spend ceiling (the arena judge) sets it so its worst
+   * case is known before it is sent.
+   */
+  readonly maxTokens?: number;
 }
 
 /* ───────────────────────── Transport (§2.7 steps 4–6; slice S8) ───────────────────────── */

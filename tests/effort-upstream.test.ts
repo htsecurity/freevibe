@@ -98,3 +98,56 @@ describe("the gateway sends the clamped effort upstream", () => {
     expect(upstream.requests[0]?.body).not.toHaveProperty("freevibe_effort");
   });
 });
+
+describe("direct OpenAI gets max_completion_tokens for a request that carries max_tokens", () => {
+  let upstream: MockUpstream | undefined;
+  let gateway: RunningGateway | undefined;
+  afterEach(async () => {
+    await gateway?.close();
+    await upstream?.close();
+  });
+
+  it("renames the cap only for provider openai, and never adds one", () => {
+    const capped = upstreamBody({ messages: [], max_tokens: 8_000 }, target("openai", "gpt-5-mini"));
+    expect(capped).toMatchObject({ max_completion_tokens: 8_000 });
+    expect(capped).not.toHaveProperty("max_tokens");
+    expect(upstreamBody({ messages: [] }, target("openai", "gpt-5-mini"))).not.toHaveProperty("max_completion_tokens");
+    // A caller that already sent max_completion_tokens keeps it; the stray max_tokens goes.
+    expect(upstreamBody({ messages: [], max_tokens: 5, max_completion_tokens: 7 }, target("openai", "o4-mini"))).toMatchObject({ max_completion_tokens: 7 });
+    expect(upstreamBody({ messages: [], max_tokens: 8_000 }, target("openrouter", "openai/gpt-5-mini"))).toMatchObject({ max_tokens: 8_000 });
+  });
+
+  it("treats an explicit null like a missing field, so a client's cap is never dropped", () => {
+    const openai = target("openai", "gpt-4o");
+    // A client that serializes every optional field: its numeric cap becomes max_completion_tokens.
+    expect(upstreamBody({ messages: [], max_tokens: 4_096, max_completion_tokens: null }, openai)).toEqual({ messages: [], max_completion_tokens: 4_096, model: "gpt-4o" });
+    // A null max_tokens is no cap: it goes, and a real max_completion_tokens stays.
+    expect(upstreamBody({ messages: [], max_tokens: null, max_completion_tokens: 300 }, openai)).toEqual({ messages: [], max_completion_tokens: 300, model: "gpt-4o" });
+    expect(upstreamBody({ messages: [], max_tokens: null }, openai)).toEqual({ messages: [], model: "gpt-4o" });
+    expect(upstreamBody({ messages: [], max_tokens: null, max_completion_tokens: null }, openai)).toEqual({ messages: [], max_completion_tokens: null, model: "gpt-4o" });
+    expect(upstreamBody({ messages: [], max_tokens: 4_096, max_completion_tokens: 200 }, openai)).toEqual({ messages: [], max_completion_tokens: 200, model: "gpt-4o" });
+  });
+
+  it("reaches a mock OpenAI upstream that refuses max_tokens as max_completion_tokens", async () => {
+    upstream = await startMockUpstream(({ body }, res) => {
+      if (body.max_tokens !== undefined) {
+        replyJson(res, 400, { error: { message: "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead.", type: "invalid_request_error" } });
+        return;
+      }
+      replyJson(res, 200, chatJson("ok"));
+    });
+    const base = testCatalog({ alpha: upstream.url, beta: upstream.url });
+    const alpha = base.providers.find((p) => p.id === "alpha");
+    if (!alpha) throw new Error("missing alpha");
+    const catalog = { ...base, providers: [...base.providers, { ...alpha, id: "openai", keyEnv: "OPENAI_API_KEY" }] };
+    gateway = await startGateway({ catalog, config: testConfig({ port: 0 }), keys: keysFor("OPENAI_API_KEY"), version: "test", log: () => undefined });
+    const response = await fetch(`${gateway.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: { authorization: "Bearer fv-local-test-token-0123456789", "content-type": "application/json" },
+      body: JSON.stringify({ model: "openai/gpt-5-mini", messages: [{ role: "user", content: "hi" }], max_tokens: 8_000, stream: false }),
+    });
+    expect(response.status).toBe(200);
+    expect(upstream.requests[0]?.body).toMatchObject({ model: "gpt-5-mini", max_completion_tokens: 8_000 });
+    expect(upstream.requests[0]?.body).not.toHaveProperty("max_tokens");
+  });
+});

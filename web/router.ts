@@ -9,6 +9,7 @@ import type { MessageKey } from "./i18n-strings.js";
 import { onLangChange, renderDocTitle, setDocTitlePart, t } from "./i18n.js";
 import { hubCardHoldsFocus, startHub, stopHub } from "./project/hub.js";
 import { leaveProject, showProject } from "./project/page.js";
+import { leaveArena, showArena } from "./arena/page.js";
 import { onHeader } from "./project/page-state.js";
 import { launchCode, parseHash, type Route } from "./route-parse.js";
 import { refreshIdlePanes } from "./views/compare-panes.js";
@@ -19,7 +20,7 @@ import { isCanonicalOrigin, isForeignOrigin, needsEntry } from "./views/session.
 import { isBuiltSettings, showSettings } from "./views/settings.js";
 import { closeDrawer } from "./views/shell.js";
 
-type PageId = "home" | "chat" | "comparar" | "proveedores" | "ajustes" | "entrar" | "project" | "bienvenida";
+type PageId = "home" | "chat" | "comparar" | "proveedores" | "ajustes" | "entrar" | "project" | "bienvenida" | "arena";
 
 const TITLES: Readonly<Record<PageId, MessageKey>> = {
   home: "navHome",
@@ -30,6 +31,7 @@ const TITLES: Readonly<Record<PageId, MessageKey>> = {
   entrar: "entryShort",
   project: "projects",
   bienvenida: "welcomeTitle",
+  arena: "navArena",
 };
 
 /** S8: pages that load their data when shown (Proveedores, onboarding). */
@@ -84,6 +86,8 @@ function show(route: Route, moveFocus: boolean): void {
   syncSessionParts();
   if (page === "project" && route.name === "project") showProject(route);
   else leaveProject();
+  if (page === "arena" && route.name === "arena") showArena(route.runId !== undefined ? { view: "run", runId: route.runId } : route.history === true ? { view: "history" } : { view: "new" });
+  else leaveArena();
   for (const node of document.querySelectorAll<HTMLElement>("[data-page]")) node.hidden = node.dataset.page !== page;
   for (const link of document.querySelectorAll<HTMLElement>(".nav a[data-route]")) {
     if (link.dataset.route === page) link.setAttribute("aria-current", "page");
