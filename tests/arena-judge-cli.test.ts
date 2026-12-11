@@ -112,7 +112,9 @@ async function harness(made: ArenaRig, over: Partial<ArenaIo> & { readonly answe
     stdout: { write: (text: string) => out.push(text), isTTY: false, columns: 100 },
     stderr: { write: (text: string) => err.push(text) },
     env: {},
-    platform: process.platform,
+    // These tests read the printed words and marks; win32 line mode swaps the marks for ASCII on purpose
+    // (useAsciiGlyphs, covered in tui-engine-theme), so the harness reports one platform everywhere.
+    platform: "linux",
     cwd: () => made.project.root,
     interactive: () => false,
     confirm: async (question) => {

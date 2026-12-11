@@ -84,7 +84,7 @@ function captureIo(): Captured {
   const io = {
     stdout: { write: (text: string) => { out.push(text); return true; }, isTTY: false, columns: 100 },
     stderr: { write: (text: string) => { err.push(text); return true; } },
-    env: {}, platform: process.platform, onInterrupt: () => () => undefined, now: () => 42, interactive: () => false,
+    env: {}, platform: "linux", onInterrupt: () => () => undefined, now: () => 42, interactive: () => false,
   } as unknown as ArenaIo;
   return { io, out, err };
 }

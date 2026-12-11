@@ -163,7 +163,9 @@ async function harness(made: ArenaRig, over: Partial<ArenaIo> & { readonly trust
     stdout: { write: (text: string) => out.push(text), isTTY: false, columns: 100 },
     stderr: { write: (text: string) => err.push(text) },
     env: {},
-    platform: process.platform,
+    // These tests read the printed words and marks; win32 line mode swaps the marks for ASCII on purpose
+    // (useAsciiGlyphs, covered in tui-engine-theme), so the harness reports one platform everywhere.
+    platform: "linux",
     cwd: () => made.project.root,
     interactive: () => false,
     confirm: async (question) => {
@@ -254,14 +256,16 @@ describe("a whole race", () => {
       stdout: { write: (chunk: string) => h.out.push(chunk), isTTY: true, columns: 100, rows: 30 },
       onInterrupt: (handler) => {
         interrupt = handler;
+        // Ctrl+C twice, 100 ms after the race starts listening (a timer from the start fired before that on
+        // Windows CI, where copying the folder is slower, so nothing was stopped).
+        setTimeout(() => {
+          interrupt();
+          interrupt();
+        }, 100);
         return () => undefined;
       },
       exit: (code) => { exits.push(code); },
     });
-    setTimeout(() => {
-      interrupt();
-      interrupt();
-    }, 100);
     const code = await runArenaCommand({ args: ["write two files"], flags: { models: ALPHA } }, h.io);
     expect(code).toBe(130);
     expect(exits).toEqual([130]);
