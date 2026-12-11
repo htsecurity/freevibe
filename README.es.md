@@ -166,9 +166,11 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 
 ## Mira el tutorial
 
-https://github.com/user-attachments/assets/d83ba198-a750-4cd5-b0bf-c678b6e8c308
+<a href="https://youtu.be/Yo1Mlb0lBrk">
+  <img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/video/arena-card-es.webp" width="100%" alt="Miniatura de YouTube del anuncio de freevibe arena (1:19): cuatro IAs, una tarea, ¿cuál gana? Abre el vídeo en YouTube.">
+</a>
 
-<sub>freevibe v0.3 en 56 s, con sonido. MP4 en calidad completa en la <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.3.0">página de la v0.3.0</a> · <a href="https://youtu.be/jHlmtw5v3hw">YouTube</a></sub>
+<sub>El anuncio de freevibe arena, 1:19, con sonido: cuatro modelos de IA reciben la misma tarea, ves en directo lo que cuesta cada uno y un juez de IA lee el código y elige el mejor. MP4 en calidad completa en la <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.5.0">página&nbsp;de&nbsp;la&nbsp;versión&nbsp;v0.5.0</a> · <a href="https://youtu.be/vQvg_Nw3i9c">versión&nbsp;en&nbsp;inglés</a> · <a href="https://youtu.be/jHlmtw5v3hw">promo&nbsp;de&nbsp;la&nbsp;v0.3</a></sub>
 
 https://github.com/user-attachments/assets/a9ae7003-71a5-4bbe-80d9-4bb693de321d
 
