@@ -4,7 +4,7 @@ import { classifyStatus, cooldownFor } from "./retry.js";
 import { completionFailure } from "./responses-output.js";
 import { firstDataLineEnded, firstFrame, firstFrameFailure, relayTranslated } from "./responses-relay.js";
 import { resolveModel } from "./targets.js";
-import { sendChat, UpstreamError } from "./upstream.js";
+import { PATIENT_FIELD, sendChat, UpstreamError } from "./upstream.js";
 import { redactSecrets } from "../lib/keys.js";
 import { oneLine } from "../lib/sanitize.js";
 /** Most bytes inspected before deciding a stream really started (comments/keep-alives first). */
@@ -14,6 +14,14 @@ const STREAM_PEEK_LIMIT = 64 * 1024;
  * and then only send keep-alive comments while it waits in a queue; past this, try the next one.
  */
 export const STREAM_FIRST_DATA_TIMEOUT_MS = 60_000;
+/**
+ * A patient request (the arena judge: one pinned model, nothing to fall back to) keeps waiting for its first
+ * `data:` line while the provider sends anything (keep-alive comments) at least every
+ * STREAM_FIRST_DATA_TIMEOUT_MS, up to this in all. Upstream headers may take STREAM_HEADERS_TIMEOUT_MS first, and
+ * the sum must stay under the 300 s in which Node's fetch stops waiting for this gateway's own headers (the
+ * client gets none before the first data line).
+ */
+export const PATIENT_FIRST_DATA_MAX_MS = 180_000;
 const ERROR_SNIPPET_LIMIT = 300;
 const MAX_ERROR_BODY = 64 * 1024;
 export function sendJson(res, status, payload, headers = {}) {
@@ -181,12 +189,37 @@ async function deliverJsonAsStream(response, target, attemptNo, res, deps, shape
     res.end(translator.push(sse) + translator.finish());
     return { kind: "delivered" };
 }
+/** `silenceMs` without a byte (re-armed by touch) or `capMs` in all, whichever comes first. */
+function firstDataWait(silenceMs, capMs) {
+    let expire = () => undefined;
+    const expired = new Promise((resolve) => {
+        expire = resolve;
+    });
+    let silence;
+    const arm = () => {
+        clearTimeout(silence);
+        silence = setTimeout(() => expire("silent"), silenceMs);
+        silence.unref();
+    };
+    arm();
+    const cap = setTimeout(() => expire("capped"), capMs);
+    cap.unref();
+    return { expired, touch: arm, stop: () => { clearTimeout(silence); clearTimeout(cap); } };
+}
+function firstDataTimeoutMessage(limit, patient, silenceMs, capMs) {
+    const seconds = (ms) => Math.round(ms / 1000);
+    if (!patient)
+        return `no tokens within ${seconds(silenceMs)}s (the provider may be queueing)`;
+    return limit === "silent"
+        ? `the provider sent nothing for ${seconds(silenceMs)}s`
+        : `no tokens within ${seconds(capMs)}s, although the provider kept the request open`;
+}
 /**
  * Streams an SSE response. It first buffers until the first `data:` line so an error event
  * that arrives before any content still falls back to the next provider; after the first
  * byte reaches the tool, the provider is committed.
  */
-async function deliverStream(response, target, attemptNo, res, deps, shaper) {
+async function deliverStream(response, target, attemptNo, res, deps, shaper, patient) {
     const body = response.body;
     if (!body)
         return { kind: "failed", attempt: failure(target, "empty", "empty stream", response.status), errorBody: "" };
@@ -196,24 +229,24 @@ async function deliverStream(response, target, attemptNo, res, deps, shaper) {
     let peeked = "";
     let size = 0;
     let ended = false;
-    const waitMs = deps.firstDataTimeoutMs ?? STREAM_FIRST_DATA_TIMEOUT_MS;
-    let timer;
-    const timedOut = new Promise((resolve) => {
-        timer = setTimeout(() => resolve("timeout"), waitMs);
-        timer.unref();
-    });
+    const silenceMs = deps.firstDataTimeoutMs ?? STREAM_FIRST_DATA_TIMEOUT_MS;
+    const capMs = patient ? Math.max(silenceMs, deps.patientFirstDataMaxMs ?? PATIENT_FIRST_DATA_MAX_MS) : silenceMs;
+    const wait = firstDataWait(silenceMs, capMs);
     try {
         // Shaped APIs judge the first data line, so they wait until it is whole.
         while ((shaper ? !firstDataLineEnded(peeked) : firstFrame(peeked) === undefined) && size < STREAM_PEEK_LIMIT) {
-            const next = await Promise.race([reader.read(), timedOut]);
-            if (next === "timeout") {
+            const next = await Promise.race([reader.read(), wait.expired]);
+            if (typeof next === "string") {
                 await reader.cancel().catch(() => undefined);
-                return { kind: "failed", attempt: failure(target, "timeout", `no tokens within ${Math.round(waitMs / 1000)}s (the provider may be queueing)`), errorBody: peeked };
+                return { kind: "failed", attempt: failure(target, "timeout", firstDataTimeoutMessage(next, patient, silenceMs, capMs)), errorBody: peeked };
             }
             if (next.done) {
                 ended = true;
                 break;
             }
+            // A patient request counts any byte (a keep-alive comment) as a provider that is still there.
+            if (patient)
+                wait.touch();
             buffered.push(next.value);
             size += next.value.byteLength;
             peeked += decoder.decode(next.value, { stream: true });
@@ -225,7 +258,7 @@ async function deliverStream(response, target, attemptNo, res, deps, shaper) {
         return { kind: "failed", attempt: failure(target, "network", "stream broke before the first token"), errorBody: peeked };
     }
     finally {
-        clearTimeout(timer);
+        wait.stop();
     }
     const payload = firstFrame(peeked)?.data;
     if (payload === undefined) {
@@ -335,7 +368,7 @@ async function tryTarget(target, body, attemptNo, res, clientSignal, deps, shape
             const isJson = (response.headers.get("content-type") ?? "").includes("application/json");
             return isJson
                 ? await deliverJsonAsStream(response, target, attemptNo, res, deps, shaper)
-                : await deliverStream(response, target, attemptNo, res, deps, shaper);
+                : await deliverStream(response, target, attemptNo, res, deps, shaper, body[PATIENT_FIELD] === true);
         }
         catch {
             if (clientSignal.aborted || res.destroyed)

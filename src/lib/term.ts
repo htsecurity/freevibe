@@ -188,11 +188,60 @@ export async function ask(question: string, fallback = ""): Promise<string> {
   }
 }
 
+const YES_WORDS: readonly string[] = ["y", "yes", "s", "si", "sí"];
+
+const confirmSuffix = (defaultYes: boolean): string => (defaultYes ? tr({ en: "[Y/n]", es: "[S/n]" }) : tr({ en: "[y/N]", es: "[s/N]" }));
+
 export async function confirm(question: string, defaultYes = true): Promise<boolean> {
-  const suffix = defaultYes ? tr({ en: "[Y/n]", es: "[S/n]" }) : tr({ en: "[y/N]", es: "[s/N]" });
-  const answer = (await ask(`${question} ${c.gray(suffix)}`)).toLowerCase();
+  const answer = (await ask(`${question} ${c.gray(confirmSuffix(defaultYes))}`)).toLowerCase();
   if (answer.length === 0) return defaultYes;
-  return ["y", "yes", "s", "si", "sí"].includes(answer);
+  return YES_WORDS.includes(answer);
+}
+
+/** How a yes/no question ended: an answer, or Ctrl+C. The end of input (Ctrl+D, a pipe that ends) is a no. */
+export type ConfirmOutcome = "yes" | "no" | "interrupted";
+
+export interface PromptStreams {
+  readonly input: NodeJS.ReadableStream;
+  readonly output: NodeJS.WritableStream;
+  /** Whether readline treats them as a terminal (keys such as Ctrl+C); default: the output is a TTY. */
+  readonly terminal?: boolean;
+}
+
+/**
+ * confirm() for a caller that must tell Ctrl+C from the end of input (the arena's questions: Ctrl+C stops
+ * with 130, Ctrl+D answers no). readline reports Ctrl+C as its own "SIGINT" event while a listener is
+ * there, so this owns that event instead of reading the error's words (they differ between Node
+ * versions); the question also ends when the input closes, whether or not this Node rejects it then.
+ * The prompts of every other command (ask, confirm) are unchanged.
+ */
+export async function confirmOrInterrupt(question: string, defaultYes = true, streams: PromptStreams = { input: stdin, output: stdout }): Promise<ConfirmOutcome> {
+  const rl = createInterface({ input: streams.input, output: streams.output, ...(streams.terminal === undefined ? {} : { terminal: streams.terminal }) });
+  let interrupted = false;
+  rl.on("SIGINT", () => {
+    interrupted = true;
+    rl.close();
+  });
+  const closed = new Promise<undefined>((resolve) => {
+    rl.once("close", () => resolve(undefined));
+  });
+  const asked = rl.question(`  ${c.cyan("?")} ${question} ${c.gray(confirmSuffix(defaultYes))} `).catch((error: unknown) => {
+    if (error instanceof Error && error.name === "AbortError") return undefined;
+    throw error;
+  });
+  try {
+    const answer = await Promise.race([asked, closed]);
+    if (answer === undefined) {
+      // Ctrl+C or Ctrl+D leaves the cursor on the prompt's row: end that row so what prints next starts clean.
+      streams.output.write("\n");
+      return interrupted ? "interrupted" : "no";
+    }
+    const word = answer.trim().toLowerCase();
+    if (word.length === 0) return defaultYes ? "yes" : "no";
+    return YES_WORDS.includes(word) ? "yes" : "no";
+  } finally {
+    rl.close();
+  }
 }
 
 /** Reads a secret without echoing it. Pasting works; Backspace and Ctrl+C are handled. */

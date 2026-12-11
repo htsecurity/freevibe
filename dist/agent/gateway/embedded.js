@@ -82,6 +82,7 @@ export async function startEmbeddedGateway(options = {}) {
             log,
             ...(usagePath === undefined ? {} : { usagePath }),
             ...(options.firstDataTimeoutMs === undefined ? {} : { firstDataTimeoutMs: options.firstDataTimeoutMs }),
+            ...(options.patientFirstDataMaxMs === undefined ? {} : { patientFirstDataMaxMs: options.patientFirstDataMaxMs }),
         });
         interceptor.setContext(context);
         interceptor.setLocalSettings(local);

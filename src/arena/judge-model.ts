@@ -6,6 +6,7 @@
 import { modelCostProfile } from "../agent/orchestrator/pricing.js";
 import type { Localized } from "../catalog/schema.js";
 import type { LiveModelInfo } from "../providers/live-catalog.js";
+import { unavailableReason } from "./refusal.js";
 import { modelRefSchema } from "./types.js";
 
 /** The judge's default spend ceiling (`--max-cost`, `--judge-max-cost`, the web's `maxCostUsd`). */
@@ -243,12 +244,10 @@ export function judgeModelProblem(ref: string, live: readonly LiveModelInfo[], t
   const listed = live.find((model) => model.ref === ref);
   const known = listed === undefined ? undefined : judgeView(listed, localWindow);
   if (known === undefined || !known.eligible || !modelRefSchema.safeParse(ref).success) {
+    const why = unavailableReason(ref, live, { needsTools: false });
     return {
       reason: "unknown-model",
-      message: {
-        en: `Not available as a judge (unknown or not connected): ${ref}. See freevibe models.`,
-        es: `No disponible como juez (desconocido o sin conectar): ${ref}. Mira freevibe models.`,
-      },
+      message: { en: `Not available as a judge: ${why.en}. See freevibe models.`, es: `No disponible como juez: ${why.es}. Mira freevibe models.` },
     };
   }
   if (localWithoutTools(known)) {

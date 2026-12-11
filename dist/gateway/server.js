@@ -150,6 +150,7 @@ export function createGatewayServer(options) {
         log,
         ...(options.headersTimeoutMs ? { headersTimeoutMs: options.headersTimeoutMs } : {}),
         ...(options.firstDataTimeoutMs ? { firstDataTimeoutMs: options.firstDataTimeoutMs } : {}),
+        ...(options.patientFirstDataMaxMs ? { patientFirstDataMaxMs: options.patientFirstDataMaxMs } : {}),
         ...(options.reasoningEfforts ? { reasoningEfforts: options.reasoningEfforts } : {}),
         ...(options.anthropicCapabilities ? { anthropicCapabilities: options.anthropicCapabilities } : {}),
     };

@@ -44,11 +44,20 @@ export interface LiveModelInfo {
   readonly superseded: boolean;
   /** False for aliases, routers with variable prices, batch/TEE variants, expiring or superseded models. */
   readonly eligible: boolean;
+  /** Why `eligible` is false, when it is (refusals name it); absent on an eligible model. */
+  readonly ineligible?: IneligibleReason;
   readonly reasoning: boolean;
   readonly paramsB?: number;
   readonly programmingRank?: number;
   readonly cacheReadPer1M?: number;
 }
+
+/**
+ * Why a listed model is not eligible: `route` (a router or alias that picks another model per request, or
+ * a variable price), `price-guessed` (no list publishes its price), `variant` (a batch or TEE variant),
+ * `expires-soon`, `superseded` (a newer version replaces it).
+ */
+export type IneligibleReason = "route" | "price-guessed" | "variant" | "expires-soon" | "superseded";
 
 /** Vendor slug a provider's own ids belong to, when the ids do not say it. */
 const PROVIDER_VENDOR: Readonly<Record<string, string>> = {
@@ -131,6 +140,24 @@ interface Enrichment {
   readonly signals: ModelSignals;
 }
 
+interface EligibilityFacts {
+  readonly routerOrAlias: boolean;
+  readonly priceGuessed: boolean;
+  readonly variant: string | undefined;
+  readonly expiresSoon: boolean;
+  readonly superseded: boolean;
+}
+
+/** The first reason a model is kept out of plans and races, or undefined when it is eligible. */
+function ineligibleReason(facts: EligibilityFacts): IneligibleReason | undefined {
+  if (facts.routerOrAlias) return "route";
+  if (facts.priceGuessed) return "price-guessed";
+  if (facts.variant === "tee" || facts.variant === "batch") return "variant";
+  if (facts.expiresSoon) return "expires-soon";
+  if (facts.superseded) return "superseded";
+  return undefined;
+}
+
 function entryToLiveModel(provider: Provider, entry: ModelEntry, keyState: "key" | "keyless" | "local", enrich: Enrichment = { signals: NEUTRAL_SIGNALS }): LiveModelInfo {
   const ref = `${provider.id}/${entry.id}`;
   const market = enrich.market;
@@ -187,7 +214,8 @@ function entryToLiveModel(provider: Provider, entry: ModelEntry, keyState: "key"
   const vendor = market?.vendor ?? (entry.id.includes("/") ? (entry.id.split("/")[0] ?? provider.id) : (PROVIDER_VENDOR[provider.id] ?? provider.id));
   const routerOrAlias = entry.id.startsWith("~") || variablePrice || isRouterId(entry.id);
   // A plan must never rest on a guessed price: such models stay pickable by hand in /modelo only.
-  const eligible = !routerOrAlias && !priceGuessed && variant !== "tee" && variant !== "batch" && !flags.expiresSoon && !flags.superseded;
+  const ineligible = ineligibleReason({ routerOrAlias, priceGuessed, variant, expiresSoon: flags.expiresSoon, superseded: flags.superseded });
+  const eligible = ineligible === undefined;
   const contextLength = entry.context_length ?? market?.contextLength ?? catalogMatch?.context;
 
   return {
@@ -218,6 +246,7 @@ function entryToLiveModel(provider: Provider, entry: ModelEntry, keyState: "key"
     expiresSoon: flags.expiresSoon,
     superseded: flags.superseded,
     eligible,
+    ...(ineligible !== undefined ? { ineligible } : {}),
     reasoning: (market?.reasoningEfforts.length ?? 0) > 0,
     ...(paramsB !== undefined ? { paramsB } : {}),
     ...(market?.programmingRank !== undefined ? { programmingRank: market.programmingRank } : {}),

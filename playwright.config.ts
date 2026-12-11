@@ -3,7 +3,7 @@
  * gateway with the app plane and a scripted upstream (tests/e2e/harness.ts, port 0 and a temp home);
  * files run one at a time. Browsers come from the local Playwright cache; nothing is downloaded.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -14,6 +14,30 @@ const CROSS_BROWSER = /(auth|launch|security|chat)\.spec\.ts$/;
 
 function cacheDir(): string {
   return process.env.PLAYWRIGHT_BROWSERS_PATH ?? join(homedir(), "Library", "Caches", "ms-playwright");
+}
+
+/** Playwright's own default browser cache for this platform, read from the real home (before the run's home replaces it). */
+function defaultBrowserCache(): string {
+  if (process.platform === "darwin") return join(homedir(), "Library", "Caches", "ms-playwright");
+  if (process.platform === "win32") return join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "ms-playwright");
+  return join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "ms-playwright");
+}
+
+/**
+ * The run's own home, as vitest.config.ts has: each rig sets a temp HOME/FREEVIBE_HOME and restores these
+ * on close, so whatever the app still writes after that lands here (and fails tests/e2e/home-guard.ts),
+ * never in the developer's ~/.freevibe. Set once in the runner; its workers inherit it. The browser cache
+ * stays where Playwright would look for it with the real home.
+ */
+if (process.env.FV_E2E_HOME === undefined) {
+  const browsers = defaultBrowserCache();
+  if (process.env.PLAYWRIGHT_BROWSERS_PATH === undefined && existsSync(browsers)) process.env.PLAYWRIGHT_BROWSERS_PATH = browsers;
+  const home = mkdtempSync(join(tmpdir(), "freevibe-e2e-home-"));
+  process.env.FV_E2E_HOME = home;
+  process.env.HOME = home;
+  process.env.USERPROFILE = home;
+  // Empty counts as unset (paths.ts): an outer FREEVIBE_HOME must not become the folder a rig falls back to.
+  process.env.FREEVIBE_HOME = "";
 }
 
 /**
@@ -54,6 +78,7 @@ function cachedFirefox(): Project[] {
 }
 
 export default defineConfig({
+  globalTeardown: "./tests/e2e/home-guard.ts",
   testDir: "tests/e2e",
   testMatch: "**/*.spec.ts",
   fullyParallel: false,

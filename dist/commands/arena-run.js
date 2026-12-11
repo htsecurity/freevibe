@@ -1,14 +1,17 @@
 /**
  * `freevibe arena "task"` (design "Terminal"): checks the folder like -p does (it must be trusted, or
  * --trust given; in a terminal without --json it asks once instead), starts the gateway, picks the default
- * lanes (at least two when two models can race) or checks the named ones, shows the plan and asks before paid
- * models spend (or requires --yes without a terminal), runs the arena with the live board, plain lines or
+ * lanes (at least two when two free models can race; never a paid one added to reach two) or checks the
+ * named ones, shows the plan and asks before paid models spend (or requires --yes without a terminal),
+ * runs the arena with the live board, plain lines or
  * JSON, and prints the podium, the table, each copy's folder and what to do next. With --judge, the AI
  * judge is checked before the race, its cost joins the plan and the one question, and it judges at the end
  * (arena-judge.ts); its outcome never changes the race's exit code.
  *
  * Exit codes: 0 when at least one lane finished, 1 when none did (or nothing could start), 2 for a usage
- * problem or a refusal before anything was spent, 130 when you stopped the run with Ctrl+C.
+ * problem or a refusal before anything was spent, 130 when you stopped the run with Ctrl+C (also at the
+ * trust or paid-model question, before anything is trusted or spent). Ctrl+D at a question answers No: 2 at
+ * the trust question, 1 at the paid-model one, as a typed no does.
  */
 import { defaultArenaModels, estimateWorstCase, MIN_DEFAULT_LANES, modelProblems, parseArenaSpec } from "../arena/index.js";
 import { gatewayModelTargets } from "../agent/session-window.js";
@@ -32,8 +35,19 @@ const ONE_LANE_HINT = {
     en: "Only one model can race right now. For more lanes, add another provider's key with freevibe setup, or name models with --models.",
     es: "Ahora solo puede competir un modelo. Para tener más carriles, añade la clave de otro proveedor con freevibe setup o nombra modelos con --models.",
 };
+/** Ctrl+C at one of the arena's questions: it stops there, before anything is trusted, started or spent. */
+const CANCELLED = { en: "Cancelled: nothing started, nothing spent.", es: "Cancelado: no se ha empezado nada ni se ha gastado nada." };
 function errorLine(io, text) {
     io.stderr.write(`error ${safeLabel(text, Number.POSITIVE_INFINITY)}\n`);
+}
+/** A refused start: its message, then (for a model that cannot race) the models that can, on their own line to copy. */
+function startErrorLines(io, error) {
+    errorLine(io, tr(error.message));
+    const raceable = error.code === "invalid-spec" ? undefined : error.raceable;
+    if (raceable === undefined || raceable.length === 0)
+        return;
+    const list = safeLabel(raceable.join(", "), Number.POSITIVE_INFINITY);
+    io.stderr.write(`${tr({ en: `Models that can race now: ${list}`, es: `Modelos que pueden competir ahora: ${list}` })}\n`);
 }
 /** Rich board only on a terminal, without --plain/--json and when line mode was not chosen. */
 export function useBoard(options, io, state) {
@@ -68,8 +82,13 @@ async function folderGate(options, io) {
     if (trusted)
         return { ok: true, root: folder.root, state, trustedNow: false };
     // In a terminal (not --json) the one question replaces --trust; a pipe, CI or --json still needs the flag.
-    const agreed = options.trust || (io.interactive() && !options.json && (await io.confirm(trustQuestion(folder.root))));
-    if (!agreed) {
+    // Ctrl+C there stops with 130; Ctrl+D comes back as a no.
+    const answer = options.trust ? "yes" : io.interactive() && !options.json ? await io.confirm(trustQuestion(folder.root)) : "no";
+    if (answer === "interrupted") {
+        io.stderr.write(`${tr(CANCELLED)}\n`);
+        return { ok: false, code: EXIT_STOPPED };
+    }
+    if (answer !== "yes") {
         errorLine(io, untrustedFolderMessage());
         return { ok: false, code: EXIT_USAGE };
     }
@@ -129,7 +148,7 @@ async function follow(started, options, io, theme, board) {
 }
 async function race(options, io, root, state, lease) {
     const live = await io.liveModels(lease.gateway);
-    const models = options.models ?? defaultArenaModels(live, { minLanes: MIN_DEFAULT_LANES, fillFromLocal: false });
+    const models = options.models ?? defaultArenaModels(live, { minLanes: MIN_DEFAULT_LANES, fillFromLocal: false, fillWithPaid: false });
     if (options.models === undefined && models.length === 1)
         io.stderr.write(`${tr(ONE_LANE_HINT)}\n`);
     if (models.length === 0) {
@@ -139,6 +158,13 @@ async function race(options, io, root, state, lease) {
         }));
         return EXIT_FAILED;
     }
+    // `freevibe models` prints ids without their provider; a name with no "/" would only meet "invalid settings".
+    const bare = models.filter((ref) => !ref.includes("/"));
+    const bareProblem = bare.length > 0 ? modelProblems(bare, live, () => []) : undefined;
+    if (bareProblem !== undefined) {
+        startErrorLines(io, bareProblem);
+        return EXIT_USAGE;
+    }
     const parsed = parseArenaSpec(specInput(options, models, root));
     if (!parsed.ok) {
         errorLine(io, tr(parsed.error.message));
@@ -147,7 +173,7 @@ async function race(options, io, root, state, lease) {
     // The engine checks the models again; checking here first means an unknown name is never priced as paid and asked about.
     const problem = modelProblems(parsed.spec.models, live, (ref) => gatewayModelTargets(lease.gateway, ref));
     if (problem !== undefined) {
-        errorLine(io, tr(problem.message));
+        startErrorLines(io, problem);
         return EXIT_USAGE;
     }
     // The judge too, before anything is spent: a wrong judge name must not cost a race.
@@ -170,13 +196,18 @@ async function race(options, io, root, state, lease) {
         errorLine(io, judge !== undefined && judgePaid ? raceJudgeNeedsYesText(estimate, judge) : needsYesText(estimate));
         return EXIT_USAGE;
     }
-    if (decision === "ask" && !(await io.confirm(judge !== undefined && judgePaid ? raceJudgeQuestion(estimate, judge) : confirmQuestion(estimate)))) {
+    const answer = decision === "ask" ? await io.confirm(judge !== undefined && judgePaid ? raceJudgeQuestion(estimate, judge) : confirmQuestion(estimate)) : "yes";
+    if (answer === "interrupted") {
+        io.stderr.write(`${tr(CANCELLED)}\n`);
+        return EXIT_STOPPED;
+    }
+    if (answer === "no") {
         io.stderr.write(`${tr({ en: "Nothing started, nothing spent.", es: "No se ha empezado nada ni se ha gastado nada." })}\n`);
         return EXIT_FAILED;
     }
     const started = await io.startArena(parsed.spec, { gateway: lease.gateway, liveModels: live, lang: getLang(), ...(lease.laneGateway === undefined ? {} : { laneGateway: lease.laneGateway }) });
     if (!started.ok) {
-        errorLine(io, tr(started.error.message));
+        startErrorLines(io, started.error);
         return startErrorCode(started.error);
     }
     const followed = await follow(started, options, io, theme, board);

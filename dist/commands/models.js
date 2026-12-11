@@ -1,8 +1,11 @@
+import { arenaCapable } from "../arena/models.js";
 import { knownAliases, LOCAL_MODEL, routeCandidates } from "../gateway/targets.js";
 import { tr } from "../lib/lang.js";
+import { freevibePaths } from "../lib/paths.js";
 import { loadRuntime } from "../lib/runtime.js";
 import { c, out, table } from "../lib/term.js";
 import { discoverModels } from "../providers/discovery.js";
+import { discoverAllReadyModels } from "../providers/live-catalog.js";
 import { byRank, findProvider, isReady, readyAccess } from "../providers/readiness.js";
 import { flagBool } from "./types.js";
 const MAX_EXTRA_MODELS = 15;
@@ -25,6 +28,18 @@ export function mergeModels(catalogModels, liveIds) {
     const others = (liveIds ?? []).filter((id) => !known.has(id)).sort().map((id) => ({ id, recommended: false, tags: [], live: true }));
     return [...recommended, ...others];
 }
+/**
+ * Marks the models that can race (arenaCapable in the arena's own live list), so a starred router or a
+ * model the provider no longer offers is not mistaken for one. Without that list nothing is marked.
+ */
+export function markArena(view, live) {
+    if (live === undefined)
+        return view;
+    const raceable = new Set(live.filter((model) => model.providerId === view.id && arenaCapable(model)).map((model) => model.modelId));
+    return { ...view, models: view.models.map((model) => ({ ...model, arena: raceable.has(model.id) })) };
+}
+const ARENA_TAG = "arena";
+const NOT_OFFERED = { en: "not offered now", es: "no disponible ahora" };
 async function providerView(provider, runtime) {
     const access = readyAccess(provider, runtime);
     const base = { id: provider.id, name: provider.name, ready: access !== undefined };
@@ -46,10 +61,17 @@ function printAliases(views) {
         out.line(`    ${chain.join(c.gray(" → "))}`);
     }
 }
-function modelRow(model) {
+/**
+ * One row: the star (recommended), the id (gray when the live list lacks it), then its tags, "arena" when
+ * it can race, and in words when a reachable provider no longer offers a recommended model (gray alone
+ * does not show without colour).
+ */
+export function modelRow(model, reachable) {
     const mark = model.recommended ? c.lime("★") : " ";
-    const id = model.recommended && !model.live ? c.gray(model.id) : model.id;
-    const tags = model.tags.length > 0 ? c.gray(model.tags.join(", ")) : "";
+    const gone = model.recommended && !model.live;
+    const id = gone ? c.gray(model.id) : model.id;
+    const words = [...model.tags, ...(model.arena === true ? [ARENA_TAG] : []), ...(gone && reachable ? [tr(NOT_OFFERED)] : [])];
+    const tags = words.length > 0 ? c.gray(words.join(", ")) : "";
     return [`${mark} ${id}`, tags];
 }
 function printProvider(view, all) {
@@ -69,7 +91,7 @@ function printProvider(view, all) {
         out.hint(tr({ en: "No free models found.", es: "No hay modelos gratis." }));
         return;
     }
-    out.line(table([...recommended, ...shown].map((model) => modelRow(model)), 4));
+    out.line(table([...recommended, ...shown].map((model) => modelRow(model, view.reachable)), 4));
     if (shown.length < others.length) {
         out.hint(tr({ en: `+${others.length - shown.length} more (use --all)`, es: `+${others.length - shown.length} más (usa --all)` }));
     }
@@ -83,7 +105,10 @@ async function runModels(only, all, json) {
         return 2;
     }
     const chosen = single ? [single] : byRank(runtime.catalog.providers).filter((provider) => all || isReady(provider, runtime));
-    const views = await Promise.all(chosen.map((provider) => providerView(provider, runtime)));
+    // The arena's own list (with the market's flags) marks the models that can race; failing it marks none.
+    const arenaList = discoverAllReadyModels(runtime, { marketCacheDir: freevibePaths().cache }).catch(() => undefined);
+    const [listed, live] = await Promise.all([Promise.all(chosen.map((provider) => providerView(provider, runtime))), arenaList]);
+    const views = listed.map((view) => markArena(view, live));
     const aliases = aliasViews(runtime);
     if (json) {
         process.stdout.write(`${JSON.stringify({ aliases, providers: views }, null, 2)}\n`);
@@ -98,8 +123,19 @@ async function runModels(only, all, json) {
     for (const view of views)
         printProvider(view, all);
     out.line();
-    out.hint(tr({ en: "★ recommended by freevibe. Use any of them as <provider>/<model>, e.g. in your tool's model field.", es: "★ recomendado por freevibe. Usa cualquiera como <proveedor>/<modelo>, p. ej. en el campo de modelo de tu herramienta." }));
+    out.hint(tr(modelsHint(views)));
     return 0;
+}
+/** The legend, with a full name to copy: the first model that can race, else the first one listed. */
+export function modelsHint(views) {
+    const pairs = views.flatMap((view) => view.models.map((model) => ({ view, model })));
+    const sample = pairs.find((pair) => pair.model.arena === true) ?? pairs[0];
+    const example = sample === undefined ? "" : ` (${sample.view.id}/${sample.model.id})`;
+    const arena = pairs.some((pair) => pair.model.arena !== undefined);
+    return {
+        en: `★ recommended by freevibe${arena ? " · arena: can race in freevibe arena" : ""}. Write a model as <provider>/<model>${example} in freevibe arena --models or your tool's model field.`,
+        es: `★ recomendado por freevibe${arena ? " · arena: puede competir en freevibe arena" : ""}. Escribe un modelo como <proveedor>/<modelo>${example} en freevibe arena --models o en el campo de modelo de tu herramienta.`,
+    };
 }
 export const modelsCommand = {
     name: "models",

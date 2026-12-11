@@ -5,7 +5,8 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { c, ignoreBrokenPipe, out } from "../src/lib/term.js";
+import { PassThrough } from "node:stream";
+import { c, confirmOrInterrupt, ignoreBrokenPipe, out } from "../src/lib/term.js";
 
 describe("classic CLI accent", () => {
   afterEach(() => {
@@ -142,5 +143,43 @@ describe.skipIf(!existsSync(CLI) || process.platform === "win32")("the built CLI
   it("still finishes the work: configure --yes writes the file", async () => {
     expect(await runWithClosedPipe(["configure", "codex", "--yes"], env, "stdout")).toBe(0);
     expect((await stat(join(dir, "home", ".codex", "freevibe.config.toml"))).isFile()).toBe(true);
+  });
+});
+
+describe("confirmOrInterrupt: a yes/no question that tells Ctrl+C from the end of input", () => {
+  /** Asks over a fake terminal and types `keys` once the question is shown. */
+  async function answerWith(keys: string, defaultYes = false): Promise<{ readonly outcome: string; readonly shown: string }> {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    let shown = "";
+    output.on("data", (chunk: Buffer) => { shown += chunk.toString(); });
+    const asked = confirmOrInterrupt("Go?", defaultYes, { input, output, terminal: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    input.write(keys);
+    return { outcome: await asked, shown };
+  }
+
+  it("Ctrl+C is interrupted, Ctrl+D (end of input) is a no, and typed answers count as before", async () => {
+    expect((await answerWith("\u0003")).outcome).toBe("interrupted");
+    expect((await answerWith("\u0004")).outcome).toBe("no");
+    expect((await answerWith("\u0004", true)).outcome).toBe("no");
+    expect((await answerWith("y\r")).outcome).toBe("yes");
+    expect((await answerWith("sí\r")).outcome).toBe("yes");
+    expect((await answerWith("n\r", true)).outcome).toBe("no");
+    expect((await answerWith("\r")).outcome).toBe("no");
+    expect((await answerWith("\r", true)).outcome).toBe("yes");
+  });
+
+  it("ends the prompt's row after Ctrl+C or Ctrl+D so what prints next starts clean", async () => {
+    expect((await answerWith("\u0003")).shown.endsWith("\n")).toBe(true);
+    expect((await answerWith("\u0004")).shown.endsWith("\n")).toBe(true);
+  });
+
+  it("a closed input (a pipe that ends) is a no", async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const asked = confirmOrInterrupt("Go?", true, { input, output, terminal: false });
+    input.end();
+    expect(await asked).toBe("no");
   });
 });

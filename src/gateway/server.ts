@@ -43,6 +43,8 @@ export interface GatewayOptions {
   headersTimeoutMs?: number;
   /** Longest wait for a stream's first token before trying the next provider (tests shorten it). */
   firstDataTimeoutMs?: number;
+  /** Longest patient wait for a first token while the provider sends keep-alives (tests shorten it). */
+  patientFirstDataMaxMs?: number;
   /** Override the shell template (`dist/client/index.html`; tests and embedded gateways). */
   dashboardHtml?: string;
   /** Who records usage events: the app's embedded gateways say "app"; serve/start are the "daemon" (§8.2). */
@@ -218,6 +220,7 @@ export function createGatewayServer(options: GatewayOptions): { server: Server; 
     log,
     ...(options.headersTimeoutMs ? { headersTimeoutMs: options.headersTimeoutMs } : {}),
     ...(options.firstDataTimeoutMs ? { firstDataTimeoutMs: options.firstDataTimeoutMs } : {}),
+    ...(options.patientFirstDataMaxMs ? { patientFirstDataMaxMs: options.patientFirstDataMaxMs } : {}),
     ...(options.reasoningEfforts ? { reasoningEfforts: options.reasoningEfforts } : {}),
     ...(options.anthropicCapabilities ? { anthropicCapabilities: options.anthropicCapabilities } : {}),
   };

@@ -74,7 +74,7 @@ async function models(context: RouteContext): Promise<void> {
   const live = judges.live.filter(arenaCapable);
   const wire: ArenaModelsWire = {
     models: [...live].sort(arenaPickerOrder).map(modelWire),
-    defaults: defaultArenaModels(live, { minLanes: WEB_MIN_LANES, fillFromLocal: true }),
+    defaults: defaultArenaModels(live, { minLanes: WEB_MIN_LANES, fillFromLocal: true, fillWithPaid: true }),
     minLanes: WEB_MIN_LANES, maxLanes: MAX_LANES,
     caps: { maxCostUsd: DEFAULT_MAX_COST_USD, maxCostPerLaneUsd: DEFAULT_MAX_COST_USD, maxRequests: DEFAULT_MAX_REQUESTS, minutes: DEFAULT_MINUTES },
     projects: projects.filter((project) => project.trusted && !project.chatOnly).map((project) => ({ pid: project.pid, name: project.name })),

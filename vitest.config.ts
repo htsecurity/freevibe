@@ -5,8 +5,8 @@ import { defineConfig } from "vitest/config";
 
 /**
  * A test that does not set FREEVIBE_HOME would use the developer's real ~/.freevibe (the suite left
- * `locks/sessions/*.lock`, `sessions/` and `sandboxes/` there). On macOS and Linux the home folder comes
- * from HOME, so every run gets an empty one. Windows reads USERPROFILE and is left as it is.
+ * `locks/sessions/*.lock`, `sessions/` and `sandboxes/` there). Every run gets an empty home: os.homedir()
+ * reads HOME on macOS and Linux and USERPROFILE on Windows, so both are set (playwright.config.ts does the same).
  */
 const testHome = mkdtempSync(join(tmpdir(), "freevibe-test-home-"));
 
@@ -15,6 +15,8 @@ export default defineConfig({
     include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
     environment: "node",
     testTimeout: 15_000,
-    env: { HOME: testHome },
+    // FREEVIBE_HOME too (empty counts as unset): an outer one, a developer's moved home or a scratch folder,
+    // must not become the folder a test falls back to.
+    env: { HOME: testHome, USERPROFILE: testHome, FREEVIBE_HOME: "" },
   },
 });

@@ -10,6 +10,7 @@ import { JUDGE_AUTO, parseArenaArgs, type ArenaInvocation } from "../src/command
 import { runArenaCommand } from "../src/commands/arena.js";
 import type { ArenaIo } from "../src/commands/arena-io.js";
 import { getLang, setLang } from "../src/lib/lang.js";
+import type { ConfirmOutcome } from "../src/lib/term.js";
 import { replyJson, type MockRequest } from "./helpers/fixtures.js";
 import { ALPHA, arenaRig, BETA, entryLetters, finishedRace, judgeAnswerFor, judging, LIVE, scripted, writeStep, type ArenaRig, type Step } from "./helpers/arena-fixtures.js";
 import { stripSgr } from "./helpers/fake-tty.js";
@@ -101,7 +102,7 @@ async function rig(): Promise<ArenaRig> {
   return made;
 }
 
-async function harness(made: ArenaRig, over: Partial<ArenaIo> & { readonly answer?: boolean } = {}): Promise<Harness> {
+async function harness(made: ArenaRig, over: Partial<ArenaIo> & { readonly answer?: boolean | ConfirmOutcome } = {}): Promise<Harness> {
   const out: string[] = [];
   const err: string[] = [];
   const confirm: string[] = [];
@@ -119,7 +120,7 @@ async function harness(made: ArenaRig, over: Partial<ArenaIo> & { readonly answe
     interactive: () => false,
     confirm: async (question) => {
       confirm.push(question);
-      return over.answer ?? false;
+      return typeof over.answer === "string" ? over.answer : over.answer === true ? "yes" : "no";
     },
     now: () => 42,
     folder: async (cwd) => ({ root: cwd, kind: "normal", subfolder: false }),
@@ -215,6 +216,13 @@ describe("freevibe arena judge", () => {
     expect(made.beta.requests.length).toBe(raced);
     expect((await loadRun(record.runId))?.judge).toBeUndefined();
 
+    // Ctrl+C at the question stops with 130 and sends nothing.
+    const stopped = await harness(made, { interactive: () => true, answer: "interrupted" });
+    expect(await runArenaCommand({ args: ["judge", record.runId, BETA], flags }, stopped.io)).toBe(130);
+    expect(text(stopped.err)).toContain("Cancelled: nothing sent, nothing spent.");
+    expect(made.beta.requests.length).toBe(raced);
+    expect((await loadRun(record.runId))?.judge).toBeUndefined();
+
     const yes = await harness(made);
     expect(await runArenaCommand({ args: ["judge", record.runId, BETA], flags: { ...flags, yes: true } }, yes.io)).toBe(0);
     expect(made.beta.requests.length).toBe(raced + 1);
@@ -239,7 +247,7 @@ describe("freevibe arena judge", () => {
     const record = await finishedRace(made, ALPHA_WORK, BETA_WORK);
     const unknown = await harness(made);
     expect(await runArenaCommand({ args: ["judge", record.runId, "nobody/nothing"], flags: {} }, unknown.io)).toBe(2);
-    expect(text(unknown.err)).toContain("Not available as a judge (unknown or not connected): nobody/nothing.");
+    expect(text(unknown.err)).toContain('Not available as a judge: nobody/nothing: no connected provider is called "nobody" (freevibe setup connects one).');
 
     const missing = await harness(made);
     expect(await runArenaCommand({ args: ["judge", RUN_ID], flags: {} }, missing.io)).toBe(1);

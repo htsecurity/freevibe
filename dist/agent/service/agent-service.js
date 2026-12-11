@@ -41,6 +41,19 @@ import { createSpendingControl } from "./spending-control.js";
 import { createAdvisorControl } from "./advisor-control.js";
 import { APPLY_PLAN_ACTION, createPlanControl } from "./plan-control.js";
 import { createPrivateControl } from "./private-control.js";
+/** How long close() waits for the aborted activity to end before it goes on without it. */
+const CLOSE_SETTLE_MS = 5_000;
+/** Resolves when `work` settles or after `ms`, whichever comes first; the timer never outlives it. */
+async function settledWithin(work, ms) {
+    let timer;
+    const timeout = new Promise((resolve) => { timer = setTimeout(resolve, ms); });
+    try {
+        await Promise.race([work, timeout]);
+    }
+    finally {
+        clearTimeout(timer);
+    }
+}
 export function createAgentService(deps) {
     const clock = deps.clock ?? Date.now;
     const listeners = new Set();
@@ -410,6 +423,9 @@ export function createAgentService(deps) {
             activity.abort();
             broker.close();
             listeners.clear();
+            // The aborted turn may still record what it finished (a tool result, its end): let it land before the
+            // caller releases the session writer, but never hang a shutdown on a turn that does not stop.
+            await settledWithin(activity.settled(), CLOSE_SETTLE_MS);
             // Park, close, shutdown: the open sandbox session closes too (the VM stays warm), nothing reopens.
             await sandbox.shutdown().catch(() => undefined);
             await tracker.settled();

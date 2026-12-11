@@ -184,8 +184,9 @@ export interface SessionWriter {
   /** Resolves when every record queued so far has been written or has failed. */
   flush(): Promise<void>;
   /**
-   * Flushes, then gives up this writer's share of the session-writer lock (RF-6). A later record takes it
-   * again. Call it when the writer is replaced or the app closes; a crashed process's lock goes stale.
+   * Flushes, then gives up this writer's share of the session-writer lock (RF-6). A later record (an
+   * aborted turn finishing) still lands, but takes the lock only while it writes. Call it when the writer
+   * is replaced or the app closes; a crashed process's lock goes stale.
    */
   release(): Promise<void>;
 }
@@ -638,11 +639,18 @@ function createWriter(setup: WriterSetup): SessionWriter {
   let chain: Promise<void> = Promise.resolve();
   let file: WriterFile = setup.meta === undefined ? "created" : "absent";
   let release = setup.held;
+  // Set by release(): from then on a record holds the lock only while it writes, so none outlives the writer.
+  let released = false;
   const holdLock = async (): Promise<void> => {
     if (release) return;
     const taken = await setup.lock();
     if (!taken.ok) throw new Error("Another freevibe process is writing this session.");
     release = taken.release;
+  };
+  const letGo = async (): Promise<void> => {
+    const held = release;
+    release = undefined;
+    await held?.();
   };
   const enqueue = (record: SessionRecord): Promise<void> => {
     const run = chain.then(async () => {
@@ -650,9 +658,13 @@ function createWriter(setup: WriterSetup): SessionWriter {
       await holdLock();
       const head = setup.meta === undefined ? "" : setup.serialize(setup.meta);
       const text = setup.serialize(record);
-      const opened = file === "absent" ? await openCreated(setup.file) : await openRegular(setup.file, APPEND_FLAGS);
-      file = "created";
-      await writeLines(opened, head, text);
+      try {
+        const opened = file === "absent" ? await openCreated(setup.file) : await openRegular(setup.file, APPEND_FLAGS);
+        file = "created";
+        await writeLines(opened, head, text);
+      } finally {
+        if (released) await letGo();
+      }
     });
     chain = run.catch(() => undefined);
     return run;
@@ -670,10 +682,9 @@ function createWriter(setup: WriterSetup): SessionWriter {
       }),
     flush: () => chain,
     release: async () => {
+      released = true;
       await chain;
-      const held = release;
-      release = undefined;
-      await held?.();
+      await letGo();
     },
   };
 }
@@ -810,32 +821,43 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   const now = options.now ?? (() => Date.now());
   const redact = (text: string): string => options.redactor.redact(text);
   const dir = (): string => options.dir ?? freevibePaths().sessions;
-  const fileOf = (id: string): string => join(dir(), `${id}${SESSION_SUFFIX}`);
-  const lockDir = (): string => options.lockDir ?? (options.dir !== undefined ? join(options.dir, ".locks") : join(freevibePaths().locks, "sessions"));
-  const context: StoreContext = {
-    now,
-    fileOf,
-    load: (id) => (isSessionId(id) ? loadFile(fileOf(id), id) : Promise.resolve({ ok: false, reason: "invalid-id" })),
-    prepare: async () => {
-      if (options.dir === undefined) await ensureDir(freevibePaths().home, SESSION_DIR_MODE);
-      await ensureDir(dir(), SESSION_DIR_MODE);
-    },
-    serialize: (record) => `${JSON.stringify(redactRecord(record, redact))}\n`,
-    lock: (id) => acquireSessionLock(lockDir(), id),
+  const serialize = (record: SessionRecord): string => `${JSON.stringify(redactRecord(record, redact))}\n`;
+  /**
+   * The store's folders as they are now (FREEVIBE_HOME is read once). A writer keeps the context it was
+   * made with, so a FREEVIBE_HOME changed later (a test rig restoring its own on close) never splits a
+   * session's file, folder and lock across two homes.
+   */
+  const pinned = (): StoreContext => {
+    const home = options.dir === undefined ? freevibePaths().home : undefined;
+    const sessions = dir();
+    const locks = options.lockDir ?? (options.dir !== undefined ? join(options.dir, ".locks") : join(freevibePaths().locks, "sessions"));
+    const fileOf = (id: string): string => join(sessions, `${id}${SESSION_SUFFIX}`);
+    return {
+      now,
+      fileOf,
+      load: (id) => (isSessionId(id) ? loadFile(fileOf(id), id) : Promise.resolve({ ok: false, reason: "invalid-id" })),
+      prepare: async () => {
+        if (home !== undefined) await ensureDir(home, SESSION_DIR_MODE);
+        await ensureDir(sessions, SESSION_DIR_MODE);
+      },
+      serialize,
+      lock: (id) => acquireSessionLock(locks, id),
+    };
   };
 
   const store: SessionStore = {
     start: (projectRoot, id = newSessionId(new Date(now()))) => {
       const valid = sessionIdSchema.parse(id);
       const meta: SessionRecord = { type: "meta", v: 1, id: valid, projectRoot, rootHash: projectRootHash(projectRoot), createdAt: now() };
-      return createWriter({ id: valid, projectRoot, file: fileOf(valid), meta, prepare: context.prepare, serialize: context.serialize, now, lock: () => context.lock(valid) });
+      const context = pinned();
+      return createWriter({ id: valid, projectRoot, file: context.fileOf(valid), meta, prepare: context.prepare, serialize, now, lock: () => context.lock(valid) });
     },
     load: async (id) => {
-      const result = await context.load(id);
+      const result = await pinned().load(id);
       return result.ok ? { ok: true, session: result.session } : result;
     },
-    resume: (id, resumeOptions) => resumeSession(context, id, resumeOptions),
-    list: (projectRoot) => listSessions(context, dir(), projectRoot),
+    resume: (id, resumeOptions) => resumeSession(pinned(), id, resumeOptions),
+    list: (projectRoot) => listSessions(pinned(), dir(), projectRoot),
     latest: async (projectRoot) => (await store.list(projectRoot))[0],
     prune: () => pruneOlder(dir(), now() - SESSION_RETENTION_MS),
   };

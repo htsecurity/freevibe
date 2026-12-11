@@ -41,6 +41,8 @@ export interface EmbeddedOptions {
   readonly owner?: OwnerCheck;
   /** How long a stream may take to show its first data line (default the router's 60 s); tests shorten it. */
   readonly firstDataTimeoutMs?: number;
+  /** The longest patient wait for a first data line (default the router's 180 s); tests shorten it. */
+  readonly patientFirstDataMaxMs?: number;
 }
 
 export interface EmbeddedGateway {
@@ -150,6 +152,7 @@ export async function startEmbeddedGateway(options: EmbeddedOptions = {}): Promi
       log,
       ...(usagePath === undefined ? {} : { usagePath }),
       ...(options.firstDataTimeoutMs === undefined ? {} : { firstDataTimeoutMs: options.firstDataTimeoutMs }),
+      ...(options.patientFirstDataMaxMs === undefined ? {} : { patientFirstDataMaxMs: options.patientFirstDataMaxMs }),
     });
     interceptor.setContext(context);
     interceptor.setLocalSettings(local);

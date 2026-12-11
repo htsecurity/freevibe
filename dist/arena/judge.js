@@ -6,7 +6,9 @@
  * sendJudge sends it: one streamed request pinned to that model (the lane transport: no fallback,
  * resent only after a provider error status, which nothing was billed for), with `max_tokens`; streamed
  * because a provider path can close a request that sends no byte for 60 s (Kilo does), which cut a
- * non-streamed judge on a slow model before its answer was ready; one
+ * non-streamed judge on a slow model before its answer was ready; marked `patientFirstToken`, so while the
+ * provider sends keep-alive comments the gateway waits up to PATIENT_FIRST_DATA_MAX_MS (180 s) for the first
+ * token instead of the 60 s after which a fallback route moves on (a silent provider still fails at 60 s); one
  * repair request when its JSON is invalid and the repair's own worst case still fits under the figure
  * the user confirmed (the worst case, never more than the cap) after what the first request really
  * cost. Its cost is the lanes' own `costOfCall` on what the provider reported; a request that left and
@@ -125,7 +127,7 @@ export function judgeResendable(error) {
 }
 /** Sends one request and reads it to its end. A served request that broke is billed as the lanes bill it. */
 async function exchange(asked, messages) {
-    const request = { model: asked.model, stream: true, messages, maxTokens: asked.maxTokens };
+    const request = { model: asked.model, stream: true, messages, maxTokens: asked.maxTokens, patientFirstToken: true };
     const promptTokens = judgePromptTokens(messageChars(messages));
     let served;
     let outputChars = 0;

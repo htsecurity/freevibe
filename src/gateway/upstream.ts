@@ -8,6 +8,8 @@ import { inToolLoop, replaysSignedThinking } from "./tool-loop.js";
 
 export const STREAM_HEADERS_TIMEOUT_MS = 90_000;
 export const JSON_HEADERS_TIMEOUT_MS = 300_000;
+/** Request field (never sent upstream) that asks for the patient first-token wait (router.ts, deliverStream). */
+export const PATIENT_FIELD = "freevibe_patient";
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -105,7 +107,7 @@ function openAiTokenField(body: Record<string, unknown>, target: Target): Record
  * rejects. OpenRouter also gets its prompt-cache and sticky-routing fields (openrouter-cache.ts).
  */
 export function upstreamBody(body: Readonly<Record<string, unknown>>, target: Target, efforts?: ReasoningEfforts): Record<string, unknown> {
-  const drop = new Set([...target.provider.dropParams, "freevibe_effort", SESSION_FIELD]);
+  const drop = new Set([...target.provider.dropParams, "freevibe_effort", SESSION_FIELD, PATIENT_FIELD]);
   const kept = openAiTokenField(Object.fromEntries(Object.entries(body).filter(([key]) => !drop.has(key))), target);
   const effort = typeof body.freevibe_effort === "string" ? body.freevibe_effort : undefined;
   const reasoning = effortFields(effort, target, efforts);

@@ -1,11 +1,12 @@
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { readAppState, type AppState } from "../src/app/app-state.js";
-import { loadRun } from "../src/arena/index.js";
+import { listRuns, loadRun } from "../src/arena/index.js";
 import type { ArenaEvent } from "../src/arena/types.js";
 import { parseArgs } from "../src/cli.js";
 import { confirmDecision, parseArenaArgs, type ArenaInvocation, type RaceOptions } from "../src/commands/arena-args.js";
 import { runArenaCommand } from "../src/commands/arena.js";
 import type { ArenaIo, ArenaStream } from "../src/commands/arena-io.js";
+import type { ConfirmOutcome } from "../src/lib/term.js";
 import { useBoard } from "../src/commands/arena-run.js";
 import { getLang, setLang } from "../src/lib/lang.js";
 import { ALPHA, arenaRig, BETA, LIVE, liveModel, scripted, type ArenaRig } from "./helpers/arena-fixtures.js";
@@ -101,13 +102,13 @@ describe("arguments", () => {
       for (const flag of ["--models", "--max-cost", "--max-requests", "--minutes", "--check", "--allow", "--yes", "--trust", "--plain", "--json", "history", "open <run> [lane]", "vote <run> <lane>"]) expect(en).toContain(flag);
       expect(en).toContain('freevibe arena "build a landing page for a bakery"');
       // The default-lanes rule and the trust question, as the race does them.
-      expect(en).toContain("at least 2 when 2 can race (two from the same provider if only one is ready; never a local model)");
+      expect(en).toContain("at least 2 when 2 free ones can race (two free ones from the same provider if only one is ready; it never adds a paid model to reach 2, and never picks a local model)");
       expect(en).toContain("In a terminal the arena asks once instead; without one (a pipe, CI) or with --json the flag is needed");
       expect(await main(["help", "arena", "--lang", "es"])).toBe(0);
       const es = stripSgr(written.splice(0).join(""));
       expect(es).toContain('freevibe arena "tarea"');
       expect(es).toContain("Lo máximo que puede gastar toda la arena");
-      expect(es).toContain("al menos 2 si pueden competir 2 (dos del mismo proveedor si solo hay uno listo; nunca un modelo local)");
+      expect(es).toContain("al menos 2 si pueden competir 2 gratis (dos gratis del mismo proveedor si solo hay uno listo; nunca añade uno de pago para llegar a 2 ni elige un modelo local)");
       expect(es).toContain("En una terminal la arena lo pregunta una vez; sin terminal (una tubería, CI) o con --json hace falta la opción");
       expect(await main(["--help", "--lang", "en"])).toBe(0);
       expect(stripSgr(written.splice(0).join(""))).toMatch(/arena\s+Race several AI models/u);
@@ -157,7 +158,7 @@ async function rig(): Promise<ArenaRig> {
   return made;
 }
 
-async function harness(made: ArenaRig, over: Partial<ArenaIo> & { readonly trusted?: boolean; readonly answer?: boolean; readonly preview?: (url: string) => Promise<void> } = {}): Promise<Harness> {
+async function harness(made: ArenaRig, over: Partial<ArenaIo> & { readonly trusted?: boolean; readonly answer?: boolean | ConfirmOutcome; readonly preview?: (url: string) => Promise<void> } = {}): Promise<Harness> {
   const out: string[] = [];
   const err: string[] = [];
   const calls = { gateway: 0, trust: 0, confirm: [] as string[], opened: [] as string[] };
@@ -175,7 +176,7 @@ async function harness(made: ArenaRig, over: Partial<ArenaIo> & { readonly trust
     interactive: () => false,
     confirm: async (question) => {
       calls.confirm.push(question);
-      return over.answer ?? false;
+      return outcomeOf(over.answer);
     },
     now: Date.now,
     folder: async (cwd) => ({ root: cwd, kind: "normal", subfolder: false }),
@@ -204,6 +205,12 @@ async function harness(made: ArenaRig, over: Partial<ArenaIo> & { readonly trust
 }
 
 const text = (chunks: readonly string[]): string => stripSgr(chunks.join(""));
+
+/** What the fake terminal answers: a yes/no, or how the question ended (Ctrl+C is "interrupted"; Ctrl+D comes back as "no"). */
+function outcomeOf(answer: boolean | ConfirmOutcome | undefined): ConfirmOutcome {
+  if (typeof answer === "string") return answer;
+  return answer === true ? "yes" : "no";
+}
 
 describe("a whole race", () => {
   it("runs free models without asking and prints one plain line per change, then the results", async () => {
@@ -324,6 +331,19 @@ describe("a whole race", () => {
     expect(text(spanish.err)).toContain("Ahora solo puede competir un modelo. Para tener más carriles, añade la clave de otro proveedor con freevibe setup o nombra modelos con --models.");
   });
 
+  it("never fills the default lanes with a paid model: one free plus a paid one from one provider races the free one alone, without asking", async () => {
+    setLang("en");
+    const made = await rig();
+    const paid = "alpha/alpha-pro";
+    const h = await harness(made, { liveModels: async () => [liveModel(ALPHA, { coding: 20 }), liveModel(paid, { isFree: false, inputPer1M: 1000, outputPer1M: 1000, coding: 90 })] });
+    expect(await runArenaCommand({ args: ["build a page"], flags: {} }, h.io)).toBe(0);
+    expect(h.calls.confirm).toEqual([]);
+    expect(text(h.out)).toContain(`1 ${ALPHA}`);
+    expect(text(h.out)).not.toContain(paid);
+    expect(text(h.err)).toContain("Only one model can race right now.");
+    expect(text(h.err)).not.toContain("--yes");
+  });
+
   it("refuses paid models without a terminal unless --yes is given, and spends nothing", async () => {
     setLang("en");
     const made = await rig();
@@ -398,6 +418,49 @@ describe("a whole race", () => {
     expect(spanish.calls.confirm).toEqual([`Esta carpeta aún no es de confianza: ${made.project.root}. La arena solo la lee; cada modelo trabaja en su propia copia. ¿Confiar en esta carpeta y empezar?`]);
   });
 
+  it("Ctrl+C at the trust question exits 130 and saves nothing; Ctrl+D is a no (exit 2, the --trust message)", async () => {
+    setLang("en");
+    const made = await rig();
+    const stopped = await harness(made, { trusted: false, interactive: () => true, answer: "interrupted" });
+    expect(await runArenaCommand({ args: ["build a page"], flags: { models: ALPHA } }, stopped.io)).toBe(130);
+    expect(stopped.calls.confirm).toHaveLength(1);
+    expect(stopped.calls.trust).toBe(0);
+    expect(stopped.calls.gateway).toBe(0);
+    expect(text(stopped.err)).toContain("Cancelled: nothing started, nothing spent.");
+    expect(text(stopped.err)).not.toContain("error");
+    expect(text(stopped.err)).not.toContain("--trust");
+    expect(made.alpha.requests).toHaveLength(0);
+    // Ctrl+D reaches the command as a no: the refusal of a no, nothing trusted.
+    const ended = await harness(made, { trusted: false, interactive: () => true, answer: "no" });
+    expect(await runArenaCommand({ args: ["build a page"], flags: { models: ALPHA } }, ended.io)).toBe(2);
+    expect(text(ended.err)).toContain("add --trust to this command");
+    expect(ended.calls.trust).toBe(0);
+    expect(ended.calls.gateway).toBe(0);
+    setLang("es");
+    const spanish = await harness(made, { trusted: false, interactive: () => true, answer: "interrupted" });
+    expect(await runArenaCommand({ args: ["build a page"], flags: { models: ALPHA } }, spanish.io)).toBe(130);
+    expect(text(spanish.err)).toContain("Cancelado: no se ha empezado nada ni se ha gastado nada.");
+  });
+
+  it("Ctrl+C at the paid-model question exits 130 and starts nothing; Ctrl+D is a no", async () => {
+    setLang("en");
+    const made = await rig();
+    const flags = { models: `${ALPHA},${BETA}`, "max-cost": "0.2" };
+    const stopped = await harness(made, { interactive: () => true, answer: "interrupted" });
+    expect(await runArenaCommand({ args: ["build a page"], flags }, stopped.io)).toBe(130);
+    expect(stopped.calls.confirm).toEqual(["Start? New requests stop at $0.10 (one already running is paid in full)."]);
+    expect(text(stopped.err)).toContain("Cancelled: nothing started, nothing spent.");
+    expect(text(stopped.err)).not.toContain("error");
+    expect(made.alpha.requests).toHaveLength(0);
+    expect(made.beta.requests).toHaveLength(0);
+    expect(await listRuns()).toHaveLength(0);
+    const ended = await harness(made, { interactive: () => true, answer: "no" });
+    expect(await runArenaCommand({ args: ["build a page"], flags }, ended.io)).toBe(1);
+    expect(text(ended.err)).toContain("Nothing started, nothing spent.");
+    expect(made.beta.requests).toHaveLength(0);
+    expect(await listRuns()).toHaveLength(0);
+  });
+
   it("never asks about trust without a terminal or with --json, and --trust never asks", async () => {
     setLang("en");
     const made = await rig();
@@ -430,6 +493,31 @@ describe("a whole race", () => {
     const h = await harness(made);
     expect(await runArenaCommand({ args: ["build a page"], flags: { models: "nobody/nothing" } }, h.io)).toBe(2);
     expect(text(h.err)).toContain("nobody/nothing");
+  });
+
+  it("a router says why it cannot race and lists the models that can, on their own line (0.5.2)", async () => {
+    setLang("en");
+    const made = await rig();
+    const router = liveModel("alpha/auto", { eligible: false, ineligible: "route" });
+    const h = await harness(made, { liveModels: async () => [...LIVE, router] });
+    expect(await runArenaCommand({ args: ["build a page"], flags: { models: "alpha/auto" } }, h.io)).toBe(2);
+    expect(text(h.err)).toContain("error Not available for the arena: alpha/auto is a router: it picks another model on each request, so pick a fixed model.\n");
+    expect(text(h.err)).toContain(`Models that can race now: ${ALPHA}, ${BETA}\n`);
+    expect(h.calls.gateway).toBe(1);
+    expect(h.calls.confirm).toEqual([]);
+  });
+
+  it("a name without its provider, as freevibe models prints it: the full name to use (0.5.2)", async () => {
+    setLang("en");
+    const made = await rig();
+    const h = await harness(made);
+    const bare = ALPHA.slice(ALPHA.indexOf("/") + 1);
+    expect(bare.includes("/")).toBe(false);
+    expect(await runArenaCommand({ args: ["build a page"], flags: { models: bare } }, h.io)).toBe(2);
+    expect(text(h.err)).toContain(`error Not available for the arena: ${bare}: write it with its provider, ${ALPHA}.\n`);
+    const unknown = await harness(made);
+    expect(await runArenaCommand({ args: ["build a page"], flags: { models: "nothing" } }, unknown.io)).toBe(2);
+    expect(text(unknown.err)).toContain("error Not available for the arena: nothing: write it as <provider>/<model>.\n");
   });
 
   it("saves a vote, shows it in the history and opens the winner's preview", async () => {

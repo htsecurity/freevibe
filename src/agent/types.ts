@@ -62,6 +62,12 @@ export interface ChatRequest {
    * case is known before it is sent.
    */
   readonly maxTokens?: number;
+  /**
+   * A pinned one-shot call with no fallback (the arena judge): while the provider keeps sending keep-alive
+   * comments, the gateway waits for the first token up to PATIENT_FIRST_DATA_MAX_MS instead of giving up
+   * after STREAM_FIRST_DATA_TIMEOUT_MS to try another provider. A provider that sends nothing still fails then.
+   */
+  readonly patientFirstToken?: boolean;
 }
 
 /* ───────────────────────── Transport (§2.7 steps 4–6; slice S8) ───────────────────────── */

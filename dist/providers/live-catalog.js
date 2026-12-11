@@ -70,6 +70,20 @@ const NEUTRAL_SIGNALS = {
     capability: { general: 8, coding: 8, confidence: 0.25, source: "none" },
     flags: { isNew: false, expiresSoon: false, superseded: false },
 };
+/** The first reason a model is kept out of plans and races, or undefined when it is eligible. */
+function ineligibleReason(facts) {
+    if (facts.routerOrAlias)
+        return "route";
+    if (facts.priceGuessed)
+        return "price-guessed";
+    if (facts.variant === "tee" || facts.variant === "batch")
+        return "variant";
+    if (facts.expiresSoon)
+        return "expires-soon";
+    if (facts.superseded)
+        return "superseded";
+    return undefined;
+}
 function entryToLiveModel(provider, entry, keyState, enrich = { signals: NEUTRAL_SIGNALS }) {
     const ref = `${provider.id}/${entry.id}`;
     const market = enrich.market;
@@ -122,7 +136,8 @@ function entryToLiveModel(provider, entry, keyState, enrich = { signals: NEUTRAL
     const vendor = market?.vendor ?? (entry.id.includes("/") ? (entry.id.split("/")[0] ?? provider.id) : (PROVIDER_VENDOR[provider.id] ?? provider.id));
     const routerOrAlias = entry.id.startsWith("~") || variablePrice || isRouterId(entry.id);
     // A plan must never rest on a guessed price: such models stay pickable by hand in /modelo only.
-    const eligible = !routerOrAlias && !priceGuessed && variant !== "tee" && variant !== "batch" && !flags.expiresSoon && !flags.superseded;
+    const ineligible = ineligibleReason({ routerOrAlias, priceGuessed, variant, expiresSoon: flags.expiresSoon, superseded: flags.superseded });
+    const eligible = ineligible === undefined;
     const contextLength = entry.context_length ?? market?.contextLength ?? catalogMatch?.context;
     return {
         ref,
@@ -152,6 +167,7 @@ function entryToLiveModel(provider, entry, keyState, enrich = { signals: NEUTRAL
         expiresSoon: flags.expiresSoon,
         superseded: flags.superseded,
         eligible,
+        ...(ineligible !== undefined ? { ineligible } : {}),
         reasoning: (market?.reasoningEfforts.length ?? 0) > 0,
         ...(paramsB !== undefined ? { paramsB } : {}),
         ...(market?.programmingRank !== undefined ? { programmingRank: market.programmingRank } : {}),

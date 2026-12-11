@@ -187,7 +187,12 @@ async function confirmJudge(io: ArenaIo, options: JudgeOptions, plan: JudgePlan,
     io.stderr.write(`error ${judgeNeedsYesText(plan)}\n`);
     return EXIT_USAGE;
   }
-  if (decision === "ask" && !(await io.confirm(judgeConfirmQuestion(plan)))) {
+  const answer = decision === "ask" ? await io.confirm(judgeConfirmQuestion(plan)) : "yes";
+  if (answer === "interrupted") {
+    io.stderr.write(`${tr({ en: "Cancelled: nothing sent, nothing spent.", es: "Cancelado: no se ha enviado nada ni se ha gastado nada." })}\n`);
+    return EXIT_STOPPED;
+  }
+  if (answer === "no") {
     io.stderr.write(`${tr({ en: "Nothing sent, nothing spent.", es: "No se ha enviado nada ni se ha gastado nada." })}\n`);
     return EXIT_FAILED;
   }

@@ -5,6 +5,7 @@
  * and the web show for confirmation.
  */
 import type { LiveModelInfo } from "../providers/live-catalog.js";
+import { joinReasons, unavailableReason } from "./refusal.js";
 import {
   arenaSpecInputSchema, DEFAULT_CHECK_SECONDS, DEFAULT_MAX_COST_USD, DEFAULT_MAX_REQUESTS, DEFAULT_MINUTES,
   type ArenaSpec, type ArenaStartError,
@@ -13,6 +14,8 @@ import {
 export const DEFAULT_LANES = 3;
 /** A race started without --models gets at least this many lanes when that many models can race. */
 export const MIN_DEFAULT_LANES = 2;
+/** How many models that can race a refusal names. */
+export const RACEABLE_SHOWN = 5;
 
 export type ParsedSpec = { readonly ok: true; readonly spec: ArenaSpec } | { readonly ok: false; readonly error: ArenaStartError };
 
@@ -56,13 +59,12 @@ export function modelProblems(models: readonly string[], live: readonly LiveMode
     return model === undefined || !arenaCapable(model);
   });
   if (unknown.length > 0) {
+    const why = joinReasons(unknown.map((ref) => unavailableReason(ref, live, { needsTools: true })));
     return {
       code: "unknown-model",
       models: unknown,
-      message: {
-        en: `Not available for the arena (unknown, not connected, or no tool calls): ${unknown.join(", ")}. See freevibe models.`,
-        es: `No disponible para la arena (desconocido, sin conectar o sin llamadas a herramientas): ${unknown.join(", ")}. Mira freevibe models.`,
-      },
+      message: { en: `Not available for the arena: ${why.en}.`, es: `No disponible para la arena: ${why.es}.` },
+      raceable: raceableModels(live),
     };
   }
   const loose = models.filter((ref) => {
@@ -153,6 +155,14 @@ export function estimateWorstCase(spec: ArenaSpec, live: readonly LiveModelInfo[
   return { worstCaseUsd, needsConfirmation: lanes.some((lane) => !lane.isFree) && worstCaseUsd > 0, lanes };
 }
 
+/**
+ * A few models that can race now, for a refusal to offer: capable, never local (as the terminal's
+ * default), in picker order.
+ */
+export function raceableModels(live: readonly LiveModelInfo[], count: number = RACEABLE_SHOWN): readonly string[] {
+  return live.filter((model) => arenaCapable(model) && model.keyState !== "local").sort(arenaPickerOrder).slice(0, count).map((model) => model.ref);
+}
+
 /** The order models are offered in (the web picker, the fill below): free first, then the coding score, then the shown name. */
 export function arenaPickerOrder(a: LiveModelInfo, b: LiveModelInfo): number {
   return Number(b.isFree) - Number(a.isFree) || b.coding - a.coding || a.displayName.localeCompare(b.displayName);
@@ -166,20 +176,27 @@ export interface DefaultLaneOptions {
    * terminal leaves them out, as pickDefaultModels does, so a default race never loads a local model.
    */
   readonly fillFromLocal: boolean;
+  /**
+   * Whether the fill may take a paid model. The web page shows every pick's price before it starts, so its
+   * fill may; the terminal's never does (v0.5.2): a default race must not turn paid by itself.
+   */
+  readonly fillWithPaid: boolean;
 }
 
 /**
  * The lanes a race starts with when no models are named, shared by `freevibe arena` and the web page so
  * the two cannot drift: one model per provider (pickDefaultModels); when that gives fewer than `minLanes`
  * (one ready provider, as on a fresh install with only the keyless free models), the best `minLanes`
- * distinct capable models in picker order instead. Fewer come back only when fewer can race.
+ * distinct capable models in picker order instead. Without `fillWithPaid` that fill takes free models
+ * only, and when fewer than `minLanes` free ones can race the base pick stands as it is (one lane, which
+ * may be paid when its provider has no free model). Fewer come back only when fewer can race.
  */
 export function defaultArenaModels(live: readonly LiveModelInfo[], options: DefaultLaneOptions): readonly string[] {
   const picked = pickDefaultModels(live);
   if (picked.length >= options.minLanes) return picked;
-  return live
-    .filter((model) => arenaCapable(model) && (options.fillFromLocal || model.keyState !== "local"))
-    .sort(arenaPickerOrder)
-    .slice(0, options.minLanes)
-    .map((model) => model.ref);
+  const pool = live
+    .filter((model) => arenaCapable(model) && (options.fillFromLocal || model.keyState !== "local") && (options.fillWithPaid || model.isFree))
+    .sort(arenaPickerOrder);
+  if (!options.fillWithPaid && pool.length < options.minLanes) return picked;
+  return pool.slice(0, options.minLanes).map((model) => model.ref);
 }

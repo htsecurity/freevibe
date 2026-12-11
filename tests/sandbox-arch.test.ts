@@ -30,7 +30,9 @@ const REPO_POSIX = REPO.split("\\").join("/").replace(/\/$/, "");
 const REPO_NAME = posix.basename(REPO_POSIX);
 const WINDOWS_DRIVE = /^[a-z]:\//;
 const SOURCE_EXT = /\.(?:[cm]?[jt]s|tsx|jsx)$/;
-const PROGRAM_TIMEOUT_MS = 60_000;
+// Type-checking the whole repo (src, tests, scripts) grows with every release: on CI's Windows Node 22 runner the setup took ~71 s on
+// 2026-12-11 and hit the old 60 s limit twice, while macOS and Linux finish in a fraction of that.
+const PROGRAM_TIMEOUT_MS = 180_000;
 
 const RUN = "src/agent/exec/run";
 const HOST_EXECUTOR = "src/agent/exec/host-executor";

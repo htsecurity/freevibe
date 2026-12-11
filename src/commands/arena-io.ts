@@ -8,7 +8,7 @@ import { startArena } from "../arena/index.js";
 import { readAppState, trustProject, type AppState } from "../app/app-state.js";
 import { inspectFolder, type FolderCheck } from "../app/trust.js";
 import { freevibePaths } from "../lib/paths.js";
-import { confirm, isInteractive, openUrl } from "../lib/term.js";
+import { confirmOrInterrupt, isInteractive, openUrl, type ConfirmOutcome } from "../lib/term.js";
 import { discoverAllReadyModels, type LiveModelInfo } from "../providers/live-catalog.js";
 
 /** A stream the arena writes to (process.stdout, a test's capture). */
@@ -36,7 +36,8 @@ export interface ArenaIo {
   readonly cwd: () => string;
   /** stdin and stdout are a terminal and this is not CI: a question can be asked. */
   readonly interactive: () => boolean;
-  readonly confirm: (question: string) => Promise<boolean>;
+  /** Asks a yes/no question (default No). Ctrl+C comes back as "interrupted"; Ctrl+D or the end of input as "no". */
+  readonly confirm: (question: string) => Promise<ConfirmOutcome>;
   readonly now: () => number;
   readonly folder: (cwd: string) => Promise<FolderCheck>;
   readonly appState: () => Promise<AppState>;
@@ -70,7 +71,7 @@ export function systemArenaIo(): ArenaIo {
     platform: process.platform,
     cwd: () => process.cwd(),
     interactive: isInteractive,
-    confirm: (question) => confirm(question, false),
+    confirm: (question) => confirmOrInterrupt(question, false),
     now: Date.now,
     folder: (cwd) => inspectFolder(cwd, true),
     appState: readAppState,

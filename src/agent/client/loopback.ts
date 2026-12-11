@@ -211,12 +211,13 @@ export class LoopbackTransport implements Transport {
 
   async #post(request: ChatRequest, fetchSignal: AbortSignal, signal: AbortSignal): Promise<Response | TransportError> {
     const fetchImpl = this.#options.fetchImpl ?? fetch;
-    const { effort, sessionId, maxTokens, ...wire } = request;
+    const { effort, sessionId, maxTokens, patientFirstToken, ...wire } = request;
     const payload = {
       ...wire,
       ...(maxTokens === undefined ? {} : { max_tokens: maxTokens }),
       ...(effort ? { freevibe_effort: effort } : {}),
       ...(sessionId ? { freevibe_session: sessionId } : {}),
+      ...(patientFirstToken === true ? { freevibe_patient: true } : {}),
     };
     const init: RequestInit = {
       method: "POST",

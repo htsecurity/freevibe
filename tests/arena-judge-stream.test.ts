@@ -3,7 +3,9 @@
  * judge's answer, and Kilo (or the path to it) closes any request that has sent no byte for 60 s, so a
  * non-streamed judge was cut before its answer. These tests run on the offline mock providers: a provider
  * that cuts silent non-streamed requests, the bill read from the stream's usage, and the streamed path's
- * own limit (no first token in time), which a non-streamed request did not have.
+ * own limit (no first token in time), which a non-streamed request did not have. Since v0.5.2 the judge's
+ * request is patient: keep-alive comments keep it waiting for its first token up to a cap, while a provider
+ * that sends nothing still fails at the ordinary first-data limit.
  */
 import type { ServerResponse } from "node:http";
 import { afterEach, expect, it } from "vitest";
@@ -114,4 +116,96 @@ it("a provider that closes the connection is reported with the gateway's own wor
   expect(text.es).toMatch(/error de red: «fetch failed[^»]*»/u);
   expect(text.en).toMatch(/network error: “fetch failed[^”]*”/u);
   expect(result.detail).toMatch(/^all_failed: network: fetch failed/u);
+});
+
+/** A gateway like impatientGateway whose patient wait (the judge's) is also short. */
+async function patientGateway(made: ArenaRig, alphaUrl: string, firstDataTimeoutMs: number, patientFirstDataMaxMs: number): Promise<EmbeddedGateway> {
+  return startEmbeddedGateway({
+    load: async () => ({ config: testConfig(), catalog: testCatalog({ alpha: alphaUrl, beta: made.beta.url }), keys: keysFor("ALPHA_API_KEY", "BETA_API_KEY") }),
+    usagePath: false,
+    firstDataTimeoutMs,
+    patientFirstDataMaxMs,
+  });
+}
+
+const KEEP_ALIVE_EVERY_MS = 100;
+
+/** Headers at once, then only keep-alive comments; the answer after `answerAfterMs` (never when undefined). */
+function keepsAlive(timers: NodeJS.Timeout[], answerAfterMs: number | undefined) {
+  return ({ body }: MockRequest, res: ServerResponse): void => {
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.write(": PROCESSING\n\n");
+    const keepAlive = setInterval(() => res.write(": PROCESSING\n\n"), KEEP_ALIVE_EVERY_MS);
+    timers.push(keepAlive);
+    res.on("close", () => clearInterval(keepAlive));
+    if (answerAfterMs === undefined) return;
+    timers.push(setTimeout(() => {
+      clearInterval(keepAlive);
+      if (res.destroyed) return;
+      res.write(sseChunk(JSON.stringify(judgeAnswerFor(entryLetters(body)))));
+      res.write(finishChunk({ prompt_tokens: 7, completion_tokens: 3, total_tokens: 10 }));
+      res.end("data: [DONE]\n\n");
+    }, answerAfterMs));
+  };
+}
+
+it("a judge whose provider sends keep-alive comments past the first-data limit still gets its verdict, and the patience flag never reaches the provider", async () => {
+  const { made, record } = await judgedRace();
+  const timers: NodeJS.Timeout[] = [];
+  const upstream = await startMockUpstream(keepsAlive(timers, 2_500));
+  const gateway = await patientGateway(made, upstream.url, 1_000, 10_000);
+  cleanup.push(async () => {
+    for (const timer of timers) clearTimeout(timer);
+    await gateway.close();
+    await upstream.close();
+  });
+  const result = await judgeRun(judgeInput(made, record, { gateway }));
+  if (!result.ok) throw new Error(`${result.reason} ${result.detail ?? ""}`);
+  expect(upstream.requests).toHaveLength(1);
+  expect(upstream.requests[0]?.body).toMatchObject({ stream: true });
+  expect(upstream.requests[0]?.body).not.toHaveProperty("freevibe_patient");
+  expect(result.verdict.lanes.map((lane) => lane.lane)).toEqual([1, 2]);
+});
+
+it("a judge whose provider sends only keep-alive comments fails at the patient cap, as no answer in time, and is not resent", async () => {
+  const { made, record } = await judgedRace();
+  const timers: NodeJS.Timeout[] = [];
+  const upstream = await startMockUpstream(keepsAlive(timers, undefined));
+  const gateway = await patientGateway(made, upstream.url, 1_000, 3_000);
+  cleanup.push(async () => {
+    for (const timer of timers) clearTimeout(timer);
+    await gateway.close();
+    await upstream.close();
+  });
+  const started = Date.now();
+  const result = await judgeRun(judgeInput(made, record, { gateway, lang: "es" }));
+  expect(Date.now() - started).toBeGreaterThanOrEqual(3_000);
+  expect(upstream.requests).toHaveLength(1);
+  expect(result).toMatchObject({ ok: false, reason: "upstream" });
+  if (result.ok) throw new Error("judged");
+  expect(result.detail).toContain("no tokens within 3s, although the provider kept the request open");
+  expect(judgeFailureText(result).es).toContain("sin respuesta a tiempo");
+});
+
+it("a judge whose provider sends headers and then nothing still fails at the silence limit, saying the provider sent nothing", async () => {
+  const { made, record } = await judgedRace();
+  const upstream = await startMockUpstream((_req, res) => {
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.flushHeaders();
+  });
+  const gateway = await patientGateway(made, upstream.url, 1_000, 10_000);
+  cleanup.push(async () => {
+    await gateway.close();
+    await upstream.close();
+  });
+  const started = Date.now();
+  const result = await judgeRun(judgeInput(made, record, { gateway, lang: "es" }));
+  const took = Date.now() - started;
+  expect(took).toBeGreaterThanOrEqual(1_000);
+  expect(took).toBeLessThan(10_000);
+  expect(upstream.requests).toHaveLength(1);
+  expect(result).toMatchObject({ ok: false, reason: "upstream" });
+  if (result.ok) throw new Error("judged");
+  expect(result.detail).toContain("the provider sent nothing for 1s");
+  expect(judgeFailureText(result).es).toContain("sin respuesta a tiempo");
 });

@@ -40,6 +40,8 @@ export interface Activity {
   run<T>(kind: ActivityKind, work: (signal: AbortSignal) => Promise<T>): Promise<T>;
   /** Aborts the running activity's signal; nothing when idle. */
   abort(): void;
+  /** Resolves once no activity runs (at once when idle); never rejects. */
+  settled(): Promise<void>;
 }
 
 export interface ActivityEvents {
@@ -47,25 +49,38 @@ export interface ActivityEvents {
   readonly changed: (kind: ActivityKind, state: "start" | "end") => void;
 }
 
+interface Running {
+  readonly kind: ActivityKind;
+  readonly controller: AbortController;
+  /** Settles when the run's finally has run (resolves either way). */
+  readonly ended: Promise<void>;
+}
+
 export function createActivity(events: ActivityEvents): Activity {
-  let running: { readonly kind: ActivityKind; readonly controller: AbortController } | undefined;
+  let running: Running | undefined;
   return {
     current: () => running?.kind,
     signal: () => running?.controller.signal,
     async run(kind, work) {
       if (running) throw new ActivityBusyError(running.kind, kind);
-      const mine = { kind, controller: new AbortController() };
+      let end: () => void = () => undefined;
+      const mine: Running = { kind, controller: new AbortController(), ended: new Promise<void>((resolve) => { end = resolve; }) };
       running = mine;
       events.changed(kind, "start");
       try {
         return await work(mine.controller.signal);
       } finally {
+        end();
         if (running === mine) running = undefined;
         events.changed(kind, "end");
       }
     },
     abort() {
       running?.controller.abort();
+    },
+    async settled() {
+      // A new activity may start as one ends: wait until none runs.
+      for (let current = running; current !== undefined; current = running) await current.ended;
     },
   };
 }

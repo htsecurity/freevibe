@@ -106,10 +106,11 @@ export function createArenaService(options: ArenaServiceOptions = {}): ArenaServ
     return gateway;
   };
 
-  const capable = async (): Promise<{ readonly gateway: EmbeddedGateway; readonly live: readonly LiveModelInfo[] }> => {
+  /** `all` is every listed model (a refusal says why a router or a superseded model cannot race); `live` those that can. */
+  const capable = async (): Promise<{ readonly gateway: EmbeddedGateway; readonly live: readonly LiveModelInfo[]; readonly all: readonly LiveModelInfo[] }> => {
     const ready = await gatewayNow();
-    const live = await discover(ready).catch(() => []);
-    return { gateway: ready, live: live.filter(arenaCapable) };
+    const all = await discover(ready).catch(() => []);
+    return { gateway: ready, live: all.filter(arenaCapable), all };
   };
 
   const claimJudge = (runId: string): ArenaJudgeClaim | undefined => {
@@ -139,8 +140,8 @@ export function createArenaService(options: ArenaServiceOptions = {}): ArenaServ
   return {
     models: async () => (await capable()).live,
     async checkModels(models) {
-      const { gateway: ready, live } = await capable();
-      const problem = modelProblems(models, live, (ref) => gatewayModelTargets(ready, ref));
+      const { gateway: ready, live, all } = await capable();
+      const problem = modelProblems(models, all, (ref) => gatewayModelTargets(ready, ref));
       return { live, ...(problem !== undefined ? { problem } : {}) };
     },
     async start(input, lang) {

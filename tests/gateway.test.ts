@@ -271,6 +271,43 @@ describe("streaming", () => {
     expect(gateway.cooldowns.active()).toEqual([expect.objectContaining({ key: "m:alpha/alpha-coder", reason: "timeout" })]);
   });
 
+  it("a patient request waits through keep-alive comments past the first-data limit, and the field never reaches the provider", async () => {
+    alpha.setHandler((_req, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write(": PROCESSING\n\n");
+      const keepAlive = setInterval(() => res.write(": PROCESSING\n\n"), 50);
+      const answer = setTimeout(() => {
+        clearInterval(keepAlive);
+        res.end(`${sseChunk("from alpha")}data: [DONE]\n\n`);
+      }, 1_000);
+      res.on("close", () => {
+        clearInterval(keepAlive);
+        clearTimeout(answer);
+      });
+    });
+    await boot();
+    const response = await chat({ model: "freevibe/coder", stream: true, freevibe_patient: true });
+    expect(response.headers.get("x-freevibe-provider")).toBe("alpha");
+    expect(await response.text()).toContain("from alpha");
+    expect(alpha.requests[0]?.body).not.toHaveProperty("freevibe_patient");
+    expect(beta.requests).toHaveLength(0);
+  });
+
+  it("a patient request still moves on after the first-data limit when the provider sends nothing at all", async () => {
+    alpha.setHandler((_req, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.flushHeaders();
+    });
+    beta.setHandler((_req, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(`${sseChunk("from beta")}data: [DONE]\n\n`);
+    });
+    await boot();
+    const response = await chat({ model: "freevibe/coder", stream: true, freevibe_patient: true });
+    expect(response.headers.get("x-freevibe-provider")).toBe("beta");
+    expect(gateway.cooldowns.active()).toEqual([expect.objectContaining({ key: "m:alpha/alpha-coder", reason: "timeout" })]);
+  });
+
   it("falls back when a stream ends without any data", async () => {
     alpha.setHandler((_req, res) => {
       res.writeHead(200, { "content-type": "text/event-stream" });

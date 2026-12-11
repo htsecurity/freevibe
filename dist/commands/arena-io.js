@@ -8,7 +8,7 @@ import { startArena } from "../arena/index.js";
 import { readAppState, trustProject } from "../app/app-state.js";
 import { inspectFolder } from "../app/trust.js";
 import { freevibePaths } from "../lib/paths.js";
-import { confirm, isInteractive, openUrl } from "../lib/term.js";
+import { confirmOrInterrupt, isInteractive, openUrl } from "../lib/term.js";
 import { discoverAllReadyModels } from "../providers/live-catalog.js";
 function onInterrupt(handler) {
     process.on("SIGINT", handler);
@@ -26,7 +26,7 @@ export function systemArenaIo() {
         platform: process.platform,
         cwd: () => process.cwd(),
         interactive: isInteractive,
-        confirm: (question) => confirm(question, false),
+        confirm: (question) => confirmOrInterrupt(question, false),
         now: Date.now,
         folder: (cwd) => inspectFolder(cwd, true),
         appState: readAppState,

@@ -8,7 +8,7 @@ import { firstDataLineEnded, firstFrame, firstFrameFailure, relayTranslated, typ
 import type { AnthropicCapabilities } from "./anthropic-models.js";
 import type { ReasoningEfforts } from "./effort.js";
 import { resolveModel, type Target, type TargetContext } from "./targets.js";
-import { sendChat, UpstreamError, type FetchLike } from "./upstream.js";
+import { PATIENT_FIELD, sendChat, UpstreamError, type FetchLike } from "./upstream.js";
 import type { UsageStore } from "./usage.js";
 import { redactSecrets } from "../lib/keys.js";
 import { oneLine } from "../lib/sanitize.js";
@@ -20,6 +20,14 @@ const STREAM_PEEK_LIMIT = 64 * 1024;
  * and then only send keep-alive comments while it waits in a queue; past this, try the next one.
  */
 export const STREAM_FIRST_DATA_TIMEOUT_MS = 60_000;
+/**
+ * A patient request (the arena judge: one pinned model, nothing to fall back to) keeps waiting for its first
+ * `data:` line while the provider sends anything (keep-alive comments) at least every
+ * STREAM_FIRST_DATA_TIMEOUT_MS, up to this in all. Upstream headers may take STREAM_HEADERS_TIMEOUT_MS first, and
+ * the sum must stay under the 300 s in which Node's fetch stops waiting for this gateway's own headers (the
+ * client gets none before the first data line).
+ */
+export const PATIENT_FIRST_DATA_MAX_MS = 180_000;
 const ERROR_SNIPPET_LIMIT = 300;
 const MAX_ERROR_BODY = 64 * 1024;
 
@@ -32,6 +40,8 @@ export interface RouterDeps {
   log: (line: string) => void;
   headersTimeoutMs?: number;
   firstDataTimeoutMs?: number;
+  /** PATIENT_FIRST_DATA_MAX_MS (tests shorten it). */
+  patientFirstDataMaxMs?: number;
   /** The efforts each model accepts (market data), for the effort sent upstream. */
   reasoningEfforts?: ReasoningEfforts;
   /** Live Models API capabilities of direct Anthropic models, for the request shape (R4-3). */
@@ -232,12 +242,48 @@ async function deliverJsonAsStream(response: Response, target: Target, attemptNo
   return { kind: "delivered" };
 }
 
+type FirstDataLimit = "silent" | "capped";
+
+interface FirstDataWait {
+  /** Resolves with the limit that ran out first. */
+  readonly expired: Promise<FirstDataLimit>;
+  /** Something arrived: the silence limit starts again (a patient wait only). */
+  readonly touch: () => void;
+  readonly stop: () => void;
+}
+
+/** `silenceMs` without a byte (re-armed by touch) or `capMs` in all, whichever comes first. */
+function firstDataWait(silenceMs: number, capMs: number): FirstDataWait {
+  let expire: (limit: FirstDataLimit) => void = () => undefined;
+  const expired = new Promise<FirstDataLimit>((resolve) => {
+    expire = resolve;
+  });
+  let silence: NodeJS.Timeout | undefined;
+  const arm = (): void => {
+    clearTimeout(silence);
+    silence = setTimeout(() => expire("silent"), silenceMs);
+    silence.unref();
+  };
+  arm();
+  const cap = setTimeout(() => expire("capped"), capMs);
+  cap.unref();
+  return { expired, touch: arm, stop: () => { clearTimeout(silence); clearTimeout(cap); } };
+}
+
+function firstDataTimeoutMessage(limit: FirstDataLimit, patient: boolean, silenceMs: number, capMs: number): string {
+  const seconds = (ms: number): number => Math.round(ms / 1000);
+  if (!patient) return `no tokens within ${seconds(silenceMs)}s (the provider may be queueing)`;
+  return limit === "silent"
+    ? `the provider sent nothing for ${seconds(silenceMs)}s`
+    : `no tokens within ${seconds(capMs)}s, although the provider kept the request open`;
+}
+
 /**
  * Streams an SSE response. It first buffers until the first `data:` line so an error event
  * that arrives before any content still falls back to the next provider; after the first
  * byte reaches the tool, the provider is committed.
  */
-async function deliverStream(response: Response, target: Target, attemptNo: number, res: ServerResponse, deps: RouterDeps, shaper?: ResponseShaper): Promise<TryResult> {
+async function deliverStream(response: Response, target: Target, attemptNo: number, res: ServerResponse, deps: RouterDeps, shaper: ResponseShaper | undefined, patient: boolean): Promise<TryResult> {
   const body = response.body;
   if (!body) return { kind: "failed", attempt: failure(target, "empty", "empty stream", response.status), errorBody: "" };
   const reader = body.getReader();
@@ -247,24 +293,23 @@ async function deliverStream(response: Response, target: Target, attemptNo: numb
   let size = 0;
   let ended = false;
 
-  const waitMs = deps.firstDataTimeoutMs ?? STREAM_FIRST_DATA_TIMEOUT_MS;
-  let timer: NodeJS.Timeout | undefined;
-  const timedOut = new Promise<"timeout">((resolve) => {
-    timer = setTimeout(() => resolve("timeout"), waitMs);
-    timer.unref();
-  });
+  const silenceMs = deps.firstDataTimeoutMs ?? STREAM_FIRST_DATA_TIMEOUT_MS;
+  const capMs = patient ? Math.max(silenceMs, deps.patientFirstDataMaxMs ?? PATIENT_FIRST_DATA_MAX_MS) : silenceMs;
+  const wait = firstDataWait(silenceMs, capMs);
   try {
     // Shaped APIs judge the first data line, so they wait until it is whole.
     while ((shaper ? !firstDataLineEnded(peeked) : firstFrame(peeked) === undefined) && size < STREAM_PEEK_LIMIT) {
-      const next = await Promise.race([reader.read(), timedOut]);
-      if (next === "timeout") {
+      const next = await Promise.race([reader.read(), wait.expired]);
+      if (typeof next === "string") {
         await reader.cancel().catch(() => undefined);
-        return { kind: "failed", attempt: failure(target, "timeout", `no tokens within ${Math.round(waitMs / 1000)}s (the provider may be queueing)`), errorBody: peeked };
+        return { kind: "failed", attempt: failure(target, "timeout", firstDataTimeoutMessage(next, patient, silenceMs, capMs)), errorBody: peeked };
       }
       if (next.done) {
         ended = true;
         break;
       }
+      // A patient request counts any byte (a keep-alive comment) as a provider that is still there.
+      if (patient) wait.touch();
       buffered.push(next.value);
       size += next.value.byteLength;
       peeked += decoder.decode(next.value, { stream: true });
@@ -273,7 +318,7 @@ async function deliverStream(response: Response, target: Target, attemptNo: numb
     if (res.destroyed) return { kind: "client_gone" };
     return { kind: "failed", attempt: failure(target, "network", "stream broke before the first token"), errorBody: peeked };
   } finally {
-    clearTimeout(timer);
+    wait.stop();
   }
 
   const payload = firstFrame(peeked)?.data;
@@ -387,7 +432,7 @@ async function tryTarget(
       const isJson = (response.headers.get("content-type") ?? "").includes("application/json");
       return isJson
         ? await deliverJsonAsStream(response, target, attemptNo, res, deps, shaper)
-        : await deliverStream(response, target, attemptNo, res, deps, shaper);
+        : await deliverStream(response, target, attemptNo, res, deps, shaper, body[PATIENT_FIELD] === true);
     } catch {
       if (clientSignal.aborted || res.destroyed) return { kind: "client_gone" };
       return { kind: "failed", attempt: failure(target, "network", "connection dropped while reading the response"), errorBody: "" };

@@ -5,6 +5,8 @@ import { openRouterCacheFields, SESSION_FIELD } from "./openrouter-cache.js";
 import { inToolLoop, replaysSignedThinking } from "./tool-loop.js";
 export const STREAM_HEADERS_TIMEOUT_MS = 90_000;
 export const JSON_HEADERS_TIMEOUT_MS = 300_000;
+/** Request field (never sent upstream) that asks for the patient first-token wait (router.ts, deliverStream). */
+export const PATIENT_FIELD = "freevibe_patient";
 /**
  * Error codes that mean the provider itself could not be reached (DNS, refused, TLS), so
  * every model on it will fail. Anything else (a socket closed mid-request, a reset) is
@@ -85,7 +87,7 @@ function openAiTokenField(body, target) {
  * rejects. OpenRouter also gets its prompt-cache and sticky-routing fields (openrouter-cache.ts).
  */
 export function upstreamBody(body, target, efforts) {
-    const drop = new Set([...target.provider.dropParams, "freevibe_effort", SESSION_FIELD]);
+    const drop = new Set([...target.provider.dropParams, "freevibe_effort", SESSION_FIELD, PATIENT_FIELD]);
     const kept = openAiTokenField(Object.fromEntries(Object.entries(body).filter(([key]) => !drop.has(key))), target);
     const effort = typeof body.freevibe_effort === "string" ? body.freevibe_effort : undefined;
     const reasoning = effortFields(effort, target, efforts);

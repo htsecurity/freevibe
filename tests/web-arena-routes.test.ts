@@ -143,6 +143,9 @@ describe("arena routes over HTTP", () => {
     // A tool-capable local model ranks in this fill (the CLI's fill leaves local models out).
     live = [liveModel("kilo/a", { coding: 40 }), liveModel("kilo/b", { coding: 30 }), liveModel("ollama/loc", { keyState: "local", coding: 99 })];
     expect(await defaultsOf()).toEqual(["ollama/loc", "kilo/a"]);
+    // The page shows each pick's price before starting, so its fill may take a paid model (the CLI's never does).
+    live = [liveModel("openrouter/free-one", { coding: 20 }), liveModel("openrouter/paid-big", { isFree: false, coding: 90 })];
+    expect(await defaultsOf()).toEqual(["openrouter/free-one", "openrouter/paid-big"]);
     // Only one model: one default (the page asks for a second).
     live = [liveModel("kilo/only")];
     expect(await defaultsOf()).toEqual(["kilo/only"]);
@@ -176,6 +179,19 @@ describe("arena routes over HTTP", () => {
     const audit = await readFile(join(r.api.base, "audit.jsonl"), "utf8");
     expect(audit).toContain("\"arena.start.refused\"");
     expect(audit).toContain("unknown-model");
+  });
+
+  it("a router is refused with its reason: the check sees every listed model, not only those that can race (0.5.2)", async () => {
+    const r = await rig({ live: () => [...LIVE, liveModel("alpha/auto", { eligible: false, ineligible: "route" })] });
+    const refused = await r.api.send("POST", "/app/api/arena/runs", { task: "Build a page.", models: [ALPHA, "alpha/auto"] });
+    expect(refused.status).toBe(409);
+    const error = jsonOf(refused).error as { detail?: Record<string, unknown>; message?: { en: string; es: string } };
+    expect(error.detail).toMatchObject({ reason: "unknown-model", models: "alpha/auto" });
+    expect(error.message?.en).toBe("Not available for the arena: alpha/auto is a router: it picks another model on each request, so pick a fixed model.");
+    // The picker still lists only the models that can race.
+    const models = await r.api.get("/app/api/arena/models");
+    expect(models.status).toBe(200);
+    expect(JSON.stringify(jsonOf(models))).not.toContain("alpha/auto");
   });
 
   it("free models start without a confirmation; the stream sends a snapshot first, then live cost, then the result", async () => {

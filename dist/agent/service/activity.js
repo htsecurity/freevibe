@@ -41,13 +41,15 @@ export function createActivity(events) {
         async run(kind, work) {
             if (running)
                 throw new ActivityBusyError(running.kind, kind);
-            const mine = { kind, controller: new AbortController() };
+            let end = () => undefined;
+            const mine = { kind, controller: new AbortController(), ended: new Promise((resolve) => { end = resolve; }) };
             running = mine;
             events.changed(kind, "start");
             try {
                 return await work(mine.controller.signal);
             }
             finally {
+                end();
                 if (running === mine)
                     running = undefined;
                 events.changed(kind, "end");
@@ -55,6 +57,11 @@ export function createActivity(events) {
         },
         abort() {
             running?.controller.abort();
+        },
+        async settled() {
+            // A new activity may start as one ends: wait until none runs.
+            for (let current = running; current !== undefined; current = running)
+                await current.ended;
         },
     };
 }

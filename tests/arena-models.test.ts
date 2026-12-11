@@ -55,7 +55,7 @@ it("pickDefaultModels: one per provider, free first, best coder first", () => {
 });
 
 describe("defaultArenaModels: the lanes a race starts with when no models are named", () => {
-  const cli = { minLanes: 2, fillFromLocal: false } as const;
+  const cli = { minLanes: 2, fillFromLocal: false, fillWithPaid: false } as const;
 
   it("one model per provider when two or more providers are ready (pickDefaultModels)", () => {
     const live = [liveModel("a/x", { coding: 50 }), liveModel("a/y", { coding: 40 }), liveModel("b/z", { coding: 10 })];
@@ -74,13 +74,24 @@ describe("defaultArenaModels: the lanes a race starts with when no models are na
     expect(defaultArenaModels(live, cli)).toEqual(["kilo/strong-free", "kilo/weak-free"]);
   });
 
+  it("never fills with a paid model: one free plus paid ones from one provider gives the free one alone (the web still fills)", () => {
+    const live = [liveModel("openrouter/free-one", { coding: 20 }), liveModel("openrouter/paid-big", { isFree: false, coding: 90 })];
+    expect(defaultArenaModels(live, cli)).toEqual(["openrouter/free-one"]);
+    expect(defaultArenaModels(live, { minLanes: 2, fillFromLocal: true, fillWithPaid: true })).toEqual(["openrouter/free-one", "openrouter/paid-big"]);
+  });
+
+  it("keeps a paid base pick as it is and adds no second paid model (one provider with paid models only)", () => {
+    const live = [liveModel("anthropic/big", { isFree: false, coding: 90 }), liveModel("anthropic/small", { isFree: false, coding: 60 })];
+    expect(defaultArenaModels(live, cli)).toEqual(["anthropic/big"]);
+  });
+
   it("keeps one lane when only one model can race, and none when nothing can", () => {
     expect(defaultArenaModels([liveModel("kilo/only"), liveModel("ollama/loc", { keyState: "local" })], cli)).toEqual(["kilo/only"]);
     expect(defaultArenaModels([], cli)).toEqual([]);
   });
 
   it("with fillFromLocal, the fill ranks every capable model as the web picker does (shown name breaks ties)", () => {
-    const web = { minLanes: 2, fillFromLocal: true } as const;
+    const web = { minLanes: 2, fillFromLocal: true, fillWithPaid: true } as const;
     expect(defaultArenaModels([liveModel("kilo/a", { coding: 40 }), liveModel("kilo/b", { coding: 30 }), liveModel("ollama/loc", { keyState: "local", coding: 99 })], web)).toEqual(["ollama/loc", "kilo/a"]);
     expect(defaultArenaModels([liveModel("kilo/z-ref", { displayName: "Able" }), liveModel("kilo/a-ref", { displayName: "Zed" })], web)).toEqual(["kilo/z-ref", "kilo/a-ref"]);
   });

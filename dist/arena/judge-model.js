@@ -4,6 +4,7 @@
  * the worst case before they ask, and `judgeRun` refuses with the same numbers before it sends anything.
  */
 import { modelCostProfile } from "../agent/orchestrator/pricing.js";
+import { unavailableReason } from "./refusal.js";
 import { modelRefSchema } from "./types.js";
 /** The judge's default spend ceiling (`--max-cost`, `--judge-max-cost`, the web's `maxCostUsd`). */
 export const JUDGE_DEFAULT_MAX_USD = 0.25;
@@ -195,12 +196,10 @@ export function judgeModelProblem(ref, live, targets, localWindow) {
     const listed = live.find((model) => model.ref === ref);
     const known = listed === undefined ? undefined : judgeView(listed, localWindow);
     if (known === undefined || !known.eligible || !modelRefSchema.safeParse(ref).success) {
+        const why = unavailableReason(ref, live, { needsTools: false });
         return {
             reason: "unknown-model",
-            message: {
-                en: `Not available as a judge (unknown or not connected): ${ref}. See freevibe models.`,
-                es: `No disponible como juez (desconocido o sin conectar): ${ref}. Mira freevibe models.`,
-            },
+            message: { en: `Not available as a judge: ${why.en}. See freevibe models.`, es: `No disponible como juez: ${why.es}. Mira freevibe models.` },
         };
     }
     if (localWithoutTools(known)) {

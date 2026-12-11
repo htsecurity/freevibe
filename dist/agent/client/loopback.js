@@ -188,12 +188,13 @@ export class LoopbackTransport {
     }
     async #post(request, fetchSignal, signal) {
         const fetchImpl = this.#options.fetchImpl ?? fetch;
-        const { effort, sessionId, maxTokens, ...wire } = request;
+        const { effort, sessionId, maxTokens, patientFirstToken, ...wire } = request;
         const payload = {
             ...wire,
             ...(maxTokens === undefined ? {} : { max_tokens: maxTokens }),
             ...(effort ? { freevibe_effort: effort } : {}),
             ...(sessionId ? { freevibe_session: sessionId } : {}),
+            ...(patientFirstToken === true ? { freevibe_patient: true } : {}),
         };
         const init = {
             method: "POST",

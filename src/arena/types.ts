@@ -300,7 +300,13 @@ export type RunRecord = z.infer<typeof runRecordSchema>;
 /** Why startArena refused to start (nothing was spent). */
 export type ArenaStartError =
   | { readonly code: "invalid-spec"; readonly fields: readonly string[]; readonly message: z.infer<typeof localizedSchema> }
-  | { readonly code: "unknown-model" | "not-pinnable" | "folder" | "copy-failed" | "copies-folder"; readonly models?: readonly string[]; readonly message: z.infer<typeof localizedSchema> };
+  | {
+    readonly code: "unknown-model" | "not-pinnable" | "folder" | "copy-failed" | "copies-folder";
+    readonly models?: readonly string[];
+    readonly message: z.infer<typeof localizedSchema>;
+    /** With unknown-model: a few models that can race now (picker order), for the user to copy. */
+    readonly raceable?: readonly string[];
+  };
 
 export type StartArenaResult =
   | { readonly ok: true; readonly handle: ArenaHandle }

@@ -1,10 +1,14 @@
 /**
  * `freevibe -p … --allow-web` prints one warning line on stderr before the run; the host-list form and
  * no flag print none. runApp stops right after (the embedded gateway is mocked to throw), so no model,
- * gateway or network is involved.
+ * gateway or network is involved. Each test has its own FREEVIBE_HOME: the app marks the (mocked) project
+ * folder as open there before it stops, and that marker must not land in the shared test home.
  */
 import type * as AppStateModule from "../src/app/app-state.js";
 import type * as Embedded from "../src/agent/gateway/embedded.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLang } from "../src/lib/lang.js";
 
@@ -32,11 +36,20 @@ vi.mock("../src/agent/gateway/embedded.js", async (original) => ({
 import { runApp } from "../src/app/main.js";
 
 let stderr: ReturnType<typeof vi.spyOn>;
+let home: string;
+const outerHome = process.env.FREEVIBE_HOME;
 beforeEach(() => {
   setLang("en");
+  home = mkdtempSync(join(tmpdir(), "fv-allow-web-home-"));
+  process.env.FREEVIBE_HOME = home;
   stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
 });
-afterEach(() => stderr.mockRestore());
+afterEach(() => {
+  stderr.mockRestore();
+  if (outerHome === undefined) delete process.env.FREEVIBE_HOME;
+  else process.env.FREEVIBE_HOME = outerHome;
+  rmSync(home, { recursive: true, force: true });
+});
 
 const written = (): string => stderr.mock.calls.map((call: readonly unknown[]) => String(call[0])).join("");
 const WARNING = "--allow-web: web_fetch may open any public address";
