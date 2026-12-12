@@ -54,10 +54,11 @@ export type SandboxAuditLine =
 /** The mode names of the status line (the TUI's footer words), for the exit line. */
 export const MODE_NAMES: Readonly<Record<PermissionMode, Localized>> = {
   ask: { es: "Preguntar", en: "Ask" },
-  "auto-edit": { es: "Auto-editar", en: "Auto-edit" },
+  "auto-edit": { es: "Editar sin preguntar", en: "Edit without asking" },
   auto: { es: "Auto", en: "Auto" },
   full: { es: "Permisos completos", en: "Full permissions" },
-  plan: { es: "Solo plan", en: "Plan" },
+  "accept-all": { es: "Aceptar todo", en: "Accept all" },
+  plan: { es: "Solo planear", en: "Plan only" },
 };
 
 /** What the last enter ended in (kept until the next enter). */

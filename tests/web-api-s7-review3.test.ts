@@ -48,7 +48,8 @@ async function openAndSend(discover: Discover, betaKeyed: boolean): Promise<Outc
   const made = await apiRig({ hub: { discover: discover as never, gatewayFactory: () => startEmbeddedGateway({ load: async () => ({ config: testConfig(), catalog, keys }), usagePath: false }) } });
   cleanup.push(made.close);
   const root = await made.folder("proyectos/pago");
-  await updateAppState((s) => ({ ...s, privacyAck: true, trustedFolders: { ...s.trustedFolders, [root]: true } }));
+  // The team's catalog coder rule (with the team off the start model is singleStartModel's free one).
+  await updateAppState((s) => ({ ...s, modelTeam: true, privacyAck: true, trustedFolders: { ...s.trustedFolders, [root]: true } }));
   const { pid } = dataOf<{ pid: string }>(await made.send("POST", "/app/api/projects/open", { path: root }));
   await until(async () => ((await made.send("POST", `/app/api/projects/${pid}/input`, { text: "hola", clientMsgId: `m-${Date.now()}` })).status === 202 ? true : undefined));
   await sleep(UPSTREAM_SETTLE_MS);

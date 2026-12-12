@@ -2,9 +2,9 @@ import { joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { AGENT_ROUTES, isAgentRoute } from "../../agent/gateway/agent-routes.js";
 import { count, dotted, label, MAX_MODEL, privacyBadge, unreachable } from "./format.js";
 /**
- * `/modelo` (spec §9, §2.3): the five agent routes first (Automático recommended), then
- * `provider/model` rows from ready providers, tools-tagged first, others marked
- * `herramientas sin confirmar`. Each row shows privacy, key state and the last latency.
+ * `/modelo` in a plain terminal (spec §9, §2.3; 2026-12-11): the agent routes first when the model team
+ * is on, then `provider/model` rows from ready providers and the usable local models, tools-tagged first,
+ * others marked `herramientas sin confirmar`. Each row shows privacy, key state and the last latency.
  */
 export { AGENT_ROUTES, isAgentRoute } from "../../agent/gateway/agent-routes.js";
 /** The name a person sees for a route (welcome header, footer before the first answer). */
@@ -17,7 +17,7 @@ export function routeName(route) {
         case "freevibe/agent-reasoning":
             return ui({ en: "reasoning", es: "razonamiento" });
         case "freevibe/agent-private":
-            return ui({ en: "private", es: "privado" });
+            return ui({ en: "Private", es: "Privado" });
         case "freevibe/agent-local":
             return ui({ en: "local only", es: "solo local" });
         default:
@@ -64,7 +64,7 @@ function modelOption(item, ctx) {
 }
 export function modelPickerPrompt(input, ctx) {
     const current = ui({ en: " (current)", es: " (actual)" });
-    const routes = AGENT_ROUTES.map((route) => ({
+    const routes = (input.routes ?? AGENT_ROUTES).map((route) => ({
         label: route === input.current ? joinSafe([routeName(route), current]) : routeName(route),
         value: route,
         detail: routeDetail(route),

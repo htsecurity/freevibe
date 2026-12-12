@@ -2,7 +2,7 @@
  * The status line under the composer shows a provider's first usage meter once it nears its limit (web
  * spec §5.2 status line, P76; the TUI footer's rule in src/app/views/footer.ts: a meter earns a place at
  * ≥ 70 % of its limit, at most two). ALPHA carries a 2 requests/day quota: after one answer (50 %) the
- * line names no meter; after the second (100 %) it names alpha with 2 of 2 pet./día (a star marks our own
+ * line names no meter; after the second (100 %) it names alpha with 2 of 2 peticiones/día (a star marks our own
  * count). Real hub and embedded gateway on a scripted upstream; HOME and FREEVIBE_HOME are a fresh temp
  * folder; no network, no paid call.
  */
@@ -52,16 +52,16 @@ test("the status line shows the first usage meter once a quota is 70 % used, in 
   await prompt.fill("primera tarea");
   await prompt.press("Enter");
   await expect(status).toContainText("1 petición");
-  await expect(status).not.toContainText("pet./día");
+  await expect(status).not.toContainText("peticiones/día");
 
   await prompt.fill("segunda tarea");
   await prompt.press("Enter");
-  await expect(status).toContainText(`alpha 2*/${DAILY_LIMIT} pet./día`);
+  await expect(status).toContainText(`alpha 2*/${DAILY_LIMIT} peticiones/día`);
 
   await page.locator('.side-foot [data-lang="en"]').click();
-  await expect(status).toContainText(`alpha 2*/${DAILY_LIMIT} req./day`);
+  await expect(status).toContainText(`alpha 2*/${DAILY_LIMIT} requests/day`);
 
   // A fresh load reads the meters from /state (statusWire through the redactor), not from a live frame.
   await page.reload();
-  await expect(page.locator("#proj-status")).toContainText(`alpha 2*/${DAILY_LIMIT} req./day`);
+  await expect(page.locator("#proj-status")).toContainText(`alpha 2*/${DAILY_LIMIT} requests/day`);
 });

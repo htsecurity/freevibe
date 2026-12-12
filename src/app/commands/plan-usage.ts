@@ -1,5 +1,6 @@
 import { CONFIRM_COPY } from "../../agent/service/copy.js";
 import { buildCustomPlan, type CustomPlanResult } from "../../agent/orchestrator/custom-planner.js";
+import { MODEL_TEAM_COPY, teamOn } from "../../agent/orchestrator/model-team.js";
 import { quickPlanPrompt } from "../../agent/service/plan-build.js";
 import { planChange } from "../../agent/service/plan-control.js";
 import { getLang } from "../../lib/lang.js";
@@ -29,18 +30,23 @@ export { quickPlanPrompt } from "../../agent/service/plan-build.js";
  * Roles, effort and (when the plan has one) the budget cap go live in the session. A plan without a
  * budget keeps the cap the user already set: a cap is a safety limit, never cleared as a side effect.
  * The quick plan was built from the saved strategy, so it never rewrites it (a small cap would read
- * as another strategy to the prompt parser).
+ * as another strategy to the prompt parser). A plan is a team (planChange turns it on): when the team
+ * was off, the session reopens after the coder is chosen, so the fallback chain and the helpers come with
+ * it (the same rule as AppController's #applyPlanChange, which the service's apply uses).
  */
 async function applyPlan(app: PlanUsageApp, plan: CustomPlanResult, quick: boolean): Promise<void> {
+  const wasOff = !teamOn(app.state);
   // The shared rule (plan-control.ts): a plan without a budget has no budgetUsd, so the saved cap stays.
   await save(app, planChange(plan, quick));
   await app.setEffort(plan.effort);
   if (plan.budgetUsd !== undefined) await app.setBudget(plan.budgetUsd);
   if (plan.assignments.coder) await app.chooseModel(plan.assignments.coder);
-  else await app.open(app.session.history(), app.writer, true);
+  // Choosing the coder does not reopen; the team's fallback chain and helpers come with a reopen.
+  if (!plan.assignments.coder || wasOff) await app.open(app.session.history(), app.writer, true);
   app.commit(plan.budgetUsd !== undefined
     ? ui({ en: "✓ Plan applied (roles, effort and budget active).", es: "✓ Plan aplicado (roles, esfuerzo y presupuesto activos)." })
     : ui({ en: "✓ Plan applied (roles and effort active).", es: "✓ Plan aplicado (roles y esfuerzo activos)." }));
+  if (wasOff) app.commit(ui(MODEL_TEAM_COPY.planOn));
 }
 
 /** The planner picker: undefined when cancelled, `{}` for the quick plan, `{ prompt }` for a custom one. */

@@ -11,6 +11,7 @@
  */
 import type { AgentService } from "../../agent/service/agent-service.js";
 import { fill, type Localized } from "../../agent/service/card-spec.js";
+import { ACCEPT_ALL_SANDBOX_REFUSAL } from "../../agent/service/copy.js";
 import { TOOLS_COPY } from "../../agent/service/copy-tools.js";
 import { contextCard, loopsCard, outputCard, securityCard, statsCard, type InfoCard } from "../../agent/service/info-cards.js";
 import { HELP_COMMAND_IDS, type HelpCommandId } from "../../agent/service/parity.js";
@@ -137,7 +138,9 @@ export async function runWebSlash(name: string, arg: string, known: boolean, by:
       return service.publish({ type: "info", tone: "warn", text: outcome.message });
     case "panel": {
       if (outcome.value !== undefined && "mode" in outcome.value) {
-        await service.setMode(outcome.value.mode, by, "slash");
+        const result = await service.setMode(outcome.value.mode, by, "slash");
+        // The Modo menu shows its toast; a typed /modo says it on the log (review 2026-12-11).
+        if (result.status === "refused" && result.code === "host-only") service.publish({ type: "info", tone: "warn", text: ACCEPT_ALL_SANDBOX_REFUSAL });
         return;
       }
       return uiOpen(name, arg.trim());

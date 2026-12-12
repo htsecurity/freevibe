@@ -1,3 +1,4 @@
+import { teamOn } from "../../agent/orchestrator/model-team.js";
 import type { Provider } from "../../catalog/schema.js";
 import type { Runtime } from "../../lib/runtime.js";
 import { joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
@@ -15,6 +16,7 @@ import { label as safeLabel, localized, type ViewContext } from "../views/format
 
 /** The part of the app /privacidad uses, so tests can drive it with fakes. */
 export type PrivacyApp = Pick<AppController, "commit" | "view" | "chooseModel"> & {
+  readonly state: { readonly modelTeam: boolean };
   readonly screen: Pick<Screen, "choose">;
   readonly gateway: Pick<AppController["gateway"], "runtime" | "localInfo">;
 };
@@ -77,8 +79,20 @@ function optOutOption(provider: Provider, optOut: OptOut): ChoiceOption<string |
   }
 }
 
-/** The /privacidad card: one block per ready provider, then the opt-out actions. */
-export function privacyPrompt(runtime: Runtime, ctx: ViewContext): ChoicePrompt<string | undefined> {
+/** What «Usar solo Ollama» keeps here: the advisor and the subtasks exist only with the model team on. */
+const LOCAL_ONLY_DETAIL = {
+  single: {
+    en: "requests to the AI stay on this computer; web search and web pages still use the internet",
+    es: "las peticiones a la IA se quedan en este equipo; la búsqueda web y las páginas web siguen usando internet",
+  },
+  team: {
+    en: "requests to the AI, the advisor's and subtasks' included, stay on this computer; web search and web pages still use the internet",
+    es: "las peticiones a la IA, también las del asesor y las subtareas, se quedan en este equipo; la búsqueda web y las páginas web siguen usando internet",
+  },
+} as const;
+
+/** The /privacidad card: one block per ready provider, then the opt-out actions. `team`: the model team is on. */
+export function privacyPrompt(runtime: Runtime, ctx: ViewContext, team = false): ChoicePrompt<string | undefined> {
   const ready = readyProviders(runtime).filter((provider) => provider.kind !== "local");
   const body: SafeText[] = ready.length > 0
     ? ready.flatMap((provider) => providerLines(provider, ctx))
@@ -90,10 +104,7 @@ export function privacyPrompt(runtime: Runtime, ctx: ViewContext): ChoicePrompt<
   const local: ChoiceOption<string | undefined> = {
     label: ctx.theme.style.green(ui({ en: "Use Ollama only", es: "Usar solo Ollama" })),
     value: LOCAL,
-    detail: ui({
-      en: "requests to the AI, the advisor's and subtasks' included, stay on this computer; web search and web pages still use the internet",
-      es: "las peticiones a la IA, también las del asesor y las subtareas, se quedan en este equipo; la búsqueda web y las páginas web siguen usando internet",
-    }),
+    detail: team ? ui(LOCAL_ONLY_DETAIL.team) : ui(LOCAL_ONLY_DETAIL.single),
   };
   return {
     title: ui({ en: "Privacy · who sees your code", es: "Privacidad · quién ve tu código" }),
@@ -108,7 +119,7 @@ export function privacyPrompt(runtime: Runtime, ctx: ViewContext): ChoicePrompt<
 }
 
 export async function privacyCommand(app: PrivacyApp, deps: PrivacyDeps): Promise<void> {
-  const choice = await app.screen.choose(privacyPrompt(app.gateway.runtime(), app.view()));
+  const choice = await app.screen.choose(privacyPrompt(app.gateway.runtime(), app.view(), teamOn(app.state)));
   if (choice === undefined) return;
   if (choice !== LOCAL) {
     await (deps.openUrl ?? openInBrowser)(choice);

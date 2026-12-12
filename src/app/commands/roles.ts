@@ -3,6 +3,7 @@ import { AGENT_LOCAL_ROUTE, AGENT_PRIVATE_ROUTE } from "../../agent/gateway/agen
 import { formatModelPrice, modelCostProfile, type ModelCostProfile } from "../../agent/orchestrator/pricing.js";
 import { checkRoleModel } from "../../agent/orchestrator/role-model-check.js";
 import { AGENT_ROLES, type AgentRole, type RoleAssignments, type TierPreference } from "../../agent/orchestrator/roles.js";
+import { MODEL_TEAM_COPY, teamOn } from "../../agent/orchestrator/model-team.js";
 import { DEFAULT_MODEL } from "../../agent/loop.js";
 import { getLang } from "../../lib/lang.js";
 import { EMPTY_SAFE, joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
@@ -12,13 +13,13 @@ import type { SearchChoiceItem } from "../../tui/search-select.js";
 import { updateAppState, type AppState } from "../app-state.js";
 import type { AppController } from "../controller.js";
 import { compact, label as safeLabel, modelName as displayName, shortModel, SPACE, type ViewContext } from "../views/format.js";
-import { modelName, isAgentRoute } from "../views/model-picker.js";
+import { modelName, isAgentRoute, routeName } from "../views/model-picker.js";
 import { roleLabel, tierLabel } from "../views/role-labels.js";
-import { select, type DialogApp } from "./dialogs.js";
+import { pick, select, type DialogApp } from "./dialogs.js";
 import { confirmPaidSwitch } from "./model-select.js";
 
 /** The part of the app /roles uses, so tests can drive it with fakes. */
-export type RolesApp = DialogApp & Pick<AppController, "commit" | "view" | "chooseModel" | "discoverModels" | "roleAssignments" | "resolveRole" | "startCoder" | "open" | "writer"> & {
+export type RolesApp = DialogApp & Pick<AppController, "commit" | "view" | "chooseModel" | "discoverModels" | "roleAssignments" | "resolveRole" | "startCoder" | "open" | "writer" | "setModelTeam" | "modelFacts"> & {
   state: AppState;
   readonly screen: Pick<Screen, "choose" | "searchChoose">;
   readonly session: Pick<AppController["session"], "history" | "model">;
@@ -156,9 +157,22 @@ function stayLine(current: string): SafeText {
  */
 async function agreeToCoder(app: RolesApp, model: string, live: readonly LiveModelInfo[]): Promise<string | undefined | false> {
   if (model === "auto" || keepsSessionModel(app) || model === app.session.model()) return undefined;
-  if (await confirmPaidSwitch(app, model, live)) return model;
+  return await coderPriceAgreed(app, model, live) ? model : false;
+}
+
+/** The /modelo price card for a coder the user names; on Cancel nothing is saved and the line says so. */
+async function coderPriceAgreed(app: RolesApp, model: string, live: readonly LiveModelInfo[]): Promise<boolean> {
+  if (await confirmPaidSwitch(app, model, live)) return true;
   app.commit(ui({ en: "Coder not changed.", es: "Programador sin cambios." }));
   return false;
+}
+
+/** A typed model its provider does not list: saved, with a warning in case that role stops answering. */
+function unlistedLine(model: string, provider: string): SafeText {
+  return uiFormat({
+    en: "Careful: {m} is not in the model list of {p}. If that role stops answering, check the name with /roles.",
+    es: "Ojo: {m} no aparece en la lista de modelos de {p}. Si ese rol deja de responder, revisa el nombre con /roles.",
+  }, { m: safeLabel(model, 60), p: safeLabel(provider, 30) });
 }
 
 /** How a role row says where its model came from; an automatic coder held back from a paid model says why. */
@@ -192,22 +206,66 @@ function shownRoles(app: RolesApp): { readonly models: RoleAssignments; readonly
 }
 
 /**
- * With no keys every role resolves to the one free model there is, and nothing said so: the "team" was one
- * model reviewing its own work. The picker now says it and how to get a real team.
+ * With the team on and only one model ready, every role resolves to it. That is no defect: the picker says
+ * how each role could use another model.
  */
 function oneModelNote(models: RoleAssignments): readonly SafeText[] {
   const refs = AGENT_ROLES.map((role) => models[role]);
   const [first] = refs;
   if (first === undefined || refs.some((ref) => ref !== first)) return [];
   return [ui({
-    en: "Team: 1 model for every role. Add a free API (/connect) to get a real team.",
-    es: "Equipo: 1 solo modelo para todos los roles. Añade una API gratis (/conectar) para tener un equipo de verdad.",
+    en: "Only one model is ready; with more providers (/connect) each role can use another.",
+    es: "Solo hay un modelo listo; con más proveedores (/conectar) cada rol puede usar otro.",
   })];
 }
 
+/**
+ * /roles with the model team off: one model for everything. Typed changes (`/roles <role> <model>`,
+ * `/roles auto`) are saved for when the team is on and leave the session model alone; the picker names the
+ * one model and offers to turn the team on. A coder role is what a team-on session starts on
+ * (appStartCoder keeps a saved coder as answered), so a paid one shows its price card before it is saved.
+ */
+async function singleModelRolesCommand(app: RolesApp, parts: readonly string[]): Promise<void> {
+  const [first] = parts;
+  if (first === "auto" || first === "reset") {
+    await save(app, { roleModels: {} });
+    app.commit(ui({ en: "Roles reset to automatic smart selection.", es: "Roles restablecidos a selección automática inteligente." }), ui(MODEL_TEAM_COPY.appliesWithTeam));
+    return;
+  }
+  if (parts.length >= 2 && first !== undefined && (AGENT_ROLES as readonly string[]).includes(first)) {
+    const role = first as AgentRole;
+    const model = parts.slice(1).join(" ");
+    const live = await app.discoverModels();
+    const typed = checkRoleModel(model, live, app.gateway.runtime());
+    if (typed.kind === "unknown") {
+      app.commit(uiFormat({ en: "I don't know the model {m}. Type /roles and pick one from the list.", es: "No conozco el modelo {m}. Escribe /roles y elige uno de la lista." }, { m: safeLabel(model, 60) }));
+      return;
+    }
+    if (role === "coder" && model !== "auto" && model !== app.session.model() && !await coderPriceAgreed(app, model, live)) return;
+    await save(app, { roleModels: { ...app.state.roleModels, [role]: model === "auto" ? undefined : model } });
+    app.commit(uiFormat({ en: "Role {r} → {m}", es: "Rol {r} → {m}" }, { r: roleLabel(role), m: safeLabel(model, 60) }), ui(MODEL_TEAM_COPY.appliesWithTeam));
+    if (typed.kind === "unlisted") app.commit(unlistedLine(model, typed.provider));
+    return;
+  }
+  // The name the footer and the welcome box show: the live display name (controller.modelFacts), a route by its name.
+  const current = app.session.model();
+  const name = isAgentRoute(current) ? routeName(current) : displayName(current, app.modelFacts(current), 40);
+  const one = uiFormat({ en: "One model for everything: {m}", es: "Un solo modelo para todo: {m}" }, { m: name });
+  // No Cancelar row: Esc closes it, as on /modelo, /modo and /ajustes.
+  const choice = await pick<"team-on" | "keep">(app, ui({ en: "Model roles", es: "Roles de modelos" }), [
+    { label: ui({ en: "Turn on the model team", es: "Activar Equipo de modelos" }), value: "team-on" },
+    { label: ui({ en: "Leave it as it is", es: "Dejarlo así" }), value: "keep" },
+  ], [one]);
+  if (choice === "team-on") await app.setModelTeam(true);
+}
+
 export async function rolesCommand(app: RolesApp, arg: string): Promise<void> {
-  const live = await app.discoverModels();
   const parts = arg.trim().split(/\s+/u).filter(Boolean);
+  if (!teamOn(app.state)) {
+    await singleModelRolesCommand(app, parts);
+    return;
+  }
+  const live = await app.discoverModels();
   if (parts[0] === "auto" || parts[0] === "reset") {
     await save(app, { roleModels: {} });
     await syncCoder(app, live);
@@ -228,12 +286,7 @@ export async function rolesCommand(app: RolesApp, arg: string): Promise<void> {
     if (role === "coder") await syncCoder(app, live, agreed);
     else await reopen(app);
     app.commit(uiFormat({ en: "Role {r} → {m}", es: "Rol {r} → {m}" }, { r: roleLabel(role), m: liveName(model, live, 40) }));
-    if (typed.kind === "unlisted") {
-      app.commit(uiFormat({
-        en: "Careful: {m} is not in the model list of {p}. If that role stops answering, check the name with /roles.",
-        es: "Ojo: {m} no aparece en la lista de modelos de {p}. Si ese rol deja de responder, revisa el nombre con /roles.",
-      }, { m: safeLabel(model, 60), p: safeLabel(typed.provider, 30) }));
-    }
+    if (typed.kind === "unlisted") app.commit(unlistedLine(model, typed.provider));
     return;
   }
   const ctx = app.view();

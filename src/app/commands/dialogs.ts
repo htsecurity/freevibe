@@ -21,6 +21,11 @@ export async function select<T>(app: DialogApp, title: SafeText, choices: readon
   return app.screen.choose({ title, body, bodyWrap: "words", options: [...choices, back], initialIndex: 0, cancelValue: undefined, tone: "normal", hint: pickerHint() });
 }
 
+/** A picker with no Cancel row: Esc closes it, as on /modelo, /modo and /ajustes. Its body is prose. */
+export async function pick<T>(app: DialogApp, title: SafeText, choices: readonly ChoiceOption<T>[], body: readonly SafeText[] = []): Promise<T | undefined> {
+  return app.screen.choose<T | undefined>({ title, body, bodyWrap: "words", options: choices, initialIndex: 0, cancelValue: undefined, tone: "normal", hint: pickerHint() });
+}
+
 /** A picker or panel whose body is prose: it wraps between words instead of cutting them (never for commands or paths to approve). */
 export function prose<T>(prompt: ChoicePrompt<T>): ChoicePrompt<T> {
   return { ...prompt, bodyWrap: "words" };
@@ -29,6 +34,8 @@ export function prose<T>(prompt: ChoicePrompt<T>): ChoicePrompt<T> {
 /** A confirm body that is prose (wraps at spaces) rather than file names or commands (wraps exactly). */
 export interface ConfirmOptions {
   readonly prose?: boolean;
+  /** "danger" draws the box in the error colour (Accept all's card, spec 2026-12-11). */
+  readonly tone?: "normal" | "danger";
 }
 
 /**
@@ -41,5 +48,5 @@ export async function confirm(app: DialogApp, title: SafeText, body: readonly Sa
   const choices = card.options.map((option) => ({ label: cardText(option.label), value: option.value === "yes" }));
   const initialIndex = Math.max(0, card.options.findIndex((option) => option.value === card.defaultValue));
   const bodyWrap = options.prose === true ? "words" : "exact";
-  return app.screen.choose({ title, body, bodyWrap, options: choices, initialIndex, cancelValue: card.cancelValue === "yes", tone: "normal", hint: pickerHint() });
+  return app.screen.choose({ title, body, bodyWrap, options: choices, initialIndex, cancelValue: card.cancelValue === "yes", tone: options.tone ?? "normal", hint: pickerHint() });
 }

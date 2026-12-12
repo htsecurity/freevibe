@@ -1,0 +1,6 @@
+{"type":"step-start","step":1}
+{"type":"attempt","n":1,"provider":"alpha","model":"alpha-coder"}
+{"type":"upstream","provider":"alpha","model":"alpha-coder","status":429}
+{"type":"error","error":{"kind":"rate_limited","retryAfterMs":3600000,"attempts":[{"provider":"alpha","model":"alpha-coder","kind":"rate_limited","status":429,"message":"rate limited"}]}}
+{"type":"turn-end","summary":{"requests":1,"byProvider":{},"filesChanged":[],"commandsRun":0,"ms":5,"stoppedBy":"error"}}
+{"type":"model-failed","model":"alpha/alpha-coder","message":"alpha/alpha-coder no responde. Prueba otro con --model <proveedor/modelo> o elige uno con /modelo en la app."}

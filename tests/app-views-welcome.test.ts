@@ -35,9 +35,9 @@ const full: WelcomeModel = {
 };
 
 const FACTS: Record<Lang, readonly string[]> = {
-  es: ["~/proyectos/app", "git feat/smart-models", "Auto-editar", "Claude Sonnet 5.5 $2/$10", "esfuerzo alto", "tope $20.00", "3 servicios de IA", "local qwen3.5:14b (33k)",
+  es: ["~/proyectos/app", "git feat/smart-models", "Editar sin preguntar", "Claude Sonnet 5.5 $2/$10", "esfuerzo alto", "tope $20.00", "3 servicios de IA", "local qwen3.5:14b (33k)",
     "Arquitecto Gemini 4 Hydrogen $1.5/$7.5", "Asesor Claude Haiku 5.5 $0.10/$0.50", "Subtareas GPT-OSS 120B", "con red (auto-ejecución + paquetes)"],
-  en: ["~/proyectos/app", "git feat/smart-models", "Auto-edit", "Claude Sonnet 5.5 $2/$10", "effort high", "cap $20.00", "3 AI services", "local qwen3.5:14b (33k)",
+  en: ["~/proyectos/app", "git feat/smart-models", "Edit without asking", "Claude Sonnet 5.5 $2/$10", "effort high", "cap $20.00", "3 AI services", "local qwen3.5:14b (33k)",
     "Architect Gemini 4 Hydrogen $1.5/$7.5", "Advisor Claude Haiku 5.5 $0.10/$0.50", "Worker GPT-OSS 120B", "online (auto-exec + packages)"],
 };
 

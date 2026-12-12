@@ -1,4 +1,5 @@
 import type { ModelFacts } from "../../agent/service/status.js";
+import { withoutFreeSuffix } from "../../agent/service/model-search.js";
 import type { Localized, Provider, Quota } from "../../catalog/schema.js";
 import type { FailureKind } from "../../gateway/retry.js";
 import type { AnswerOrigin } from "../../agent/types.js";
@@ -156,7 +157,7 @@ export function isAliasModel(model: string): boolean {
 /** The name a person sees: the API's display name (no `Org: ` prefix) when known, else a tidy id. */
 export function modelName(raw: string, facts?: Pick<ModelFacts, "name">, max = 32): SafeText {
   // "Org: " and a trailing "(free)" are noise next to the price badge.
-  const name = facts?.name?.replace(/^[^:]{1,40}:\s+/u, "").replace(/\s*\(free\)\s*$/iu, "").trim();
+  const name = withoutFreeSuffix(facts?.name?.replace(/^[^:]{1,40}:\s+/u, "") ?? "").trim();
   return name ? safeLabel(name, max) : shortModel(raw, max);
 }
 
@@ -368,14 +369,15 @@ export function quotaOf(provider: Pick<Provider, "quotas"> | undefined, meter: P
 
 export function unitLabel(unit: QuotaUnit): SafeText {
   switch (unit) {
+    // Plain words (Task 9): /uso and the quota card are on the screens a new user meets.
     case "requests":
-      return ui({ en: "req.", es: "pet." });
+      return ui({ en: "requests", es: "peticiones" });
     case "tokens":
-      return ui({ en: "tokens", es: "tokens" });
+      return ui({ en: "of text", es: "de texto" });
     case "input-tokens":
-      return ui({ en: "input tokens", es: "tokens de entrada" });
+      return ui({ en: "of text sent", es: "de texto enviado" });
     case "output-tokens":
-      return ui({ en: "output tokens", es: "tokens de salida" });
+      return ui({ en: "of text received", es: "de texto recibido" });
     case "neurons":
       return ui({ en: "neurons", es: "neuronas" });
     case "calls":

@@ -17,6 +17,10 @@ const RULE_LIST = {
     stash: (args) => ["clear", "drop"].includes((args[0] ?? "").toLowerCase()),
     branch: (args) => hasFlag(args, "D", []) || (hasFlag(args, "d", ["--delete"]) && hasFlag(args, "f", ["--force"])),
     "read-tree": (args) => args.includes("--reset") && hasFlag(args, "u", []),
+    // Review 2026-12-11: deleting a ref, emptying the reflog, removing a worktree with its changes.
+    "update-ref": (args) => hasFlag(args, "d", ["--stdin"]),
+    reflog: (args) => ["expire", "delete"].includes((args[0] ?? "").toLowerCase()),
+    worktree: (args) => (args[0] ?? "").toLowerCase() === "remove" && hasFlag(args, "f", ["--force"]),
 };
 /** A Map, so a subcommand named like an Object property (`constructor`) finds no rule. */
 const RULES = new Map(Object.entries(RULE_LIST));

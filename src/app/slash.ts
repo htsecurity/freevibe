@@ -9,12 +9,12 @@ import { joinSafe, ui, uiFormat, type SafeText } from "../lib/safe-text.js";
 import { safeLabel } from "../lib/sanitize.js";
 import type { Completion } from "../tui/screen.js";
 import type { CustomCommand } from "./custom-commands.js";
-import { allNames, HELP_COMMANDS, type HelpEntry } from "./views/help.js";
+import { allNames, BASIC_COMMANDS, HELP_COMMANDS, isBasicCommand, type HelpEntry } from "./views/help.js";
 
 export const SLASH_ALIASES = new Map(HELP_COMMANDS.flatMap((entry) => allNames(entry).map((name) => [name.toLowerCase(), entry.id] as const)));
 
-/** Shown first in the palette (by command id), after an exact match; /meta sends the same list to the web. */
-export const PALETTE_PRIORITY: readonly string[] = ["/modelo", "/plan-uso", "/goal", "/maxcost", "/estadisticas", "/sandbox", "/ayuda"];
+/** Shown first in the palette (by command id), after an exact match: the basic commands; /meta sends the same list to the web. */
+export const PALETTE_PRIORITY: readonly string[] = BASIC_COMMANDS;
 export type AppInput =
   | { readonly kind: "prompt"; readonly text: string }
   | { readonly kind: "shell"; readonly command: string }
@@ -137,13 +137,16 @@ function customCandidates(custom: readonly CustomCommand[], query: string): Comp
 
 /**
  * Exact match first, then the curated list, then alphabetical; only current-language names are offered.
- * The user's own commands (custom-commands.ts) come after the built-in ones.
+ * The user's own commands (custom-commands.ts) come after the built-in ones. A bare "/" offers only the
+ * basic commands (`basicOnly`: the palette then says how to find the rest); any typed letter searches all.
  */
 export function completeSlash(text: string, cursor: number, custom: readonly CustomCommand[] = []): Completion | undefined {
   const word = text.slice(0, cursor);
   if (!/^\/[^\s/]*$/.test(word)) return undefined;
   const query = plainName(word.toLowerCase());
-  const ranked = HELP_COMMANDS.flatMap((entry) => paletteName(entry, query) ?? []);
+  const basicOnly = query === "/";
+  const entries = basicOnly ? HELP_COMMANDS.filter((entry) => isBasicCommand(entry.id)) : HELP_COMMANDS;
+  const ranked = entries.flatMap((entry) => paletteName(entry, query) ?? []);
   const sorted = [...ranked].sort((a, b) => Number(b.exact) - Number(a.exact) || a.priority - b.priority || a.name.localeCompare(b.name));
   const builtIn = sorted.map(({ entry, name }) => ({
     insert: name,
@@ -151,8 +154,8 @@ export function completeSlash(text: string, cursor: number, custom: readonly Cus
     detail: safeLabel(tr(entry.summary), 72),
     autoPick: entry.risky !== true,
   }));
-  const candidates = [...builtIn, ...customCandidates(custom, query)];
-  return candidates.length ? { start: 0, end: /^\S*/.exec(text)?.[0].length ?? cursor, candidates, kind: "slash" } : undefined;
+  const candidates = basicOnly ? builtIn : [...builtIn, ...customCandidates(custom, query)];
+  return candidates.length ? { start: 0, end: /^\S*/.exec(text)?.[0].length ?? cursor, candidates, kind: "slash", ...(basicOnly ? { basicOnly: true as const } : {}) } : undefined;
 }
 
 export function completeFile(root: string, text: string, cursor: number): Completion | undefined {

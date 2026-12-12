@@ -82,9 +82,9 @@ describe("setPrivate", () => {
 });
 
 describe("planChange (the pure /plan-uso apply rule)", () => {
-  it("writes roles, effort, the strategy (custom only), advisor and subtasks on", () => {
+  it("writes roles, effort, the strategy (custom only), advisor and subtasks on, and turns the model team on", () => {
     expect(planChange(PLAN, false)).toEqual({
-      roleModels: PLAN.assignments, effort: "high", tierPreference: "best-quality", autoAdvisor: true, autoSubtasks: true,
+      roleModels: PLAN.assignments, effort: "high", tierPreference: "best-quality", autoAdvisor: true, autoSubtasks: true, modelTeam: true,
     });
     expect(planChange(PLAN, true)).not.toHaveProperty("tierPreference");
   });

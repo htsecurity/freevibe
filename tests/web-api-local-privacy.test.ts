@@ -55,7 +55,8 @@ async function cloudRequestsFor(model: string): Promise<number> {
   cleanup.push(made.close);
   const root = await made.folder("proyectos/privado");
   await made.trust(root);
-  await updateAppState((state) => ({ ...state, projectModels: { ...state.projectModels, [root]: model } }));
+  // The team's fallback chain is what may leave for the cloud (with the team off nothing falls back at all).
+  await updateAppState((state) => ({ ...state, modelTeam: true, projectModels: { ...state.projectModels, [root]: model } }));
   const { pid } = jsonOf(await made.send("POST", "/app/api/projects/open", { path: root })).data as { pid: string };
   const reader = made.stream(`/app/api/projects/${pid}/events`, 0);
   expect((await made.send("POST", `/app/api/projects/${pid}/input`, { text: "hola", clientMsgId: "m1" })).status).toBe(202);

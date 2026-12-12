@@ -15,6 +15,8 @@ export default defineConfig({
     include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
     environment: "node",
     testTimeout: 15_000,
+    // No test reaches the owner's real Ollama on 11434 (it saturates the Mac): fetch to it is refused.
+    setupFiles: ["tests/helpers/no-real-ollama.ts"],
     // FREEVIBE_HOME too (empty counts as unset): an outer one, a developer's moved home or a scratch folder,
     // must not become the folder a test falls back to.
     env: { HOME: testHome, USERPROFILE: testHome, FREEVIBE_HOME: "" },

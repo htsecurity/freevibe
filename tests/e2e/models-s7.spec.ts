@@ -10,7 +10,11 @@ import { expect, test, type Page } from "@playwright/test";
 import type { LiveModelInfo } from "../../src/providers/live-catalog.js";
 import { jsonOf } from "../helpers/raw-http.js";
 import { MODEL } from "../helpers/web-hub.js";
+import { updateAppState } from "../../src/app/app-state.js";
 import { projectRig, type ProjectRig } from "./project-rig.js";
+
+/** The routes (Automático, Privado, …) are listed with the model team on. */
+const teamOn = (): Promise<unknown> => updateAppState((state) => ({ ...state, modelTeam: true }));
 
 const OUT = process.env.FV_SCREENSHOTS;
 
@@ -62,7 +66,7 @@ test("Esfuerzo opens a menu; a choice is saved and relabels the control (owner r
 });
 
 test("Modelo opens the picker with Automático on top; Ver todos searches and Esc gives focus back", { tag: ["@P24", "@P96"] }, async ({ page }) => {
-  rig = await projectRig(page, []);
+  rig = await projectRig(page, [], { beforeOpen: teamOn });
   await page.locator("#ctl-model").click();
   const picker = page.locator("#model-picker");
   await expect(picker).toBeVisible();
@@ -100,7 +104,7 @@ test("the picker is modal: Tab stays inside, the page behind is inert, and Esc c
 });
 
 test("choosing Automático unpins the model and the control reads Automático (owner rule §12)", { tag: ["@P24", "@P85"] }, async ({ page }) => {
-  rig = await projectRig(page, [], { hub: withLive });
+  rig = await projectRig(page, [], { hub: withLive, beforeOpen: teamOn });
   await page.locator("#ctl-model").click();
   await expect(page.locator("#mp-body .mp-opt").filter({ hasText: "beta-coder" })).toBeVisible();
   const put = page.waitForRequest((request) => request.url().endsWith(`/projects/${rig?.pid ?? ""}/model`) && request.method() === "PUT");

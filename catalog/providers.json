@@ -364,7 +364,7 @@
   {
     "id": "kilo",
     "billing": "never",
-    "name": "Kilo AI Gateway",
+    "name": "Kilo",
     "kind": "cloud",
     "baseUrl": "https://ai-gateway.kilo.ai/api/v1",
     "keyEnv": "KILO_API_KEY",

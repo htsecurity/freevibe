@@ -54,6 +54,15 @@ export function fullConsentNeeded(executor: ExecutorKind, chatOnly: boolean): bo
   return executor === "host" && !chatOnly;
 }
 
+/**
+ * Accept all (spec 2026-12-11): refused in a sandbox session; on the host it needs its own confirmation,
+ * every time, outside chat-only, exactly where Full does.
+ */
+export function acceptAllConsent(executor: ExecutorKind, chatOnly: boolean): "refused" | "needed" | "none" {
+  if (executor === "sandbox") return "refused";
+  return fullConsentNeeded(executor, chatOnly) ? "needed" : "none";
+}
+
 /** Auto turned on outside the sandbox prints the auto-host notice, every time (not in chat-only). */
 export function autoHostNoticeNeeded(mode: PermissionMode, executor: ExecutorKind, chatOnly: boolean): boolean {
   return mode === "auto" && executor === "host" && !chatOnly;

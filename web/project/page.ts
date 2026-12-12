@@ -19,7 +19,8 @@ import { createCardHost, type CardHost } from "./cards.js";
 import { initProjectComposer, type ProjectComposer } from "./composer.js";
 import { initCostChip } from "./cost-chip.js";
 import { initEffortMenu } from "./effort-menu.js";
-import { initModelPicker } from "./model-picker.js";
+import { followsAction } from "./action-follow.js";
+import { initModelPicker, type ModelPicker } from "./model-picker.js";
 import { foldForeignHubCard, hubCardForeign, hubCardOpen, knownProject, markCurrentProject, routeHubKey } from "./hub.js";
 import { applyFrame, modelFromState, storedItems, takeHeldDraft, takeUiOpen, type ProjectModel } from "./model.js";
 import { heldText } from "./open.js";
@@ -60,12 +61,13 @@ let tools: ToolsHost;
 let sandboxSwitch: SandboxSwitch;
 /** When this tab answered a quota card's "Añadir otra clave" (P49): only that tab follows `action open-keys`. */
 let addKeyAnsweredAt: number | undefined;
+/** When this tab answered «Elegir otro modelo…» on a model-failed or quota card: only that tab follows `action open-models`. */
+let pickModelAnsweredAt: number | undefined;
+let modelPicker: ModelPicker | undefined;
 /** When this tab answered "Conectar OpenRouter y activar" (followConnect). */
 let connectAnsweredAt: number | undefined;
 /** The project card shown last: a new one folds another tab's hub card (S5-R3-01). */
 let lastCardId: string | undefined;
-/** How long after that answer the stopped turn's `action` frame still moves this tab. */
-const ADD_KEY_FOLLOW_MS = 60_000;
 
 const log = (): HTMLElement => byId("proj-log", HTMLElement);
 
@@ -131,12 +133,21 @@ function takeDraft(current: Live): void {
   current.model = takeHeldDraft(current.model);
 }
 
-/** P49: the quota card's add-key answer stopped the turn; the tab that chose it goes to Proveedores. */
+/**
+ * P49: the quota card's add-key answer stopped the turn; the tab that chose it goes to Proveedores. Spec
+ * 2026-12-11: «Elegir otro modelo…» opens the model picker on the tab that chose it, and the pick says it
+ * stays as this project's model.
+ */
 function followAction(frame: Parameters<typeof applyFrame>[1]): void {
-  if (frame.e.type !== "action" || frame.e.kind !== "open-keys" || addKeyAnsweredAt === undefined) return;
-  if (performance.now() - addKeyAnsweredAt > ADD_KEY_FOLLOW_MS) return;
-  addKeyAnsweredAt = undefined;
-  window.location.hash = "#/proveedores";
+  if (frame.e.type !== "action") return;
+  if (frame.e.kind === "open-keys" && followsAction(addKeyAnsweredAt, performance.now())) {
+    addKeyAnsweredAt = undefined;
+    window.location.hash = "#/proveedores";
+  }
+  if (frame.e.kind === "open-models" && followsAction(pickModelAnsweredAt, performance.now())) {
+    pickModelAnsweredAt = undefined;
+    modelPicker?.open({ afterFailure: true });
+  }
 }
 
 function notifyUntilClosed(text: string, promptId: string): void {
@@ -153,7 +164,7 @@ function followConnect(frame: Parameters<typeof applyFrame>[1]): void {
   const { type, kind, provider, consentId } = frame.e;
   if (type !== "action" || kind !== "connect" || connectAnsweredAt === undefined) return;
   if (typeof provider !== "string" || typeof consentId !== "string") return;
-  if (performance.now() - connectAnsweredAt > ADD_KEY_FOLLOW_MS) return;
+  if (!followsAction(connectAnsweredAt, performance.now())) return;
   connectAnsweredAt = undefined;
   void openConnect(provider, consentId);
 }
@@ -381,9 +392,9 @@ export function initProjectPage(): void {
     openThought: (n) => tools.panel().open("thoughts", String(n)),
     openOutput: () => tools.panel().open("output"),
   });
-  composer = initProjectComposer({ pid: () => live?.pid, notify, cardPending: () => cards.current() !== undefined });
+  composer = initProjectComposer({ pid: () => live?.pid, notify, cardPending: () => cards.current() !== undefined, openModels: () => modelPicker?.open() });
   // S7 (owner rule §12): Modelo and Esfuerzo are selectable; the cost chip sets the cap and the goal.
-  initModelPicker({ pid: () => live?.pid, notify: (text, tone) => notify(text, tone), notifyUntilClosed });
+  modelPicker = initModelPicker({ pid: () => live?.pid, notify: (text, tone) => notify(text, tone), notifyUntilClosed });
   initEffortMenu({ pid: () => live?.pid, current: () => live?.model.status?.effort, notify: (text, tone) => notify(text, tone) });
   initCostChip({ pid: () => live?.pid });
   cards = createCardHost(byId("proj-cards", HTMLElement), {
@@ -393,6 +404,7 @@ export function initProjectPage(): void {
     composer: () => composer.element(),
   }, (id, value) => {
     if (value === "add-key") addKeyAnsweredAt = performance.now();
+    if (value === "pick-model") pickModelAnsweredAt = performance.now();
     noteConnectAnswer(id, value);
     followLocalSetup(id, value);
   });

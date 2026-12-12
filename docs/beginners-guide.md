@@ -33,7 +33,7 @@ The wizard helps you:
 1. Pick a local model if you have [Ollama](https://ollama.com/download) (optional).
 2. Get free keys from the providers, one at a time. It opens the right page, checks the key and stores it on your computer (`~/.freevibe/keys.env`, readable only by you).
 
-You need no key to start: Kilo's free models work without an account (200 requests per hour per connection). Each key you add gives you more free usage, because freevibe moves to the next provider when one runs out.
+You need no key to start: Kilo's free models work without an account (200 requests per hour per connection). Each key you add gives you more free usage: the gateway moves to the next provider when one runs out, and in the app the key gives you more free models to pick from in `/model`.
 
 Start the gateway and open the dashboard:
 

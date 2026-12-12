@@ -58,8 +58,11 @@ async function tuiSearch(list: readonly LiveModelInfo[], query: string): Promise
     commit: () => undefined,
     restartGateway: async () => undefined,
     roleAssignments: () => ({}),
+    state: { modelTeam: true },
     chooseModel: async () => undefined,
     discoverModels: async () => list,
+    localModels: async () => ({ running: false, models: [] }),
+    setModelTeam: async () => undefined,
     gateway: { runtime: () => runtime, localInfo: () => undefined },
     session: { model: () => MODEL },
     screen: {

@@ -17,6 +17,8 @@ export type ActionRefusal =
   // S7: spending, advisor and plan rules.
   | "invalid-budget" | "invalid-goal" | "not-a-prompt" | "no-advisor" | "budget" | "unknown-plan"
   // S7 review R1-04: the advisor is paid and the session may not reach paid models (spend.ts reachableModels).
-  | "paid-advisor";
+  | "paid-advisor"
+  // Accept all asked for in a sandbox session: it is for the host only (spec 2026-12-11).
+  | "host-only";
 
 export const APPLIED: ActionResult = { status: "applied" };

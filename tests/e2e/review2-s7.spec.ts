@@ -6,7 +6,7 @@
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { LiveModelInfo } from "../../src/providers/live-catalog.js";
-import { readAppState } from "../../src/app/app-state.js";
+import { readAppState, updateAppState } from "../../src/app/app-state.js";
 import { MODEL } from "../helpers/web-hub.js";
 import { projectRig, type ProjectRig } from "./project-rig.js";
 
@@ -162,7 +162,8 @@ test("Privado with no local tools model offers IA local, and SÃ­ opens Ajustes â
 });
 
 test("Preguntar al asesor shows the advice, and the server's reason when the advisor is paid (S7-R2-03, P32)", { tag: "@P32" }, async ({ page }) => {
-  rig = await projectRig(page, [], { hub: withLive });
+  // An advisor other than the session model exists only with the model team on.
+  rig = await projectRig(page, [], { hub: withLive, beforeOpen: () => updateAppState((state) => ({ ...state, modelTeam: true })) });
   await page.goto(`${rig.origin}/#/ajustes/modelos`);
   const answer = page.locator("#ms-advisor-answer");
   await page.locator("#ms-advisor-ask").click();

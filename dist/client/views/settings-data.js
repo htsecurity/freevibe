@@ -30,6 +30,7 @@ export function rolesOf(data) {
         roles: data.roles.flatMap((item) => roleOf(item) ?? []), strategy: data.strategy,
         ...(typeof data.autoAdvisor === "boolean" ? { autoAdvisor: data.autoAdvisor } : {}),
         ...(typeof data.autoSubtasks === "boolean" ? { autoSubtasks: data.autoSubtasks } : {}),
+        ...(typeof data.modelTeam === "boolean" ? { modelTeam: data.modelTeam } : {}),
     };
 }
 export function applyOf(data) {
@@ -77,6 +78,16 @@ export function planOf(data) {
         ...(budgetUsd !== undefined ? { budgetUsd } : {}),
     };
 }
+function unusableOf(value) {
+    if (!isRecord(value))
+        return undefined;
+    if (value.kind === "no-tools" || value.kind === "no-info")
+        return { kind: value.kind };
+    const sizeBytes = num(value.sizeBytes);
+    const memoryBytes = num(value.memoryBytes);
+    return value.kind === "too-big" && sizeBytes !== undefined && memoryBytes !== undefined ? { kind: "too-big", sizeBytes, memoryBytes } : undefined;
+}
+const LOCAL_SERVERS = new Set(["none", "custom", "ollama"]);
 function localRowOf(value) {
     if (!isRecord(value) || str(value.id) === undefined)
         return undefined;
@@ -85,10 +96,15 @@ function localRowOf(value) {
         return undefined;
     const sizeBytes = num(value.sizeBytes);
     const contextLength = num(value.contextLength);
+    const ref = str(value.ref);
+    const unusable = unusableOf(value.unusable);
     return {
         id: value.id, tools: value.tools === true, fits: value.fits === true, eligible: value.eligible === true, recommended: value.recommended === true,
+        ...(ref !== undefined ? { ref } : {}),
         ...(sizeBytes !== undefined ? { sizeBytes } : {}),
         ...(contextLength !== undefined ? { contextLength } : {}),
+        ...(unusable !== undefined ? { unusable } : {}),
+        ...(value.toolsUnknown === true ? { toolsUnknown: true } : {}),
     };
 }
 export function localOf(data) {
@@ -99,6 +115,7 @@ export function localOf(data) {
     const window = num(data.window);
     return {
         running: data.running, otherUser: data.otherUser === true, models: data.models.flatMap((item) => localRowOf(item) ?? []), thinking: data.thinking === true,
+        ...(typeof data.servers === "string" && LOCAL_SERVERS.has(data.servers) ? { servers: data.servers } : {}),
         ...(current !== undefined ? { current } : {}),
         ...(numCtx !== undefined ? { numCtx } : {}),
         ...(window !== undefined ? { window } : {}),

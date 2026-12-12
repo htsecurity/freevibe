@@ -1,15 +1,18 @@
 import { nextMode } from "../../app/modes.js";
+import { tr } from "../../lib/lang.js";
 import type { PermissionMode } from "../types.js";
-import { fullModeCard } from "./cards.js";
-import { autoHostNoticeNeeded, fullConsentNeeded, type ExecutorKind } from "./consent.js";
-import { AUTO_HOST_NOTICE, GRANTS_CLEARED_NOTICE } from "./copy.js";
+import type { CardSpec } from "./card-spec.js";
+import { acceptAllCard, fullModeCard } from "./cards.js";
+import { acceptAllConsent, autoHostNoticeNeeded, fullConsentNeeded, type ExecutorKind } from "./consent.js";
+import { ACCEPT_ALL_SANDBOX_REFUSAL, AUTO_HOST_NOTICE, GRANTS_CLEARED_NOTICE } from "./copy.js";
 import { APPLIED, type ActionResult } from "./action-result.js";
-import type { ClientRef, OpenPrompt, PromptResolution, PromptScope } from "./prompt-broker.js";
+import type { ClientRef, OpenPrompt, PromptKind, PromptResolution, PromptScope } from "./prompt-broker.js";
 import type { ServiceNotice } from "./service-event.js";
 
 /**
  * The only path to change the session's permission mode (web spec §1.4 setMode/cycleMode, §1.6): Full on
- * the host needs `consent/full-mode` (Cancel preselected); Shift+Tab's cycle never reaches Full; every
+ * the host needs `consent/full-mode` (Cancel preselected); Shift+Tab's cycle (`nextMode`: Preguntar, Editar sin
+ * preguntar, Solo planear) never reaches Auto, Full or Accept all; every
  * path into Manual clears the session's command grants and emits `notice grants-cleared` (P44); Auto
  * outside the sandbox emits `notice auto-host` every time it is turned on, and at startup and after
  * leaving the sandbox (announce). The in-process TUI draws the same card with its own dialog before it
@@ -17,6 +20,8 @@ import type { ServiceNotice } from "./service-event.js";
  * keyboard), so its Full applies at once; any other client gets the broker prompt. Leaving the sandbox
  * (leaveSandbox) goes through the same rules (S3 amendment): retarget, grants cleared on entering Manual,
  * status; it does not announce, because the caller announces once after reopening on the host.
+ * Accept all (spec 2026-12-11) follows Full's rules with its own `consent/accept-all` card (danger tone),
+ * asked every time on the host, from Full too; a sandbox session refuses it (`host-only`) for every client.
  */
 
 /** The session the modes apply to (the client keeps the AgentSession today: AppController). */
@@ -45,8 +50,16 @@ export interface ModeChange {
   readonly by?: ClientRef["kind"];
 }
 
-/** The binding action of the Full consent (broker.retarget cancels it by it). */
+/** The binding action of the Full and Accept all consents (broker.retarget cancels them by it). */
 export const SET_MODE_ACTION = "set-mode";
+
+/** The modes a remote client reaches on the host only through their own consent card. */
+export type ConsentedMode = "full" | "accept-all";
+
+const CONSENTS: Readonly<Record<ConsentedMode, { readonly kind: PromptKind; readonly card: () => CardSpec }>> = {
+  full: { kind: "consent/full-mode", card: fullModeCard },
+  "accept-all": { kind: "consent/accept-all", card: acceptAllCard },
+};
 
 /** A broker prompt opened for a consent: its id at once, its answer later. */
 export interface OpenedConsent {
@@ -63,8 +76,8 @@ export interface ModeControlDeps {
   readonly retarget: (target: PermissionMode) => void;
   /** The mode changed: clients refresh the status. */
   readonly changed: () => void;
-  /** A confirmed Full consent's switch failed: the clients are told (never an unhandled rejection). */
-  readonly failed: (error: unknown) => void;
+  /** A confirmed Full or Accept all consent's switch failed: the clients are told (never an unhandled rejection). */
+  readonly failed: (error: unknown, mode: ConsentedMode) => void;
   /** Every applied change (the web writes the audit line); never called for a refused or awaiting one. */
   readonly applied?: (change: ModeChange) => void;
 }
@@ -118,26 +131,34 @@ export function createModeControl(deps: ModeControlDeps): ModeControl {
     deps.changed();
     return APPLIED;
   };
-  const askConsent = (): ActionResult => {
-    const opened = deps.open({
-      kind: "consent/full-mode", scope: deps.scope, lifetime: "ui", card: fullModeCard(), binding: { action: SET_MODE_ACTION, target: "full" },
-    });
+  const askConsent = (target: ConsentedMode): ActionResult => {
+    const { kind, card } = CONSENTS[target];
+    const opened = deps.open({ kind, scope: deps.scope, lifetime: "ui", card: card(), binding: { action: SET_MODE_ACTION, target } });
     void opened.resolution.then((resolution) => {
-      // The binding is checked again: only a confirmed Full consent applies Full.
-      const confirmed = resolution.by === "client" && resolution.value === "yes" && resolution.binding?.action === SET_MODE_ACTION && resolution.binding.target === "full";
+      // The binding is checked again: only a confirmed consent for this very mode applies it.
+      const confirmed = resolution.by === "client" && resolution.value === "yes" && resolution.binding?.action === SET_MODE_ACTION && resolution.binding.target === target;
       if (!confirmed) return;
       try {
-        apply("full", "consent", resolution.client);
+        // The session may have entered the sandbox while the card was open (review 2026-12-11): Accept all is for the host only.
+        if (target === "accept-all" && acceptAllConsent(port.executor(), port.chatOnly) === "refused") throw new Error(tr(ACCEPT_ALL_SANDBOX_REFUSAL));
+        apply(target, "consent", resolution.client);
       } catch (error: unknown) {
-        deps.failed(error);
+        deps.failed(error, target);
       }
     });
     return { status: "awaiting-consent", promptId: opened.id };
   };
+  /** Accept all: refused in a sandbox session for every client; on the host the TUI drew the card itself. */
+  const setAcceptAll = (by: ClientRef, via: "menu" | "slash"): ActionResult => {
+    const need = acceptAllConsent(port.executor(), port.chatOnly);
+    if (need === "refused") return { status: "refused", code: "host-only" };
+    return need === "needed" && by.kind !== "tui" ? askConsent("accept-all") : apply("accept-all", via, by);
+  };
   return {
     setMode(mode, by, via = "menu") {
+      if (mode === "accept-all") return Promise.resolve(setAcceptAll(by, via));
       const needsConsent = mode === "full" && by.kind !== "tui" && fullConsentNeeded(port.executor(), port.chatOnly);
-      return Promise.resolve(needsConsent ? askConsent() : apply(mode, via, by));
+      return Promise.resolve(needsConsent ? askConsent("full") : apply(mode, via, by));
     },
     cycleMode(by) {
       const mode = port.current();

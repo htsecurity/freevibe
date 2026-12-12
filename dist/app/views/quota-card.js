@@ -1,5 +1,5 @@
-import { quotaCard } from "../../agent/service/cards.js";
-import { PERMISSION_COPY, QUOTA_COPY } from "../../agent/service/copy.js";
+import { localModelName, quotaCard } from "../../agent/service/cards.js";
+import { MODEL_FAILED_COPY, PERMISSION_COPY, QUOTA_COPY } from "../../agent/service/copy.js";
 import { joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { textWidth } from "../../tui/width.js";
 import { wrapText } from "../../tui/wrap.js";
@@ -36,7 +36,11 @@ function optionLabel(value, model, ctx) {
         case "add-key":
             return proseLabel(names.length > 0 ? uiFormat(QUOTA_COPY.addKeyNamed, { n: joinSafe(names, ui(QUOTA_COPY.or)) }) : ui(QUOTA_COPY.addKey), ctx);
         case "use-local":
-            return proseLabel(uiFormat(QUOTA_COPY.useLocal, { m: label(model.localModel ?? "") }), ctx);
+            return model.single === true
+                ? proseLabel(uiFormat(MODEL_FAILED_COPY.useLocal, { local: label(localModelName(model.localModel ?? "")) }), ctx)
+                : proseLabel(uiFormat(QUOTA_COPY.useLocal, { m: label(model.localModel ?? "") }), ctx);
+        case "pick-model":
+            return ui(MODEL_FAILED_COPY.pickModel);
         default:
             return ui(QUOTA_COPY.stopHere);
     }
@@ -46,6 +50,7 @@ function answerFor(value, model) {
         case "wait-until": return { kind: "wait-until", at: model.waitUntil.at };
         case "add-key": return { kind: "add-key" };
         case "use-local": return { kind: "use-local" };
+        case "pick-model": return { kind: "pick-model" };
         default: return { kind: "stop" };
     }
 }

@@ -14,6 +14,7 @@
  * every command. Anything short of the full conjunction asks.
  */
 import { isGenuineMintedCheck } from "../sandbox/minted.js";
+import { acceptsAllOnHost } from "./accept-all.js";
 /** Tool results for the model (English, like every tool result). */
 export const PLAN_MODE_COMMAND_REFUSAL = "Plan mode: commands are not run. Describe the command and what it would do instead.";
 export const PLAN_MODE_EDIT_REFUSAL = "Plan mode: describe the change instead";
@@ -62,6 +63,20 @@ const fullRuns = (input) => {
         !classification.runsHiddenCommand && !classification.network && (classification.level === "other" || classification.level === "amber");
 };
 /**
+ * Accept all on the host runs every visible command that is not red, compound or not (a chain takes the
+ * highest level of its parts, so `ls && rm -rf x` is red), in a shell whose rules the classifier knows.
+ * Still asks: red (deletes, git push, publish, sudo, download-and-run, protected paths, wildcards,
+ * computed commands), invisible characters, text the classifier never read as commands (`echo … | bash`,
+ * `git -c core.sshCommand=…`; review 2026-12-11), and any command under zsh, fish, PowerShell or a shell
+ * mismatch (as Full, review C-BYP-1). A script interpreter's own code (`python3 -c`) runs, like a script.
+ * A speed bump, not containment: a script the AI writes and then runs can do anything the account can.
+ */
+const acceptAllRuns = (input) => {
+    const { classification } = input;
+    return acceptsAllOnHost(input.context) && classification.trustedShell === true && classification.unreadCode === false &&
+        classification.level !== "red" && !classification.invisible;
+};
+/**
  * Auto mode runs only the curated project tasks (tests and builds, task-args.ts isProjectTask) without a
  * prompt, on top of the auto-run list. Everything else asks, so a command no list knows about is never
  * run unseen (review HIGH: a list of known-bad commands let rsync, aws and diskutil through).
@@ -81,7 +96,7 @@ function hostCommandDecision(input) {
         return RUN;
     if (context.mode === "plan")
         return { kind: "refuse", reason: PLAN_MODE_COMMAND_REFUSAL };
-    if (fullRuns(input))
+    if (fullRuns(input) || acceptAllRuns(input))
         return RUN;
     if (classification.level !== "other" || classification.compound || classification.invisible)
         return ASK;
@@ -136,7 +151,7 @@ export function commandDecision(input) {
 /**
  * File tools (§5.1, §15.4). Reads are always auto (the deny list and confinement live in the tools).
  * Writes: plan refuses; a sandbox session edits its copy without a prompt (quiescence is the S11
- * loop's gate); a host session asks in "Preguntar" and is auto in every other mode (auto-edit, auto, full).
+ * loop's gate); a host session asks in "Preguntar" and is auto in every other mode (auto-edit, auto, full, accept-all).
  */
 export function fileDecision(context, kind) {
     if (kind === "read")

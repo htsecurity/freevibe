@@ -71,15 +71,23 @@ export const NOTICE_ESCALATION_REASONS = {
 };
 /** The privacy-once line (P70) per class that warns; `{p}` is the provider. Private classes say nothing. */
 export const PRIVACY_NOTICE_COPY = {
-    yes: { en: "{p} may store or train on your prompts. For private code: /private", es: "{p} puede guardar o entrenar con tus prompts. Para código privado: /privado" },
-    "opt-out": { en: "{p} trains on your prompts unless you opt out in your account.", es: "{p} entrena con tus prompts salvo que lo desactives en tu cuenta." },
-    unknown: { en: "{p}: privacy not confirmed; it may keep your prompts.", es: "{p}: privacidad sin confirmar; puede guardar tus prompts." },
-    "leaves-machine": { en: "Ollama Cloud: your prompts leave your computer.", es: "Ollama Cloud: tus prompts salen de tu ordenador." },
+    yes: { en: "{p} may store or train on your messages. For private code: /private", es: "{p} puede guardar o entrenar con tus mensajes. Para código privado: /privado" },
+    "opt-out": { en: "{p} trains on your messages unless you opt out in your account.", es: "{p} entrena con tus mensajes salvo que lo desactives en tu cuenta." },
+    unknown: { en: "{p}: privacy not confirmed; it may keep your messages.", es: "{p}: privacidad sin confirmar; puede guardar tus mensajes." },
+    "leaves-machine": { en: "Ollama Cloud: your messages leave your computer.", es: "Ollama Cloud: tus mensajes salen de tu ordenador." },
 };
 /** `notice {kind:"outside-computer"}` (P71): a network command on the host, outside the sandbox. */
 export const OUTSIDE_COMPUTER_NOTICE = {
     en: "! No sandbox: this command runs on your computer and can send data out. Isolate it with /sandbox.",
     es: "! Sin sandbox: este comando se ejecuta en tu ordenador y puede enviar datos fuera. Aíslalo con /sandbox.",
+};
+/**
+ * The host-commands line (Task 9): once per session, before the first command approval on the host, in
+ * place of the welcome's old «Más seguro: /sandbox» warning.
+ */
+export const HOST_COMMANDS_NOTICE = {
+    en: "Commands run on your computer. To isolate them, use /sandbox.",
+    es: "Los comandos se ejecutan en tu ordenador. Para aislarlos, usa /sandbox.",
 };
 /** A write-epoch bump failed (F4, S3-R1-04): this write stays local, other agents miss it. `{r}` is the redacted reason. */
 export const WRITE_EPOCH_COPY = {

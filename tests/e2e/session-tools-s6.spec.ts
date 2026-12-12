@@ -29,11 +29,11 @@ test("the Modo menu sets a saved mode; Full stays apart and asks", { tag: ["@P44
   await page.locator("#ctl-mode").click();
   const menu = page.locator("#ctl-mode-menu");
   await expect(menu).toBeVisible();
-  await expect(menu.locator("[role=menuitemradio]")).toHaveCount(5);
+  await expect(menu.locator("[role=menuitemradio]")).toHaveCount(6);
   await expect(menu.locator('[data-mode="ask"]')).toHaveAttribute("aria-checked", "true");
   await expect(menu.locator('[data-mode="ask"]')).toBeFocused();
   await menu.locator('[data-mode="plan"]').click();
-  await expect(modeValue(page)).toHaveText("Solo plan");
+  await expect(modeValue(page)).toHaveText("Solo planear");
   await expect(menu).toBeHidden();
   await page.locator("#ctl-mode").click();
   await menu.locator('[data-mode="full"]').click();
@@ -41,7 +41,36 @@ test("the Modo menu sets a saved mode; Full stays apart and asks", { tag: ["@P44
   const card = page.locator("#proj-cards .pcard");
   await expect(card).toBeVisible();
   await expect(card.locator('.pcard-opt[aria-current="true"]')).toContainText(/Cancelar/u);
-  await expect(modeValue(page)).toHaveText("Solo plan");
+  await expect(modeValue(page)).toHaveText("Solo planear");
+});
+
+test("Accept all sits last in the Modo menu, asks with a danger card, and accepted shows in red", { tag: ["@P44"] }, async ({ page }) => {
+  rig = await projectRig(page, []);
+  await page.locator("#ctl-mode").click();
+  const menu = page.locator("#ctl-mode-menu");
+  await expect(menu.locator("[role=menuitemradio]").last()).toHaveAttribute("data-mode", "accept-all");
+  await expect(menu.locator('[data-mode="accept-all"] .mode-item-name')).toHaveText("Aceptar todo");
+  await expect(menu.locator('[data-mode="accept-all"] .mode-item-detail')).toContainText("Solo esta sesión y solo en tu ordenador.");
+  await menu.locator('[data-mode="accept-all"]').click();
+  // On the host: the server's consent/accept-all card, danger tone, Cancel preselected; nothing changed yet.
+  const card = page.locator('#proj-cards .pcard[data-kind="consent/accept-all"]');
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute("data-tone", "danger");
+  await expect(card.locator(".pcard-title")).toHaveText(/¿Aceptar todo sin preguntar durante esta sesión\?/u);
+  await expect(card.locator('.pcard-opt[aria-current="true"]')).toContainText(/Cancelar/u);
+  await expect(modeValue(page)).toHaveText("Preguntar");
+  const accept = card.locator(".pcard-opt").filter({ hasNotText: /Cancelar/u }).first();
+  await page.waitForTimeout(400);
+  await accept.hover();
+  await page.mouse.move(5, 5);
+  await accept.hover();
+  await accept.click();
+  await expect(modeValue(page)).toHaveText("Aceptar todo");
+  await expect(page.locator("#ctl-mode")).toHaveAttribute("data-mode", "accept-all");
+  // Shift+Tab leaves it for Preguntar and never comes back to it.
+  await prompt(page).focus();
+  await prompt(page).press("Shift+Tab");
+  await expect(modeValue(page)).toHaveText("Preguntar");
 });
 
 test("Shift+Tab cycles the mode with an announcement and Deshacer; after Esc it moves focus", { tag: ["@P44", "@F18"] }, async ({ page }) => {
@@ -49,8 +78,8 @@ test("Shift+Tab cycles the mode with an announcement and Deshacer; after Esc it 
   await expect(modeValue(page)).toHaveText("Preguntar");
   await prompt(page).focus();
   await prompt(page).press("Shift+Tab");
-  await expect(modeValue(page)).toHaveText("Auto-editar");
-  await expect(page.locator("#proj-mode-live")).toHaveText("Modo: Auto-editar");
+  await expect(modeValue(page)).toHaveText("Editar sin preguntar");
+  await expect(page.locator("#proj-mode-live")).toHaveText("Modo: Editar sin preguntar");
   await expect(page.locator("#proj-mode-toast")).toBeVisible();
   await expect(prompt(page)).toBeFocused();
   await page.locator("#proj-mode-undo").click();
@@ -90,7 +119,7 @@ test("the slash palette completes like the terminal; /modo plan equals the menu;
   await expect(prompt(page)).toHaveValue("/modo ");
   await prompt(page).pressSequentially("plan");
   await prompt(page).press("Enter");
-  await expect(modeValue(page)).toHaveText("Solo plan");
+  await expect(modeValue(page)).toHaveText("Solo planear");
   await send(page, "/reanudar");
   const panel = page.locator("#proj-panel");
   await expect(panel).toBeVisible();

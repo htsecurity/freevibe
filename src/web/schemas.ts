@@ -134,7 +134,7 @@ export const PROMPT_DIFF_PATH = /^\/app\/api\/prompts\/([A-Za-z0-9_-]{22})\/diff
 /* ───────────────────────── Session tools and composer controls (§2.4, S6) ───────────────────────── */
 
 /** `PUT /mode` (P44): the four saved modes or Full (session-only, confirmed on the host). */
-export const modeBodySchema = z.object({ mode: z.enum(["ask", "auto-edit", "auto", "plan", "full"]) }).strict();
+export const modeBodySchema = z.object({ mode: z.enum(["ask", "auto-edit", "auto", "plan", "full", "accept-all"]) }).strict();
 export type ModeBody = z.infer<typeof modeBodySchema>;
 
 /** `POST /resume` (P17): a stored session's id (session-store's own rule decides the rest). */

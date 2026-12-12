@@ -33,7 +33,7 @@ El asistente te ayuda a:
 1. Elegir un modelo local si tienes [Ollama](https://ollama.com/download) (opcional).
 2. Conseguir claves gratis de los proveedores, una a una. Te abre la página correcta, comprueba la clave y la guarda en tu ordenador (`~/.freevibe/keys.env`, solo la puedes leer tú).
 
-No hace falta ninguna clave para empezar: los modelos gratis de Kilo funcionan sin cuenta (200 peticiones por hora por conexión). Cada clave que añadas suma más uso gratis, porque freevibe salta al siguiente proveedor cuando uno se agota.
+No hace falta ninguna clave para empezar: los modelos gratis de Kilo funcionan sin cuenta (200 peticiones por hora por conexión). Cada clave que añadas suma más uso gratis: el gateway salta al siguiente proveedor cuando uno se agota, y en la app la clave te da más modelos gratis para elegir en `/modelo`.
 
 Arranca el gateway y abre el panel:
 

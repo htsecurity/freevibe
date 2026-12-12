@@ -16,7 +16,7 @@ function timesOf(data) {
         return undefined;
     return { keyGuardMs, typingPauseMs, typingKeyGuardMs };
 }
-const MODES = ["ask", "auto-edit", "auto", "plan", "full"];
+const MODES = ["ask", "auto-edit", "auto", "plan", "full", "accept-all"];
 export function modeDetailsOf(value) {
     if (!isRecord(value))
         return undefined;

@@ -26,7 +26,7 @@ import type { SettingsStore } from "../../src/web/ops/settings.js";
 import type { DoctorSection } from "../../src/commands/doctor.js";
 import type { ShellOption } from "../../src/web/protocol-admin.js";
 import { createGatewayTokenHolder } from "../../src/web/token-holder.js";
-import { bootPlane, mint, type PlaneRig } from "../helpers/app-plane.js";
+import { bootPlane, mint, NO_LOCAL_SERVER, type PlaneRig } from "../helpers/app-plane.js";
 import { keysFor, startMockUpstream, testCatalog, testConfig, sseChunk } from "../helpers/fixtures.js";
 import { OPENROUTER_BASE } from "../helpers/admin-plane.js";
 
@@ -80,7 +80,7 @@ export interface AdminE2eOptions {
 
 const BASE_APP: AppState = {
   trustedFolders: {}, privacyAck: true, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-  effort: "medium", autoAdvisor: false, autoSubtasks: false, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
+  effort: "medium", autoAdvisor: false, autoSubtasks: false, modelTeam: true, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
 };
 
 const DOCTOR: readonly DoctorSection[] = [
@@ -228,7 +228,9 @@ export async function startAdminApp(options: AdminE2eOptions = {}): Promise<Admi
       // freevibe's language is this rig's config.lang, as `serve` reads and saves config.json.
       lang: () => config.lang ?? "es",
       saveLang: async (lang) => void (config = { ...config, lang }),
-      ...(options.localModels !== undefined ? { localModels: options.localModels } : {}),
+      // No spec reaches the real Ollama (127.0.0.1:11434): without its own local listing a rig refuses every
+      // local fetch, as review2-s7's noOllama does (the project's model picker asks GET /models/local).
+      localModels: options.localModels ?? NO_LOCAL_SERVER,
     },
     { dashboardHtml: undefined, config, log, catalog, keys, gatewayToken: tokens.current },
   );

@@ -31,7 +31,19 @@ describe("sessionModelFor", () => {
     [{ coder: "d/4" }, "d/4"],
     [{}, DEFAULT_MODEL],
   ] as const)("%o → %s", (input, model) => {
-    expect(sessionModelFor(input)).toBe(model);
+    expect(sessionModelFor({ ...input, team: true })).toBe(model);
+  });
+
+  it.each([
+    [{ previous: "freevibe/agent", explicit: "freevibe/agent-fast", projectModel: "freevibe/agent-local", coder: "d/4" }, "freevibe/agent-local"],
+    [{ previous: "freevibe/agent", explicit: "freevibe/agent-fast", coder: "d/4" }, "d/4"],
+    [{ projectModel: "ollama/qwen3", coder: "d/4" }, "ollama/qwen3"],
+    [{ previous: "freevibe/agent", explicit: "b/2", coder: "d/4" }, "b/2"],
+    [{ previous: "freevibe/agent-private", coder: "d/4" }, "freevibe/agent-private"],
+    [{ projectModel: "freevibe/agent", coder: "d/4" }, "d/4"],
+    [{ previous: "a/1", explicit: "b/2", coder: "d/4" }, "a/1"],
+  ] as const)("with the team off a route other than Privado or the local route never counts: %o → %s", (input, model) => {
+    expect(sessionModelFor({ ...input, team: false })).toBe(model);
   });
 });
 

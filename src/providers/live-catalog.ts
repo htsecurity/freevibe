@@ -1,12 +1,13 @@
 import type { Provider } from "../catalog/schema.js";
 import { analyzeMarket, blendedPrice, type CapabilitySource, type ModelSignals } from "../models/capability.js";
-import type { MarketIndex, MarketModel } from "../models/market.js";
+import { toolsOnlyParams, type MarketIndex, type MarketModel } from "../models/market.js";
 import { loadMarket } from "../models/market-source.js";
 import type { TargetContext } from "../gateway/targets.js";
 import type { FetchLike } from "../gateway/upstream.js";
 import { knownModelPrice, modelCostProfile, notFreeOnGateway, registerLiveModelPrice, type ModelCostProfile } from "../agent/orchestrator/pricing.js";
 import type { OllamaModelInfo } from "../agent/gateway/ollama-native.js";
 import { parseModelList, type ModelEntry } from "./model-list.js";
+import { localApi } from "./local-api.js";
 import { fetchModelList } from "./probe.js";
 import { hasKey, readyAccess, readyProviders } from "./readiness.js";
 
@@ -55,9 +56,10 @@ export interface LiveModelInfo {
 /**
  * Why a listed model is not eligible: `route` (a router or alias that picks another model per request, or
  * a variable price), `price-guessed` (no list publishes its price), `variant` (a batch or TEE variant),
- * `expires-soon`, `superseded` (a newer version replaces it).
+ * `expires-soon`, `superseded` (a newer version replaces it), `no-text` (it returns tool calls only and never
+ * answers in text, so an agent turn on it never ends: ScaleDown Toolcall).
  */
-export type IneligibleReason = "route" | "price-guessed" | "variant" | "expires-soon" | "superseded";
+export type IneligibleReason = "route" | "price-guessed" | "variant" | "expires-soon" | "superseded" | "no-text";
 
 /** Vendor slug a provider's own ids belong to, when the ids do not say it. */
 const PROVIDER_VENDOR: Readonly<Record<string, string>> = {
@@ -125,6 +127,17 @@ function speedGuess(isFree: boolean, blended: number, paramsB: number | undefine
   return 3;
 }
 
+/** ScaleDown Toolcall by id, whatever its listing says: it only ever returns the tool call it is given. */
+const TOOL_CALL_ONLY_ID = /^scaledown\/toolcall(?::[a-z0-9-]+)?$/i;
+
+/**
+ * A model that never answers in text: its listing (or the market's) names tool parameters only
+ * (toolsOnlyParams), or it is ScaleDown Toolcall. An agent turn on it would never end with an answer.
+ */
+function noTextModel(entry: ModelEntry, market: MarketModel | undefined): boolean {
+  return TOOL_CALL_ONLY_ID.test(entry.id) || toolsOnlyParams(entry.supported_parameters) || market?.toolsOnly === true;
+}
+
 /** Routers pick another model per request (`openrouter/auto`, `openrouter/free`, `kilo-auto/free`). */
 export function isRouterId(id: string): boolean {
   return /^[^/]+\/(?:auto(?:-[a-z0-9-]+)?|free)$/i.test(id.replace(/:[a-z0-9-]+$/i, ""));
@@ -142,6 +155,7 @@ interface Enrichment {
 
 interface EligibilityFacts {
   readonly routerOrAlias: boolean;
+  readonly noText: boolean;
   readonly priceGuessed: boolean;
   readonly variant: string | undefined;
   readonly expiresSoon: boolean;
@@ -151,6 +165,7 @@ interface EligibilityFacts {
 /** The first reason a model is kept out of plans and races, or undefined when it is eligible. */
 function ineligibleReason(facts: EligibilityFacts): IneligibleReason | undefined {
   if (facts.routerOrAlias) return "route";
+  if (facts.noText) return "no-text";
   if (facts.priceGuessed) return "price-guessed";
   if (facts.variant === "tee" || facts.variant === "batch") return "variant";
   if (facts.expiresSoon) return "expires-soon";
@@ -210,11 +225,11 @@ function entryToLiveModel(provider: Provider, entry: ModelEntry, keyState: "key"
         : true;
 
   const rawName = entry.name?.trim();
-  const cleanName = rawName ? rawName.replace(/^[^:]+:\s*/, "") : (market?.name ?? catalogMatch?.label ?? entry.id.replace(/:free$/i, "").split("/").at(-1) ?? entry.id);
+  const cleanName = rawName ? rawName.replace(/^[^:]+:\s+/, "") : (market?.name ?? catalogMatch?.label ?? entry.id.replace(/:free$/i, "").split("/").at(-1) ?? entry.id);
   const vendor = market?.vendor ?? (entry.id.includes("/") ? (entry.id.split("/")[0] ?? provider.id) : (PROVIDER_VENDOR[provider.id] ?? provider.id));
   const routerOrAlias = entry.id.startsWith("~") || variablePrice || isRouterId(entry.id);
   // A plan must never rest on a guessed price: such models stay pickable by hand in /modelo only.
-  const ineligible = ineligibleReason({ routerOrAlias, priceGuessed, variant, expiresSoon: flags.expiresSoon, superseded: flags.superseded });
+  const ineligible = ineligibleReason({ routerOrAlias, noText: noTextModel(entry, market), priceGuessed, variant, expiresSoon: flags.expiresSoon, superseded: flags.superseded });
   const eligible = ineligible === undefined;
   const contextLength = entry.context_length ?? market?.contextLength ?? catalogMatch?.context;
 
@@ -258,11 +273,13 @@ function catalogFallbackModels(
   provider: Provider,
   keyState: "key" | "keyless" | "local",
   enrichFor: (provider: Provider, modelId: string) => Enrichment,
-  localModel?: string,
+  ctx: Pick<TargetContext, "config">,
   localInfo?: OllamaModelInfo,
 ): LiveModelInfo[] {
   if (provider.kind === "local") {
-    if (!localModel) return [];
+    // config.localModel is an Ollama model: a custom OpenAI-compatible server never shows it under its own name.
+    const localModel = ctx.config.localModel;
+    if (!localModel || localApi(provider, ctx) !== "ollama") return [];
     const ref = `${provider.id}/${localModel}`;
     const local = entryToLiveModel(provider, { id: localModel, name: localModel }, "local", enrichFor(provider, localModel));
     const withTools = { ...local, supportsTools: localInfo?.capabilities.includes("tools") === true, keyState: "local" as const };
@@ -371,7 +388,7 @@ export async function discoverAllReadyModels(ctx: TargetContext, options: Discov
     const entries = listed ?? (provider.id === "openrouter" && keyState === "key" ? publicOpenRouter : undefined);
     // Only the anonymous Kilo gateway is a shared keyless pool with no access to paid models.
     const keylessAnonymous = keyState === "keyless" && provider.id === "kilo";
-    const fallback = catalogFallbackModels(provider, keyState, enrichFor, ctx.config.localModel, options.localInfo);
+    const fallback = catalogFallbackModels(provider, keyState, enrichFor, ctx, options.localInfo);
     if (!entries) return fallback;
     const live: LiveModelInfo[] = [];
     const seen = new Set<string>();

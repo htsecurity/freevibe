@@ -12,7 +12,7 @@ import { ServiceClosedError } from "../src/agent/service/activity.js";
 import { createAgentService } from "../src/agent/service/agent-service.js";
 import type { PendingPrompt } from "../src/agent/service/prompt-broker.js";
 import type { SeqEvent } from "../src/agent/service/service-event.js";
-import type { PermissionRequest, Redactor } from "../src/agent/types.js";
+import type { PermissionMode, PermissionRequest, Redactor } from "../src/agent/types.js";
 
 const redactor: Redactor = { redact: (text) => text, redactCommandOutput: (text) => text, longestSecret: 0 };
 const ls: PermissionRequest = {
@@ -78,7 +78,7 @@ describe("after close() nothing new starts (probe B)", () => {
     let restarts = 0;
     let opens = 0;
     let resumes = 0;
-    let mode: "auto-edit" | "auto" | "ask" | "plan" | "full" = "auto-edit";
+    let mode: PermissionMode = "auto-edit";
     let grantsCleared = 0;
     let modelApplied = 0;
     const service = createAgentService({

@@ -7,7 +7,8 @@
 import { describe, expect, it } from "vitest";
 import { loadCatalog } from "../src/catalog/load.js";
 import { agentRoutingContext, sessionModelProfile } from "../src/agent/session-window.js";
-import { appStartCoder, headlessRoles, headlessSessionModel, type RoleState } from "../src/agent/orchestrator/session-roles.js";
+import { singleModelRoles } from "../src/agent/orchestrator/model-team.js";
+import { appStartCoder, headlessRoles, headlessSessionModel, headlessSetup, type RoleState } from "../src/agent/orchestrator/session-roles.js";
 import { resolveModel } from "../src/gateway/targets.js";
 import type { Runtime } from "../src/lib/runtime.js";
 import type { LiveModelInfo } from "../src/providers/live-catalog.js";
@@ -134,5 +135,44 @@ describe("app session start coder with no live price (S7-R3-01)", () => {
     const paidRuntime = paidAlpha(["ALPHA_API_KEY", "BETA_API_KEY"]);
     expect(appStartCoder({ runtime: paidRuntime, liveModels: [], state: { ...STATE, budgetUsd: 5 }, coder: "alpha/alpha-coder" })).toBe("alpha/alpha-coder");
     expect(appStartCoder({ runtime: paidRuntime, liveModels: [], state: { ...STATE, roleModels: { coder: "alpha/alpha-coder" } }, coder: "alpha/alpha-coder" })).toBe("alpha/alpha-coder");
+  });
+});
+
+describe("-p with the team off (one model for everything)", () => {
+  const SINGLE = live("kilo/acme/f:free", "acme", 30);
+  const input = { runtime, liveModels: [...FREE, PAID_BEST, SINGLE], state: { ...STATE, autoAdvisor: true, autoSubtasks: true }, projectModel: undefined };
+  const model = headlessSetup({ ...input, team: false, catalogFree: [] }).model ?? "";
+
+  it("headlessSetup with the team off gives every role the session model, no fallback and no helpers", () => {
+    expect(model).not.toBe("");
+    expect(headlessSetup({ ...input, team: false, catalogFree: [] })).toMatchObject({ withFallback: false, team: { autoAdvisor: false, autoSubtasks: false, roles: singleModelRoles(model) } });
+  });
+
+  it("headlessSetup with the team off ignores a saved coder role and a saved route, and starts on singleStartModel", () => {
+    const only = { ...input, liveModels: [SINGLE] };
+    expect(headlessSetup({ ...only, team: false, catalogFree: [], state: { ...only.state, roleModels: { coder: "beta/b" } }, projectModel: "freevibe/agent" }).model).toBe("kilo/acme/f:free");
+  });
+
+  it("headlessSetup with the team off takes the flag, then a concrete project model", () => {
+    expect(headlessSetup({ ...input, team: false, catalogFree: [], flag: "alpha/alpha-coder", projectModel: "beta/beta-coder" }).model).toBe("alpha/alpha-coder");
+    expect(headlessSetup({ ...input, team: false, catalogFree: [], projectModel: "beta/beta-coder" }).model).toBe("beta/beta-coder");
+    expect(headlessSetup({ ...input, team: false, catalogFree: [], projectModel: "freevibe/agent-private" }).model).toBe("freevibe/agent-private");
+  });
+
+  it("headlessSetup with the team off keeps a local-only pin: the local route is never replaced by a free cloud model", () => {
+    expect(headlessSetup({ ...input, team: false, catalogFree: ["kilo/acme/fixed:free"], projectModel: "freevibe/agent-local" }).model).toBe("freevibe/agent-local");
+  });
+
+  it("headlessSetup with the team off and no free model anywhere has no model (the caller refuses to run)", () => {
+    expect(headlessSetup({ ...input, liveModels: [PAID_BEST], team: false, catalogFree: ["kilo/kilo-auto/free"] }).model).toBeUndefined();
+  });
+
+  it("headlessSetup with the team on is today's -p: the saved team, the fallback and the session model rule", () => {
+    const state = { ...input.state, autoAdvisor: false, roleModels: { coder: PAID_BEST.ref } };
+    expect(headlessSetup({ ...input, state, team: true, catalogFree: [] })).toEqual({
+      model: headlessSessionModel({ ...input, state }),
+      team: { roles: headlessRoles({ ...input, state }), autoAdvisor: false, autoSubtasks: true },
+      withFallback: true,
+    });
   });
 });

@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtemp, mkdir, readFile, realpath, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { clearTimeout, setTimeout } from "node:timers";
@@ -17,6 +17,10 @@ const base = await realpath(await mkdtemp(path.join(tmpdir(), "freevibe-pty-")))
 const root = path.join(base, "project");
 await mkdir(root);
 const home = path.join(base, "freevibe");
+// The CLI lists the local models at session open: with Ollama disabled nothing reaches the owner's 127.0.0.1:11434
+// (as the README kit's scratch config does). loadConfig adds the token to a config.json that has none.
+await mkdir(home, { recursive: true, mode: 0o700 });
+await writeFile(path.join(home, "config.json"), `${JSON.stringify({ disabledProviders: ["ollama"] }, null, 2)}\n`, { mode: 0o600 });
 const env = { ...process.env, FREEVIBE_HOME: home, FREEVIBE_LANG: "en", TERM: "xterm-256color", NO_COLOR: "1" };
 delete env.CI;
 delete env.FREEVIBE_TUI;
@@ -72,7 +76,7 @@ try {
         step += 1;
         from = visible.length;
         child.stdin.write("/help\r");
-      } else if (step === 2 && readyAfter("without asking: /help all")) {
+      } else if (step === 2 && readyAfter("without asking in each mode: /help all")) {
         step += 1;
         from = visible.length;
         child.stdin.write("/quit\r");

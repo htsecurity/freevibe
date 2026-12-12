@@ -56,6 +56,7 @@ Saved in `~/.freevibe/app.json`. Change them with the command; the key is what y
 | What | Command | Key in app.json | Values |
 | --- | --- | --- | --- |
 | Permission mode at start | `/settings mode`, `--mode` | `mode` | `ask`, `auto-edit`, `auto`, `plan` |
+| Model team | `/settings team on`, `/settings team off` | `modelTeam` | `false` (default), `true` |
 | Reasoning effort | `/effort` | `effort` | `low`, `medium`, `high`, `max` |
 | Steps the AI may take per task | `/settings steps` | `stepCap` | 1 to 200 |
 | Spend cap | `/maxcost 5` | `budgetUsd` | US dollars |
@@ -70,7 +71,9 @@ Saved in `~/.freevibe/app.json`. Change them with the command; the key is what y
 | Local model context | `/settings context` | `localNumCtx` | tokens |
 | Shell for commands | `/settings shell` | `shell` | a full path |
 
-Full permissions is never saved: you turn it on for one session with `/mode`.
+With the model team off (the default), one model does everything: the one you pick in `/model`. If it fails, freevibe asks you what to do instead of switching. The advisor, subtasks, models per role and the free-first or best-quality strategy are saved but only apply with the model team on (`/settings` → Advanced or `/model` → Advanced). If you had customised any of them, or saved an automatic route, before this version, the model team starts on for you and freevibe says so once.
+
+Full permissions and Accept all are never saved: you turn them on for one session with `/mode` → More modes… (`/mode accept-all`, or start with `freevibe --accept-all`). Accept all runs every command without asking except the red ones (rm -rf, git push, publish, sudo, protected files…), on your computer only.
 
 If you edit `app.json` by hand and freevibe does not understand a value, it tells you the file, the setting and the value. For harmless settings it uses the default and carries on. For settings that involve money or safety (spend caps, sandbox network, which models are used) it stops and asks you to fix the line, so it never guesses.
 

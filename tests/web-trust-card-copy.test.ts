@@ -17,12 +17,12 @@ describe("trust card wording in the web panel (a2#4)", () => {
     expect(lines(card, "en")).toEqual([
       "freevibe will read files here and ask before editing or running commands.",
       "Ready out of the box with Kilo AI Gateway (up to 200 requests per hour, shared with your network). You can add your own AI key later in Settings → Providers.",
-      "Free Kilo AI Gateway may log prompts. For private code, use local AI (Settings → Local AI).",
+      "Free Kilo AI Gateway may keep your messages. For private code, use local AI (Settings → Local AI).",
     ]);
     expect(lines(card, "es")).toEqual([
       "freevibe leerá archivos aquí y te pedirá permiso antes de editar o ejecutar comandos.",
       "Listo para empezar gratis con Kilo AI Gateway (hasta 200 peticiones por hora, compartidas con tu red). Puedes añadir tu propia clave más adelante en Ajustes → Proveedores.",
-      "Kilo AI Gateway gratis puede guardar prompts. Para código privado, usa la IA local (Ajustes → IA local).",
+      "Kilo AI Gateway gratis puede guardar tus mensajes. Para código privado, usa la IA local (Ajustes → IA local).",
     ]);
   });
 
@@ -42,9 +42,9 @@ describe("trust card wording in the web panel (a2#4)", () => {
     expect(trustFolderCard(KILO, "web").cancelValue).toBe("exit");
   });
 
-  it("the privacy warning is kept when the free provider may log prompts", () => {
-    expect(lines(trustFolderCard(KILO, "web"), "en").join(" ")).toContain("may log prompts");
-    expect(lines(trustFolderCard(KILO, "web"), "es").join(" ")).toContain("puede guardar prompts");
+  it("the privacy warning is kept when the free provider may keep the messages", () => {
+    expect(lines(trustFolderCard(KILO, "web"), "en").join(" ")).toContain("may keep your messages");
+    expect(lines(trustFolderCard(KILO, "web"), "es").join(" ")).toContain("puede guardar tus mensajes");
   });
 
   it("the terminal keeps its wording", () => {

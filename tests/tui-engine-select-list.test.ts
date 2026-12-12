@@ -210,6 +210,32 @@ describe("select list rendering", () => {
     expect(danger.map(stripSgr).some((line) => line.includes("› 2. Sí, y no volver"))).toBe(true);
   });
 
+  it("draws a dim, unnumbered section line where `section` changes, and numbers the options alone", () => {
+    const sectioned: ChoicePrompt<string> = {
+      title: s("Modelo"), body: [], initialIndex: 0, cancelValue: "", tone: "normal",
+      options: [
+        { label: s("Actual"), value: "a" },
+        { label: s("Gratis 1"), value: "b", section: s("Gratis y listos") },
+        { label: s("Gratis 2"), value: "c", section: s("Gratis y listos") },
+        { label: s("Local 1"), value: "d", section: s("En tu ordenador") },
+        { label: s("Más modelos…"), value: "e" },
+      ],
+    };
+    const lines = renderSelect(sectioned, openSelect(sectioned, 0), { width: 40, theme });
+    const rows = lines.map(stripSgr);
+    expect(rows.filter((row) => row.includes("Gratis y listos"))).toHaveLength(1);
+    expect(rows.filter((row) => row.includes("En tu ordenador"))).toHaveLength(1);
+    expect(rows.findIndex((row) => row.includes("Gratis y listos"))).toBe(rows.findIndex((row) => row.includes("2. Gratis 1")) - 1);
+    expect(rows.findIndex((row) => row.includes("En tu ordenador"))).toBe(rows.findIndex((row) => row.includes("4. Local 1")) - 1);
+    expect(rows.some((row) => /\d\. (?:Gratis y listos|En tu ordenador)/u.test(row))).toBe(false);
+    expect(rows.find((row) => row.includes("5. Más modelos"))).toBeDefined();
+    // Dim (faint) styling on the section line, never the accent of a highlighted option.
+    const heading = lines.find((line) => stripSgr(line).includes("Gratis y listos")) ?? "";
+    expect(heading).not.toBe(stripSgr(heading));
+    expect(lines.length).toBe(2 + 5 + 2);
+    expect(selectKey(sectioned, openSelect(sectioned, 0), { type: "text", text: "4" }, 0).chosen).toEqual({ value: "d" });
+  });
+
   it("draws a plain box with an optional title", () => {
     const box = drawBox({ lines: [s("hola")], width: 12, theme: createTheme({ color: false, ascii: false }) });
     expect(box).toEqual(["╭──────────╮", "│ hola     │", "╰──────────╯"]);

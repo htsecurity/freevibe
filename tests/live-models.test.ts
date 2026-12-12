@@ -158,6 +158,30 @@ describe("live model catalog (OpenRouter unlocks every free & paid model with re
     expect(models.find((m) => m.ref === "routed/acme/fixed:free")?.ineligible).toBeUndefined();
   });
 
+  it("names why a listed model is not eligible: it returns tool calls only, never text (ScaleDown Toolcall)", async () => {
+    clearLiveCatalogCache();
+    const listed = { data: [
+      { id: "acme/caller:free", supported_parameters: ["tool_choice", "tools"], pricing: { prompt: "0", completion: "0" } },
+      { id: "scaledown/toolcall:free", pricing: { prompt: "0", completion: "0" } },
+      { id: "acme/fixed:free", supported_parameters: ["tools"], pricing: { prompt: "0", completion: "0" } },
+      { id: "acme/full:free", supported_parameters: ["max_tokens", "temperature", "tool_choice", "tools"], pricing: { prompt: "0", completion: "0" } },
+    ] };
+    const toolOnly: FetchLike = async (url, init) => (url.includes("127.0.0.1:8768")
+      ? new Response(JSON.stringify(listed), { status: 200, headers: { "content-type": "application/json" } })
+      : fetchImpl(url, init));
+    const config = userConfigSchema.parse({
+      token: "fv-local-12345678901234567890",
+      customProviders: [{ id: "tooly", name: "Tooly", protocol: "openai", baseUrl: "http://127.0.0.1:8768/v1", tier: "free", models: [{ id: "placeholder", tags: ["coder", "tools"] }] }],
+    });
+    const ctx: TargetContext = { catalog: mergeCustomProviders(bundled, config), config, keys: {} };
+    const models = await discoverAllReadyModels(ctx, { fetchImpl: toolOnly });
+    // Only tool parameters listed (tool_choice among them), or the ScaleDown Toolcall id itself: no text answer.
+    expect(models.find((m) => m.ref === "tooly/acme/caller:free")).toMatchObject({ eligible: false, ineligible: "no-text" });
+    expect(models.find((m) => m.ref === "tooly/scaledown/toolcall:free")).toMatchObject({ eligible: false, ineligible: "no-text" });
+    expect(models.find((m) => m.ref === "tooly/acme/fixed:free")?.ineligible).toBeUndefined();
+    expect(models.find((m) => m.ref === "tooly/acme/full:free")?.ineligible).toBeUndefined();
+  });
+
   it("queries a keyless custom gateway too (only anonymous Kilo is restricted to free models)", async () => {
     clearLiveCatalogCache();
     const config = userConfigSchema.parse({

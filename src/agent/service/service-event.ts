@@ -61,6 +61,8 @@ export type ServiceEvent =
   | { readonly type: "info"; readonly text: Localized; readonly tone: "ok" | "warn" | "error" }
   | { readonly type: "action"; readonly kind: "open-keys"; readonly suggestions: readonly string[] }
   | { readonly type: "action"; readonly kind: "connect"; readonly provider: string; readonly consentId: string }
+  /** «Elegir otro modelo…» on a failure card: the turn stops and the clients open /modelo. */
+  | { readonly type: "action"; readonly kind: "open-models" }
   | { readonly type: "session-opened"; readonly id: string; readonly resumed: boolean; readonly handoff?: Localized }
   /** The client must refetch /state. */
   | { readonly type: "reset" }

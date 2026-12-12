@@ -130,13 +130,25 @@ const ALLOW_TESTS_HELP = {
   es: "--allow-tests: deja que -p ejecute los tests y builds del proyecto en tu ordenador; ejecutan el código que la IA acaba de escribir, con tu cuenta (no hace falta con --sandbox)",
 } as const;
 
+/** `--accept-all` (spec 2026-12-11): what it does and where it does not work, in `freevibe app --help`. */
+const ACCEPT_ALL_HELP = {
+  en: "--accept-all: start in Accept all after its confirmation (Cancel preselected): every command runs without asking except red ones (rm -rf, git push, publish, sudo, protected files…). This session only, on your computer only; not with -p, --sandbox or --mode",
+  es: "--accept-all: empieza en Aceptar todo tras su confirmación (Cancelar preseleccionado): todo comando se ejecuta sin preguntar salvo los rojos (rm -rf, git push, publicar, sudo, archivos protegidos…). Solo esta sesión y solo en tu ordenador; no con -p, --sandbox ni --mode",
+} as const;
+
 const APP_SUMMARY = { en: "Open the terminal app", es: "Abre la app de terminal" } as const;
+
+/** `-p` with the model team off (spec 2026-12-11): a failing model ends the run, named, with exit 1. */
+const SINGLE_MODEL_HELP = {
+  en: "-p uses one model: if it fails, the run ends with exit 1 and names it (change it with --model); with the model team on, another model answers",
+  es: "-p usa un solo modelo: si falla, termina con código 1 y lo nombra (cámbialo con --model); con el Equipo de modelos activado, responde otro",
+} as const;
 
 /** The two ways to start the app, with the task word in the session language. */
 function appUsageLines(): readonly string[] {
   const task = tr({ en: "task", es: "tarea" });
   return [
-    `freevibe [-c | -p "${task}"] [--sandbox] [--sandbox-net online|offline] [--plain] [--model NAME] [--mode MODE] [--lang es|en]`,
+    `freevibe [-c | -p "${task}"] [--sandbox] [--sandbox-net online|offline] [--plain] [--model NAME] [--mode MODE | --accept-all] [--lang es|en]`,
     `freevibe -p "${task}" [--max-requests 10-1000] [--max-time 15m-12h] [--allow-web[=${tr({ en: "HOSTS", es: "WEBS" })}]] [--allow-tests] [--trust]`,
   ];
 }
@@ -172,6 +184,8 @@ function printAppHelp(): void {
   for (const line of appUsageLines()) out.line(`  ${line}`);
   out.line();
   out.line(`  ${tr({ en: "-c continues the last session of this folder · -p runs one task and exits, with nobody to ask", es: "-c continúa la última sesión de esta carpeta · -p ejecuta una tarea y termina, sin nadie a quien preguntar" })}`);
+  out.line(`  ${tr(ACCEPT_ALL_HELP)}`);
+  out.line(`  ${tr(SINGLE_MODEL_HELP)}`);
   out.line();
   for (const line of WEB_HELP) out.line(`  ${c.gray(tr(line))}`);
   out.line(`  ${c.gray(tr(ALLOW_TESTS_HELP))}`);
@@ -296,6 +310,10 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
   if (parsed.flags.sandbox !== undefined) {
     out.error(tr({ en: `--sandbox only works with the app (freevibe or freevibe -p "task"), not with "${command.name}".`, es: `--sandbox solo funciona con la app (freevibe o freevibe -p "tarea"), no con "${command.name}".` }));
+    return 2;
+  }
+  if (parsed.flags["accept-all"] !== undefined || parsed.flags["aceptar-todo"] !== undefined) {
+    out.error(tr({ en: `--accept-all only works with the app (freevibe), not with "${command.name}".`, es: `--accept-all solo funciona con la app (freevibe), no con "${command.name}".` }));
     return 2;
   }
   if (parsed.flags.help === true) {

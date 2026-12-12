@@ -100,6 +100,8 @@ export interface AttemptSummary {
   readonly status?: number;
   /** The gateway's own words for this attempt (already redacted by the gateway), on one line. */
   readonly message?: string;
+  /** A `cooldown` attempt: the failure that benched the target (auth, not_found… is a setup problem, not a quota). */
+  readonly reason?: FailureKind;
 }
 
 export type TransportError =
@@ -218,7 +220,11 @@ export interface Redactor {
 
 /* ───────────────────────── Permissions (§5; slice S4) ───────────────────────── */
 
-export type PermissionMode = "ask" | "auto-edit" | "auto" | "full" | "plan";
+/**
+ * `full` runs what its closed grammar accepts; `accept-all` (spec 2026-12-11) runs every visible command that
+ * is not red, on the host only. Both are session-only (app/modes.ts SESSION_ONLY_MODES).
+ */
+export type PermissionMode = "ask" | "auto-edit" | "auto" | "full" | "accept-all" | "plan";
 
 export type CommandLevel = "auto" | "other" | "amber" | "red";
 
@@ -244,6 +250,16 @@ export interface CommandClassification {
   readonly knownLocal?: boolean;
   /** Full mode's closed grammar (permissions/full-grammar.ts) accepts the raw command; absent means not. Full needs both. */
   readonly fullGrammar?: boolean;
+  /**
+   * Runs text the classifier never read as commands (fed to a shell, computed, set in git's config or the
+   * environment, run by a tool such as `awk 'system(…)'`). Accept all asks; absent counts as yes.
+   */
+  readonly unreadCode?: boolean;
+  /**
+   * The classifier's rules fit the shell that runs it: bash, Git Bash or /bin/sh, the same as the
+   * session's (run-command.ts). Accept all runs nothing unasked otherwise; absent means not.
+   */
+  readonly trustedShell?: boolean;
 }
 
 export interface DiffLine {
@@ -517,13 +533,23 @@ export type LoopQuestion =
   | { readonly kind: "repeating"; readonly tool: string; readonly times: number }
   /** Premium cost fix item 5: another `everyUsd` spent in a session without /maxcost; continue or stop. */
   | { readonly kind: "spend-checkpoint"; readonly spentUsd: number; readonly everyUsd: number }
-  | { readonly kind: "markup-leak"; readonly origin: AnswerOrigin }
+  /** `single`: one model for everything (the team off), so the card offers another model instead of a retry that would reach the same one. */
+  | { readonly kind: "markup-leak"; readonly origin: AnswerOrigin; readonly single?: true }
   | {
       readonly kind: "quota";
       readonly resetsAt?: number;
       readonly attempts: readonly AttemptSummary[];
       readonly localAvailable: boolean;
-    };
+      /** One model for everything (the team off): the card also offers another model. */
+      readonly single?: true;
+      /** Single mode: the concrete local ref (`provider/model`) that can use tools, which use-local pins. */
+      readonly localModel?: string;
+    }
+  /**
+   * One model for everything (the team off) and that model failed after its retries (isModelFailure): retry
+   * with it, pick another, use the local model (`localModel`, a concrete ref that can use tools) or stop.
+   */
+  | { readonly kind: "model-failed"; readonly model: string; readonly error: LoopError; readonly localModel?: string };
 
 export type LoopAnswer =
   | { readonly kind: "continue" }

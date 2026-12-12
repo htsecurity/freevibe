@@ -96,8 +96,8 @@ const FAILURES: Readonly<Record<SandboxFailure["kind"], SandboxFailure>> = {
 /** Every prompt kind (tsc fails here when one is added); the web draws each from its CardSpec. */
 const PROMPT_KINDS: Readonly<Record<PromptKind, true>> = {
   "permission/file": true, "permission/command": true, "permission/web": true,
-  "question/repeating": true, "question/markup-leak": true, "question/quota": true, "question/spend-checkpoint": true,
-  "consent/full-mode": true, "consent/paid-model": true, "consent/unknown-price": true, "consent/trust-folder": true, "consent/home-folder": true, "consent/refused-folder": true,
+  "question/repeating": true, "question/markup-leak": true, "question/quota": true, "question/spend-checkpoint": true, "question/model-failed": true,
+  "consent/full-mode": true, "consent/accept-all": true, "consent/paid-model": true, "consent/unknown-price": true, "consent/trust-folder": true, "consent/home-folder": true, "consent/refused-folder": true,
   "confirm/undo": true, "confirm/undo-overwrite": true, "confirm/sandbox-resume": true, "confirm/sandbox-apply": true, "confirm/sandbox-reset": true, "confirm/vm-stop": true,
   "confirm/provider-test": true, "confirm/local-setup": true, "confirm/catalog-update": true, "confirm/configure-apply": true, "confirm/ide-apply": true,
   "confirm/plan-apply": true, "confirm/key-remove": true, "confirm/shutdown": true, "confirm/token-rotate": true,
@@ -271,7 +271,7 @@ describe("(b) every kind has a web renderer", () => {
 
   it("every PromptKind is a broker kind the client receives as a card", () => {
     // The client draws any card from its CardSpec; the kinds with structured detail have their own views.
-    expect(Object.keys(PROMPT_KINDS)).toHaveLength(28);
+    expect(Object.keys(PROMPT_KINDS)).toHaveLength(30);
     for (const kind of ["permission/file", "permission/command", "permission/web", "confirm/sandbox-apply", "confirm/sandbox-reset"]) expect(Object.keys(PROMPT_KINDS)).toContain(kind);
     const cardDetail = readFileSync(join(import.meta.dirname, "..", "web", "project", "card-detail.ts"), "utf8");
     for (const kind of ["permission/command", "permission/file", "confirm/sandbox-apply", "confirm/sandbox-reset"]) expect(cardDetail).toContain(`"${kind}"`);

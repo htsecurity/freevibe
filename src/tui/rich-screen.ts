@@ -12,8 +12,8 @@ import { createTheme, rule, spaces } from "./theme.js";
 import { textWidth } from "./width.js";
 import { truncateCells, wrapText } from "./wrap.js";
 
-/** Rows the command palette shows before a "+N more" line. */
-const PALETTE_ROWS = 7;
+/** Rows the command palette shows before a "+N more" line: room for the twelve basic commands. */
+const PALETTE_ROWS = 12;
 /** Queued messages shown under the status line before a "+N more" line. */
 const QUEUE_ROWS = 3;
 /** Editor rows of the background composer while a turn runs. */
@@ -303,9 +303,10 @@ export function createRichScreen(terminal: Terminal): RichScreen {
       const nameCol = Math.min(20, Math.max(10, ...visible.map((c) => textWidth(c.label) + 2)));
       const marked = enterPick(completion);
       const hidden = completion.candidates.length - visible.length;
-      const more = hidden > 0
-        ? [truncateCells(joinSafe([spaces(3), theme.style.dim(uiFormat({ en: "+{n} more · keep typing", es: "+{n} más · sigue escribiendo" }, { n: hidden }))]), width, theme)]
-        : [];
+      const hint = completion.basicOnly === true
+        ? ui({ en: "Type to search every command · /help all", es: "Escribe para buscar entre todos · /ayuda todo" })
+        : hidden > 0 ? uiFormat({ en: "+{n} more · keep typing", es: "+{n} más · sigue escribiendo" }, { n: hidden }) : undefined;
+      const more = hint === undefined ? [] : [truncateCells(joinSafe([spaces(3), theme.style.dim(hint)]), width, theme)];
       return [...visible.map((item) => {
         const selected = item === marked;
         const mark = selected ? theme.style.accent(theme.glyph.prompt) : spaces(1);

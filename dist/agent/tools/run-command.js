@@ -27,6 +27,7 @@ import { z } from "zod";
 import { hasInvisible, stripTerminal } from "../../lib/sanitize.js";
 import { classifierShellFor, grammarShell, isNotStarted } from "../exec/shell.js";
 import { classifyCommand, readProjectPackages } from "../permissions/classify.js";
+import { acceptsAllOnHost, withAcceptAllReason } from "../permissions/accept-all.js";
 import { commandDecision, isPlainProjectTask } from "../permissions/policy.js";
 import { bareOf, commandRedaction, hasSplitter, redactSplit, withoutSplitters } from "./redact-split.js";
 export const DEFAULT_TIMEOUT_SECONDS = 120;
@@ -240,6 +241,7 @@ const withoutTrust = (classification) => ({
     parts: [],
     knownLocal: false,
     fullGrammar: false,
+    trustedShell: false,
 });
 /** The prompt shows `why` and the folder too: invisible characters there make it red and remove option 2. */
 const forPrompt = (classification, shown) => shown.some(hasInvisible) ? { ...classification, invisible: true, grantable: false } : classification;
@@ -254,7 +256,7 @@ const plainTask = (classification) => isPlainProjectTask(classification) && !cla
 /**
  * Before a command runs: one that may write marks the project changed. A plain project task on the host
  * makes it clean again only when the user approved this very run: they answered its prompt (an ordinary
- * card, the dirty card, `-p --allow-tests`) or Full mode runs it. A stored session grant runs the task
+ * card, the dirty card, `-p --allow-tests`) or Full or Accept all runs it. A stored session grant runs the task
  * but approves nothing: it was given before the write, for the code as it was then (review R1). A clean
  * Auto run changes nothing either way. A sandbox task never clears it: nobody approved that code for
  * this computer.
@@ -264,7 +266,7 @@ function noteCommand(changes, classification, context, info) {
         return;
     if (mayChangeProject(classification))
         changes.note();
-    else if (plainTask(classification) && context.executor.kind === "host" && (info?.answered === true || context.mode === "full"))
+    else if (plainTask(classification) && context.executor.kind === "host" && (info?.answered === true || context.mode === "full" || context.mode === "accept-all"))
         changes.approved();
 }
 /**
@@ -288,7 +290,9 @@ export function createRunCommandTool(options) {
         const fullGrammar = context.mode === "full" && (sandbox || hostGrammar);
         const classified = classifyCommand(command, { shell, root: context.root, projectPackages: readProjectPackages(context.root), fullGrammar });
         const shellMismatch = context.executor.kind === "host" && context.executor.shellLabel !== options.shell.label;
-        return shellMismatch ? withoutTrust(classified) : classified;
+        // Accept all reads bash rules only where they fit, as Full's grammar does (review 2026-12-11, C-BYP-1).
+        const trusted = shellMismatch ? withoutTrust(classified) : { ...classified, trustedShell: sandbox || hostGrammar };
+        return acceptsAllOnHost(context) ? withAcceptAllReason(trusted) : trusted;
     };
     const prepare = async (args, context, requestedBy) => {
         const classification = classify(args.command, context);

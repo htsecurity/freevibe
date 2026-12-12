@@ -7,7 +7,7 @@ import { getLang } from "../../lib/lang.js";
 import { spaces } from "../../tui/theme.js";
 import { textWidth } from "../../tui/width.js";
 import { dotted, heading, indented, label, localized, type ViewContext } from "./format.js";
-import { usageFootnote } from "./usage-panel.js";
+import { USAGE_FOOTNOTE, usageFootnote } from "./usage-panel.js";
 
 type HelpGroup = "work" | "free-ai" | "usage" | "session" | "app";
 
@@ -23,7 +23,7 @@ export interface HelpEntry {
 }
 
 export const HELP_COMMANDS: readonly HelpEntry[] = [
-  { group: "free-ai", id: "/apis", names: { es: ["/conectar", "/apis", "/conectar-api"], en: ["/connect", "/apis", "/login", "/api"] }, summary: { en: "Connect any AI API (Anthropic, OpenAI, Gemini, Groq, custom...)", es: "Conectar cualquier API (Anthropic, OpenAI, Gemini, Groq, custom...)" } },
+  { group: "free-ai", id: "/apis", names: { es: ["/conectar", "/apis", "/conectar-api"], en: ["/connect", "/apis", "/login", "/api"] }, summary: { en: "Connect an AI provider: free, paid or your own server", es: "Conectar un proveedor de IA: gratis, de pago o tu servidor" } },
   { group: "free-ai", id: "/roles", names: { es: ["/roles", "/modelos-rol"], en: ["/roles"] }, summary: { en: "Assign models by role (architect, coder, advisor, subtasks)", es: "Asignar modelos por rol (arquitecto, programador, asesor, subtareas)" } },
   { group: "free-ai", id: "/plan-uso", names: { es: ["/plan-uso", "/plan"], en: ["/plan", "/plan-uso", "/strategy", "/optimize"] }, summary: { en: "Custom AI plan for your style & budget (e.g. /plan best quality < $20)", es: "Plan IA a medida según tu estilo y presupuesto (ej. /plan-uso toda la tarde < 20$)" } },
   { group: "free-ai", id: "/esfuerzo", names: { es: ["/esfuerzo"], en: ["/effort"] }, summary: { en: "How hard the AI thinks before it answers (low, medium, high, max)", es: "Cuánto razona la IA antes de responder (bajo, medio, alto, máx)" } },
@@ -31,7 +31,7 @@ export const HELP_COMMANDS: readonly HelpEntry[] = [
   { group: "work", id: "/maxcost", names: { es: ["/presupuesto", "/maxcost"], en: ["/maxcost"] }, summary: { en: "Spending limit in dollars: paid AI stops when it is reached", es: "Límite de gasto en dólares: la IA de pago para al alcanzarlo" } },
   { group: "free-ai", id: "/advisor", names: { es: ["/advisor"], en: ["/advisor"] }, summary: { en: "Configure or ask the fast Advisor model (e.g. Haiku)", es: "Configurar o consultar al Asesor rápido (ej. Haiku)" } },
   { group: "free-ai", id: "/subtareas", names: { es: ["/subtareas"], en: ["/subtasks"] }, summary: { en: "Toggle or inspect the subtask worker model", es: "Activar o ver el modelo de subtareas" } },
-  { group: "free-ai", id: "/modelo", names: { es: ["/modelo", "/modelos", "/m"], en: ["/model", "/models", "/m"] }, summary: { en: "Choose which AI answers (or let freevibe choose)", es: "Elige qué IA responde (o deja que freevibe elija)" } },
+  { group: "free-ai", id: "/modelo", names: { es: ["/modelo", "/modelos", "/m"], en: ["/model", "/models", "/m"] }, summary: { en: "Choose which AI answers: free, paid or on your computer", es: "Elige qué IA responde: gratis, de pago o en tu ordenador" } },
   { group: "free-ai", id: "/local", names: { es: ["/local"], en: ["/local"] }, risky: true, summary: { en: "Use a private Ollama model on your computer", es: "Usar un modelo privado de Ollama en tu equipo" } },
   { group: "free-ai", id: "/privado", names: { es: ["/privado"], en: ["/private"] }, risky: true, summary: { en: "Private mode: your local model and providers that don't train on your data", es: "Modo privado: tu modelo local y proveedores que no entrenan con tus datos" } },
   { group: "free-ai", id: "/claves", names: { es: ["/claves"], en: ["/keys"] }, summary: { en: "Inspect or remove saved API keys", es: "Ver o quitar claves API guardadas" } },
@@ -40,7 +40,7 @@ export const HELP_COMMANDS: readonly HelpEntry[] = [
   { group: "free-ai", id: "/herramientas", names: { es: ["/herramientas"], en: ["/tools"] }, summary: { en: "Browse free coding tools catalog", es: "Catálogo de herramientas gratis" } },
   { group: "free-ai", id: "/configurar", names: { es: ["/configurar"], en: ["/configure"] }, risky: true, summary: { en: "Wire another editor or CLI to freevibe", es: "Conectar otro editor o CLI a freevibe" } },
   { group: "work", id: "/sandbox", names: { es: ["/sandbox"], en: ["/sandbox"] }, summary: { en: "Run the AI in a safe box: it works on a copy, away from your files", es: "Ejecuta la IA en una caja segura: trabaja en una copia, lejos de tus archivos" } },
-  { group: "work", id: "/modo", names: { es: ["/modo"], en: ["/mode"] }, risky: true, summary: { en: "Permission mode: Ask, Auto-edit, Auto, Plan or Full permissions (⇧Tab)", es: "Modo de permisos: Preguntar, Auto-editar, Auto, Solo plan o Permisos completos (⇧Tab)" } },
+  { group: "work", id: "/modo", names: { es: ["/modo"], en: ["/mode"] }, risky: true, summary: { en: "Permission mode: Ask, Edit without asking or Plan only (Shift+Tab); the rest under More modes…", es: "Modo de permisos: Preguntar, Editar sin preguntar o Solo planear (Mayús+Tab); el resto en Más modos…" } },
   { group: "work", id: "/seguridad", names: { es: ["/seguridad"], en: ["/security"] }, summary: { en: "Is this session isolated? What can leave the computer", es: "¿Está aislada la sesión? Qué puede salir del ordenador" } },
   { group: "work", id: "/privacidad", names: { es: ["/privacidad"], en: ["/privacy"] }, summary: { en: "What each provider does with your data, and how to opt out", es: "Qué hace cada proveedor con tus datos y cómo evitarlo" } },
   { group: "work", id: "/loops", names: { es: ["/bucles", "/loops"], en: ["/loops"] }, summary: { en: "Loop-detector & Advisor auto-recovery status", es: "Estado del detector de bucles y Asesor automático" } },
@@ -59,7 +59,7 @@ export const HELP_COMMANDS: readonly HelpEntry[] = [
   { group: "session", id: "/compactar", names: { es: ["/compactar"], en: ["/compact"] }, risky: true, summary: { en: "Summarize the conversation to free the AI's memory", es: "Resume la conversación para liberar memoria de la IA" } },
   { group: "session", id: "/contexto", names: { es: ["/contexto"], en: ["/context"] }, summary: { en: "See what fills the AI's memory (its context)", es: "Ver qué ocupa la memoria de la IA (su contexto)" } },
   { group: "app", id: "/estado", names: { es: ["/estado"], en: ["/status"] }, summary: { en: "Gateway, folder, mode & VM status", es: "Estado del gateway, carpeta, modo y VM" } },
-  { group: "app", id: "/ajustes", names: { es: ["/ajustes", "/config", "/preferencias"], en: ["/settings", "/config", "/preferences"] }, summary: { en: "Default mode, step cap, premium request cost, UI & language", es: "Modo por defecto, pasos, coste por petición premium, interfaz e idioma" } },
+  { group: "app", id: "/ajustes", names: { es: ["/ajustes", "/config", "/preferencias"], en: ["/settings", "/config", "/preferences"] }, summary: { en: "Model, mode, language, colours, spend cap and Advanced", es: "Modelo, modo, idioma, colores, tope de gasto y Avanzado" } },
   { group: "app", id: "/ide", names: { es: ["/ide"], en: ["/ide", "/editor"] }, risky: true, summary: { en: "Install free AI extension in VS Code", es: "Instalar extensión gratis en VS Code" } },
   { group: "app", id: "/gateway", names: { es: ["/gateway"], en: ["/gateway"] }, risky: true, summary: { en: "Start or stop background gateway", es: "Iniciar o parar el gateway de fondo" } },
   { group: "app", id: "/doctor", names: { es: ["/doctor", "/revisar"], en: ["/doctor"] }, summary: { en: "System & Ollama health check", es: "Diagnóstico del sistema y Ollama" } },
@@ -106,18 +106,34 @@ function entryLine(entry: HelpEntry, ctx: ViewContext): SafeText[] {
   return commandLine(primaryName(entry), entry.summary, ctx);
 }
 
-/** The short /ayuda: the commands most people need, by id, in three groups (also the web's Ayuda). */
-export const KEY_GROUPS: readonly { readonly title: Localized; readonly ids: readonly string[] }[] = [
-  { title: { en: "Get started", es: "Empezar" }, ids: ["/plan-uso", "/modelo", "/goal", "/maxcost"] },
-  { title: { en: "Work", es: "Trabajo" }, ids: ["/sandbox", "/diff", "/deshacer", "/seguridad"] },
-  { title: { en: "Session", es: "Sesión" }, ids: ["/estadisticas", "/nuevo", "/reanudar"] },
+/**
+ * The basic commands: what a bare "/" offers (in this order) and what the short /ayuda lists. Every other
+ * command still runs when typed and is listed in /ayuda todo. Kept apart from HELP_COMMANDS on purpose:
+ * a new field inside those literals would stop the README kit from reading them.
+ */
+export const BASIC_COMMANDS: readonly HelpCommandId[] = ["/modelo", "/apis", "/modo", "/nuevo", "/reanudar", "/deshacer", "/ajustes", "/uso", "/privacidad", "/idioma", "/ayuda", "/salir"];
+
+export function isBasicCommand(id: HelpCommandId): boolean {
+  return BASIC_COMMANDS.includes(id);
+}
+
+/** The short /ayuda (also the web's Ayuda): the basic commands, by id, in three groups. "/apis" is shown as /conectar. */
+export const KEY_GROUPS: readonly { readonly title: Localized; readonly ids: readonly HelpCommandId[] }[] = [
+  { title: { en: "Get started", es: "Empezar" }, ids: ["/modelo", "/apis", "/modo", "/ajustes"] },
+  { title: { en: "Your work", es: "Tu trabajo" }, ids: ["/nuevo", "/reanudar", "/deshacer"] },
+  { title: { en: "More", es: "Más" }, ids: ["/uso", "/privacidad", "/idioma", "/ayuda", "/salir"] },
 ];
 const ALL_WORDS: readonly string[] = ["todo", "todos", "all"];
 
+/**
+ * The short /ayuda's one pointer to /ayuda todo (a hint, not a command row): every other command, and what
+ * Auto, Full and Accept all run unasked, instead of two paragraphs and a second pointer under twelve commands.
+ */
 function allCommandsLine(ctx: ViewContext): SafeText[] {
-  const help = HELP_COMMANDS.find((entry) => entry.id === "/ayuda");
-  const name = `${help ? primaryName(help) : "/ayuda"} ${getLang() === "es" ? "todo" : "all"}`;
-  return commandLine(name, { en: "Every command", es: "Todos los comandos" }, ctx);
+  return indented(ctx.theme.style.dim(ui({
+    en: "Every command, and what the AI does without asking in each mode: /help all",
+    es: "Todos los comandos y lo que la IA hace sin preguntar en cada modo: /ayuda todo",
+  })), ctx);
 }
 
 function keyGroupLines(ctx: ViewContext): SafeText[] {
@@ -142,13 +158,24 @@ export const FULL_MODE_DETAIL = {
   es: "Solo esta sesión. Sin preguntar puede leer archivos, ejecutar cualquier script del proyecto (npm run …, make …), también deploy o publish si existen, y cambiar archivos dentro del proyecto; git y todo lo demás siguen preguntando. En PowerShell, todo pregunta; con un shell que no sea bash ni /bin/sh en /ajustes, todo pregunta salvo consultas como ls o pwd, que no preguntan en ningún modo",
 } as const;
 
-/** Each mode's line in the /modo picker; the web's Modo menu gets the same words from `/meta` (P44, S6-R1-08). */
+/** Accept all (spec 2026-12-11): the /modo picker's line, the /ayuda todo rule and the web's Modo menu. */
+export const ACCEPT_ALL_MODE_DETAIL = {
+  en: "This session only, on your computer only. Without asking it runs any command (installs, network, git commit, scripts…), reads any public web page and changes files inside the project. Red commands still ask: deleting without a recycle bin (rm -rf), git push, publishing, sudo, downloading and running code, protected files (.env, keys, ~/.ssh, ~/.freevibe), wildcards, text fed to a shell (echo … | bash) and computed arguments ($FLAGS, $(…)), except for tools that only take files such as cp or ls. Files outside the project and secrets stay out of the AI's tools, and paid models still ask",
+  es: "Solo esta sesión y solo en tu ordenador. Sin preguntar ejecuta cualquier comando (instalar, red, git commit, scripts…), lee cualquier web pública y cambia archivos dentro del proyecto. Siguen preguntando los comandos en rojo: borrar sin papelera (rm -rf), git push, publicar, sudo, descargar y ejecutar código, archivos protegidos (.env, claves, ~/.ssh, ~/.freevibe), comodines, texto pasado a una shell (echo … | bash) y argumentos calculados ($FLAGS, $(…)), salvo en herramientas que solo reciben archivos como cp o ls. Los archivos fuera del proyecto y los secretos siguen fuera de las herramientas de la IA, y los modelos de pago siguen preguntando",
+} as const;
+
+/**
+ * Each mode's line in the /modo picker; the web's Modo menu gets the same words from `/meta` (P44, S6-R1-08).
+ * The three basic modes say it in one plain line, with no shell names; Auto, Full and Accept all keep
+ * their whole rule (the shell fine print), which `/ayuda modo` also prints.
+ */
 export const MODE_DETAILS = {
-  ask: { en: "Approve each edit and each command that needs it", es: "Apruebas cada edición y cada comando que lo necesite" },
-  "auto-edit": { en: "Edit files without asking; commands still ask", es: "Edita archivos sin preguntar; los comandos siguen preguntando" },
+  ask: { en: "Asks before changing files or running commands", es: "Pregunta antes de cambiar archivos o ejecutar comandos" },
+  "auto-edit": { en: "Changes files without asking; asks before running commands", es: "Cambia archivos sin preguntar; pregunta antes de ejecutar comandos" },
   auto: AUTO_MODE_DETAIL,
-  plan: { en: "Describe changes only; nothing is edited or run", es: "Solo describe cambios; no edita ni ejecuta nada" },
+  plan: { en: "Reads and proposes a plan, without changing anything", es: "Lee y propone un plan, sin cambiar nada" },
   full: FULL_MODE_DETAIL,
+  "accept-all": ACCEPT_ALL_MODE_DETAIL,
 } as const satisfies Readonly<Record<PermissionMode, Localized>>;
 
 function shortcutLines(ctx: ViewContext): SafeText[] {
@@ -162,30 +189,41 @@ function shortcutLines(ctx: ViewContext): SafeText[] {
   ];
 }
 
-/** What Auto and Full run without asking: the whole rule, word for word as the /modo picker and the Full card say it. */
+/**
+ * The short /ayuda's fine print, one labelled row each so a 100x30 terminal still shows «Empezar»: the keys the
+ * status line does not already show (it has ⇧Tab and Ctrl+C), and the usage footnote (honesty rule 3) without
+ * the ~/? legend, which /uso and /ayuda todo print next to the figures it explains.
+ */
+function shortFinePrintLines(ctx: ViewContext): SafeText[] {
+  const labelled = (title: SafeText, text: SafeText): SafeText[] =>
+    indented(joinSafe([ctx.theme.style.bold(title), ctx.theme.style.dim(text)], ui({ en: " ", es: " " })), ctx);
+  return [
+    ...labelled(ui({ en: "Shortcuts:", es: "Atajos:" }), ui({
+      en: "Enter send · Alt+Enter newline · / commands · @ file · !cmd shell · Esc stop",
+      es: "Enter enviar · Alt+Enter nueva línea · / comandos · @ archivo · !cmd shell · Esc parar",
+    })),
+    ...labelled(ui({ en: "Usage numbers:", es: "Cifras de uso:" }), ui(USAGE_FOOTNOTE)),
+  ];
+}
+
+/** What Auto, Full and Accept all run without asking: the whole rule, word for word as the /modo picker and the cards say it. */
 function modeRuleLines(ctx: ViewContext): SafeText[] {
   return [
     ...indented(ctx.theme.style.dim(uiFormat({ en: "Auto mode: {d}.", es: "Modo Auto: {d}." }, { d: ui(AUTO_MODE_DETAIL) })), ctx),
     ...indented(ctx.theme.style.dim(uiFormat({ en: "Full permissions: {d}.", es: "Permisos completos: {d}." }, { d: ui(FULL_MODE_DETAIL) })), ctx),
+    ...indented(ctx.theme.style.dim(uiFormat({ en: "Accept all: {d}.", es: "Aceptar todo: {d}." }, { d: ui(ACCEPT_ALL_MODE_DETAIL) })), ctx),
   ];
 }
 
-/** The short /ayuda says where the mode rules are, instead of printing two paragraphs under twelve commands. */
-function moreLine(ctx: ViewContext): SafeText[] {
-  return indented(ctx.theme.style.dim(ui({
-    en: "What Auto and Full permissions let the AI do without asking: /help all",
-    es: "Qué puede hacer la IA sin preguntar en Auto y en Permisos completos: /ayuda todo",
-  })), ctx);
-}
-
 /**
- * /ayuda: the key commands and the shortcuts; "all" lists every command and adds what Auto and Full
- * run unasked. Both end with the usage footnote (honesty rule 3: it is always in /ayuda); the short
- * one leaves the X/Y line to "all" and /ayuda uso. Only current-language names are shown.
+ * /ayuda: the key commands, then the shortcuts and the usage footnote on one labelled row each (see
+ * shortFinePrintLines); "all" lists every command, the whole shortcuts block, what Auto, Full and Accept all
+ * run unasked, and the usage legend. Both carry the usage footnote (honesty rule 3: it is always in /ayuda).
+ * Only current-language names are shown.
  */
 export function helpLines(ctx: ViewContext, scope: "key" | "all" = "key"): SafeText[] {
   const title = heading(ui({ en: "Commands", es: "Comandos" }), ctx);
-  if (scope === "key") return [EMPTY_SAFE, ...title, ...keyGroupLines(ctx), ...shortcutLines(ctx), ...moreLine(ctx), EMPTY_SAFE, ...usageLegend(ctx, "short"), EMPTY_SAFE];
+  if (scope === "key") return [EMPTY_SAFE, ...title, ...keyGroupLines(ctx), EMPTY_SAFE, ...shortFinePrintLines(ctx), EMPTY_SAFE];
   const groups = HELP_GROUPS.flatMap((group) => [
     EMPTY_SAFE,
     ...indented(ctx.theme.style.bold(groupTitle(group)), ctx),
@@ -202,9 +240,8 @@ export function helpFor(arg: string, ctx: ViewContext): SafeText[] {
   return helpDetailLines(word, ctx);
 }
 
-export function usageLegend(ctx: ViewContext, scope: "short" | "full" = "full"): SafeText[] {
+export function usageLegend(ctx: ViewContext): SafeText[] {
   const title = indented(ctx.theme.style.bold(ui({ en: "Usage numbers", es: "Cifras de uso" })), ctx);
-  if (scope === "short") return [...title, ...usageFootnote(ctx)];
   return [
     ...title,
     ...usageFootnote(ctx),
@@ -224,5 +261,7 @@ export function helpDetailLines(name: string, ctx: ViewContext): SafeText[] {
   return [
     ...indented(dotted([groupTitle(entry.group), ctx.theme.style.dim(joinSafe(aliases, ui({ en: " · ", es: " · " })))]), ctx),
     ...entryLine(entry, ctx),
+    // /ayuda modo: the fine print /modo's first page leaves out (what Auto, Full and Accept all run, and the shells).
+    ...(entry.id === "/modo" ? modeRuleLines(ctx) : []),
   ];
 }

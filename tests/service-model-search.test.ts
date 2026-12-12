@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { chooseModel, type ModelSelectApp } from "../src/app/commands/model-select.js";
 import { displayNames as viewDisplayNames } from "../src/app/views/model-columns.js";
+import { AGENT_LOCAL_ROUTE } from "../src/agent/gateway/agent-routes.js";
 import { displayNames, filterModels, filterRoutes } from "../src/agent/service/model-search.js";
 import type { Runtime } from "../src/lib/runtime.js";
 import type { LiveModelInfo } from "../src/providers/live-catalog.js";
@@ -90,8 +91,9 @@ describe("filterModels gives the same rows as the TUI's search list", () => {
     const searches: SearchChoicePrompt<unknown>[] = [];
     const runtime: Runtime = { catalog, config: testConfig(), keys: {} };
     const app: ModelSelectApp = {
-      view: () => viewContext(120, "es"), commit: () => undefined, restartGateway: async () => undefined, roleAssignments: () => ({}),
+      view: () => viewContext(120, "es"), commit: () => undefined, restartGateway: async () => undefined, roleAssignments: () => ({}), state: { modelTeam: true },
       chooseModel: async () => undefined, discoverModels: async () => LIVE,
+      localModels: async () => ({ running: false, models: [] }), setModelTeam: async () => undefined,
       gateway: { runtime: () => runtime, localInfo: () => undefined }, session: { model: () => "freevibe/agent" },
       screen: {
         readLine: async () => undefined,
@@ -106,7 +108,9 @@ describe("filterModels gives the same rows as the TUI's search list", () => {
   }
 
   it.each([...Object.keys(KEYWORDS), "auto", "privado", "kilo code", "deepseek barato", "premium", "twin deepinfra", "acme 0$"])("%s", async (query) => {
-    const shared = [...filterRoutes(query), ...filterModels(LIVE, query).map((item) => item.ref)];
+    // No local model is usable here, so Solo local is not selectable: the web shows it disabled, the TUI leaves it out.
+    const routes = filterRoutes(query).filter((route) => route !== AGENT_LOCAL_ROUTE);
+    const shared = [...routes, ...filterModels(LIVE, query).map((item) => item.ref)];
     expect(shared).toEqual(await tuiRows(query));
   });
 });

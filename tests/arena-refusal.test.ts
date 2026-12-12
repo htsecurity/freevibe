@@ -93,6 +93,11 @@ describe("modelProblems says why each name cannot race", () => {
     expect(modelProblems(["a/old"], [liveModel("a/old", { eligible: false })], self)?.message.en).toBe("Not available for the arena: a/old is kept out of the arena.");
   });
 
+  it("a model that returns tool calls only (no text answer)", () => {
+    const caller = liveModel("kilo/acme/caller:free", { eligible: false, ineligible: "no-text" });
+    expect(modelProblems(["kilo/acme/caller:free"], [caller], self)?.message.es).toContain("solo devuelve llamadas a herramientas y nunca responde con texto");
+  });
+
   it("several names: one reason each; and up to five models that can race now, in picker order, never a local one", () => {
     const problem = modelProblems(["kilo/kilo-auto/free", "kilo/meta/muse-ember-1.1:free", "kilo/acme/notools:free"], LIVE, self);
     expect(problem).toMatchObject({ code: "unknown-model", models: ["kilo/kilo-auto/free", "kilo/acme/notools:free"] });

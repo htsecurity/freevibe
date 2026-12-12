@@ -8,6 +8,7 @@
  * The callers keep what is theirs: the TUI's gateway refresh and grants, headless's own host and caps.
  */
 import { createDenyContext } from "../fs/deny.js";
+import { allowedWithoutTeam } from "../orchestrator/model-team.js";
 import { createAgentSession, DEFAULT_MODEL } from "../loop.js";
 import { sessionSetup } from "../session-setup.js";
 import { stickySessionId } from "../sticky-session.js";
@@ -20,14 +21,28 @@ export async function buildAgentSession(input, create = createAgentSession) {
     const created = await create({ ...setup, ...input.options, ...(input.late?.(session) ?? {}) });
     return created;
 }
-/** The app's mode rule: Full ends with its session unless grants are kept; then previous, explicit, sandbox auto-edit, saved. */
+/**
+ * The app's mode rule: Full ends with its session unless grants are kept; then previous, explicit, sandbox
+ * auto-edit, saved. Accept all ends with its session too, and is host-only: a reopen into the sandbox
+ * (entering it) opens in Ask (spec 2026-12-11).
+ */
 export function openingModeFor(input) {
-    const prior = input.previous === "full" && !input.preserveGrants ? "ask" : input.previous;
+    const ended = (input.previous === "full" || input.previous === "accept-all") && !input.preserveGrants;
+    const leftHost = input.previous === "accept-all" && input.sandbox;
+    const prior = ended || leftHost ? "ask" : input.previous;
     return prior ?? input.explicit ?? (input.sandbox ? "auto-edit" : input.saved);
 }
-/** The app's model rule: previous, explicit, the project's pin, the coder role, DEFAULT_MODEL. */
+/**
+ * The app's model rule: previous, explicit, the project's pin, the coder role, DEFAULT_MODEL. With the team
+ * off the first three count only when allowed without the team (no agent route but Privado and the local
+ * route: after turning the team off on freevibe/agent the reopened session must not stay on it, and a local
+ * pin is never traded for a cloud model), and `coder` is the start model.
+ */
 export function sessionModelFor(input) {
-    return input.previous ?? input.explicit ?? input.projectModel ?? input.coder ?? DEFAULT_MODEL;
+    if (input.team)
+        return input.previous ?? input.explicit ?? input.projectModel ?? input.coder ?? DEFAULT_MODEL;
+    const chosen = [input.previous, input.explicit, input.projectModel].find((ref) => ref !== undefined && allowedWithoutTeam(ref));
+    return chosen ?? input.coder ?? DEFAULT_MODEL;
 }
 /** `-p`: a sandbox run takes its mode (auto-edit by default); on the host only plan, else ask. */
 export function headlessSessionMode(executor, mode) {

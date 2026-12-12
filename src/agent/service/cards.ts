@@ -10,11 +10,11 @@
 import type { OtherAgentClient } from "../permissions/changes.js";
 import { domainToUnicode } from "node:url";
 import { isAfterChanges, isDangerous, isIdnHost, offeredPermissionValues, offersSessionGrant, type PermissionChoice } from "../permissions/prompt-rules.js";
-import type { AnswerOrigin, LoopQuestion, PermissionRequest } from "../types.js";
+import type { AnswerOrigin, LoopError, LoopQuestion, PermissionRequest } from "../types.js";
 import { revealInvisible } from "../../lib/sanitize.js";
 import { clockTime } from "../../usage/reset-time.js";
 import { fill, joinLocalized, same, type CardOption, type CardSpec, type Localized } from "./card-spec.js";
-import { AFTER_CHANGES_COPY, COMMON_COPY, FULL_MODE_COPY, PAID_COPY, PERMISSION_COPY, QUESTION_COPY, QUOTA_COPY, WEB_COPY } from "./copy.js";
+import { ACCEPT_ALL_COPY, AFTER_CHANGES_COPY, COMMON_COPY, FULL_MODE_COPY, MODEL_FAILED_COPY, PAID_COPY, PERMISSION_COPY, QUESTION_COPY, QUOTA_COPY, WEB_COPY } from "./copy.js";
 import { formatUsd } from "../orchestrator/pricing.js";
 import { yesCancelCard } from "./cards-confirm.js";
 import { PERMISSION_KEY_GUARD_MS } from "./prompt-guard.js";
@@ -174,7 +174,46 @@ export function originText(origin: AnswerOrigin): Localized {
   return fill({ en: "{p} › {m} {r}", es: "{p} › {m} {r}" }, { p: origin.provider, m: origin.model, r: PERMISSION_COPY.requestedModel });
 }
 
-/** `question/repeating` and `question/markup-leak`. */
+/** HTTP statuses that mean "busy right now" rather than "broken". */
+const BUSY_STATUSES: ReadonlySet<number> = new Set([503, 529]);
+
+/** The model-failed card's body: what happened, in plain words. */
+export function modelFailedReason(error: LoopError): Localized {
+  switch (error.kind) {
+    case "no_providers": return MODEL_FAILED_COPY.busy;
+    case "http": return BUSY_STATUSES.has(error.status) ? MODEL_FAILED_COPY.busy : MODEL_FAILED_COPY.failed;
+    case "stall": return MODEL_FAILED_COPY.slow;
+    case "empty": return MODEL_FAILED_COPY.empty;
+    default: return MODEL_FAILED_COPY.failed;
+  }
+}
+
+/** A local ref's own name as the cards show it (`ollama/qwen3:8b` → `qwen3:8b`). */
+export function localModelName(ref: string): string {
+  const slash = ref.indexOf("/");
+  return slash > 0 ? ref.slice(slash + 1) : ref;
+}
+
+/** `question/model-failed` (one model for everything): retry with it, another model, the local model, stop. */
+function modelFailedCard(question: Extract<LoopQuestion, { kind: "model-failed" }>): CardSpec {
+  const local = question.localModel;
+  return {
+    title: fill(MODEL_FAILED_COPY.title, { m: question.model }),
+    body: [modelFailedReason(question.error)],
+    tone: "normal",
+    options: [
+      { value: "retry", label: fill(MODEL_FAILED_COPY.retry, { m: question.model }) },
+      { value: "pick-model", label: MODEL_FAILED_COPY.pickModel },
+      ...(local !== undefined ? [{ value: "use-local", label: fill(MODEL_FAILED_COPY.useLocal, { local: localModelName(local) }) }] : []),
+      { value: "stop", label: MODEL_FAILED_COPY.stop },
+    ],
+    defaultValue: "retry",
+    cancelValue: "stop",
+    keyGuardMs: 0,
+  };
+}
+
+/** `question/repeating`, `question/markup-leak`, `question/spend-checkpoint` and `question/model-failed`. */
 export function questionCard(question: Exclude<LoopQuestion, { kind: "quota" }>): CardSpec {
   const unguarded = { tone: "normal", cancelValue: "stop", keyGuardMs: 0 } as const;
   switch (question.kind) {
@@ -190,17 +229,19 @@ export function questionCard(question: Exclude<LoopQuestion, { kind: "quota" }>)
         ],
         defaultValue: "continue",
       };
-    case "markup-leak":
+    case "markup-leak": {
+      // One model: no route to retry on, so the user picks another model (/modelo) instead.
+      const other = question.single === true
+        ? { value: "pick-model", label: MODEL_FAILED_COPY.pickModel }
+        : { value: "retry-other-model", label: QUESTION_COPY.retryOtherModel };
       return {
         ...unguarded,
         title: QUESTION_COPY.markupLeakTitle,
         body: [fill(QUESTION_COPY.markupLeakBody, { o: originText(question.origin) })],
-        options: [
-          { value: "retry-other-model", label: QUESTION_COPY.retryOtherModel },
-          { value: "stop", label: COMMON_COPY.stop },
-        ],
-        defaultValue: "retry-other-model",
+        options: [other, { value: "stop", label: COMMON_COPY.stop }],
+        defaultValue: other.value,
       };
+    }
     case "spend-checkpoint":
       return {
         ...unguarded,
@@ -212,6 +253,8 @@ export function questionCard(question: Exclude<LoopQuestion, { kind: "quota" }>)
         ],
         defaultValue: "stop",
       };
+    case "model-failed":
+      return modelFailedCard(question);
   }
 }
 
@@ -224,6 +267,13 @@ export interface QuotaCardFacts {
   readonly localModel?: string;
   /** Providers with no key yet; the first two are named. */
   readonly addKeySuggestions: readonly string[];
+  /** One model for everything: «Elegir otro modelo…» too, and `localModel` is a concrete ref. */
+  readonly single?: boolean;
+}
+
+/** The use-local option's words: the team's local route (Ollama · name), or the single model's concrete local ref. */
+export function quotaLocalLabel(facts: Pick<QuotaCardFacts, "single">, localModel: string): Localized {
+  return facts.single === true ? fill(MODEL_FAILED_COPY.useLocal, { local: localModelName(localModel) }) : fill(QUOTA_COPY.useLocal, { m: localModel });
 }
 
 function quotaOptions(facts: QuotaCardFacts, time: string): CardOption[] {
@@ -232,7 +282,8 @@ function quotaOptions(facts: QuotaCardFacts, time: string): CardOption[] {
   return [
     { value: "wait-until", label: fill(QUOTA_COPY.waitOption, { t: time }) },
     { value: "add-key", label: add },
-    ...(facts.localModel !== undefined ? [{ value: "use-local", label: fill(QUOTA_COPY.useLocal, { m: facts.localModel }) }] : []),
+    ...(facts.localModel !== undefined ? [{ value: "use-local", label: quotaLocalLabel(facts, facts.localModel) }] : []),
+    ...(facts.single === true ? [{ value: "pick-model", label: MODEL_FAILED_COPY.pickModel }] : []),
     { value: "stop", label: QUOTA_COPY.stopHere },
   ];
 }
@@ -260,6 +311,11 @@ export function quotaCard(facts: QuotaCardFacts, timeZone: string): CardSpec {
 /** `consent/full-mode`: Full on the host (the sandbox and chat-only need none). */
 export function fullModeCard(): CardSpec {
   return yesCancelCard(FULL_MODE_COPY.title, FULL_MODE_COPY.body, "careful");
+}
+
+/** `consent/accept-all`: Accept all on the host (spec 2026-12-11); the sandbox refuses it, chat-only needs none. */
+export function acceptAllCard(): CardSpec {
+  return yesCancelCard(ACCEPT_ALL_COPY.title, ACCEPT_ALL_COPY.body, "danger");
 }
 
 export interface PaidModelFacts {

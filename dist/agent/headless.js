@@ -137,6 +137,7 @@ export async function runHeadless(options) {
     const refusedActions = new Set();
     let refusedProjectTask = false;
     let windowRequested = false;
+    let failure;
     const executor = options.executor.kind === "sandbox"
         ? options.executor
         : wrapHostExecutor(options.executor, (command) => approvedCommands.has(command), (command) => { refused = true; refusedActions.add(command); });
@@ -148,6 +149,8 @@ export async function runHeadless(options) {
         emit(event) {
             if (event.type === "tool-end" && event.declined)
                 refused = true;
+            if (event.type === "error")
+                failure = event.error;
             if (event.type === "answer" && event.privacy === "local" && !windowRequested) {
                 windowRequested = true;
                 void gateway.refreshLocalWindow();
@@ -216,13 +219,15 @@ export async function runHeadless(options) {
             writer: options.writer,
             ...(options.changes ? { changes: options.changes } : {}),
             extraTools: [...web(), ...helpers],
+            ...(options.singleModel === true ? { singleModel: true } : {}),
         },
     });
     live.session = session;
     const deadline = withDeadline(options.signal, options.deadlineMs);
     try {
         const summary = await session.runTurn(options.prompt, deadline.signal);
-        return { code: exitCode(summary, refused, options, deadline), summary, refusedProjectTask, refusedActions: [...refusedActions] };
+        const ended = summary.stoppedBy === "error" && failure !== undefined ? { error: failure } : {};
+        return { code: exitCode(summary, refused, options, deadline), summary, refusedProjectTask, refusedActions: [...refusedActions], ...ended };
     }
     finally {
         deadline.clear();

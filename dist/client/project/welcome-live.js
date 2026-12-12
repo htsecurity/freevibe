@@ -1,4 +1,4 @@
-const FROM_STATUS = new Set(["modelName", "free", "effort", "sandbox", "budgetUsd"]);
+const FROM_STATUS = new Set(["modelName", "free", "effort", "sandbox", "budgetUsd", "noModel"]);
 /** `welcome` with the session's live facts from `status`, when a status frame has arrived. */
 export function liveWelcome(welcome, status) {
     if (status === undefined)
@@ -16,5 +16,6 @@ export function liveWelcome(welcome, status) {
         ...(status.effort !== undefined ? { effort: status.effort } : {}),
         ...(status.sandbox !== undefined ? { sandbox: status.sandbox } : {}),
         ...(status.budgetUsd !== undefined ? { budgetUsd: status.budgetUsd } : {}),
+        ...(status.noModel === true ? { noModel: true } : {}),
     };
 }

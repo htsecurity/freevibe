@@ -79,9 +79,8 @@ describe("usage honesty at render level", () => {
         expect(text(tokensText(today))).toBe("?");
         expect(text(tokensText({ ...today, tokens: 900, tokensUnknown: 1 }))).toMatch(/^≥900\* \(1 /u);
         const footer = plain(footerLines({ model: "freevibe/agent", context: { estimate: 9_000 }, turnRequests: 0, meters: [], mode: "ask", chatOnly: false, running: false }, c)).join("\n");
-        // An unknown context limit is left out (never 0); the estimate keeps its `~`.
-        expect(footer).toContain(language === "es" ? "memoria ~9" : "memory ~9");
-        expect(footer).not.toMatch(/(?:memoria|memory) 0/u);
+        // An unknown context limit says nothing in the footer (never 0): it speaks only when the memory runs low.
+        expect(footer).not.toMatch(/memoria|memory/u);
       });
 
       it("rule 5: every reset names its source", () => {
@@ -153,7 +152,7 @@ describe("usage honesty at render level", () => {
     }
   });
 
-  it("the footer keeps the privacy warning at 40 columns, and drops a meter whole, never cutting its mark", () => {
+  it("the footer fits 40 columns with every state on, and leaves the privacy warning and the meters to their own places", () => {
     for (const language of LANGS) {
       const c = viewContext(40, language);
       const kilo = usageRows()[0];
@@ -174,11 +173,10 @@ describe("usage honesty at render level", () => {
         ),
       );
       const all = footer.join("\n");
-      // The provider is named by the answer tag and the one-time notice; the status line keeps the warning.
-      expect(all).toContain(language === "es" ? "Ollama Cloud: sale de tu ordenador" : "Ollama Cloud: leaves your computer");
+      // The one-time notice (privacyNoticeOnce) and /privacidad say where the data goes; /uso has the meters.
+      expect(all).not.toMatch(/Ollama Cloud|41/u);
       for (const row of footer) expect(row.length).toBeLessThanOrEqual(39);
-      // A meter is shown whole (with its `*`) or not at all.
-      if (all.includes("41")) expect(all).toContain("41*/200");
+      expect(footer[0]).toContain(language === "es" ? "Editar sin preguntar" : "Edit without asking");
     }
   });
 });

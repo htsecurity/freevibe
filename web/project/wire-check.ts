@@ -32,7 +32,7 @@ export const num = (value: unknown): number | undefined => (typeof value === "nu
 
 const OPAQUE = /^[A-Za-z0-9_-]{22}$/u;
 const PID = /^[0-9a-f]{16}$/u;
-const MODES = new Set(["ask", "auto-edit", "auto", "full", "plan"]);
+const MODES = new Set(["ask", "auto-edit", "auto", "full", "accept-all", "plan"]);
 const EFFORTS = new Set(["low", "medium", "high", "max"]);
 const TONES = new Set(["normal", "careful", "danger"]);
 
@@ -130,6 +130,7 @@ export function statusOf(value: unknown): StatusWire | undefined {
     meters: statusMetersOf(value.meters),
     ...(effort === undefined ? { effort: undefined } : {}),
     ...(sandbox === undefined ? { sandbox: undefined } : {}),
+    ...(value.noModel === true ? { noModel: true as const } : { noModel: undefined }),
   };
 }
 
@@ -169,6 +170,8 @@ export function welcomeOf(value: unknown): WelcomeWire | undefined {
     ...(effort !== undefined ? { effort } : {}),
     ...(num(value.budgetUsd) !== undefined ? { budgetUsd: num(value.budgetUsd) } : {}),
     ...(last !== undefined ? { lastSession: { ageMs: num(last.ageMs) ?? 0, firstPrompt: String(last.firstPrompt) } } : {}),
+    ...(value.noModel === true ? { noModel: true as const } : {}),
+    ...(value.teamKept === true ? { teamKept: true as const } : {}),
   };
 }
 

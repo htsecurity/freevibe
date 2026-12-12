@@ -89,7 +89,8 @@ describe("free start coder per model (S7-R4-01)", () => {
     const made = await apiRig({ hub: { discover: async () => [], gatewayFactory: () => startEmbeddedGateway({ load: async () => ({ config: testConfig(), catalog, keys: keysFor("MISTRAL_API_KEY") }), usagePath: false }) } });
     cleanup.push(made.close);
     const root = await made.folder("proyectos/mistral");
-    await updateAppState((s) => ({ ...s, privacyAck: true, trustedFolders: { ...s.trustedFolders, [root]: true } }));
+    // The team's start coder (with the team off the session starts on a fixed free model: web-single-model.test.ts).
+    await updateAppState((s) => ({ ...s, modelTeam: true, privacyAck: true, trustedFolders: { ...s.trustedFolders, [root]: true } }));
     const { pid } = dataOf<{ pid: string }>(await made.send("POST", "/app/api/projects/open", { path: root }));
     const state = dataOf<{ snapshot?: { model?: string } }>(await made.get(`/app/api/projects/${pid}/state`));
     expect(state.snapshot?.model).toBe("kilo/kilo-auto/free");
@@ -108,7 +109,7 @@ describe("free start coder per model (S7-R4-01)", () => {
     const gateway = await startEmbeddedGateway({ load: async () => ({ config: testConfig(), catalog: paidOnlyCatalog(), keys: keysFor("ALPHA_API_KEY") }), usagePath: false });
     cleanup.push(gateway.close);
     const prompts: ChoicePrompt<unknown>[] = [];
-    const controller = new AppController({ gateway, screen: recordingScreen(prompts), root: project.root, displayRoot: "~/p", chatOnly: false, subfolder: false, state: await readAppState() });
+    const controller = new AppController({ gateway, screen: recordingScreen(prompts), root: project.root, displayRoot: "~/p", chatOnly: false, subfolder: false, state: { ...(await readAppState()), modelTeam: true } });
     controller.discoverModels = async () => {
       controller.liveModels = [];
       return controller.liveModels;
@@ -129,7 +130,8 @@ describe("free start coder per model (S7-R4-01)", () => {
     const made = await apiRig({ hub: { discover: async () => [], gatewayFactory: () => startEmbeddedGateway({ load: async () => ({ config: testConfig(), catalog: paidOnlyCatalog(), keys: keysFor("ALPHA_API_KEY") }), usagePath: false }) } });
     cleanup.push(made.close);
     const root = await made.folder("proyectos/sinfree");
-    await updateAppState((s) => ({ ...s, privacyAck: true, trustedFolders: { ...s.trustedFolders, [root]: true } }));
+    // The team's start coder (with the team off the session starts on a fixed free model: web-single-model.test.ts).
+    await updateAppState((s) => ({ ...s, modelTeam: true, privacyAck: true, trustedFolders: { ...s.trustedFolders, [root]: true } }));
     const { pid } = dataOf<{ pid: string }>(await made.send("POST", "/app/api/projects/open", { path: root }));
     const state = dataOf<{ snapshot?: { model?: string } }>(await made.get(`/app/api/projects/${pid}/state`));
     const coderRow = dataOf<{ roles: { role: string; model?: string; freeStart?: boolean }[] }>(await made.get(`/app/api/roles?pid=${pid}`)).roles.find((row) => row.role === "coder");

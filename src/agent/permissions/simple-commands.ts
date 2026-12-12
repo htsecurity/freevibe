@@ -4,6 +4,7 @@
  * where its stdin comes from, so code fed to an interpreter on stdin is seen (audit 2026-12-07 §3.1).
  */
 import type { Token, TokenizedCommand } from "./tokenize.js";
+import { awaitsCommandName } from "./wrappers.js";
 
 /** Where a command's stdin comes from, besides the terminal. */
 export type StdinSource = "none" | "pipe" | "file" | "heredoc" | "herestring";
@@ -23,6 +24,11 @@ export interface SimpleCommand {
    * red label is lost (slice C rebuild).
    */
   readonly computedRedirect?: boolean;
+  /**
+   * Its name is the output of a `$(…)` or backquote that opened where a command name goes (`$(echo rm)
+   * -rf x`, `x=1 \`printf git\` push`): what runs can't be read. The rest of the words follow the `)`.
+   */
+  readonly computedName?: boolean;
 }
 
 const FD_NUMBER = /^\d+$/u;
@@ -56,13 +62,17 @@ interface Builder {
   rewritten: boolean;
   networkRedirect: boolean;
   computedRedirect: boolean;
+  computedName: boolean;
   outputs: string[];
 }
 
+/** Operators that open a group closed by `)`, and whether a `$(` opened where the command name goes. */
+type Opened = { readonly op: string; readonly computedName: boolean };
+
 function flush(builder: Builder, next: StdinSource): void {
-  const { words, stdin, rewritten, networkRedirect, computedRedirect, outputs } = builder;
-  if (words.length > 0 || networkRedirect || computedRedirect || outputs.length > 0) {
-    builder.done.push({ words, stdin, rewritten, networkRedirect, computedRedirect, outputs });
+  const { words, stdin, rewritten, networkRedirect, computedRedirect, computedName, outputs } = builder;
+  if (words.length > 0 || networkRedirect || computedRedirect || computedName || outputs.length > 0) {
+    builder.done.push({ words, stdin, rewritten, networkRedirect, computedRedirect, outputs, ...(computedName ? { computedName } : {}) });
   }
   builder.words = [];
   builder.outputs = [];
@@ -70,6 +80,7 @@ function flush(builder: Builder, next: StdinSource): void {
   builder.rewritten = false;
   builder.networkRedirect = false;
   builder.computedRedirect = false;
+  builder.computedName = false;
 }
 
 /**
@@ -149,7 +160,8 @@ function isFdNumber(tokens: readonly Token[], i: number): boolean {
 /** The simple commands of `tokenized` (the tokens of `command`), redirections attached to their command. */
 export function simpleCommands(command: string, tokenized: Pick<TokenizedCommand, "tokens">): readonly SimpleCommand[] {
   const { tokens } = tokenized;
-  const builder: Builder = { done: [], words: [], stdin: "none", rewritten: false, networkRedirect: false, computedRedirect: false, outputs: [] };
+  const builder: Builder = { done: [], words: [], stdin: "none", rewritten: false, networkRedirect: false, computedRedirect: false, computedName: false, outputs: [] };
+  const opened: Opened[] = [];
   let insideBackquote = false;
   let i = 0;
   while (i < tokens.length) {
@@ -170,9 +182,17 @@ export function simpleCommands(command: string, tokenized: Pick<TokenizedCommand
       i = skipTarget(tokens, i + 1, builder, kind === "file", readWrite, command);
     } else {
       const opensSubstitution = token.op === "$(" || (token.op === "`" && !insideBackquote);
+      const closesBackquote = token.op === "`" && insideBackquote;
       if (token.op === "`") insideBackquote = !insideBackquote;
       if (opensSubstitution && builder.words.length > 0) builder.rewritten = true;
+      // A `$(` glued to the word before it (`x=$(…)`, `v$(…)`) is part of that word, not a new one.
+      const previous = tokens[i - 1];
+      const glued = previous?.kind === "word" && previous.end === token.start;
+      const namePosition = !glued && awaitsCommandName(builder.words);
+      if (opensSubstitution || token.op === "(" || token.op === "<(" || token.op === ">(") opened.push({ op: token.op, computedName: opensSubstitution && namePosition });
+      const closed = token.op === ")" || closesBackquote ? opened.pop() : undefined;
       flush(builder, token.op === "|" ? "pipe" : "none");
+      if (closed?.computedName === true) builder.computedName = true;
       i += 1;
     }
   }

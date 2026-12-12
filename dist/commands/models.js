@@ -45,7 +45,7 @@ async function providerView(provider, runtime) {
     const base = { id: provider.id, name: provider.name, ready: access !== undefined };
     if (!access)
         return { ...base, reachable: false, models: mergeModels(provider.models, undefined) };
-    const result = await discoverModels(provider, access);
+    const result = await discoverModels(provider, access, {}, runtime);
     if (!result.ok)
         return { ...base, reachable: false, error: result.error, models: mergeModels(provider.models, undefined) };
     return { ...base, reachable: true, models: mergeModels(provider.models, result.models) };

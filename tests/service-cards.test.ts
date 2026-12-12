@@ -4,8 +4,9 @@
  * the words, in es and en, for the 14 fixtures of §11 (command red, amber, other, invisible,
  * after-changes; file new, change, invisible; repeating; markup-leak; quota ×3; full-mode).
  */
+import { APPLIED } from "../src/agent/service/action-result.js";
 import { afterAll, describe, expect, it } from "vitest";
-import type { CommandClassification, LoopAnswer, PermissionRequest } from "../src/agent/types.js";
+import type { CommandClassification, PermissionRequest } from "../src/agent/types.js";
 import type { CardSpec } from "../src/agent/service/card-spec.js";
 import { fullModeCard, permissionCard, questionCard, quotaCard, type QuotaCardFacts } from "../src/agent/service/cards.js";
 import { sessionModeCommand, type ModeApp } from "../src/app/commands/mode.js";
@@ -98,7 +99,7 @@ const QUOTA_FIXTURES: Readonly<Record<string, QuotaCardFacts>> = {
   "quota with one key to add": { model: "gemini/gemini-3.8-flash", waitUntil: { at: NOW + 120_000, basis: "provider" }, addKeySuggestions: ["Groq"] },
 };
 
-const answerKind = (answer: LoopAnswer): string => answer.kind;
+const answerKind = (answer: { readonly kind: string }): string => answer.kind;
 
 describe("CardSpec builders match today's TUI prompts (§11 S2, D7)", () => {
   for (const lang of LANGS) {
@@ -142,7 +143,7 @@ describe("CardSpec builders match today's TUI prompts (§11 S2, D7)", () => {
         sandboxSession: undefined,
         view: () => ctx,
         commit: () => undefined,
-        setSessionMode: () => undefined,
+        setSessionMode: () => Promise.resolve(APPLIED),
         screen: {
           choose: async <T,>(prompt: ChoicePrompt<T>): Promise<T> => {
             prompts.push(prompt as ChoicePrompt<unknown>);

@@ -85,3 +85,26 @@ export function wrapperOptions(name: string, words: readonly string[], from: num
   }
   return { next: i, unknown, runsNothing };
 }
+
+/** Shell keywords a command can stand after (`! rm`, `then rm`), as classify.ts skips them. */
+const KEYWORDS: ReadonlySet<string> = new Set(["!", "if", "then", "else", "elif", "while", "until", "do", "coproc"]);
+
+/**
+ * Whether the next word of a simple command is the name of what runs: so far only keywords, assignments
+ * and wrappers with their options (`x=1`, `sudo`, `nice -n 5`, `env A=1 --`). A wrapper that only reports
+ * on the next word (`command -v`) runs nothing.
+ */
+export function awaitsCommandName(words: readonly string[]): boolean {
+  let i = 0;
+  while (i < words.length && KEYWORDS.has(words[i] ?? "")) i += 1;
+  while (i < words.length) {
+    while (i < words.length && ASSIGNMENT.test(words[i] ?? "")) i += 1;
+    if (i >= words.length) return true;
+    const name = (words[i] ?? "").split(/[\\/]/u).pop()?.toLowerCase().replace(/\.exe$/u, "") ?? "";
+    if (!WRAPPERS.has(name)) return false;
+    const options = wrapperOptions(name, words, i + 1);
+    if (options.runsNothing) return false;
+    i = options.next;
+  }
+  return true;
+}

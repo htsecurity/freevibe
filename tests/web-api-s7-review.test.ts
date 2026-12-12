@@ -170,6 +170,8 @@ describe("S7-R1-03: the custom plan's planner obeys the paid rule and is billed 
 
   it("with a cap the paid planner may run, and its request is on the meter", async () => {
     const made = await rig();
+    // A planner or advisor other than the session model exists only with the model team on.
+    await updateAppState((state) => ({ ...state, modelTeam: true }));
     const pid = await made.openTrusted("proyectos/app");
     expect((await made.send("PUT", `/app/api/projects/${pid}/budget`, { usd: 1 })).status).toBe(200);
     const { models, spending } = await customPlanModels(made, pid);
@@ -182,6 +184,8 @@ describe("S7-R1-03: the custom plan's planner obeys the paid rule and is billed 
 describe("S7-R1-04: /advisor/ask obeys the paid rule", () => {
   it("a free session with no cap is 409 and asks no paid advisor", async () => {
     const made = await rig();
+    // A planner or advisor other than the session model exists only with the model team on.
+    await updateAppState((state) => ({ ...state, modelTeam: true }));
     const pid = await made.openTrusted("proyectos/app");
     expect(dataOf(await made.send("PUT", "/app/api/roles/advisor", { model: PAID.ref, pid }))).toEqual({ status: "applied" });
     const before = made.agent.requests.length;

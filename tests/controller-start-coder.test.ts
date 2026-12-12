@@ -59,7 +59,7 @@ async function openController(catalog: Catalog, keys: readonly string[], live: r
   const gateway = await startEmbeddedGateway({ load: async () => ({ config: testConfig(), catalog, keys: keysFor(...keys) }), usagePath: false });
   cleanup.push(gateway.close);
   const prompts: ChoicePrompt<unknown>[] = [];
-  const controller = new AppController({ gateway, screen: recordingScreen(prompts), root: project.root, displayRoot: "~/p", chatOnly: false, subfolder: false, state: await readAppState() });
+  const controller = new AppController({ gateway, screen: recordingScreen(prompts), root: project.root, displayRoot: "~/p", chatOnly: false, subfolder: false, state: { ...(await readAppState()), modelTeam: true } });
   controller.discoverModels = async () => {
     controller.liveModels = live;
     return controller.liveModels;

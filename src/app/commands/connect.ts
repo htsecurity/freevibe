@@ -1,4 +1,5 @@
 import { formatUsd } from "../../agent/orchestrator/pricing.js";
+import { teamOn } from "../../agent/orchestrator/model-team.js";
 import type { Provider } from "../../catalog/schema.js";
 import type { FetchLike } from "../../gateway/upstream.js";
 import { CUSTOM_BASE_URL_MESSAGES, customBaseUrlProblem, customProviderSchema, loadConfig, updateConfigWith, type CustomBaseUrlProblem } from "../../lib/config.js";
@@ -14,11 +15,14 @@ import { clearLiveCatalogCache } from "../../providers/live-catalog.js";
 import { accessFromValues, keyPatternMatches, plausibleKey, saveProviderValues } from "../../providers/onboard.js";
 import type { ChoiceOption, Screen } from "../../tui/screen.js";
 import type { AppController } from "../controller.js";
-import { connectPickerOptions, CUSTOM_API, unknownProviderText } from "../views/connect-picker.js";
+import { ALL_PROVIDERS, connectPickerOptions, CUSTOM_API, recommendedConnectPrompt, unknownProviderText } from "../views/connect-picker.js";
 import { count, label as safeLabel, localized, shortModel } from "../views/format.js";
 
 /** The part of the app the connect flow uses, so tests can drive it with fakes. */
 export type ConnectApp = Pick<AppController, "commit" | "view" | "restartGateway" | "roleAssignments"> & {
+  /** With the model team off the line after a key names the one session model instead of the team. */
+  readonly state: { readonly modelTeam: boolean };
+  readonly session?: { readonly model: () => string };
   readonly screen: Pick<Screen, "choose" | "readLine">;
   readonly gateway: Pick<AppController["gateway"], "runtime">;
 };
@@ -89,6 +93,7 @@ function savedLines(app: ConnectApp, provider: Provider, check: KeyCheck): SafeT
 }
 
 function teamLine(app: ConnectApp): SafeText {
+  if (!teamOn(app.state)) return uiFormat({ en: "Model: {m}", es: "Modelo: {m}" }, { m: shortModel(app.session?.model() ?? "auto", 40) });
   const roles = app.roleAssignments();
   return uiFormat({ en: "Active team → coder: {c} · advisor: {a} · subtasks: {w}", es: "Equipo activo → programador: {c} · asesor: {a} · subtareas: {w}" }, {
     c: shortModel(roles.coder ?? "auto", 24),
@@ -256,15 +261,31 @@ export async function connectCustomApi(app: ConnectApp): Promise<void> {
   await updateConfigWith((current) => ({ ...current, customProviders: [...current.customProviders.filter((c) => c.id !== id), custom] }));
   clearLiveCatalogCache();
   await app.restartGateway();
-  app.commit(uiFormat({ en: "✓ Connected {n} ({id}) with {c} model(s). Roles updated automatically.", es: "✓ Conectado {n} ({id}) con {c} modelo(s). Roles actualizados automáticamente." }, { n: safeLabel(name, 40), id: safeLabel(id, 30), c: count(modelIds.length) }));
+  const values = { n: safeLabel(name, 40), id: safeLabel(id, 30), c: count(modelIds.length) };
+  // One model by default: its models are ready to pick in /modelo; only the team reassigns roles by itself.
+  app.commit(teamOn(app.state)
+    ? uiFormat({ en: "✓ Connected {n} ({id}) with {c} model(s). Roles updated automatically.", es: "✓ Conectado {n} ({id}) con {c} modelo(s). Roles actualizados automáticamente." }, values)
+    : uiFormat({ en: "✓ Connected {n} ({id}) with {c} model(s). Pick one in /model.", es: "✓ Conectado {n} ({id}) con {c} modelo(s). Elige uno en /modelo." }, values));
 }
 
-/** /apis and /conectar: pick a provider (recommended first), then connect it. */
+/**
+ * The provider the user picks: page 1 (the recommended free providers not connected yet, then «Ver todos…»),
+ * and the full list when «Ver todos…» is picked or every recommended one is already connected.
+ */
+async function pickProvider(app: ConnectApp): Promise<string | undefined> {
+  const runtime = app.gateway.runtime();
+  const page = recommendedConnectPrompt(runtime, app.view());
+  const first = page ? await app.screen.choose(page) : ALL_PROVIDERS;
+  if (first !== ALL_PROVIDERS) return first;
+  return select<string>(app, ui({ en: "Connect an AI API", es: "Conectar una API de IA" }), connectPickerOptions(runtime, app.view()));
+}
+
+/** /apis and /conectar: pick a provider (three recommended on page 1), then connect it; a typed id skips the pick. */
 export async function connectApi(app: ConnectApp, arg: string, deps: ConnectDeps = {}): Promise<void> {
   const runtime = app.gateway.runtime();
   const providers = runtime.catalog.providers;
   const typed = arg.trim().toLowerCase();
-  const pickId = typed || await select<string>(app, ui({ en: "Connect an AI API", es: "Conectar una API de IA" }), connectPickerOptions(runtime, app.view()));
+  const pickId = typed || await pickProvider(app);
   if (!pickId) return;
   if (pickId === CUSTOM_API) {
     await connectCustomApi(app);

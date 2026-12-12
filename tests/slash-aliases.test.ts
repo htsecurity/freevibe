@@ -76,6 +76,26 @@ describe("slash aliases", () => {
   });
 });
 
+describe("basic commands and the rest", () => {
+  it("a bare / completion is marked basicOnly; a typed prefix is not", () => {
+    setLang("es");
+    expect(completeSlash("/", 1)?.basicOnly).toBe(true);
+    expect(completeSlash("/es", 3)?.basicOnly).toBeUndefined();
+  });
+
+  it("typing still finds every command: /est completes /estadisticas", () => {
+    setLang("es");
+    expect(completeSlash("/est", 4)?.candidates[0]?.insert).toBe("/estadisticas");
+    for (const lang of ["es", "en"] as const) {
+      setLang(lang);
+      for (const entry of HELP_COMMANDS) {
+        const name = entry.names[lang][0] ?? entry.id;
+        expect(completeSlash(name, name.length)?.candidates[0]?.insert, name).toBe(name);
+      }
+    }
+  });
+});
+
 describe("did you mean", () => {
   it("suggests the closest name within two edits, in the current language first", () => {
     setLang("es");

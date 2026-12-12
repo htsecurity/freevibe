@@ -7,10 +7,10 @@ import { editDistance } from "../lib/edit-distance.js";
 import { getLang, tr } from "../lib/lang.js";
 import { joinSafe, ui, uiFormat } from "../lib/safe-text.js";
 import { safeLabel } from "../lib/sanitize.js";
-import { allNames, HELP_COMMANDS } from "./views/help.js";
+import { allNames, BASIC_COMMANDS, HELP_COMMANDS, isBasicCommand } from "./views/help.js";
 export const SLASH_ALIASES = new Map(HELP_COMMANDS.flatMap((entry) => allNames(entry).map((name) => [name.toLowerCase(), entry.id])));
-/** Shown first in the palette (by command id), after an exact match; /meta sends the same list to the web. */
-export const PALETTE_PRIORITY = ["/modelo", "/plan-uso", "/goal", "/maxcost", "/estadisticas", "/sandbox", "/ayuda"];
+/** Shown first in the palette (by command id), after an exact match: the basic commands; /meta sends the same list to the web. */
+export const PALETTE_PRIORITY = BASIC_COMMANDS;
 /** A name without its accents: `/estadísticas` is typed as naturally as `/estadisticas`. */
 function plainName(name) {
     return name.normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC");
@@ -128,14 +128,17 @@ function customCandidates(custom, query) {
 }
 /**
  * Exact match first, then the curated list, then alphabetical; only current-language names are offered.
- * The user's own commands (custom-commands.ts) come after the built-in ones.
+ * The user's own commands (custom-commands.ts) come after the built-in ones. A bare "/" offers only the
+ * basic commands (`basicOnly`: the palette then says how to find the rest); any typed letter searches all.
  */
 export function completeSlash(text, cursor, custom = []) {
     const word = text.slice(0, cursor);
     if (!/^\/[^\s/]*$/.test(word))
         return undefined;
     const query = plainName(word.toLowerCase());
-    const ranked = HELP_COMMANDS.flatMap((entry) => paletteName(entry, query) ?? []);
+    const basicOnly = query === "/";
+    const entries = basicOnly ? HELP_COMMANDS.filter((entry) => isBasicCommand(entry.id)) : HELP_COMMANDS;
+    const ranked = entries.flatMap((entry) => paletteName(entry, query) ?? []);
     const sorted = [...ranked].sort((a, b) => Number(b.exact) - Number(a.exact) || a.priority - b.priority || a.name.localeCompare(b.name));
     const builtIn = sorted.map(({ entry, name }) => ({
         insert: name,
@@ -143,8 +146,8 @@ export function completeSlash(text, cursor, custom = []) {
         detail: safeLabel(tr(entry.summary), 72),
         autoPick: entry.risky !== true,
     }));
-    const candidates = [...builtIn, ...customCandidates(custom, query)];
-    return candidates.length ? { start: 0, end: /^\S*/.exec(text)?.[0].length ?? cursor, candidates, kind: "slash" } : undefined;
+    const candidates = basicOnly ? builtIn : [...builtIn, ...customCandidates(custom, query)];
+    return candidates.length ? { start: 0, end: /^\S*/.exec(text)?.[0].length ?? cursor, candidates, kind: "slash", ...(basicOnly ? { basicOnly: true } : {}) } : undefined;
 }
 export function completeFile(root, text, cursor) {
     const before = text.slice(0, cursor);

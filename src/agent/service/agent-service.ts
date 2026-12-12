@@ -29,7 +29,7 @@ import { createEventPipeline } from "./event-pipeline.js";
 import { revealForWire } from "./detail-reveal.js";
 import { redactText } from "./event-redact.js";
 import { fill } from "./card-spec.js";
-import { CONSENT_APPLY_FAILED_COPY, PLAN_NOT_APPLIED_COPY, RESTART_FAILED_COPY } from "./copy.js";
+import { CONSENT_APPLY_FAILED_COPY, MODEL_FAILED_COPY, PLAN_NOT_APPLIED_COPY, RESTART_FAILED_COPY } from "./copy.js";
 import { failureReason } from "./failure-reason.js";
 import type { Localized } from "../../catalog/schema.js";
 import {
@@ -38,6 +38,7 @@ import {
   decodeQuestionAnswer,
   type AnswerResult,
   type ClientRef,
+  type DecodedQuestion,
   type OpenPrompt,
   type PendingPrompt,
   type PromptResolution,
@@ -197,7 +198,7 @@ export interface AgentService extends SessionTools {
   setMode(mode: PermissionMode, by: ClientRef, via?: "menu" | "slash"): Promise<ActionResult>;
   /** The only path to switch the model: a paid or unpriced one asks its consent (a TUI caller drew it itself). */
   setModel(ref: string, by: ClientRef, options?: SetModelOptions): Promise<ActionResult>;
-  /** Shift+Tab: the next saved mode, never Full. */
+  /** Shift+Tab: the next of the three basic modes (CYCLE_MODES), never Auto, Full or Accept all. */
   cycleMode(by?: ClientRef): ActionResult;
   /** Startup and leaving the sandbox: `notice auto-host` when the session is in Auto on the host. */
   announceMode(): void;
@@ -324,16 +325,33 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
     notice: (notice) => service({ type: "notice", notice }),
     retarget: (target) => broker.retarget(deps.scope, SET_MODE_ACTION, target),
     changed: refreshStatus,
-    failed: (error) => reportFailure(CONSENT_APPLY_FAILED_COPY.fullMode, error),
+    failed: (error, mode) => reportFailure(mode === "accept-all" ? CONSENT_APPLY_FAILED_COPY.acceptAll : CONSENT_APPLY_FAILED_COPY.fullMode, error),
     ...(deps.modeChanged !== undefined ? { applied: deps.modeChanged } : {}),
   });
   /** The confirmed connect card: mint the consentId, then tell the clients to open Conectar for it. */
   const connectTo = (mint: (ref: string) => string) => (ref: string, provider: string): void => {
     service({ type: "action", kind: "connect", provider, consentId: mint(ref) });
   };
+  /**
+   * The model port every switch goes through (setModel, a confirmed consent, the cards' use-local): after
+   * the switch, a picked local Ollama model becomes config.localModel and the gateway restarts to load it,
+   * never mid-turn (requestRestart waits for the running activity).
+   */
+  const rememberingLocal = (port: ModelPort): ModelPort => ({
+    current: () => port.current(),
+    live: () => port.live(),
+    offers: () => port.offers(),
+    runtime: () => port.runtime(),
+    ...(port.localReady !== undefined ? { localReady: () => port.localReady?.() ?? false } : {}),
+    apply: async (ref, pin) => {
+      await port.apply(ref, pin);
+      if (port.rememberLocal !== undefined && await port.rememberLocal(ref)) life.requestRestart("local");
+    },
+  });
+  const modelPort = deps.models === undefined ? undefined : rememberingLocal(deps.models);
   const noModel: ModelPort = { current: () => undefined, live: () => [], offers: () => [], runtime: () => { throw new Error("This service has no model port."); }, apply: async () => undefined };
   const models = createModelControl({
-    port: deps.models ?? noModel,
+    port: modelPort ?? noModel,
     scope: deps.scope,
     open: openConsent,
     retarget: (target) => broker.retarget(deps.scope, SET_MODEL_ACTION, target),
@@ -449,16 +467,46 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
     return decision;
   }
 
-  async function askQuestion(question: LoopQuestion): Promise<LoopAnswer> {
+  /** Single mode's local model: only a service that can switch the model (its model port) offers it. */
+  const offered = (question: LoopQuestion): LoopQuestion => {
+    if (deps.models !== undefined || (question.kind !== "model-failed" && question.kind !== "quota") || question.localModel === undefined) return question;
+    return { ...question, localModel: undefined };
+  };
+
+  /** use-local on a single-model card: the concrete local model through the model port, pinned; every client hears it stays. */
+  async function useLocalModel(ref: string): Promise<LoopAnswer> {
+    if (modelPort === undefined) return { kind: "stop" };
+    try {
+      await modelPort.apply(ref, true);
+    } catch (error: unknown) {
+      reportFailure(CONSENT_APPLY_FAILED_COPY.model, error, { m: ref });
+      return { kind: "stop" };
+    }
+    refreshStatus();
+    service({ type: "info", tone: "ok", text: MODEL_FAILED_COPY.kept });
+    // The loop resends to the model the session holds now; it never switches by itself.
+    return { kind: "continue" };
+  }
+
+  /** What every question's answer does beyond the loop: open /modelo in the clients, or switch to the local model. */
+  async function questionAnswer(question: LoopQuestion, value: string, decoded: DecodedQuestion): Promise<LoopAnswer> {
+    if (decoded.openModels === true) service({ type: "action", kind: "open-models" });
+    const local = question.kind === "model-failed" || question.kind === "quota" ? question.localModel : undefined;
+    if (value === "use-local" && local !== undefined) return useLocalModel(local);
+    return decoded.answer;
+  }
+
+  async function askQuestion(raw: LoopQuestion): Promise<LoopAnswer> {
+    const question = offered(raw);
     if (question.kind === "quota") {
       const facts = deps.quotaFacts(question, clock());
       const { resolution } = await ask({ kind: "question/quota", scope: deps.scope, lifetime: "turn", card: quotaCard(facts, deps.timeZone), detail: { question, quota: facts } });
       const decoded = decodeQuestionAnswer(resolution, { waitUntil: facts.waitUntil.at });
       if (decoded.openKeys === true) service({ type: "action", kind: "open-keys", suggestions: facts.addKeySuggestions });
-      return decoded.answer;
+      return questionAnswer(question, resolution.value, decoded);
     }
     const { resolution } = await ask({ kind: `question/${question.kind}`, scope: deps.scope, lifetime: "turn", card: questionCard(question), detail: { question } });
-    return decodeQuestionAnswer(resolution, {}).answer;
+    return questionAnswer(question, resolution.value, decodeQuestionAnswer(resolution, {}));
   }
 
   /** S6-R1-03: another client's input holds the slot (answered `started`, not in its own activity yet). */

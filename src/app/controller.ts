@@ -1,3 +1,4 @@
+import { totalmem } from "node:os";
 import type { ApplyReviewOutcome } from "../agent/service/sandbox-apply.js";
 import { buildStatusSnapshot, factsFor, type StatusInput, type StatusSnapshot } from "../agent/service/status.js";
 import { transcriptFromHistory, type TranscriptItem } from "../agent/service/transcript.js";
@@ -10,7 +11,8 @@ import { classifierShellFor, resolveShell } from "../agent/exec/shell.js";
 import type { createUndoJournal } from "../agent/undo.js";
 import { createSecretSet } from "../agent/fs/secret-set.js";
 import { autoAssignRoles, resolveRoleModel, type AgentRole, type RoleAssignments } from "../agent/orchestrator/roles.js";
-import { appStartCoder } from "../agent/orchestrator/session-roles.js";
+import { appStartCoder, singleStartModel } from "../agent/orchestrator/session-roles.js";
+import { allowedWithoutTeam, catalogFreeRefs, MODEL_TEAM_COPY, teamOn } from "../agent/orchestrator/model-team.js";
 import { assignRolesFromLive, type LiveRolePreferences } from "../agent/orchestrator/live-scoring.js";
 import { gatewayPrivacyInput } from "../agent/model-privacy.js";
 import { advisorCandidates, isPinnedModel } from "../agent/orchestrator/fallback-chain.js";
@@ -51,10 +53,12 @@ import type { PlanChange, PlanPort, PlanRequest, PlanResult } from "../agent/ser
 import { runUserShell } from "../agent/service/shell.js";
 import { WRITE_EPOCH_COPY } from "../agent/service/copy-notices.js";
 import { epochFailureReason } from "./epoch-failure.js";
-import { GRANTS_CLEARED_NOTICE, OUTSIDE_COMPUTER_NOTICE, PERMISSION_COPY, QUEUE_COPY, SANDBOX_COPY, sandboxFailureText } from "../agent/service/copy.js";
+import { GRANTS_CLEARED_NOTICE, MODEL_FAILED_COPY, OUTSIDE_COMPUTER_NOTICE, PERMISSION_COPY, QUEUE_COPY, SANDBOX_COPY, sandboxFailureText } from "../agent/service/copy.js";
+import { listAllLocalModels, probedLocalChoice, rememberLocalPick, type LocalModelsState } from "../agent/service/local-models.js";
 import { stripTerminal } from "../lib/sanitize.js";
 import { EMPTY_SAFE, ui, uiFormat, type SafeText } from "../lib/safe-text.js";
 import { readyProviders, hasKey } from "../providers/readiness.js";
+import { sameModel } from "../providers/ollama.js";
 import { renderMarkdown } from "../tui/markdown.js";
 import { EMPTY_LIVE, type InputOptions, type InputResult, type Screen } from "../tui/screen.js";
 import type { RichScreen } from "../tui/rich-screen.js";
@@ -62,7 +66,7 @@ import { createTheme, themeOptions, type ThemeChoice } from "../tui/theme.js";
 import type { PrivacyClass } from "../usage/types.js";
 import { VERSION } from "../version.js";
 import { sandboxInUse, sessionInOtherProcess } from "./views/in-use.js";
-import { updateAppState, type AppState } from "./app-state.js";
+import { updateAppState, withRecentModel, type AppState } from "./app-state.js";
 import { openInputHistory } from "./input-history.js";
 import { classifyInput, completeSlash, completeFile, SLASH_ALIASES, unknownCommandText } from "./slash.js";
 import { customCommandsFor, runCustomCommand } from "./custom-commands.js";
@@ -81,14 +85,14 @@ import { fullDiffLines, permissionPrompt, permissionScrollback, placePermissionP
 import { quotaCardPrompt } from "./views/quota-card.js";
 import { applyReviewLines } from "./views/apply-review.js";
 import { cardPrompt } from "./views/card-prompt.js";
-import { answerChanged, answerLines, answerTag, answerWidth, countdownStatus, eventLines, noticeLines, privacyNoticeOnce, questionPrompt, slowWaitHint, thinkingStatus, thoughtBlockLines, userLines, waitingStatus, writingStatus } from "./views/turn.js";
+import { answerChanged, answerLines, answerTag, answerWidth, countdownStatus, eventLines, noticeLines, hostCommandsNoticeLines, privacyNoticeOnce, questionPrompt, slowWaitHint, thinkingStatus, thoughtBlockLines, turnSummaryLines, userLines, waitingStatus, writingStatus } from "./views/turn.js";
 import { MAX_OUTPUT_TAIL, toolCardLines, type ToolCard } from "./views/tool-card.js";
 import { welcomeLines } from "./views/welcome.js";
 import { commandHint, commandState } from "../lib/command-install.js";
 import { handoffLines } from "./views/handoff.js";
 import { EMPTY_HANDOFF, handoffOf, noteCommand, noteFiles, noteObjective, previousSession, recentSession, seedHandoff, type HandoffState } from "./handoff.js";
 import { runSlash } from "./commands/index.js";
-import { autoHostNotice } from "./commands/mode.js";
+import { autoHostNotice, sessionModeCommand } from "./commands/mode.js";
 import { keyOffers } from "./commands/model-select.js";
 import { AnswerPrinter, type Thought } from "./answer-printer.js";
 import { gitBranch } from "./git-branch.js";
@@ -109,8 +113,15 @@ export interface ControllerOptions {
   readonly sandboxFresh?: boolean;
   /** `freevibe "task"`: submitted as the first input, as if typed. */
   readonly firstPrompt?: string;
+  /** `--accept-all`: after the welcome lines, Accept all's own card (as `/modo aceptar-todo`); Cancel keeps the opening mode. */
+  readonly acceptAll?: boolean;
   /** The project's cross-process write epoch (lib/write-epoch.ts), from this run's presence marker (F4). */
   readonly sharedWrites?: SharedWritesView;
+  /**
+   * List the local models in the background whenever a session opens (localModels, not awaited). Only the
+   * interactive app sets it (main.ts): a test controller sends nothing to a local port by itself.
+   */
+  readonly refreshLocalModels?: boolean;
 }
 
 /** `savedTheme` is the /theme setting from app.json; FREEVIBE_THEME still wins over it. */
@@ -179,6 +190,8 @@ export class AppController {
   #approval: { readonly approved: boolean; readonly diffShown: boolean } = NO_APPROVAL;
   #spinning = false;
   #needsKeys = false;
+  /** «Elegir otro modelo…» on a failure card (`action open-models`): /modelo opens once the turn has ended. */
+  #needsModels = false;
   #localWindowRequested = false;
   /** The premium-window cost notice shows once per app session, across reopened agent sessions. */
   #premiumNoticeShown = false;
@@ -197,6 +210,8 @@ export class AppController {
   #secrets: Redactor;
   /** Providers whose privacy notice was already printed this session (one notice each). */
   #privacyNoticed: ReadonlySet<string> = new Set<string>();
+  /** The host-commands line (hostCommandsNoticeLines) was printed this session. */
+  #hostCommandsNoted = false;
   #shellNetWarned = false;
   /** What the turn-end handoff block is built from (objective, files, last failing command). */
   #handoff: HandoffState = EMPTY_HANDOFF;
@@ -208,6 +223,14 @@ export class AppController {
   #inputOptions: InputOptions | undefined;
   /** Queued messages held back after a turn that did not finish; the next input box opens with them. */
   #heldDraft: string | undefined;
+  /** The start model the session opened on by itself (team off, no model of the project's): the welcome names it. */
+  #startModel: string | undefined;
+  /** --model named a route the team off cannot run: the welcome says so once. */
+  #routeRefused = false;
+  /** Team off and no free model anywhere: the session opened on DEFAULT_MODEL, and nothing is sent to it until a model is picked. */
+  #noStartModel = false;
+  /** The last local listing (localModels): localChoice reads it; /modelo and /local refresh it when they open. */
+  #localModels: LocalModelsState | undefined;
 
   constructor(readonly options: ControllerOptions) {
     this.screen = options.screen;
@@ -265,6 +288,7 @@ export class AppController {
         offers: () => keyOffers(this, Date.now()),
         runtime: () => this.gateway.runtime(),
         apply: (ref, pin) => this.#applyModel(ref, pin),
+        rememberLocal: (ref) => rememberLocalPick(ref, this.gateway.runtime()),
         localReady: () => this.gateway.localInfo()?.capabilities.includes("tools") ?? false,
       },
       snapshot: () => (this.session ? this.#statusSnapshot(this.#meters(Date.now())) : undefined),
@@ -327,6 +351,21 @@ export class AppController {
     return models;
   }
 
+  /**
+   * Every local model (Ollama's and the custom local servers'), each with why it cannot be used when it
+   * cannot, within LOCAL_LIST_TIMEOUT_MS; the result is kept for localChoice. Tests replace it, like discoverModels.
+   */
+  async localModels(): Promise<LocalModelsState> {
+    const listed = await listAllLocalModels(this.gateway.runtime(), { totalMemBytes: totalmem() });
+    this.#localModels = listed;
+    return listed;
+  }
+
+  /** The background listing at session open: never awaited, so the welcome and the first turn do not wait for it. */
+  #refreshLocalModels(): void {
+    void this.localModels().then((listed) => { this.#localModels = listed; }, () => undefined);
+  }
+
   /** W of the model a session uses: live discovery, then the catalog; the local window only for local models. */
   sessionWindow(target: SessionTarget): number | undefined {
     return gatewayModelProfile(this.gateway, target, this.liveModels, this.maxStepUsd()).window;
@@ -366,7 +405,9 @@ export class AppController {
     };
   }
 
+  /** With the team off every role is the session's one model (undefined before a session exists). */
   resolveRole(role: AgentRole): string | undefined {
+    if (!teamOn(this.state)) return this.session?.model();
     const explicit = this.state.roleModels[role];
     if (explicit) return resolveRoleModel(role, this.state.roleModels, this.gateway.runtime(), {
       localInfo: this.gateway.localInfo(),
@@ -430,9 +471,11 @@ export class AppController {
    * A mode the user picked here (/modo after its own Full card, /ajustes): through the service, the only
    * path to change the mode (§1.4); applied at once, with the Auto notice as a service event.
    */
-  setSessionMode(mode: PermissionMode): void {
-    void this.service.setMode(mode, TUI_CLIENT);
+  /** The service's answer, so /modo prints a mode only once it applied (review 2026-12-11). */
+  setSessionMode(mode: PermissionMode): Promise<ActionResult> {
+    const result = this.service.setMode(mode, TUI_CLIENT);
     this.render();
+    return result;
   }
 
   /** Auto at startup or after leaving the sandbox: the service decides whether `notice auto-host` is due. */
@@ -479,7 +522,9 @@ export class AppController {
         const lease = this.sandboxSession?.executor.lease;
         return this.sandboxSession ? { kind: "sandbox", tier: lease?.tier ?? "unknown", grade: lease?.grade ?? "attended", network: this.sandboxSession.networkMode() } : { kind: "host" };
       },
-      loops: () => ({ autoAdvisor: this.state.autoAdvisor, ...(this.resolveRole("advisor") !== undefined ? { advisorModel: this.resolveRole("advisor") } : {}) }),
+      loops: () => (teamOn(this.state)
+        ? { autoAdvisor: this.state.autoAdvisor, ...(this.resolveRole("advisor") !== undefined ? { advisorModel: this.resolveRole("advisor") } : {}) }
+        : { autoAdvisor: false }),
       completeFile: (text, cursor) => completeFile(this.root, text, cursor),
       thoughts: () => this.#printer.thoughts,
       runActivity: (kind, work) => this.activity(work, kind),
@@ -496,6 +541,8 @@ export class AppController {
 
   /** The /plan-uso planner model, kept within the session's privacy like every helper (§0.2-6). */
   plannerModel(candidate: string | undefined): string | undefined {
+    // With the team off the plan's own candidate is another model: the session's one model plans.
+    if (!teamOn(this.state)) return this.session?.model();
     return this.#helperModels().planner(candidate);
   }
 
@@ -517,9 +564,11 @@ export class AppController {
     const webHosts = this.#webHosts();
     tools.push(...webTools(onlineEnabled, webHosts));
     const billing = this.billing();
+    // With the team off neither helper is offered; the saved switches stay for when the team is on.
+    const team = teamOn(this.state);
     tools.push(...helperTools({
-      autoAdvisor: this.state.autoAdvisor,
-      autoSubtasks: this.state.autoSubtasks,
+      autoAdvisor: team && this.state.autoAdvisor,
+      autoSubtasks: team && this.state.autoSubtasks,
       transport: this.gateway.transport,
       helpers: this.#helperModels(),
       billing,
@@ -580,7 +629,14 @@ export class AppController {
       ? createSandboxCommandAutoApproval({ isMintedExecutor, isMintedLease })
       : undefined;
     const mode = openingModeFor({ previous: previous?.mode(), preserveGrants, explicit: this.options.mode, sandbox: this.sandboxSession !== undefined, saved: this.state.mode });
-    const model = sessionModelFor({ previous: previous?.model(), explicit: this.options.model, projectModel: this.state.projectModels[this.root], coder: this.startCoder() });
+    const team = teamOn(this.state);
+    const explicit = this.options.model;
+    const projectModel = this.state.projectModels[this.root];
+    if (!team && explicit !== undefined && !allowedWithoutTeam(explicit)) this.#routeRefused = true;
+    // Team off: neither resolveRole nor startCoder (no session may exist yet); the start model when nothing else is allowed.
+    const start = team ? undefined : this.#singleStart([previous?.model(), explicit, projectModel]);
+    const model = sessionModelFor({ previous: previous?.model(), explicit, projectModel, coder: team ? this.startCoder() : start?.ref, team });
+    const noStartModel = !team && !allowedWithoutTeam(model);
     const host: AgentHost = this.service.host;
     // The saved ceiling is the meter's (a plan saved with budgetUsd takes effect on reopen); the spend carries on.
     this.spend.setLimit(savedCeiling(this.state.budgetUsd));
@@ -595,7 +651,8 @@ export class AppController {
         spend: this.spend,
         chatOnly: this.chatOnly,
         maxStepUsd: () => this.maxStepUsd(),
-        fallback: { liveModels: () => this.liveModels, prefs: () => this.#livePrefs(), architect: () => this.resolveRole("architect") },
+        // Team off: no fallback chain and no escalation, the one model answers or the user is asked.
+        ...(team ? { fallback: { liveModels: () => this.liveModels, prefs: () => this.#livePrefs(), architect: () => this.resolveRole("architect") } } : {}),
       },
       options: {
         host, lang: getLang(), mode, model, changes: this.#tracker,
@@ -604,26 +661,66 @@ export class AppController {
         effort: this.state.effort,
         ...(autoApproval ? { autoApproval } : {}),
         extraTools: this.#buildExtraTools(executor),
-        advisorModel: this.state.autoAdvisor ? this.#helperModels().advisor : undefined,
+        advisorModel: team && this.state.autoAdvisor ? this.#helperModels().advisor : undefined,
         // The advisor the loop asks by itself gets its /stats row, like an ask_advisor consult.
         onAdvisorRequest: (event) => this.stats.recordRequestDone(event, "advisor"),
         premiumNotice: { shown: () => this.#premiumNoticeShown, markShown: () => { this.#premiumNoticeShown = true; } },
         spendCheckpoint: this.#spendCheckpoint,
         chatOnly: this.chatOnly,
+        // Team off: a failing model asks (retry, another model, the local one) instead of falling back.
+        ...(team ? {} : { singleModel: true, localModel: () => this.localChoice() }),
       },
       // The loop's advisors (other vendors first) stay within the session's privacy, like every helper.
-      late: (session) => ({ advisorModels: this.state.autoAdvisor ? () => this.#loopAdvisors(session().model()) : undefined }),
+      // Team off: no loop advisor consult either.
+      late: (session) => ({ advisorModels: !team ? () => [] : this.state.autoAdvisor ? () => this.#loopAdvisors(session().model()) : undefined }),
     }, { history, writer });
     const next = opened.session;
     const currentWriter = opened.writer;
     const journal = opened.journal;
-    this.stats.setBaselineModel(this.resolveRole("architect") ?? this.resolveRole("coder"));
+    this.stats.setBaselineModel(team ? this.resolveRole("architect") ?? this.resolveRole("coder") : model);
     previous?.close();
     this.session = next;
     if (history.length === 0) this.#handoff = EMPTY_HANDOFF;
     this.writer = currentWriter;
     this.journal = journal;
     if (priorWriter !== currentWriter) await priorWriter?.release();
+    this.#noStartModel = noStartModel;
+    if (start !== undefined && model === start.ref) await this.#pinStart(start);
+    if (this.options.refreshLocalModels === true) this.#refreshLocalModels();
+  }
+
+  /**
+   * The team-off start model (singleStartModel) when none of `chosen` (previous, --model, the project's pin)
+   * may run without the team; undefined when one may, or when no free model is ready at all.
+   */
+  #singleStart(chosen: readonly (string | undefined)[]): { readonly ref: string; readonly live: boolean } | undefined {
+    if (chosen.some((ref) => ref !== undefined && allowedWithoutTeam(ref))) return undefined;
+    const runtime = this.gateway.runtime();
+    const localInfo = this.gateway.localInfo();
+    return singleStartModel({ runtime, liveModels: this.liveModels, ...(localInfo ? { localInfo } : {}), state: this.state, catalogFree: catalogFreeRefs(runtime) });
+  }
+
+  /** A live-ranked start model becomes the project's model; a catalog fallback is chosen again next time. */
+  async #pinStart(start: { readonly ref: string; readonly live: boolean }): Promise<void> {
+    this.#startModel = start.ref;
+    if (!start.live || this.chatOnly) return;
+    this.state = await updateAppState((state) => ({ ...state, projectModels: { ...state.projectModels, [this.root]: start.ref } }));
+  }
+
+  /**
+   * Team off with no model to run (no free model anywhere): the session holds DEFAULT_MODEL but nothing is sent
+   * to it. Only that case: a route the user picks by hand (/modelo, /local) still runs (Tasks 4-5 take them off the team-off lists).
+   */
+  #noModelToRun(): boolean {
+    return this.#noStartModel && !teamOn(this.state);
+  }
+
+  /** Turns the model team on or off: saved, the session reopens with (or without) its team, one line says so. */
+  async setModelTeam(on: boolean): Promise<void> {
+    this.state = await updateAppState((state) => ({ ...state, modelTeam: on, modelTeamNotice: undefined }));
+    await this.open(this.session.history(), this.writer, true);
+    this.commit(on ? ui(MODEL_TEAM_COPY.on) : ui(MODEL_TEAM_COPY.off));
+    this.render();
   }
 
   /** /reanudar: the service resumes (and marks the tracker when that session's AI wrote); the TUI replays it. */
@@ -710,9 +807,12 @@ export class AppController {
   /** The service's ModelPort.apply: switches the session and keeps (or clears) this project's pin. */
   async #applyModel(model: string, pin: boolean): Promise<void> {
     this.session.setModel(model);
+    this.#noStartModel = false;
     const pinned = (models: Readonly<Record<string, string>>): Record<string, string> =>
       pin ? { ...models, [this.root]: model } : Object.fromEntries(Object.entries(models).filter(([root]) => root !== this.root));
-    if (!this.chatOnly) this.state = await updateAppState((state) => ({ ...state, projectModels: pinned(state.projectModels) }));
+    // A pick by hand is also a recent model for /modelo page 1, written in the same update as the pin.
+    const recent = (state: AppState): Pick<AppState, "recentModels"> => (pin ? { recentModels: withRecentModel(state.recentModels, model) } : {});
+    if (!this.chatOnly) this.state = await updateAppState((state) => ({ ...state, projectModels: pinned(state.projectModels), ...recent(state) }));
     this.render();
   }
 
@@ -756,11 +856,14 @@ export class AppController {
   }
 
   async #applyPlanChange(change: PlanChange): Promise<void> {
+    const wasOff = !teamOn(this.state);
     this.state = await updateAppState((state) => ({ ...state, ...change }));
     this.session.setEffort(change.effort);
     if (change.budgetUsd !== undefined) this.spend.setLimit(savedCeiling(change.budgetUsd));
     if (change.roleModels.coder) await this.chooseModel(change.roleModels.coder);
-    else await this.open(this.session.history(), this.writer, true);
+    // The team was off: choosing the coder does not reopen, and the fallback and helpers come with a reopen.
+    if (!change.roleModels.coder || wasOff) await this.open(this.session.history(), this.writer, true);
+    if (wasOff) this.commit(ui(MODEL_TEAM_COPY.planOn));
   }
 
   /** The service's SpendingPort: the session's effort and the meter's ceiling go live, then app.json is saved. */
@@ -800,7 +903,7 @@ export class AppController {
       this.#printer.attempt();
       this.#requests += 1;
       this.#attemptModel = { provider: event.provider, model: event.model };
-      this.#status = waitingStatus({ provider: event.provider, name: this.#liveName(this.#attemptModel) }, 0);
+      this.#status = waitingStatus({ provider: this.#providerName(event.provider), name: this.#liveName(this.#attemptModel) }, 0);
       this.#phase = { kind: "waiting", since: Date.now(), target: { provider: event.provider, model: event.model } };
       this.#spinning = true;
     } else if (event.type === "countdown") {
@@ -813,10 +916,11 @@ export class AppController {
       this.#spinning = true;
     } else if (event.type === "answer") {
       this.#printer.endStep();
+      const providerName = this.#providerName(event.origin.provider);
       if (answerChanged(this.#latest?.origin, event.origin)) {
-        this.commit(EMPTY_SAFE, ...answerTag(event.origin, event.privacy, ctx, this.#factsFor(event.origin.provider, event.origin.served ?? event.origin.model)));
+        this.commit(EMPTY_SAFE, ...answerTag(event.origin, event.privacy, ctx, this.#factsFor(event.origin.provider, event.origin.served ?? event.origin.model), providerName));
       }
-      const notice = privacyNoticeOnce(this.#privacyNoticed, event.origin.provider, event.privacy, ctx);
+      const notice = privacyNoticeOnce(this.#privacyNoticed, event.origin.provider, event.privacy, ctx, providerName);
       this.#privacyNoticed = notice.seen;
       this.commit(...notice.lines);
       this.#latest = { origin: event.origin, privacy: event.privacy };
@@ -873,7 +977,8 @@ export class AppController {
       if (event.type === "turn-end") {
         this.#summary = event.summary;
         this.#recordHandoff(event.summary);
-        this.commit(EMPTY_SAFE, ...eventLines(event, ctx), EMPTY_SAFE);
+        // Providers by their catalog name; with one model for everything, one provider needs no breakdown.
+        this.commit(EMPTY_SAFE, ...turnSummaryLines(event.summary, ctx, { providerName: (id) => this.#providerName(id), team: teamOn(this.state) }), EMPTY_SAFE);
       } else {
         this.commit(...eventLines(event, ctx));
       }
@@ -891,7 +996,8 @@ export class AppController {
       stream: this.#printer.pending(visible), status: this.#liveStatus(ctx.now), spinning: this.#spinning,
       queue: queuePreviews(this.service.queued()),
       popup: [...this.#slowWaitHint(ctx), ...[...this.#cards.values()].flatMap((card) => toolCardLines(card, ctx))].slice(-8),
-      footer: footerLines(this.#statusSnapshot(meters), ctx),
+      // The footer names the chosen model with its own facts, whoever answered last (Task 9).
+      footer: footerLines(this.#statusSnapshot(meters), ctx, this.modelFacts(this.session.model())),
     });
   }
 
@@ -943,7 +1049,7 @@ export class AppController {
     const phase = this.#phase;
     if (!phase || !this.#spinning) return this.#status;
     const elapsedMs = Math.max(0, now - phase.since);
-    if (phase.kind === "waiting") return waitingStatus({ provider: phase.target.provider, name: this.#liveName(phase.target) }, elapsedMs);
+    if (phase.kind === "waiting") return waitingStatus({ provider: this.#providerName(phase.target.provider), name: this.#liveName(phase.target) }, elapsedMs);
     return thinkingStatus(this.#printer.thinkingChars, { elapsedMs, model: this.#liveName(this.#attemptModel ?? { model: this.session.model() }) });
   }
 
@@ -955,6 +1061,26 @@ export class AppController {
   /** Host mode warning: this command leaves the computer and is NOT sandboxed. */
   #warnOutsideComputer(ctx: ViewContext): void {
     this.commit(...indented(ctx.theme.style.yellow(ui(OUTSIDE_COMPUTER_NOTICE)), ctx));
+  }
+
+  /**
+   * Before a command approval on the host: a network command gets its own notice every time; otherwise the
+   * first approval of the session says that commands run on this computer and /sandbox isolates them. The
+   * network notice says both, so after it the plain line is not repeated.
+   */
+  #noteHostCommands(request: PermissionRequest): void {
+    if (this.sandboxSession || request.kind !== "command") return;
+    if (request.classification.network) this.#warnOutsideComputer(this.view());
+    else if (!this.#hostCommandsNoted) this.commit(...hostCommandsNoticeLines(this.view()));
+    this.#hostCommandsNoted = true;
+  }
+
+  /** A provider's catalog name (Kilo) for the answer tag and the privacy notice; its id when the catalog has none. */
+  #providerName(id: string): string {
+    const runtime = this.gateway.runtime();
+    return runtime.catalog.providers.find((item) => item.id === id)?.name
+      ?? runtime.config.customProviders.find((item) => item.id === id)?.name
+      ?? id;
   }
 
   /** Asks through the service (the broker validates the answer); #showPrompt draws it. */
@@ -969,17 +1095,49 @@ export class AppController {
   /** The quota card's facts, computed once by the service with its clock (the card's time is what wait-until resumes at). */
   #quotaFacts(question: Extract<LoopQuestion, { readonly kind: "quota" }>, now: number): QuotaCardFacts {
     const rows = appUsageRows(this.gateway, now, this.timeZone);
-    const localModel = question.localAvailable ? this.gateway.runtime().config.localModel : undefined;
+    const single = question.single === true;
+    // Single mode: the concrete local ref the loop offered (use-local pins it); the team: the local route's model.
+    const localModel = single ? question.localModel : question.localAvailable ? this.gateway.runtime().config.localModel : undefined;
     return {
       model: this.session.model(),
       waitUntil: { at: question.resetsAt ?? now + QUOTA_RETRY_MS, basis: question.resetsAt === undefined ? "freevibe" : "provider" },
       ...(localModel !== undefined ? { localModel } : {}),
       addKeySuggestions: rows.filter(({ usage }) => usage.state.kind === "no-key").map(({ usage }) => usage.name),
+      ...(single ? { single } : {}),
     };
+  }
+
+  /**
+   * The local model a failure or quota card offers with the team off, as a concrete ref: from the last local
+   * listing, the usable Ollama model that is config.localModel, else the recommended one, else the first usable
+   * one; never an unusable row and never a custom server's model (its tool support is unknown). When the
+   * listing gives no verdict on config.localModel (no listing yet, Ollama not answering in time, no row for it,
+   * or a row Ollama did not describe), the configured model counts when the gateway's probe says it can use
+   * tools (agent-routes.ts's condition), and it comes before the recommended row.
+   */
+  localChoice(): string | undefined {
+    if (this.chatOnly) return undefined;
+    const configured = this.gateway.runtime().config.localModel;
+    const listed = this.#localModels;
+    if (listed?.otherUser === true) return undefined;
+    const usable = (listed?.models ?? []).filter((row) => row.unusable === undefined && row.toolsUnknown !== true);
+    const row = configured === undefined ? undefined : listed?.models.find((item) => item.toolsUnknown !== true && sameModel(item.id, configured));
+    if (row !== undefined && row.unusable === undefined) return row.ref;
+    if (row === undefined || row.unusable?.kind === "no-info") {
+      const probed = this.#probedLocalChoice();
+      if (probed !== undefined) return probed;
+    }
+    return (usable.find((item) => item.recommended) ?? usable[0])?.ref;
+  }
+
+  /** config.localModel under the first enabled Ollama-API provider, when the gateway's probe says it can use tools. */
+  #probedLocalChoice(): string | undefined {
+    return probedLocalChoice(this.gateway.runtime(), this.gateway.localInfo());
   }
 
   #onServiceEvent(event: ServiceEvent): void {
     if (event.type === "action" && event.kind === "open-keys") this.#needsKeys = true;
+    if (event.type === "action" && event.kind === "open-models") this.#needsModels = true;
     // Auto turned on outside the sandbox (Shift+Tab, /modo, /ajustes, startup, leaving the sandbox): one notice line.
     if (event.type === "notice" && event.notice.kind === "auto-host") this.commit(...indented(this.#theme.style.warning(autoHostNotice()), this.view()));
     // Manual cleared the session's command grants (/modo manual, Shift+Tab, /ajustes): the same line /modo always printed.
@@ -1032,7 +1190,9 @@ export class AppController {
       return { value: choice.kind };
     }
     if (question !== undefined && question.kind !== "quota") {
-      const choice = await this.screen.choose(questionPrompt(question, this.view()));
+      // The model-failed card names the model as the footer does, not by its raw ref (FR-f).
+      const named = question.kind === "model-failed" ? modelName(question.model, this.modelFacts(question.model), 40) : undefined;
+      const choice = await this.screen.choose(questionPrompt(question, this.view(), named));
       if (choice !== "tell") return { value: choice };
       return { value: choice, note: await this.screen.readLine(ui(PERMISSION_COPY.notePrompt)) };
     }
@@ -1045,9 +1205,7 @@ export class AppController {
 
   async #choosePermission(request: PermissionRequest, otherAgent?: OtherAgent): Promise<{ readonly value: string; readonly note?: string } | undefined> {
     this.#printer.endStep();
-    if (!this.sandboxSession && request.kind === "command" && request.classification.network) {
-      this.#warnOutsideComputer(this.view());
-    }
+    this.#noteHostCommands(request);
     if (this.stopped || this.service.activityAborted()) return undefined;
     // The tool card skips the diff only when the whole diff already went to the scrollback.
     let diffShown = false;
@@ -1057,6 +1215,7 @@ export class AppController {
       const asker = request.requestedBy;
       const requesterFacts = this.#factsFor(asker.provider, asker.served ?? asker.model);
       const options = {
+        requesterProvider: this.#providerName(asker.provider),
         ...(otherAgent ? { otherAgentClient: otherAgentName(otherAgent.client) } : {}),
         ...(requesterFacts ? { requesterFacts } : {}),
       };
@@ -1100,6 +1259,12 @@ export class AppController {
   /** `origin` "typed": the text came from the input box (line mode has already shown it as the user typed it). */
   async turn(text: string, origin: "typed" | "command" = "command"): Promise<void> {
     if (!text) return;
+    if (this.#noModelToRun()) {
+      // Team off and no model to run: nothing is sent to the route the session holds; /modelo opens instead.
+      this.commit(ui(MODEL_TEAM_COPY.noFreeModel));
+      await runSlash(this, "/modelo", "");
+      return;
+    }
     const attachments = this.chatOnly ? [] : await this.attachments(text);
     const prompt = [text, ...attachments, ...(this.pendingNote ? [this.pendingNote] : [])].join("\n\n");
     this.pendingNote = undefined;
@@ -1127,6 +1292,14 @@ export class AppController {
       this.service.endTurn(outcome);
     }
     if (this.#needsKeys) { this.#needsKeys = false; await runSlash(this, "/claves", ""); }
+    if (this.#needsModels) { this.#needsModels = false; await this.#pickAnotherModel(); }
+  }
+
+  /** «Elegir otro modelo…»: /modelo as always (a pick is pinned to this project), then the line that says it stays. */
+  async #pickAnotherModel(): Promise<void> {
+    const before = this.session.model();
+    await runSlash(this, "/modelo", "");
+    if (this.session.model() !== before) this.commit(ui(MODEL_FAILED_COPY.kept));
   }
 
   /** Queued text goes back to the input box as a draft, with the sentence that says why. */
@@ -1202,25 +1375,11 @@ export class AppController {
     const context = this.view();
     const runtime = this.gateway.runtime();
     const localModel = runtime.config.localModel;
-    const assigned = this.roleAssignments();
-    // Only the team the session really calls: the advisor and worker when they are switched on, kept local
-    // or private like every helper (helper-models.ts); the architect only when the session can escalate to
-    // it (a local or private session is pinned: no fallback, no escalation; session-setup.ts). The advisor and
-    // architect only when the session may reach them (spend.ts reachableModels): a free session with no
-    // ceiling above $0 never calls a paid one, so the card neither names it nor warns about its price (N1).
-    const helpers = this.#helperModels();
-    const privacy = gatewayPrivacyInput(this.gateway);
-    const pinned = isPinnedModel(this.session.model(), privacy.localProviders, privacy.privacyOf);
-    const reachable = this.#reachableRole.bind(this);
-    const roles = {
-      advisor: this.state.autoAdvisor ? reachable(helpers.advisor()) : undefined,
-      worker: this.state.autoSubtasks ? helpers.subtask("explore") : undefined,
-      architect: pinned ? undefined : reachable(assigned.architect),
-    };
+    const roles = this.#welcomeRoles();
     const gitRoot = this.session.instructions.gitRoot;
     const branch = await gitBranch(gitRoot);
     const facts = this.#factsFor(undefined, this.session.model());
-    const roleFacts = Object.fromEntries([roles.advisor, roles.worker, roles.architect].flatMap((ref) => {
+    const roleFacts = Object.fromEntries([roles?.advisor, roles?.worker, roles?.architect].flatMap((ref) => {
       const found = ref ? this.#factsFor(undefined, ref) : undefined;
       return ref && found ? [[ref, found] as const] : [];
     }));
@@ -1230,7 +1389,8 @@ export class AppController {
       mode: this.session.mode(), model: this.session.model(), ready: readyProviders(runtime).filter((provider) => provider.kind === "cloud").map((provider) => ({ name: provider.name, keyless: provider.keyOptional && !hasKey(provider, runtime) })),
       local: localModel ? { model: localModel, contextTokens: this.gateway.localWindow() } : undefined,
       instructions: this.instructions, instructionsLine: instructionsHeader(this.session.instructions), subfolder: this.options.subfolder,
-      roles: { advisor: roles.advisor, worker: roles.worker, architect: roles.architect },
+      ...(roles ? { roles } : {}),
+      notes: this.#welcomeNotes(),
       sandbox: this.sandboxState(),
       effort: this.state.effort,
       budgetUsd: this.spend.limit(),
@@ -1239,7 +1399,11 @@ export class AppController {
       ...(lastSession ? { lastSession: { ageMs: lastSession.ageMs, firstPrompt: this.session.redactor.redact(lastSession.firstPrompt) } } : {}),
       ...(hint ? { commandHint: hint } : {}),
     }, context), EMPTY_SAFE);
+    // "Your team stays on" is owed once: shown above, cleared now.
+    if (this.state.modelTeamNotice) this.state = await updateAppState((state) => ({ ...state, modelTeamNotice: undefined }));
     this.#noticeAutoMode();
+    // --accept-all: the same card and rules as /modo aceptar-todo, answered before anything runs.
+    if (this.options.acceptAll === true) await sessionModeCommand(this, "aceptar-todo");
     const history = this.chatOnly ? undefined : await openInputHistory(this.root);
     const clearResize = this.screen.onResize(() => this.render());
     this.#dispatchInput = async (text) => {
@@ -1290,6 +1454,42 @@ export class AppController {
         await this.service.idle();
       }
     } finally { clearResize(); this.#dispatchInput = undefined; }
+  }
+
+  /**
+   * The welcome card's team: undefined with the team off (one model, no team row). With it on, only the
+   * team the session really calls: the advisor and worker when they are switched on, kept local or private
+   * like every helper (helper-models.ts); the architect only when the session can escalate to it (a local or
+   * private session is pinned: no fallback, no escalation; session-setup.ts). The advisor and architect only
+   * when the session may reach them (spend.ts reachableModels): a free session with no ceiling above $0
+   * never calls a paid one, so the card neither names it nor warns about its price (N1).
+   */
+  #welcomeRoles(): { readonly advisor?: string; readonly worker?: string; readonly architect?: string } | undefined {
+    if (!teamOn(this.state)) return undefined;
+    const helpers = this.#helperModels();
+    const privacy = gatewayPrivacyInput(this.gateway);
+    const pinned = isPinnedModel(this.session.model(), privacy.localProviders, privacy.privacyOf);
+    const reachable = this.#reachableRole.bind(this);
+    return {
+      advisor: this.state.autoAdvisor ? reachable(helpers.advisor()) : undefined,
+      worker: this.state.autoSubtasks ? helpers.subtask("explore") : undefined,
+      architect: pinned ? undefined : reachable(this.roleAssignments().architect),
+    };
+  }
+
+  /** The welcome's model lines: the team kept on, a refused --model route, no model at all, or the start model. */
+  #welcomeNotes(): readonly SafeText[] {
+    const start = this.#startModel;
+    const refused = this.#routeRefused;
+    this.#routeRefused = false;
+    return [
+      ...(this.state.modelTeamNotice ? [ui(MODEL_TEAM_COPY.kept)] : []),
+      ...(refused ? [ui(MODEL_TEAM_COPY.routeNeedsTeam)] : []),
+      ...(this.#noModelToRun() ? [ui(MODEL_TEAM_COPY.noFreeModel)] : []),
+      ...(start !== undefined && start === this.session.model()
+        ? [uiFormat(MODEL_TEAM_COPY.using, { m: modelName(start, this.#factsFor(undefined, start), 40) })]
+        : []),
+    ];
   }
 
   /** Once ever: the interface is English and the user writes Spanish prose. */

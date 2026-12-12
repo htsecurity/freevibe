@@ -11,6 +11,8 @@ import { EFFORT_KEYS, MODE_KEYS, ROUTE_KEYS } from "./labels.js";
 import { revealText } from "./reveal.js";
 const FIRST_PROMPT_MAX = 120;
 function modelText(w) {
+    if (w.noModel === true)
+        return t("ctlNoModel");
     const route = ROUTE_KEYS[w.model];
     const name = route !== undefined ? t(route) : w.modelName ?? w.model;
     return w.free === true ? `${name} · ${t("modelFree")}` : name;
@@ -58,6 +60,10 @@ export function welcomeNode(w, onContinue) {
     return el("div", { className: "welcome-card" }, [
         el("p", { className: "welcome-version", text: `freevibe ${w.version}` }),
         el("dl", { className: "welcome-facts" }, rows),
+        // R2: no free model was ready with the team off; a typed message opens the picker instead of being sent.
+        w.noModel === true ? el("p", { className: "welcome-last", id: "welcome-no-model", text: t("noFreeModel") }) : null,
+        // Once, after an upgrade kept a customised model team on (the server clears the flag once it sent this).
+        w.teamKept === true ? el("p", { className: "welcome-last", id: "welcome-team-kept", text: t("teamKept") }) : null,
         w.lastSession !== undefined ? lastNode(w.lastSession) : null,
         w.lastSession !== undefined ? continueNode(onContinue) : null,
     ]);

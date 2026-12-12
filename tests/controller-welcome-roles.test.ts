@@ -33,7 +33,7 @@ afterEach(async () => {
 
 const STATE: AppState = {
   trustedFolders: {}, privacyAck: true, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-  effort: "medium", autoAdvisor: true, autoSubtasks: true, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
+  effort: "medium", autoAdvisor: true, autoSubtasks: true, modelTeam: true, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
 };
 
 function live(ref: string, free: boolean): LiveModelInfo {

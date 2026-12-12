@@ -5,9 +5,9 @@ import { AGENT_ROUTES, isAgentRoute, type AgentRoute } from "../../agent/gateway
 import { count, dotted, label, MAX_MODEL, privacyBadge, unreachable, type ViewContext } from "./format.js";
 
 /**
- * `/modelo` (spec §9, §2.3): the five agent routes first (Automático recommended), then
- * `provider/model` rows from ready providers, tools-tagged first, others marked
- * `herramientas sin confirmar`. Each row shows privacy, key state and the last latency.
+ * `/modelo` in a plain terminal (spec §9, §2.3; 2026-12-11): the agent routes first when the model team
+ * is on, then `provider/model` rows from ready providers and the usable local models, tools-tagged first,
+ * others marked `herramientas sin confirmar`. Each row shows privacy, key state and the last latency.
  */
 
 export { AGENT_ROUTES, isAgentRoute, type AgentRoute } from "../../agent/gateway/agent-routes.js";
@@ -22,7 +22,7 @@ export function routeName(route: AgentRoute): SafeText {
     case "freevibe/agent-reasoning":
       return ui({ en: "reasoning", es: "razonamiento" });
     case "freevibe/agent-private":
-      return ui({ en: "private", es: "privado" });
+      return ui({ en: "Private", es: "Privado" });
     case "freevibe/agent-local":
       return ui({ en: "local only", es: "solo local" });
     default:
@@ -67,6 +67,11 @@ export interface ModelPickerInput {
   /** The current choice (a route alias or provider/model). */
   readonly current: string;
   readonly models: readonly PickerModel[];
+  /**
+   * The routes to list (spec 2026-12-11): with the model team on, the routes that can run (Solo local only
+   * when its local model can be used); with it off none, except the current one. Default: every route.
+   */
+  readonly routes?: readonly AgentRoute[];
 }
 
 function keyText(state: PickerModel["keyState"]): SafeText {
@@ -91,7 +96,7 @@ function modelOption(item: PickerModel, ctx: ViewContext): ChoiceOption<string> 
 
 export function modelPickerPrompt(input: ModelPickerInput, ctx: ViewContext): ChoicePrompt<string | undefined> {
   const current = ui({ en: " (current)", es: " (actual)" });
-  const routes = AGENT_ROUTES.map((route): ChoiceOption<string | undefined> => ({
+  const routes = (input.routes ?? AGENT_ROUTES).map((route): ChoiceOption<string | undefined> => ({
     label: route === input.current ? joinSafe([routeName(route), current]) : routeName(route),
     value: route,
     detail: routeDetail(route),

@@ -6,7 +6,7 @@ import { planeGet } from "../api.js";
 import type { CommandMeta } from "../../src/web/protocol.js";
 import { commandsOf } from "./command-match.js";
 
-export { paletteMatches, type PaletteMatch } from "./command-match.js";
+export { paletteMatches, PALETTE_MAX_ROWS, type PaletteMatch } from "./command-match.js";
 
 let loading: Promise<readonly CommandMeta[]> | undefined;
 

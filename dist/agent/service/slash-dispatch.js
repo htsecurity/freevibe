@@ -12,9 +12,14 @@ import { parseMaxcostArg } from "../../lib/objective.js";
 import { WEB_PARITY } from "./parity.js";
 export { parseBudgetOnly, parseMaxcostArg, parseObjective } from "../../lib/objective.js";
 const FULL_NAMES = new Set(["full", "completo", "completos", "total"]);
-/** `/modo <name>`: a saved mode by its es or en name, or Full (session-only, confirmed on the host). */
+/** Accept all's names (spec 2026-12-11): es and en, and the name other agents use for it. */
+const ACCEPT_ALL_NAMES = new Set(["aceptar-todo", "todo", "accept-all", "all", "bypass"]);
+/** `/modo <name>`: a saved mode by its es or en name, or Full or Accept all (session-only, confirmed on the host). */
 export function sessionModeFor(value) {
-    return FULL_NAMES.has(value.toLowerCase()) ? "full" : modeFor(value);
+    const name = value.toLowerCase();
+    if (FULL_NAMES.has(name))
+        return "full";
+    return ACCEPT_ALL_NAMES.has(name) ? "accept-all" : modeFor(value);
 }
 /** `/esfuerzo <level>` in es or en. */
 export function parseEffort(raw) {
@@ -55,7 +60,7 @@ export function sandboxActionFor(name) {
 }
 /** The usage lines the TUI prints for a rejected argument. */
 export const SLASH_USAGE = {
-    mode: { en: "Use ask, auto-edit, auto, plan or full.", es: "Usa preguntar, auto-editar, auto, plan o completo." },
+    mode: { en: "Use ask, auto-edit, auto, plan, full or accept-all.", es: "Usa preguntar, auto-editar, auto, plan, completo o aceptar-todo." },
     effort: { en: "Use: /effort low | medium | high | max", es: "Usa: /esfuerzo bajo | medio | alto | max" },
     sandbox: {
         en: "Usage: /sandbox [enter | exit | status | net online|offline | exec <command> | rerun | diff | apply | reset | vm-stop]",

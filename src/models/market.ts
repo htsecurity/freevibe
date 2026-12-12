@@ -32,6 +32,8 @@ export interface MarketModel {
   readonly tools: boolean;
   readonly reasoningEfforts: readonly string[];
   readonly textOutput: boolean;
+  /** Its parameters are tool parameters only (toolsOnlyParams): it returns tool calls, never text (ScaleDown Toolcall). */
+  readonly toolsOnly?: true;
   /** `~vendor/x-latest` style pointer to another model. */
   readonly isAlias: boolean;
   /** Artificial Analysis intelligence index (0..~70 today). */
@@ -133,6 +135,17 @@ function arenaOf(entries: readonly { arena: string; category: string; elo?: numb
   return out;
 }
 
+const TOOL_PARAMS: ReadonlySet<string> = new Set(["tools", "tool_choice"]);
+
+/**
+ * A listing whose parameters are tool parameters only, `tool_choice` among them: a constrained-decoding
+ * model that returns tool calls and never text (ScaleDown Toolcall lists exactly ["tool_choice", "tools"]).
+ * A bare ["tools"] is not enough: that is the shorthand synthetic entries use for "can use tools".
+ */
+export function toolsOnlyParams(params: readonly string[] | undefined): boolean {
+  return params !== undefined && params.includes("tool_choice") && params.every((param) => TOOL_PARAMS.has(param));
+}
+
 /** Parses one list entry; returns undefined for anything that is not a usable model record. */
 export function parseMarketEntry(raw: unknown, programmingRank?: ReadonlyMap<string, number>): MarketModel | undefined {
   const parsed = richEntrySchema.safeParse(raw);
@@ -157,6 +170,7 @@ export function parseMarketEntry(raw: unknown, programmingRank?: ReadonlyMap<str
     tools: (e.supported_parameters ?? []).includes("tools"),
     reasoningEfforts: e.reasoning?.supported_efforts ?? [],
     textOutput: !outputs || outputs.length === 0 || outputs.includes("text"),
+    ...(toolsOnlyParams(e.supported_parameters ?? undefined) ? { toolsOnly: true as const } : {}),
     isAlias: parts.isAlias,
     ...(typeof aa?.intelligence_index === "number" ? { intelligence: aa.intelligence_index } : {}),
     ...(typeof aa?.engineering_index === "number" ? { engineering: aa.engineering_index } : {}),

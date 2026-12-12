@@ -8,6 +8,11 @@
  * default; Automático unchecks it (pin:false clears the pin). Every text lands in a text node (SC-9).
  * It is a modal dialog (aria-modal): while open the rest of the page is inert, Tab stays inside, and Esc
  * closes it wherever focus is (the shell's Esc asks closeModelPicker first) and gives focus back to Modelo.
+ *
+ * One model for everything (spec 2026-12-11): with the model team off the server sends no route, so the
+ * page offers Privado itself (its own POST, the one route kept without the team); «En tu ordenador» lists
+ * every local model (`GET /models/local`), an unusable one dimmed with its reason; a model that needs a key
+ * says so. Opened from a failure card's «Elegir otro modelo…», the pick says it stays as the project's model.
  */
 import { planeGet, planePost, planePut } from "../api.js";
 import { byId, closestFrom, el } from "../dom.js";
@@ -16,6 +21,8 @@ import { holdModal, keepTabInside } from "../modal.js";
 import { ROUTE_KEYS } from "./labels.js";
 import { actionOf, modelListOf } from "./model-data.js";
 import { priceLabel } from "./model-format.js";
+import { localOf } from "../views/settings-data.js";
+import { localRowNote } from "../views/local-reason.js";
 const AUTO = "freevibe/agent";
 /** P26: "Privado" is /privado (`POST /private`): it pins the private route and offers IA local when none is ready. */
 const PRIVATE = "freevibe/agent-private";
@@ -72,8 +79,59 @@ function tags(row) {
         ...(row.superseded ? [tag(t("pickOld"))] : []),
     ];
 }
-function modelOption(row, current, label) {
-    const facts = [row.provider, priceText(row), ...(row.score !== undefined ? [`★ ${row.score}`] : []), ...(row.context !== undefined ? [contextText(row.context)] : [])];
+/** Privado's row when the server sent no routes (the team off): Privado is the one route kept without the team. */
+const PRIVATE_ROW = { ref: PRIVATE, enabled: true };
+function withPrivate(routes) {
+    return routes.length === 0 ? [PRIVATE_ROW] : routes;
+}
+/** A typed search shows Privado when it asks for it («privado», «private»). */
+function asksPrivate(query) {
+    return query === "" || /priv/iu.test(query);
+}
+/** «En tu ordenador»: a usable local model is an option; an unusable one is dimmed with its reason. */
+function localOption(row, current) {
+    const usable = row.unusable === undefined && row.ref !== undefined;
+    const note = localRowNote(row);
+    const facts = [t("privLocal"), ...(note !== undefined ? [note] : [])];
+    return el("button", {
+        type: "button", className: "mp-opt", role: "option", "aria-selected": String(row.ref === current), dataset: { ref: row.ref ?? row.id, local: "1" },
+        ...(usable ? {} : { "aria-disabled": "true" }),
+    }, [el("span", { className: "mp-name" }, [el("span", { className: "mp-label", text: row.id })]), el("span", { className: "mp-facts", text: facts.join(" · ") })]);
+}
+/**
+ * «En tu ordenador» with no model: "hidden" when no local server is on, else why it is empty. A listing that
+ * failed reads as Ollama not running, as the terminal's /modelo reads it.
+ */
+function localEmpty(local) {
+    if (local === undefined)
+        return "pickLocalNotRunning";
+    if (local.servers === "none")
+        return "hidden";
+    if (local.models.length > 0)
+        return undefined;
+    if (local.otherUser)
+        return "pickLocalOtherUser";
+    if (local.servers === "custom")
+        return "pickLocalNoAnswer";
+    return local.running ? "pickLocalNoModels" : "pickLocalNotRunning";
+}
+/** The one row that says why there is no local model: not an option to pick (aria-disabled, no ref). */
+function localReasonOption(why) {
+    return el("button", { type: "button", className: "mp-opt", role: "option", id: "mp-local-reason", "aria-selected": "false", "aria-disabled": "true", dataset: { localReason: why } }, [
+        el("span", { className: "mp-name" }, [el("span", { className: "mp-label", text: t(why) })]),
+    ]);
+}
+/** «En tu ordenador»'s rows: every local model but the current one, or the reason row when there is none. */
+function localGroupRows(local, current) {
+    const why = localEmpty(local);
+    if (why === "hidden")
+        return [];
+    if (why !== undefined)
+        return [localReasonOption(why)];
+    return (local?.models ?? []).filter((row) => row.ref !== current).map((row) => localOption(row, current));
+}
+function modelOption(row, current, label, needsKey = false) {
+    const facts = [row.provider, priceText(row), ...(row.score !== undefined ? [`★ ${row.score}`] : []), ...(row.context !== undefined ? [contextText(row.context)] : []), ...(needsKey ? [t("needsKey")] : [])];
     return el("button", { type: "button", className: "mp-opt", role: "option", "aria-selected": String(row.ref === current), dataset: { ref: row.ref, free: String(row.free) } }, [
         el("span", { className: "mp-name" }, [
             ...(row.privacy !== undefined ? [el("span", { className: "mp-dot", dataset: { privacy: row.privacy }, title: t(PRIVACY[row.privacy]), "aria-label": t(PRIVACY[row.privacy]) })] : []),
@@ -97,34 +155,43 @@ function group(title, children) {
         return undefined;
     return el("div", { className: "mp-group", role: "group", "aria-label": title }, [el("p", { className: "mp-group-title", "aria-hidden": "true", text: title }), ...children]);
 }
-function recommendedView(list) {
+function recommendedView(list, local) {
     const current = list.current;
     const inUse = list.models.find((row) => row.ref === current);
     const auto = list.routes.find((route) => route.ref === AUTO);
     const byGroup = (wanted) => list.recommended.filter((item) => item.group === wanted).map((item) => modelOption(item.model, current));
-    const routeInUse = current !== undefined && current !== AUTO ? list.routes.find((route) => route.ref === current) : undefined;
+    const routeInUse = current !== undefined && current !== AUTO ? withPrivate(list.routes).find((route) => route.ref === current) : undefined;
+    const localInUse = inUse === undefined && routeInUse === undefined ? local?.models.find((row) => row.ref === current) : undefined;
     return [
-        group(t("pickCurrent"), inUse ? [modelOption(inUse, current, "pickCurrent")] : routeInUse ? [routeOption(routeInUse, current)] : []),
+        group(t("pickCurrent"), inUse ? [modelOption(inUse, current, "pickCurrent")] : routeInUse ? [routeOption(routeInUse, current)] : localInUse ? [localOption(localInUse, current)] : []),
         group(t("pickRecommended"), auto ? [routeOption(auto, current)] : []),
         group(t("pickFree"), byGroup("free")),
         group(t("pickCheap"), byGroup("cheap")),
         group(t("pickPremium"), byGroup("premium")),
+        group(t("pickOnComputer"), localGroupRows(local, current)),
         el("button", { type: "button", className: "btn btn-ghost mp-all", id: "mp-see-all", text: t("pickSeeAll", { n: list.total }) }),
     ].filter((node) => node !== undefined);
 }
-function allView(list) {
+function allView(list, query) {
     const current = list.current;
+    const routes = list.routes.length === 0 && asksPrivate(query) ? [PRIVATE_ROW] : list.routes;
     const nodes = [
-        group(t("pickRoutes"), list.routes.map((route) => routeOption(route, current))),
+        group(t("pickRoutes"), routes.map((route) => routeOption(route, current))),
         group(t("pickAll"), list.models.map((row) => modelOption(row, current))),
-        group(t("pickOffers"), list.connectOffers.map((row) => modelOption(row, current))),
+        group(t("pickOffers"), list.connectOffers.map((row) => modelOption(row, current, undefined, true))),
     ].filter((node) => node !== undefined);
     return nodes.length > 0 ? nodes : [el("p", { className: "mp-empty", text: t("pickNone") })];
+}
+/** Every local model (`GET /models/local`); undefined when the listing failed (read as Ollama not running). */
+async function loadLocal() {
+    const result = await planeGet("/app/api/models/local", localOf);
+    return result.ok ? result.data : undefined;
 }
 export function initModelPicker(deps) {
     let mode = "recommended";
     let timer;
     let asked = 0;
+    let afterFailure = false;
     function show(nodes) {
         body().replaceChildren(...nodes);
         byId("mp-search-wrap", HTMLElement).hidden = mode !== "all";
@@ -137,14 +204,17 @@ export function initModelPicker(deps) {
         const ticket = (asked += 1);
         note("");
         const query = search().value.trim();
-        const result = mode === "all" && query !== ""
-            ? await planePost("/app/api/models/search", { q: query.slice(0, 200), pid }, modelListOf)
-            : await planeGet(`/app/api/models?pid=${pid}${refresh ? "&refresh=1" : ""}`, modelListOf);
+        const [result, local] = await Promise.all([
+            mode === "all" && query !== ""
+                ? planePost("/app/api/models/search", { q: query.slice(0, 200), pid }, modelListOf)
+                : planeGet(`/app/api/models?pid=${pid}${refresh ? "&refresh=1" : ""}`, modelListOf),
+            mode === "recommended" ? loadLocal() : Promise.resolve(undefined),
+        ]);
         if (ticket !== asked)
             return;
         if (!result.ok)
             return note(t("pickLoadFailed"));
-        show(mode === "all" ? allView(result.data) : recommendedView(result.data));
+        show(mode === "all" ? allView(result.data, query) : recommendedView(result.data, local));
     }
     const close = closeModelPicker;
     async function choose(option) {
@@ -170,7 +240,8 @@ export function initModelPicker(deps) {
         if (result.data.status === "awaiting-consent" && ref !== PRIVATE)
             deps.notifyUntilClosed(t("pickConsent"), result.data.promptId);
         else
-            deps.notify(undefined);
+            deps.notify(afterFailure && result.data.status === "applied" ? t("modelFailedKept") : undefined);
+        afterFailure = false;
     }
     function keys(event) {
         keepTabInside(byId("model-picker", HTMLElement), event);
@@ -234,6 +305,7 @@ export function initModelPicker(deps) {
         void load();
     });
     control().addEventListener("click", () => {
+        afterFailure = false;
         mode = "recommended";
         search().value = "";
         byId("mp-pin", HTMLInputElement).checked = true;
@@ -242,5 +314,11 @@ export function initModelPicker(deps) {
         body().replaceChildren();
         void load().then(() => (body().querySelector(".mp-opt[aria-selected='true']") ?? body().querySelector(".mp-opt"))?.focus());
     });
-    return { open: () => control().click(), close };
+    return {
+        open: (options = {}) => {
+            control().click();
+            afterFailure = options.afterFailure === true;
+        },
+        close,
+    };
 }

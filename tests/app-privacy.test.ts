@@ -17,6 +17,7 @@ function fakeApp(keys: Runtime["keys"], choice: unknown, local = false): { app: 
   const prompts: ChoicePrompt<unknown>[] = [];
   const chosen: string[] = [];
   const app: PrivacyApp = {
+    state: { modelTeam: false },
     view: () => viewContext(100, "es"),
     commit: () => undefined,
     chooseModel: async (ref: string) => { chosen.push(ref); },
@@ -68,6 +69,16 @@ describe("/privacidad", () => {
       const ctx = viewContext(width, "es");
       expect(overflowing(privacyPrompt(runtime({ OPENROUTER_API_KEY: OR_KEY }), ctx).body, ctx.width - 4)).toEqual([]);
     }
+  });
+
+  it("«Usar solo Ollama» talks about one model unless the model team is on (v0.6.0)", () => {
+    const detail = (team?: boolean): string => {
+      const prompt = privacyPrompt(runtime({}), viewContext(100, "es"), team);
+      return plain(prompt.options[0]?.detail ? [prompt.options[0].detail] : []).join(" ");
+    };
+    expect(detail()).toBe("las peticiones a la IA se quedan en este equipo; la búsqueda web y las páginas web siguen usando internet");
+    expect(detail(false)).not.toMatch(/asesor|subtareas/u);
+    expect(detail(true)).toMatch(/también las del asesor y las subtareas/u);
   });
 
   it("opens the chosen opt-out page", async () => {

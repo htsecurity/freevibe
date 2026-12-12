@@ -426,9 +426,9 @@ export async function routeChat(body, res, clientSignal, deps, shaper) {
             return;
         if (tried >= deps.ctx.config.maxAttempts)
             break;
-        const waiting = deps.cooldowns.remaining(target.provider.id, target.model);
-        if (waiting > 0) {
-            attempts.push({ provider: target.provider.id, model: target.model, outcome: "cooldown", message: "resting after a recent failure", retryInMs: waiting });
+        const bench = deps.cooldowns.benched(target.provider.id, target.model);
+        if (bench !== undefined && bench.ms > 0) {
+            attempts.push({ provider: target.provider.id, model: target.model, outcome: "cooldown", message: "resting after a recent failure", retryInMs: bench.ms, reason: bench.reason });
             continue;
         }
         tried += 1;

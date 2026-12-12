@@ -42,7 +42,7 @@ afterEach(async () => {
 
 const state: AppState = {
   trustedFolders: {}, privacyAck: true, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-  effort: "medium", autoAdvisor: false, autoSubtasks: false, sandboxNetwork: "offline", roleModels: {}, spanishOffered: false,
+  effort: "medium", autoAdvisor: false, autoSubtasks: false, modelTeam: true, sandboxNetwork: "offline", roleModels: {}, spanishOffered: false,
 };
 
 async function tui(): Promise<{ readonly app: AppController; readonly output: () => string }> {

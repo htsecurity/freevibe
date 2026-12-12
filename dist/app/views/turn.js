@@ -1,7 +1,7 @@
 import { coerceToolName } from "../../agent/tools/coerce.js";
 import { formatUsd } from "../../agent/orchestrator/pricing.js";
-import { questionCard } from "../../agent/service/cards.js";
-import { NOTICE_COPY, NOTICE_ESCALATION_REASONS, NOTICE_FORK_COPY, NOTICE_LOST_REASONS, NOTICE_RETRY_COPY, NOTICE_WAITING_COPY, PRIVACY_NOTICE_COPY, QUESTION_COPY } from "../../agent/service/copy.js";
+import { modelFailedReason, questionCard } from "../../agent/service/cards.js";
+import { HOST_COMMANDS_NOTICE, MODEL_FAILED_COPY, NOTICE_COPY, NOTICE_ESCALATION_REASONS, NOTICE_FORK_COPY, NOTICE_LOST_REASONS, NOTICE_RETRY_COPY, NOTICE_WAITING_COPY, PRIVACY_NOTICE_COPY, QUESTION_COPY } from "../../agent/service/copy.js";
 import { joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { stripTerminal } from "../../lib/sanitize.js";
 import { textWidth } from "../../tui/width.js";
@@ -30,29 +30,33 @@ export function userLines(text, ctx) {
  * The served model is named (rule 8); `(pedido)` marks an alias route whose real model is unknown.
  * Privacy is not repeated here: privacyNoticeLines says it once per provider.
  */
-export function answerTag(origin, _privacy, ctx, facts) {
+export function answerTag(origin, _privacy, ctx, facts, providerName) {
     const { style } = ctx.theme;
     const raw = origin.served ?? origin.model;
     const requested = origin.served === undefined && isAliasModel(origin.model);
     const name = requested
         ? joinSafe([modelName(raw, facts), SPACE(), ui({ en: "(requested)", es: "(pedido)" })])
         : modelName(raw, facts);
-    const text = dotted([name, label(origin.provider), facts ? priceBadge(facts, ctx.theme) : undefined]);
+    // The provider's catalog name (Kilo), not its id (kilo), when the caller knows it.
+    const text = dotted([name, label(providerName ?? origin.provider, 40), facts ? priceBadge(facts, ctx.theme) : undefined]);
     return wrapText(style.textMuted(text), answerWidth(ctx)).map((row) => joinSafe([spaces(ANSWER_INDENT), row]));
 }
 /**
  * The privacy notice unless this provider already gave it for this class in the session. Keyed by
  * provider and class, so Ollama going from a local model to a `:cloud` one still warns.
  */
-export function privacyNoticeOnce(seen, provider, privacy, ctx) {
+export function privacyNoticeOnce(seen, provider, privacy, ctx, providerName) {
     const key = `${provider}\u0000${privacy}`;
     if (seen.has(key))
         return { lines: [], seen };
-    return { lines: privacyNoticeLines(provider, privacy, ctx), seen: new Set([...seen, key]) };
+    return { lines: privacyNoticeLines(provider, privacy, ctx, providerName), seen: new Set([...seen, key]) };
 }
-/** What a provider's privacy class means for the user's prompts (said once, see privacyNoticeOnce). */
-export function privacyNoticeLines(provider, privacy, ctx) {
-    const p = label(provider);
+/**
+ * What a provider's privacy class means for what the user sends (said once, see privacyNoticeOnce). The
+ * provider is named by its catalog name (Kilo) when the caller knows it, else by its id.
+ */
+export function privacyNoticeLines(provider, privacy, ctx, providerName) {
+    const p = label(providerName ?? provider, 40);
     const text = (() => {
         switch (privacy) {
             case "yes":
@@ -74,6 +78,13 @@ export function privacyNoticeLines(provider, privacy, ctx) {
         return [];
     const { style, glyph } = ctx.theme;
     return marked(style.warning(glyph.warn), wrapText(style.warning(text), answerWidth(ctx)));
+}
+/**
+ * «Los comandos se ejecutan en tu ordenador. Para aislarlos, usa /sandbox.»: printed once per session, before
+ * the first command approval on the host (controller.ts #choosePermission).
+ */
+export function hostCommandsNoticeLines(ctx) {
+    return indented(ctx.theme.style.warning(ui(HOST_COMMANDS_NOTICE)), ctx);
 }
 /** True when the tag must be printed: the provider or served model changed (§7.5). */
 export function answerChanged(previous, next) {
@@ -337,15 +348,16 @@ function teamRequestsText(coder, helpers) {
     ]);
     return joinSafe([total, ui({ en: " (", es: " (" }), roles, ui({ en: ")", es: ")" })]);
 }
-function requestsText(summary) {
+function requestsText(summary, options) {
     const helpers = summary.helperRequests;
     if (helpers !== undefined && helpers.subtasks + helpers.advisor > 0)
         return teamRequestsText(summary.requests, helpers);
     const providers = Object.entries(summary.byProvider).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
     const total = summary.requests === 1 ? ui({ en: "1 request", es: "1 petición" }) : uiFormat({ en: "{n} requests", es: "{n} peticiones" }, { n: count(summary.requests) });
-    if (providers.length === 0)
+    if (providers.length === 0 || (options.team === false && providers.length === 1))
         return total;
-    const parts = joinSafe(providers.map(([name, n]) => uiFormat({ en: "{p} ×{n}", es: "{p} ×{n}" }, { p: label(name), n: count(n) })), ui({ en: ", ", es: ", " }));
+    const name = options.providerName ?? ((id) => id);
+    const parts = joinSafe(providers.map(([id, n]) => uiFormat({ en: "{p} ×{n}", es: "{p} ×{n}" }, { p: label(name(id)), n: count(n) })), ui({ en: ", ", es: ", " }));
     return joinSafe([total, ui({ en: " (", es: " (" }), parts, ui({ en: ")", es: ")" })]);
 }
 function filesText(summary) {
@@ -357,12 +369,12 @@ function filesText(summary) {
     const noun = files === 1 ? ui({ en: "1 file", es: "1 archivo" }) : uiFormat({ en: "{n} files", es: "{n} archivos" }, { n: count(files) });
     return uiFormat({ en: "{f} (+{a} −{r})", es: "{f} (+{a} −{r})" }, { f: noun, a: count(added), r: count(removed) });
 }
-/** `✓ Hecho · 5 peticiones (kilo ×5) · 2 archivos (+31 −1) · 9,8 s` (A13.11: every stoppedBy). */
-export function turnSummaryLines(summary, ctx) {
+/** `✓ Hecho · 5 peticiones (Kilo ×4, Groq ×1) · 2 archivos (+31 −1) · 9,8 s` (A13.11: every stoppedBy). */
+export function turnSummaryLines(summary, ctx, options = {}) {
     const { theme } = ctx;
     const stop = stopText(summary);
     const commands = summary.commandsRun > 0 ? (summary.commandsRun === 1 ? ui({ en: "1 command", es: "1 comando" }) : uiFormat({ en: "{n} commands", es: "{n} comandos" }, { n: count(summary.commandsRun) })) : undefined;
-    const stats = dotted([requestsText(summary), filesText(summary), commands, elapsed(summary.ms)]);
+    const stats = dotted([requestsText(summary, options), filesText(summary), commands, elapsed(summary.ms)]);
     if (stop.ok)
         return line(theme.style.success(theme.glyph.ok), dotted([theme.style.bold(stop.text), stats]), ctx);
     const glyph = summary.stoppedBy === "error" || summary.stoppedBy === "sandbox-lost" ? theme.style.danger(theme.glyph.fail) : theme.style.warning(theme.glyph.warn);
@@ -445,13 +457,18 @@ export function eventLines(event, ctx, previous) {
     }
 }
 /**
- * `repeating`, `markup-leak` and `spend-checkpoint` (the quota question is quota-card.ts). The options,
+ * `repeating`, `markup-leak`, `spend-checkpoint` and `model-failed` (the quota question is quota-card.ts). The options,
  * default and cancel come from the shared CardSpec (agent/service/cards.ts, web spec D7); the words from
  * agent/service/copy.ts.
  */
-export function questionPrompt(question, ctx) {
+export function questionPrompt(question, ctx, modelLabel) {
     const card = questionCard(question);
-    const options = card.options.map((option) => ({ label: cardText(option.label), value: option.value }));
+    // model-failed: the caller names the model as the footer does (its live name); the card's own words carry the ref.
+    const named = question.kind === "model-failed" && modelLabel !== undefined;
+    const options = card.options.map((option) => ({
+        label: named && option.value === "retry" ? uiFormat(MODEL_FAILED_COPY.retry, { m: modelLabel }) : cardText(option.label),
+        value: option.value,
+    }));
     const shape = {
         options,
         initialIndex: Math.max(0, card.options.findIndex((option) => option.value === card.defaultValue)),
@@ -476,6 +493,13 @@ export function questionPrompt(question, ctx) {
                 ...shape,
                 title: uiFormat(QUESTION_COPY.spendTitle, { s: label(formatUsd(question.spentUsd), 16) }),
                 body: [uiFormat(QUESTION_COPY.spendEvery, { e: label(formatUsd(question.everyUsd), 16) }), ui(QUESTION_COPY.spendCap)],
+            };
+        case "model-failed":
+            // The option labels name the model and the local model: they come from the card (cardText sanitizes them).
+            return {
+                ...shape,
+                title: uiFormat(MODEL_FAILED_COPY.title, { m: modelLabel ?? label(question.model, MAX_TEXT) }),
+                body: [cardText(modelFailedReason(question.error))],
             };
         default:
             return unreachable(question);

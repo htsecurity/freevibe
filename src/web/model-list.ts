@@ -4,12 +4,13 @@
  * capability, new/expiring/superseded, tools, reasoning, Chinese, key state, privacy class), the
  * recommendations (two free, two cheap, two premium), the agent routes (agent-local disabled without a
  * local tools model) and the OpenRouter offers. Search uses model-search.ts, so the browser finds what
- * the terminal finds. Pure.
+ * the terminal finds. With the model team off (spec 2026-12-11) there are no routes, and no provider-side
+ * router (isRouterId) is recommended; routers stay in the list and the search (Más modelos…). Pure.
  */
 import { AGENT_LOCAL_ROUTE, AGENT_ROUTES, type AgentRoute } from "../agent/gateway/agent-routes.js";
 import { displayNames, filterModels, filterRoutes, TOP_SCORE } from "../agent/service/model-search.js";
 import { groupOf, recommendModels } from "../app/model-recommendations.js";
-import type { LiveModelInfo } from "../providers/live-catalog.js";
+import { isRouterId, type LiveModelInfo } from "../providers/live-catalog.js";
 import type { PrivacyClass } from "../usage/types.js";
 import type { ModelListWire, ModelRowWire, RouteRowWire } from "./protocol-models.js";
 
@@ -23,6 +24,8 @@ export interface ModelListFacts {
   readonly localReady: boolean;
   readonly privacyOf?: (ref: string) => PrivacyClass | undefined;
   readonly current?: string;
+  /** "Equipo de modelos" is on: routes are offered, and a router may be recommended. */
+  readonly team: boolean;
 }
 
 function row(model: LiveModelInfo, name: string, privacyOf: ModelListFacts["privacyOf"]): ModelRowWire {
@@ -45,19 +48,26 @@ function rows(models: readonly LiveModelInfo[], privacyOf: ModelListFacts["priva
   return models.map((model) => row(model, names.get(model.ref) ?? model.displayName, privacyOf));
 }
 
-function routesOf(refs: readonly AgentRoute[], localReady: boolean): readonly RouteRowWire[] {
-  return refs.map((ref) => ({ ref, enabled: ref !== AGENT_LOCAL_ROUTE || localReady }));
+/** Routes only with the team on: they are multi-model by design (Privado has its own control on the page). */
+function routesOf(refs: readonly AgentRoute[], facts: ModelListFacts): readonly RouteRowWire[] {
+  if (!facts.team) return [];
+  return refs.map((ref) => ({ ref, enabled: ref !== AGENT_LOCAL_ROUTE || facts.localReady }));
+}
+
+/** The models a recommendation may name: with the team off never a router (a different model answers each time). */
+function recommendable(facts: ModelListFacts): readonly LiveModelInfo[] {
+  return facts.team ? facts.live : facts.live.filter((model) => !isRouterId(model.modelId));
 }
 
 export function modelListWire(facts: ModelListFacts): ModelListWire {
   const models = rows(facts.live, facts.privacyOf);
   const byRef = new Map(models.map((model) => [model.ref, model]));
   return {
-    recommended: recommendModels(facts.live, facts.now).flatMap(({ group, model }) => {
+    recommended: recommendModels(recommendable(facts), facts.now).flatMap(({ group, model }) => {
       const found = byRef.get(model.ref);
       return found ? [{ group, model: found }] : [];
     }),
-    routes: routesOf(AGENT_ROUTES, facts.localReady),
+    routes: routesOf(AGENT_ROUTES, facts),
     models,
     connectOffers: rows(facts.offers, facts.privacyOf),
     total: facts.live.length,
@@ -72,7 +82,7 @@ export function searchModelList(facts: ModelListFacts, query: string): ModelList
   const all = modelListWire(facts);
   return {
     recommended: [],
-    routes: routesOf(filterRoutes(query), facts.localReady),
+    routes: routesOf(filterRoutes(query), facts),
     models: all.models.filter((model) => kept.has(model.ref)),
     connectOffers: all.connectOffers.filter((model) => keptOffers.has(model.ref)),
     total: facts.live.length,

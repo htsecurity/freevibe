@@ -112,6 +112,7 @@ function capFact(budgetUsd, ctx) {
 }
 /**
  * `Equipo: Arquitecto Gemini 4 Hydrogen $1.5/$7.5 · Asesor Haiku 5.5 $0.1/$0.5`; one hue for roles.
+ * With the model team off the caller passes no roles: one model for everything, no Team row.
  * A role that uses the session's own model is not listed: the row above already names that model, so
  * with one model for everything (a new user on the built-in free model) there is no Team row at all.
  */
@@ -158,7 +159,6 @@ function warningLines(model, ctx) {
     const room = Math.max(1, ctx.width - 3);
     const warn = (text) => wrapText(style.warning(text), room).map((row, index) => joinSafe([SPACE(), index === 0 ? joinSafe([style.warning(glyph.warn), SPACE()]) : spaces(2), row]));
     return [
-        ...(model.isolated === false ? warn(ui({ en: "The AI runs commands on your own computer. Safer: /sandbox", es: "La IA ejecuta comandos en tu propio ordenador. Más seguro: /sandbox" })) : []),
         ...(model.budgetUsd === undefined && usesPaid(model) ? warn(ui({ en: "You use paid models with no cap: /maxcost 20", es: "Usas modelos de pago sin tope: /presupuesto 20" })) : []),
         ...(model.subfolder ? warn(ui({ en: "Working only inside this subfolder.", es: "El agente solo verá esta subcarpeta." })) : []),
     ];
@@ -232,5 +232,6 @@ export function welcomeLines(model, ctx) {
     const last = model.lastSession ? lastSessionLines(model.lastSession, ctx) : [];
     // The rules freevibe loaded (AGENTS.md, the user's own file), so a beginner sees they count.
     const rules = model.instructionsLine ? indented(theme.style.textMuted(model.instructionsLine), ctx, SPACE()) : [];
-    return [...card, ...warningLines(model, ctx), ...rules, ...last, ...start, ...installLines(model, ctx)];
+    const notes = (model.notes ?? []).flatMap((note) => indented(theme.style.info(note), ctx, SPACE()));
+    return [...card, ...warningLines(model, ctx), ...notes, ...rules, ...last, ...start, ...installLines(model, ctx)];
 }

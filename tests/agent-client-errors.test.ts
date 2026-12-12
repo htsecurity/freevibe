@@ -40,6 +40,19 @@ describe("gateway error mapping", () => {
     });
   });
 
+  it("a cooldown attempt keeps the failure that benched it; an unknown reason or one on another kind is dropped", async () => {
+    const response = json(429, { error: { code: "all_providers_rate_limited", attempts: [
+      { provider: "alpha", model: "a", outcome: "cooldown", message: "resting", reason: "not_found" },
+      { provider: "beta", model: "b", outcome: "cooldown", message: "resting", reason: "made-up" },
+      { provider: "gamma", model: "g", outcome: "rate_limited", status: 429, reason: "auth" },
+    ] } });
+    expect(await errorFromResponse(response, signal(), CLOUD_STALL_MS)).toEqual({ kind: "rate_limited", attempts: [
+      { provider: "alpha", model: "a", kind: "cooldown", message: "resting", reason: "not_found" },
+      { provider: "beta", model: "b", kind: "cooldown", message: "resting" },
+      { provider: "gamma", model: "g", kind: "rate_limited", status: 429 },
+    ] });
+  });
+
   it("a 429 without a usable retry-after has no retryAfterMs", async () => {
     const error = await errorFromResponse(json(429, { error: { code: "all_providers_rate_limited", attempts: [] } }, { "retry-after": "soon" }), signal(), CLOUD_STALL_MS);
     expect(error).toEqual({ kind: "rate_limited", attempts: [] });

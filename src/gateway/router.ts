@@ -55,6 +55,8 @@ export interface Attempt {
   status?: number;
   message: string;
   retryInMs?: number;
+  /** A `cooldown` attempt: the failure that benched the target (an auth or not_found bench is no quota). */
+  reason?: FailureKind;
 }
 
 type TryResult =
@@ -504,9 +506,9 @@ export async function routeChat(
   for (const target of resolution.targets) {
     if (clientSignal.aborted) return;
     if (tried >= deps.ctx.config.maxAttempts) break;
-    const waiting = deps.cooldowns.remaining(target.provider.id, target.model);
-    if (waiting > 0) {
-      attempts.push({ provider: target.provider.id, model: target.model, outcome: "cooldown", message: "resting after a recent failure", retryInMs: waiting });
+    const bench = deps.cooldowns.benched(target.provider.id, target.model);
+    if (bench !== undefined && bench.ms > 0) {
+      attempts.push({ provider: target.provider.id, model: target.model, outcome: "cooldown", message: "resting after a recent failure", retryInMs: bench.ms, reason: bench.reason });
       continue;
     }
     tried += 1;

@@ -7,6 +7,7 @@
  */
 import type { AgentSession } from "../../agent/loop.js";
 import { previousSession, recentSession } from "../../agent/service/handoff.js";
+import { shownFacts } from "../../agent/service/model-search.js";
 import type { StatusSnapshot } from "../../agent/service/status.js";
 import type { SessionStore } from "../../agent/session-store.js";
 import type { EmbeddedGateway } from "../../agent/gateway/embedded.js";
@@ -58,6 +59,10 @@ export interface WelcomeLive {
   readonly state: AppState;
   readonly snapshot: StatusSnapshot | undefined;
   readonly roles: { readonly advisor?: string; readonly architect?: string };
+  /** R2: the team is off and no free model was ready (ProjectSession.noModelToRun). */
+  readonly noModel: boolean;
+  /** app.json's once-only modelTeamNotice is set: the welcome says the upgraded team stays on. */
+  readonly teamKept: boolean;
 }
 
 function readyOf(gateway: EmbeddedGateway): WelcomeWire["ready"] {
@@ -70,7 +75,8 @@ function readyOf(gateway: EmbeddedGateway): WelcomeWire["ready"] {
 export function welcomeWire(facts: WelcomeFolderFacts, live: WelcomeLive): WelcomeWire {
   const localModel = live.gateway.runtime().config.localModel;
   const contextTokens = live.gateway.localWindow();
-  const modelFacts = live.snapshot?.facts;
+  // A free model's name without the provider's «(free)»: the card adds «gratis» (welcome-view.ts).
+  const modelFacts = live.snapshot?.facts !== undefined ? shownFacts(live.snapshot.facts) : undefined;
   return {
     version: VERSION,
     folder: live.folder,
@@ -86,5 +92,7 @@ export function welcomeWire(facts: WelcomeFolderFacts, live: WelcomeLive): Welco
     ...(live.snapshot?.sandbox !== undefined ? { sandbox: live.snapshot.sandbox } : {}),
     ...(live.state.effort !== undefined ? { effort: live.state.effort } : {}),
     ...(live.state.budgetUsd !== undefined ? { budgetUsd: live.state.budgetUsd } : {}),
+    ...(live.noModel ? { noModel: true as const } : {}),
+    ...(live.teamKept ? { teamKept: true as const } : {}),
   };
 }

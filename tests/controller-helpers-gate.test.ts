@@ -87,7 +87,7 @@ async function runTurn(setup: Setup): Promise<{ readonly alpha: MockUpstream; re
   const screen = createLineScreen(new PassThrough(), new Writable({ write(_chunk, _encoding, done) { done(); } }));
   const state: AppState = {
     trustedFolders: {}, privacyAck: true, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-    effort: "medium", autoAdvisor: true, autoSubtasks: true, sandboxNetwork: "online", roleModels: setup.roleModels, spanishOffered: false,
+    effort: "medium", autoAdvisor: true, autoSubtasks: true, modelTeam: true, sandboxNetwork: "online", roleModels: setup.roleModels, spanishOffered: false,
   };
   const app = new AppController({ gateway, screen, root: project.root, displayRoot: project.root, chatOnly: false, subfolder: false, state, model: "alpha/alpha-coder" });
   app.discoverModels = async () => setup.liveModels;

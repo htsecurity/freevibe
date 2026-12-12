@@ -91,7 +91,7 @@ describe("the TUI prints a failed bump as one warning line", () => {
     const screen = createLineScreen(new PassThrough(), new Writable({ write(chunk: Buffer, _encoding, done) { written += chunk.toString(); done(); } }));
     const state: AppState = {
       trustedFolders: {}, privacyAck: true, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-      effort: "medium", autoAdvisor: false, autoSubtasks: false, sandboxNetwork: "offline", roleModels: {}, spanishOffered: false,
+      effort: "medium", autoAdvisor: false, autoSubtasks: false, modelTeam: true, sandboxNetwork: "offline", roleModels: {}, spanishOffered: false,
     };
     const app = new AppController({ gateway, screen, root: project.root, displayRoot: project.root, chatOnly: false, subfolder: false, state });
     try {

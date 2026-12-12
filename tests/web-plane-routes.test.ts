@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AUTO_MODE_DETAIL } from "../src/agent/service/copy.js";
 import { HELP_COMMAND_IDS } from "../src/agent/service/parity.js";
-import { FULL_MODE_DETAIL } from "../src/app/views/help.js";
+import { ACCEPT_ALL_MODE_DETAIL, FULL_MODE_DETAIL } from "../src/app/views/help.js";
 import { PERMISSION_KEY_GUARD_MS, TYPING_KEY_GUARD_MS, TYPING_PAUSE_MS } from "../src/agent/service/prompt-guard.js";
 import type { MetaResponse } from "../src/web/protocol.js";
 import { appHeaders, bootPlane, challenge, exchange, GATEWAY_TOKEN, hmac, mint, signIn, type PlaneRig } from "./helpers/app-plane.js";
@@ -53,7 +53,7 @@ describe("GET /app/api/meta", () => {
     const meta = jsonOf(response).data as MetaResponse;
     expect(meta.commands.map((command) => command.id).sort()).toEqual([...HELP_COMMAND_IDS].sort());
     expect(meta.commands.find((command) => command.id === "/modelo")?.paletteRank).toBe(0);
-    expect(meta.modeCycle).not.toContain("full");
+    expect(meta.modeCycle).toEqual(["ask", "auto-edit", "plan"]);
     expect(meta.promptGuard).toEqual({ keyGuardMs: PERMISSION_KEY_GUARD_MS, typingPauseMs: TYPING_PAUSE_MS, typingKeyGuardMs: TYPING_KEY_GUARD_MS });
     expect(meta.appOrigin).toBe(rig.origin);
     expect(meta.lang).toBe("es");
@@ -61,7 +61,8 @@ describe("GET /app/api/meta", () => {
     // P44, S6-R1-08: the Modo menu's lines are copy.ts / help.ts's, the same the TUI /modo picker shows.
     expect(meta.modeDetails.auto).toEqual(AUTO_MODE_DETAIL);
     expect(meta.modeDetails.full).toEqual(FULL_MODE_DETAIL);
-    expect(Object.keys(meta.modeDetails).sort()).toEqual(["ask", "auto", "auto-edit", "full", "plan"]);
+    expect(meta.modeDetails["accept-all"]).toEqual(ACCEPT_ALL_MODE_DETAIL);
+    expect(Object.keys(meta.modeDetails).sort()).toEqual(["accept-all", "ask", "auto", "auto-edit", "full", "plan"]);
   });
 });
 

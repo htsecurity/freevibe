@@ -77,7 +77,7 @@ function rig(options: { readonly saved?: PermissionMode; readonly explicit?: boo
           if (mode === undefined) mode = options.explicit === true ? "ask" : where() === "sandbox" ? "auto-edit" : options.saved ?? "ask";
         },
         savedNetwork: () => "offline",
-        savedMode: () => (options.saved === "full" ? "ask" : options.saved ?? "ask"),
+        savedMode: () => (options.saved === "full" || options.saved === "accept-all" ? "ask" : options.saved ?? "ask"),
         explicitMode: () => options.explicit === true,
       },
     },

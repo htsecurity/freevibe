@@ -56,10 +56,9 @@ describe("welcome card in plain words", () => {
     expect(welcome({ ...newUser, ready: [] }, "es")).toContain("sin servicio de IA (/conectar)");
   });
 
-  it("says in plain words that commands run on the user's own computer, and the safer choice", () => {
-    expect(welcome(newUser, "en")).toContain("The AI runs commands on your own computer. Safer: /sandbox");
-    expect(welcome(newUser, "es")).toContain("La IA ejecuta comandos en tu propio ordenador. Más seguro: /sandbox");
-    expect(welcome({ ...newUser, isolated: true }, "en")).not.toContain("your own computer");
+  it("leaves the sandbox line to the first command approval (turn.ts hostCommandsNoticeLines), shown once", () => {
+    expect(welcome(newUser, "en")).not.toMatch(/sandbox|your own computer/u);
+    expect(welcome(newUser, "es")).not.toMatch(/sandbox|tu propio ordenador/u);
   });
 });
 
@@ -70,20 +69,20 @@ describe("status line in plain words", () => {
     last: { origin: { model: MUSE, provider: "kilo" }, privacy: "yes" },
   };
 
-  it("says how full the conversation memory is instead of 'ctx'", () => {
-    expect(plain(footerLines(after, viewContext(120, "en"))).join(" ")).toContain("memory 3% of 200k");
-    expect(plain(footerLines(after, viewContext(120, "es"))).join(" ")).toContain("memoria 3% de 200k");
-    expect(plain(footerLines(after, viewContext(120, "en"))).join(" ")).not.toContain("ctx");
+  it("says nothing about memory until it runs low, and never 'ctx' or a window size", () => {
+    for (const lang of ["en", "es"] as const) {
+      const text = plain(footerLines(after, viewContext(120, lang))).join(" ");
+      expect(text).not.toMatch(/ctx|200k|memory|memoria/u);
+    }
+    const full: FooterModel = { ...after, context: { estimate: 190_000, limit: 200_000 } };
+    expect(plain(footerLines(full, viewContext(120, "en"))).join(" ")).toContain("memory almost full · /compact");
+    expect(plain(footerLines(full, viewContext(120, "es"))).join(" ")).toContain("memoria casi llena · /compactar");
   });
 
-  it("keeps the privacy warning, in words that say what may happen", () => {
-    expect(plain(footerLines(after, viewContext(120, "en"))).join(" ")).toContain("! may train on what you send");
-    expect(plain(footerLines(after, viewContext(120, "es"))).join(" ")).toContain("! puede entrenar con lo que envías");
-  });
-
-  it("never drops the privacy warning on a narrow terminal: it moves to the second line", () => {
-    const lines = plain(footerLines(after, viewContext(40, "en")));
-    expect(lines.join(" ")).toContain("may train on what you send");
+  it("leaves the privacy warning to the first turn and /privacidad: no footer token", () => {
+    for (const lang of ["en", "es"] as const) {
+      for (const width of [40, 120]) expect(plain(footerLines(after, viewContext(width, lang))).join(" ")).not.toMatch(/train|entrenar|!/u);
+    }
   });
 });
 
@@ -103,8 +102,11 @@ describe("first-run card in plain words", () => {
 
 describe("/help in plain words", () => {
   it("describes the everyday commands without jargon", () => {
-    expect(summary("/modelo", "en")).toBe("Choose which AI answers (or let freevibe choose)");
-    expect(summary("/modelo", "es")).toBe("Elige qué IA responde (o deja que freevibe elija)");
+    // v0.6.0: one model by default, so no «let freevibe choose» (a team route) and no «custom».
+    expect(summary("/modelo", "en")).toBe("Choose which AI answers: free, paid or on your computer");
+    expect(summary("/modelo", "es")).toBe("Elige qué IA responde: gratis, de pago o en tu ordenador");
+    expect(summary("/apis", "en")).toBe("Connect an AI provider: free, paid or your own server");
+    expect(summary("/apis", "es")).toBe("Conectar un proveedor de IA: gratis, de pago o tu servidor");
     expect(summary("/maxcost", "en")).toBe("Spending limit in dollars: paid AI stops when it is reached");
     expect(summary("/maxcost", "es")).toBe("Límite de gasto en dólares: la IA de pago para al alcanzarlo");
     expect(summary("/sandbox", "en")).toBe("Run the AI in a safe box: it works on a copy, away from your files");
@@ -127,12 +129,13 @@ describe("/help in plain words", () => {
       expect(short).not.toMatch(/Auto mode: |Modo Auto: |Full permissions: This|Permisos completos: Solo/u);
       expect(short).not.toMatch(/X\/Y/u);
       expect(short).toContain(lang === "es" ? "* Solo cuenta lo que pasa por freevibe" : "* Counts only what goes through freevibe");
-      expect(short).toContain(lang === "es" ? "Qué puede hacer la IA sin preguntar en Auto y en Permisos completos: /ayuda todo" : "What Auto and Full permissions let the AI do without asking: /help all");
+      expect(short).toContain(lang === "es" ? "Todos los comandos y lo que la IA hace sin preguntar en cada modo: /ayuda todo" : "Every command, and what the AI does without asking in each mode: /help all");
       const all = plain(helpFor(lang === "es" ? "todo" : "all", viewContext(100, lang))).join(" ").replace(/\s+/gu, " ");
       expect(all).toContain("PowerShell");
       expect(all).toMatch(/X\/Y/u);
       expect(all).toMatch(/Auto mode: |Modo Auto: /u);
       expect(all).toMatch(/Full permissions: |Permisos completos: /u);
+      expect(all).toMatch(/Accept all: This session only|Aceptar todo: Solo esta sesión/u);
     }
   });
 });

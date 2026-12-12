@@ -10,12 +10,19 @@ import { createAppPlane, type AppPlane, type AppPlaneOptions, type HubDeps } fro
 import { chatJson, keysFor, replyJson, startMockUpstream, testCatalog, testConfig, type MockUpstream } from "./fixtures.js";
 import { jsonOf, rawRequest, setCookies, type RawResponse } from "./raw-http.js";
 
+
+/** A local listing that refuses every request and owns no listener. */
+export const NO_LOCAL_SERVER: NonNullable<AppPlaneOptions["localModels"]> = {
+  fetchImpl: async (): Promise<Response> => { throw new Error("ECONNREFUSED (no local server in this rig)"); },
+  owner: async () => "none",
+};
+
 export const GATEWAY_TOKEN = "fv-local-test-token-0123456789";
 
 /** Nothing trusted: a folder gate in these rigs stops at its card and never reads or writes the real home. */
 const UNTRUSTED: AppState = {
   trustedFolders: {}, privacyAck: false, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-  effort: "medium", autoAdvisor: false, autoSubtasks: false, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
+  effort: "medium", autoAdvisor: false, autoSubtasks: false, modelTeam: true, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
 };
 
 /** The hub of a plane rig that runs no projects (tests that do pass their own, tests/helpers/web-api.ts). */
@@ -54,6 +61,9 @@ export async function bootPlane(
     hub: isolatedHub,
     // Never the real Colima of the machine running the tests (S9b: Apagar la VM).
     sandboxVm: { status: async () => ({ status: "not-initialized" }), users: async () => [], stop: async () => false },
+    // Never the real Ollama (127.0.0.1:11434) or another local server: a rig without its own local listing
+    // refuses every local fetch (the project's model picker asks GET /models/local; Playwright has no fetch guard).
+    localModels: NO_LOCAL_SERVER,
     ...planeOptions,
   });
   const gateway = await startGateway({

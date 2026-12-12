@@ -10,8 +10,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · en · 40 1`]
 │ to 200 requests per hour, shared    │
 │ with your network). Add other AI    │
 │ services anytime with /connect.     │
-│ ! Free Kilo may log prompts. Use    │
-│ /local or your own API key for      │
+│ ! Free Kilo may keep your messages. │
+│ Use /local or your own key for      │
 │ private code.                       │
 │ Local model detected: qwen3.5 (type │
 │ /local for 100% offline).           │
@@ -31,7 +31,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · en · 80 1`]
 │ freevibe will read files here and ask before editing or running commands.   │
 │ Ready to use for free with Kilo (up to 200 requests per hour, shared with   │
 │ your network). Add other AI services anytime with /connect.                 │
-│ ! Free Kilo may log prompts. Use /local or your own API key for private     │
+│ ! Free Kilo may keep your messages. Use /local or your own key for private  │
 │ code.                                                                       │
 │ Local model detected: qwen3.5 (type /local for 100% offline).               │
 │                                                                             │
@@ -48,7 +48,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · en · 120 1`
 │ freevibe will read files here and ask before editing or running commands.                                           │
 │ Ready to use for free with Kilo (up to 200 requests per hour, shared with your network). Add other AI services      │
 │ anytime with /connect.                                                                                              │
-│ ! Free Kilo may log prompts. Use /local or your own API key for private code.                                       │
+│ ! Free Kilo may keep your messages. Use /local or your own key for private code.                                    │
 │ Local model detected: qwen3.5 (type /local for 100% offline).                                                       │
 │                                                                                                                     │
 │ › 1. Yes, trust this folder and start                                                                               │
@@ -69,9 +69,9 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · es · 40 1`]
 │ compartidas con tu red). Añade      │
 │ otros servicios de IA cuando        │
 │ quieras con /conectar.              │
-│ ! Kilo gratis puede guardar         │
-│ prompts. Usa /local o tu propia API │
-│ para código privado.                │
+│ ! Kilo gratis puede guardar tus     │
+│ mensajes. Usa /local o tu propia    │
+│ clave para código privado.          │
 │ Modelo local detectado: qwen3.5     │
 │ (usa /local para trabajar 100%      │
 │ offline).                           │
@@ -92,8 +92,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · es · 80 1`]
 │ comandos.                                                                   │
 │ Listo para usar gratis con Kilo (hasta 200 peticiones por hora, compartidas │
 │ con tu red). Añade otros servicios de IA cuando quieras con /conectar.      │
-│ ! Kilo gratis puede guardar prompts. Usa /local o tu propia API para código │
-│ privado.                                                                    │
+│ ! Kilo gratis puede guardar tus mensajes. Usa /local o tu propia clave para │
+│ código privado.                                                             │
 │ Modelo local detectado: qwen3.5 (usa /local para trabajar 100% offline).    │
 │                                                                             │
 │ › 1. Sí, confiar en esta carpeta y empezar                                  │
@@ -109,7 +109,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · es · 120 1`
 │ freevibe leerá archivos aquí y te pedirá permiso antes de editar o ejecutar comandos.                               │
 │ Listo para usar gratis con Kilo (hasta 200 peticiones por hora, compartidas con tu red). Añade otros servicios de   │
 │ IA cuando quieras con /conectar.                                                                                    │
-│ ! Kilo gratis puede guardar prompts. Usa /local o tu propia API para código privado.                                │
+│ ! Kilo gratis puede guardar tus mensajes. Usa /local o tu propia clave para código privado.                         │
 │ Modelo local detectado: qwen3.5 (usa /local para trabajar 100% offline).                                            │
 │                                                                                                                     │
 │ › 1. Sí, confiar en esta carpeta y empezar                                                                          │
@@ -119,57 +119,45 @@ exports[`view snapshots (es/en × 40/80/120 columns) > first-run · es · 120 1`
 ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
 
-exports[`view snapshots (es/en × 40/80/120 columns) > footer · en · 40 1`] = `
-" ⏵ Ask · Beam Contributor · Esc stop
- ! may train on what you send"
-`;
+exports[`view snapshots (es/en × 40/80/120 columns) > footer · en · 40 1`] = `" ⏵ Ask · automatic · /help · Esc stop"`;
 
-exports[`view snapshots (es/en × 40/80/120 columns) > footer · en · 80 1`] = `
-" ⏵ Ask · Beam Contributor · memory ~3.1k · Esc stop
- ! may train on what you send"
-`;
+exports[`view snapshots (es/en × 40/80/120 columns) > footer · en · 80 1`] = `" ⏵ Ask · automatic · /help · Esc stop"`;
 
-exports[`view snapshots (es/en × 40/80/120 columns) > footer · en · 120 1`] = `" ⏵ Ask · Beam Contributor · ! may train on what you send · memory ~3.1k · 5 req. · Esc stop"`;
+exports[`view snapshots (es/en × 40/80/120 columns) > footer · en · 120 1`] = `" ⏵ Ask · automatic · /help · Esc stop"`;
 
-exports[`view snapshots (es/en × 40/80/120 columns) > footer · es · 40 1`] = `
-" ⏵ Preguntar · Beam Contributor
- ! puede entrenar con lo que envías"
-`;
+exports[`view snapshots (es/en × 40/80/120 columns) > footer · es · 40 1`] = `" ⏵ Preguntar · automático · Esc parar"`;
 
-exports[`view snapshots (es/en × 40/80/120 columns) > footer · es · 80 1`] = `
-" ⏵ Preguntar · Beam Contributor · memoria ~3,1k · Esc parar
- ! puede entrenar con lo que envías"
-`;
+exports[`view snapshots (es/en × 40/80/120 columns) > footer · es · 80 1`] = `" ⏵ Preguntar · automático · /ayuda · Esc parar"`;
 
-exports[`view snapshots (es/en × 40/80/120 columns) > footer · es · 120 1`] = `" ⏵ Preguntar · Beam Contributor · ! puede entrenar con lo que envías · memoria ~3,1k · 5 pet. · Esc parar"`;
+exports[`view snapshots (es/en × 40/80/120 columns) > footer · es · 120 1`] = `" ⏵ Preguntar · automático · /ayuda · Esc parar"`;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > footer-full · en · 40 1`] = `
-" ⏵ Ask · Nemotron 3 Ultra free
+" ⏵ Ask · Nemotron 3 Ultra
  loop broken"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > footer-full · en · 80 1`] = `
-" ⏵ Ask · Nemotron 3 Ultra free · effort medium · $1.20/$20.00 ░░░░
+" ⏵ Ask · Nemotron 3 Ultra · $1.20/$20.00 ░░░░ · /help
  loop broken"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > footer-full · en · 120 1`] = `
-" ⏵ Ask · Nemotron 3 Ultra free · effort medium · memory 1% of 1M · $1.20/$20.00 ░░░░ · ⇧Tab mode · /help
+" ⏵ Ask · Nemotron 3 Ultra · $1.20/$20.00 ░░░░ · /help
  loop broken"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > footer-full · es · 40 1`] = `
-" ⏵ Preguntar · Nemotron 3 Ultra gratis
+" ⏵ Preguntar · Nemotron 3 Ultra
  bucle corregido"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > footer-full · es · 80 1`] = `
-" ⏵ Preguntar · Nemotron 3 Ultra gratis · esf. medio · $1.20/$20.00 ░░░░
+" ⏵ Preguntar · Nemotron 3 Ultra · $1.20/$20.00 ░░░░ · /ayuda
  bucle corregido"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > footer-full · es · 120 1`] = `
-" ⏵ Preguntar · Nemotron 3 Ultra gratis · esf. medio · memoria 1% de 1M · $1.20/$20.00 ░░░░ · ⇧Tab modo · /ayuda
+" ⏵ Preguntar · Nemotron 3 Ultra · $1.20/$20.00 ░░░░ · /ayuda
  bucle corregido"
 `;
 
@@ -556,16 +544,16 @@ exports[`view snapshots (es/en × 40/80/120 columns) > permission-red · es · 1
 
 exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · en · 40 1`] = `
 "╭─ Free AI available right now ran … ─╮
-│ kilo       used up, return time not │
+│ Kilo       used up, return time not │
 │            published · 41*/200      │
-│            req./hour · shared with  │
-│            your network · reset not │
-│            published                │
+│            requests/hour · shared   │
+│            with your network ·      │
+│            reset not published      │
 │ OpenRouter used up, return time not │
 │            published · 0*/20        │
-│            req./min · shared with   │
-│            your account · reset not │
-│            published                │
+│            requests/min · shared    │
+│            with your account ·      │
+│            reset not published      │
 │ freevibe retries at 11:42 (the      │
 │ provider doesn't publish when it    │
 │ resets).                            │
@@ -586,9 +574,9 @@ exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · en · 40 1`
 
 exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · en · 80 1`] = `
 "╭─ Free AI available right now ran out for “automatic” ───────────────────────╮
-│ kilo       used up, return time not published · 41*/200 req./hour · shared  │
-│            with your network · reset not published                          │
-│ OpenRouter used up, return time not published · 0*/20 req./min · shared     │
+│ Kilo       used up, return time not published · 41*/200 requests/hour ·     │
+│            shared with your network · reset not published                   │
+│ OpenRouter used up, return time not published · 0*/20 requests/min · shared │
 │            with your account · reset not published                          │
 │ freevibe retries at 11:42 (the provider doesn't publish when it resets).    │
 │ Your task is saved: nothing is lost.                                        │
@@ -603,8 +591,9 @@ exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · en · 80 1`
 
 exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · en · 120 1`] = `
 "╭─ Free AI available right now ran out for “automatic” ───────────────────────────────────────────────────────────────╮
-│ kilo       used up, return time not published · 41*/200 req./hour · shared with your network · reset not published  │
-│ OpenRouter used up, return time not published · 0*/20 req./min · shared with your account · reset not published     │
+│ Kilo       used up, return time not published · 41*/200 requests/hour · shared with your network · reset not        │
+│            published                                                                                                │
+│ OpenRouter used up, return time not published · 0*/20 requests/min · shared with your account · reset not published │
 │ freevibe retries at 11:42 (the provider doesn't publish when it resets).                                            │
 │ Your task is saved: nothing is lost.                                                                                │
 │ * counts only what goes through freevibe.                                                                           │
@@ -618,16 +607,16 @@ exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · en · 120 1
 
 exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · es · 40 1`] = `
 "╭─ Se acabó la IA gratis disponible… ─╮
-│ kilo       agotado, sin hora de     │
+│ Kilo       agotado, sin hora de     │
 │            vuelta publicada ·       │
-│            41*/200 pet./hora ·      │
-│            compartido con tu red ·  │
-│            reinicio no publicado    │
+│            41*/200 peticiones/hora  │
+│            · compartido con tu red  │
+│            · reinicio no publicado  │
 │ OpenRouter agotado, sin hora de     │
 │            vuelta publicada · 0*/20 │
-│            pet./min · compartido    │
-│            con tu cuenta · reinicio │
-│            no publicado             │
+│            peticiones/min ·         │
+│            compartido con tu cuenta │
+│            · reinicio no publicado  │
 │ freevibe reintenta a las 11:42 (el  │
 │ proveedor no publica cuándo se      │
 │ reinicia).                          │
@@ -648,9 +637,9 @@ exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · es · 40 1`
 
 exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · es · 80 1`] = `
 "╭─ Se acabó la IA gratis disponible ahora mismo para «automático» ────────────╮
-│ kilo       agotado, sin hora de vuelta publicada · 41*/200 pet./hora ·      │
-│            compartido con tu red · reinicio no publicado                    │
-│ OpenRouter agotado, sin hora de vuelta publicada · 0*/20 pet./min ·         │
+│ Kilo       agotado, sin hora de vuelta publicada · 41*/200 peticiones/hora  │
+│            · compartido con tu red · reinicio no publicado                  │
+│ OpenRouter agotado, sin hora de vuelta publicada · 0*/20 peticiones/min ·   │
 │            compartido con tu cuenta · reinicio no publicado                 │
 │ freevibe reintenta a las 11:42 (el proveedor no publica cuándo se           │
 │ reinicia).                                                                  │
@@ -666,9 +655,9 @@ exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · es · 80 1`
 
 exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · es · 120 1`] = `
 "╭─ Se acabó la IA gratis disponible ahora mismo para «automático» ────────────────────────────────────────────────────╮
-│ kilo       agotado, sin hora de vuelta publicada · 41*/200 pet./hora · compartido con tu red · reinicio no          │
+│ Kilo       agotado, sin hora de vuelta publicada · 41*/200 peticiones/hora · compartido con tu red · reinicio no    │
 │            publicado                                                                                                │
-│ OpenRouter agotado, sin hora de vuelta publicada · 0*/20 pet./min · compartido con tu cuenta · reinicio no          │
+│ OpenRouter agotado, sin hora de vuelta publicada · 0*/20 peticiones/min · compartido con tu cuenta · reinicio no    │
 │            publicado                                                                                                │
 │ freevibe reintenta a las 11:42 (el proveedor no publica cuándo se reinicia).                                        │
 │ Tu tarea está guardada: no se pierde nada.                                                                          │
@@ -684,16 +673,15 @@ exports[`view snapshots (es/en × 40/80/120 columns) > quota-card · es · 120 1
 exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 40 1`] = `
 " ▍Usage · Friday 4 Dec · 10:42 (your
   computer's time)
-   Kilo AI Gateway
-                ready · today 41*
-                41*/200 req./hour · not
-                published · shared with
-                your network
+   Kilo         ready · today 41*
+                41*/200 requests/hour ·
+                not published · shared
+                with your network
                 answered:
                 reflection/beam-contrib
                 utor
    Groq         ready · today 12*
-                412/1,000 req./day
+                412/1,000 requests/day
                 (live 10:40) · 588 left
                 (openai/gpt-oss-120b) ·
                 13:42 (header) · shared
@@ -701,8 +689,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 40 1
                 (live: includes other
                 apps)
                 openai/gpt-oss-120b:
-                13,200*/200,000
-                tokens/day · rolling
+                13,200*/200,000 of
+                text/day · rolling
                 window (docs)
                 10 more limits: Enter
    Google AI Studio (Gemini)
@@ -711,99 +699,81 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 40 1
                 no published number ·
                 not published
                 limit seen: 250
-                req./day (10:12)
-   OpenRouter   no key · today —
-                20 req./min · /keys
-                openrouter
-   Cloudflare Workers AI
-                no key · today —
-                10,000 neurons/day ·
-                /keys cloudflare
+                requests/day (10:12)
    Ollama (local)
                 ready · today 3*
-                41k* tokens · no limit
+                41k* of text · no limit
                 · doesn't leave your
                 computer
+   Connect more providers with
+   /connect.
    * Counts only what goes through
-   freevibe (this app and its gateway).
-   Other apps using the same key,
-   account or network spend it too.
-   ~ = estimated · ? = unknown
-   May train on what you send: Kilo AI
-   Gateway, Google AI Studio (Gemini)
-   (per the catalog)."
+   freevibe. Other apps using the same
+   key, account or network spend it
+   too.
+   ~ = estimated · ? = unknown"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 80 1`] = `
 " ▍Usage · Friday 4 Dec · 10:42 (your computer's time)
-   Kilo AI Gateway
-                ready · today 41*
-                41*/200 req./hour · not published · shared with your network
+   Kilo         ready · today 41*
+                41*/200 requests/hour · not published · shared with your
+                network
                 answered: reflection/beam-contributor
    Groq         ready · today 12*
-                412/1,000 req./day (live 10:40) · 588 left
+                412/1,000 requests/day (live 10:40) · 588 left
                 (openai/gpt-oss-120b) · 13:42 (header) · shared with your
                 organisation
                 (live: includes other apps)
-                openai/gpt-oss-120b: 13,200*/200,000 tokens/day · rolling
+                openai/gpt-oss-120b: 13,200*/200,000 of text/day · rolling
                 window (docs)
                 10 more limits: Enter
    Google AI Studio (Gemini)
                 paused until 11:05 (limit, 429) · today 6*
                 no published number · not published
-                limit seen: 250 req./day (10:12)
-   OpenRouter   no key · today —
-                20 req./min · /keys openrouter
-   Cloudflare Workers AI
-                no key · today —
-                10,000 neurons/day · /keys cloudflare
+                limit seen: 250 requests/day (10:12)
    Ollama (local)
                 ready · today 3*
-                41k* tokens · no limit · doesn't leave your computer
-   * Counts only what goes through freevibe (this app and its gateway). Other
-   apps using the same key, account or network spend it too.
-   ~ = estimated · ? = unknown
-   May train on what you send: Kilo AI Gateway, Google AI Studio (Gemini) (per
-   the catalog)."
+                41k* of text · no limit · doesn't leave your computer
+   Connect more providers with /connect.
+   * Counts only what goes through freevibe. Other apps using the same key,
+   account or network spend it too.
+   ~ = estimated · ? = unknown"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · en · 120 1`] = `
 " ▍Usage · Friday 4 Dec · 10:42 (your computer's time)
    Provider     State                      Today* Usage / limit             Reset
-   Kilo AI Gat… ready                      41*    41*/200 req./hour         not published · shared with your network
+   Kilo         ready                      41*    41*/200 requests/hour     not published · shared with your network
                 answered: reflection/beam-contributor
-   Groq         ready                      12*    412/1,000 req./day (live 10:40) · 588 left (openai/gpt-oss-120b)
+   Groq         ready                      12*    412/1,000 requests/day (live 10:40) · 588 left (openai/gpt-oss-120b)
                 13:42 (header) · shared with your organisation
                 (live: includes other apps)
-                openai/gpt-oss-120b: 13,200*/200,000 tokens/day · rolling window (docs)
+                openai/gpt-oss-120b: 13,200*/200,000 of text/day · rolling window (docs)
                 10 more limits: Enter
    Google AI S… paused                     6*     no published number       not published
                 paused until 11:05 (limit, 429)
-                limit seen: 250 req./day (10:12)
-   OpenRouter   no key                     —      20 req./min               /keys openrouter
-   Cloudflare … no key                     —      10,000 neurons/day        /keys cloudflare
-   Ollama (loc… ready                      3*     41k* tokens               no limit · doesn't leave your computer
-   * Counts only what goes through freevibe (this app and its gateway). Other apps using the same key, account or
-   network spend it too.
-   ~ = estimated · ? = unknown
-   May train on what you send: Kilo AI Gateway, Google AI Studio (Gemini) (per the catalog)."
+                limit seen: 250 requests/day (10:12)
+   Ollama (loc… ready                      3*     41k* of text              no limit · doesn't leave your computer
+   Connect more providers with /connect.
+   * Counts only what goes through freevibe. Other apps using the same key, account or network spend it too.
+   ~ = estimated · ? = unknown"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 40 1`] = `
 " ▍Uso · viernes, 4 dic · 10:42 (hora de
   tu ordenador)
-   Kilo AI Gateway
-                listo · hoy 41*
-                41*/200 pet./hora · no
-                publicado · compartido
-                con tu red
+   Kilo         listo · hoy 41*
+                41*/200 peticiones/hora
+                · no publicado ·
+                compartido con tu red
                 respondió:
                 reflection/beam-contrib
                 utor
    Groq         listo · hoy 12*
-                412/1.000 pet./día (en
-                vivo 10:40) · quedan
-                588
+                412/1.000
+                peticiones/día (en vivo
+                10:40) · quedan 588
                 (openai/gpt-oss-120b) ·
                 13:42 (cabecera) ·
                 compartido con tu
@@ -811,8 +781,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 40 1
                 (en vivo: incluye otras
                 apps)
                 openai/gpt-oss-120b:
-                13.200*/200.000
-                tokens/día · ventana
+                13.200*/200.000 de
+                texto/día · ventana
                 móvil (documentación)
                 10 límites más: Enter
    Google AI Studio (Gemini)
@@ -821,82 +791,63 @@ exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 40 1
                 sin cifra publicada ·
                 no publicado
                 límite visto: 250
-                pet./día (10:12)
-   OpenRouter   sin clave · hoy —
-                20 pet./min · /claves
-                openrouter
-   Cloudflare Workers AI
-                sin clave · hoy —
-                10.000 neuronas/día ·
-                /claves cloudflare
+                peticiones/día (10:12)
    Ollama (local)
                 listo · hoy 3*
-                41k* tokens · sin
+                41k* de texto · sin
                 límite · no sale de tu
                 ordenador
+   Conecta más proveedores con
+   /conectar.
    * Solo cuenta lo que pasa por
-   freevibe (esta app y su gateway).
-   Otras apps con la misma clave,
-   cuenta o red también gastan.
-   ~ = estimado · ? = desconocido
-   Pueden entrenar con lo que envías:
-   Kilo AI Gateway, Google AI Studio
-   (Gemini) (según el catálogo)."
+   freevibe. Otras apps con la misma
+   clave, cuenta o red también gastan.
+   ~ = estimado · ? = desconocido"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 80 1`] = `
 " ▍Uso · viernes, 4 dic · 10:42 (hora de tu ordenador)
-   Kilo AI Gateway
-                listo · hoy 41*
-                41*/200 pet./hora · no publicado · compartido con tu red
+   Kilo         listo · hoy 41*
+                41*/200 peticiones/hora · no publicado · compartido con tu red
                 respondió: reflection/beam-contributor
    Groq         listo · hoy 12*
-                412/1.000 pet./día (en vivo 10:40) · quedan 588
+                412/1.000 peticiones/día (en vivo 10:40) · quedan 588
                 (openai/gpt-oss-120b) · 13:42 (cabecera) · compartido con tu
                 organización
                 (en vivo: incluye otras apps)
-                openai/gpt-oss-120b: 13.200*/200.000 tokens/día · ventana móvil
-                (documentación)
+                openai/gpt-oss-120b: 13.200*/200.000 de texto/día · ventana
+                móvil (documentación)
                 10 límites más: Enter
    Google AI Studio (Gemini)
                 en pausa hasta 11:05 (límite, 429) · hoy 6*
                 sin cifra publicada · no publicado
-                límite visto: 250 pet./día (10:12)
-   OpenRouter   sin clave · hoy —
-                20 pet./min · /claves openrouter
-   Cloudflare Workers AI
-                sin clave · hoy —
-                10.000 neuronas/día · /claves cloudflare
+                límite visto: 250 peticiones/día (10:12)
    Ollama (local)
                 listo · hoy 3*
-                41k* tokens · sin límite · no sale de tu ordenador
-   * Solo cuenta lo que pasa por freevibe (esta app y su gateway). Otras apps
-   con la misma clave, cuenta o red también gastan.
-   ~ = estimado · ? = desconocido
-   Pueden entrenar con lo que envías: Kilo AI Gateway, Google AI Studio
-   (Gemini) (según el catálogo)."
+                41k* de texto · sin límite · no sale de tu ordenador
+   Conecta más proveedores con /conectar.
+   * Solo cuenta lo que pasa por freevibe. Otras apps con la misma clave,
+   cuenta o red también gastan.
+   ~ = estimado · ? = desconocido"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > usage-panel · es · 120 1`] = `
 " ▍Uso · viernes, 4 dic · 10:42 (hora de tu ordenador)
    Proveedor    Estado                     Hoy*   Uso / límite              Reinicio
-   Kilo AI Gat… listo                      41*    41*/200 pet./hora         no publicado · compartido con tu red
+   Kilo         listo                      41*    41*/200 peticiones/hora   no publicado · compartido con tu red
                 respondió: reflection/beam-contributor
-   Groq         listo                      12*    412/1.000 pet./día (en vivo 10:40) · quedan 588 (openai/gpt-oss-120b)
-                13:42 (cabecera) · compartido con tu organización
+   Groq         listo                      12*    412/1.000 peticiones/día (en vivo 10:40) · quedan 588
+                (openai/gpt-oss-120b) 13:42 (cabecera) · compartido con tu organización
                 (en vivo: incluye otras apps)
-                openai/gpt-oss-120b: 13.200*/200.000 tokens/día · ventana móvil (documentación)
+                openai/gpt-oss-120b: 13.200*/200.000 de texto/día · ventana móvil (documentación)
                 10 límites más: Enter
    Google AI S… en pausa                   6*     sin cifra publicada       no publicado
                 en pausa hasta 11:05 (límite, 429)
-                límite visto: 250 pet./día (10:12)
-   OpenRouter   sin clave                  —      20 pet./min               /claves openrouter
-   Cloudflare … sin clave                  —      10.000 neuronas/día       /claves cloudflare
-   Ollama (loc… listo                      3*     41k* tokens               sin límite · no sale de tu ordenador
-   * Solo cuenta lo que pasa por freevibe (esta app y su gateway). Otras apps con la misma clave, cuenta o red también
-   gastan.
-   ~ = estimado · ? = desconocido
-   Pueden entrenar con lo que envías: Kilo AI Gateway, Google AI Studio (Gemini) (según el catálogo)."
+                límite visto: 250 peticiones/día (10:12)
+   Ollama (loc… listo                      3*     41k* de texto             sin límite · no sale de tu ordenador
+   Conecta más proveedores con /conectar.
+   * Solo cuenta lo que pasa por freevibe. Otras apps con la misma clave, cuenta o red también gastan.
+   ~ = estimado · ? = desconocido"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 40 1`] = `
@@ -1068,8 +1019,6 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 40 
 │       Advisor Claude Haiku 5.5      │
 │       $0.10/$0.50                   │
 ╰─────────────────────────────────────╯
- ! The AI runs commands on your own
-   computer. Safer: /sandbox
  ! You use paid models with no cap:
    /maxcost 20
  Type what you want, for example: make
@@ -1087,7 +1036,6 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 80 
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀        Advisor Claude Haiku 5.5 $0.10/$0.50             │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
- ! The AI runs commands on your own computer. Safer: /sandbox
  ! You use paid models with no cap: /maxcost 20
  Type what you want, for example: make a to-do list page
  /help shows the commands · /model changes the AI"
@@ -1102,7 +1050,6 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 120
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀        Advisor Claude Haiku 5.5 $0.10/$0.50             │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
- ! The AI runs commands on your own computer. Safer: /sandbox
  ! You use paid models with no cap: /maxcost 20
  Type what you want, for example: make a to-do list page
  /help shows the commands · /model changes the AI"
@@ -1119,8 +1066,6 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 40 
 │         Asesor Claude Haiku 5.5     │
 │         $0.10/$0.50                 │
 ╰─────────────────────────────────────╯
- ! La IA ejecuta comandos en tu propio
-   ordenador. Más seguro: /sandbox
  ! Usas modelos de pago sin tope:
    /presupuesto 20
  Escribe lo que quieres, por ejemplo:
@@ -1138,7 +1083,6 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 80 
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀          Asesor Claude Haiku 5.5 $0.10/$0.50            │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
- ! La IA ejecuta comandos en tu propio ordenador. Más seguro: /sandbox
  ! Usas modelos de pago sin tope: /presupuesto 20
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
  /ayuda muestra los comandos · /modelo cambia la IA"
@@ -1153,7 +1097,6 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 120
 │  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀          Asesor Claude Haiku 5.5 $0.10/$0.50            │
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
- ! La IA ejecuta comandos en tu propio ordenador. Más seguro: /sandbox
  ! Usas modelos de pago sin tope: /presupuesto 20
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
  /ayuda muestra los comandos · /modelo cambia la IA"

@@ -1,35 +1,63 @@
+import { AGENT_LOCAL_ROUTE } from "../../agent/gateway/agent-routes.js";
+import { allowedWithoutTeam, teamOn } from "../../agent/orchestrator/model-team.js";
 import { paidModelCard, unknownPriceCard } from "../../agent/service/cards.js";
 import { CONFIRM_COPY, PAID_COPY } from "../../agent/service/copy.js";
 import { consentFor, mayCharge } from "../../agent/service/consent.js";
+import { localServersOf, localToolsUnknownText, localUnusableText } from "../../agent/service/local-models.js";
 import { paidCardFacts, unknownPriceFacts } from "../../agent/service/model-facts.js";
-import { modelSearchText, routeSearchText } from "../../agent/service/model-search.js";
-import { EMPTY_SAFE, joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
+import { modelSearchText, routeSearchText, shownModelName } from "../../agent/service/model-search.js";
+import { joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { openUrl as openInBrowser } from "../../lib/term.js";
 import { keyOffersFor, openRouterToConnect as openRouterToConnectIn } from "../../agent/service/key-offers.js";
-import { lastMarketIndex } from "../../providers/live-catalog.js";
+import { isRouterId, lastMarketIndex } from "../../providers/live-catalog.js";
+import { localApi } from "../../providers/local-api.js";
+import { sameModel } from "../../providers/ollama.js";
 import { hasKey, readyProviders } from "../../providers/readiness.js";
+import { filterSearchItems } from "../../tui/search-select.js";
 import { spaces } from "../../tui/theme.js";
-import { textWidth } from "../../tui/width.js";
-import { truncateCells } from "../../tui/wrap.js";
 import { privacyOf } from "../../usage/view.js";
-import { recommendModels } from "../model-recommendations.js";
 import { cardText, count, label as safeLabel, unreachable } from "../views/format.js";
 import { columnLayout, displayNames, modelColumns, modelColumnsHeader, priceText } from "../views/model-columns.js";
+import { ADVANCED, advancedPrompt, CONNECT, LOCAL_INFO, localEmptyText, localModelsPrompt, localSectionOf, MORE, MORE_LOCAL, NO_MODEL, noModelText, simplePagePrompt, TEAM_SWITCH, UNUSABLE_PREFIX, usableFirst, } from "../views/model-page.js";
 import { AGENT_ROUTES, isAgentRoute, modelPickerPrompt, routeName } from "../views/model-picker.js";
-import { connectProviderKey } from "./connect.js";
-const SHOW_ALL = "__all__";
+import { connectApi, connectProviderKey } from "./connect.js";
 const ACTIVATE = "activate";
 const PRICING = "pricing";
-const GROUP_W = 9;
-/** "› 1. " in front of every option of a choice list. */
-const OPTION_PREFIX_W = 5;
-/** Option prefix, box borders and the gap before the columns on the recommended page. */
-const CHOICE_CHROME = 12;
-/** Below this width the group label moves under the name, so the row still fits. */
-const GROUP_COLUMN_MIN_WIDTH = 60;
 const SEARCH_ROW_CHROME = 6;
 const MAX_VISIBLE = 12;
-const MIN_NAME_W = 10;
+const NO_LOCAL = { running: false, models: [] };
+const COPY = {
+    routeNeedsTeam: {
+        en: "Automatic and the other routes only exist with the Model team (/settings → Advanced)",
+        es: "Automático y las otras rutas solo existen con Equipo de modelos (/ajustes → Avanzado)",
+    },
+    noMatch: {
+        en: "No model “{m}” among yours. Search in /model, or connect its provider with /connect.",
+        es: "No hay ningún modelo «{m}» entre los tuyos. Búscalo en /modelo o conecta su proveedor con /conectar.",
+    },
+    notInstalled: {
+        en: "{m} is not installed on this computer. See the ones you have with /local.",
+        es: "{m} no está instalado en tu ordenador. Mira los que tienes con /local.",
+    },
+    unusable: { en: "{m}: {r}", es: "{m}: {r}" },
+    howToLocal: {
+        en: "Install a model with tools in Ollama, or connect a local server with /connect",
+        es: "Instala un modelo con herramientas en Ollama o conecta un servidor local con /conectar",
+    },
+    localSwitched: { en: "✓ Model → {m} (on your computer, free)", es: "✓ Modelo → {m} (en tu ordenador, gratis)" },
+    emptySearch: {
+        en: "Nothing for “{q}”. Connect more providers with /connect or look at On your computer (/local).",
+        es: "Nada con «{q}». Conecta más proveedores con /conectar o mira En tu ordenador (/local).",
+    },
+    needsKey: { en: "needs a key", es: "necesita clave" },
+    localRight: { en: "local · free", es: "local · gratis" },
+    typeCommand: { en: "Type {c}", es: "Escribe {c}" },
+    nothingReady: {
+        en: "No model is ready. Connect a provider with /connect.",
+        es: "No hay ningún modelo listo. Conecta un proveedor con /conectar.",
+    },
+    current: { en: "(current)", es: "(actual)" },
+};
 function openRouterToConnect(app) {
     return openRouterToConnectIn(app.gateway.runtime());
 }
@@ -43,100 +71,184 @@ export function keyOffers(app, now, market = lastMarketIndex) {
 function connectOffers(app, deps, now) {
     return keyOffers(app, now, deps.market).map((model) => ({ model, needsConnect: true }));
 }
-function groupLabel(group, app) {
-    const { style } = app.view().theme;
-    switch (group) {
-        case "free": return style.green(ui({ en: "Free", es: "Gratis" }));
-        case "cheap": return style.cyan(ui({ en: "Cheap", es: "Barato" }));
-        case "premium": return style.yellow(ui({ en: "Premium", es: "Premium" }));
+/** The listing (Task 3), refreshed each time /modelo opens; a listing that fails reads as Ollama not running. */
+async function listLocal(app) {
+    try {
+        return await app.localModels();
+    }
+    catch {
+        return NO_LOCAL;
     }
 }
-function padTo(text, width, app) {
-    const cut = truncateCells(text, width, app.view().theme);
-    return joinSafe([cut, spaces(Math.max(0, width - textWidth(cut)))]);
+/**
+ * "En tu ordenador": left out when no local provider is on (Ollama disabled and no custom local server). The
+ * listing says which servers are on and whether the Ollama is another user's (localServersOf); a listing that
+ * failed (NO_LOCAL) is read from the runtime by the same rule.
+ */
+function localSection(runtime, listed) {
+    const known = listed.servers !== undefined ? listed : { ...listed, ...localServersOf(runtime) };
+    if (known.servers === "none")
+        return { kind: "hidden" };
+    return localSectionOf(known, known.servers === "ollama");
 }
-function groupWidth(ctx) {
-    return ctx.width >= GROUP_COLUMN_MIN_WIDTH ? GROUP_W : 0;
+/** Solo local has a model to run only when config.localModel is set and its listed row can be used (agent-routes.ts). */
+function localRouteUsable(runtime, listed) {
+    const configured = runtime.config.localModel;
+    return configured !== undefined && listed.models.some((row) => row.toolsUnknown !== true && row.unusable === undefined && sameModel(row.id, configured));
 }
-/** One line of the recommended page: group | name | columns. The header uses the same widths. */
-function recommendedLine(group, name, right, app) {
+/** A route the session may switch to now: any with the team on; with it off only the ones allowedWithoutTeam keeps. */
+function routeAllowed(app, route) {
+    return teamOn(app.state) || allowedWithoutTeam(route);
+}
+/**
+ * The routes a list offers: with the team on every route that can run (Solo local only when its model is usable,
+ * R25); with it off none, except the current one when it is a route the team off still runs.
+ */
+function routesFor(app, listed, keepCurrent) {
+    if (!teamOn(app.state))
+        return keepCurrent ? AGENT_ROUTES.filter((route) => route === app.session.model() && routeAllowed(app, route)) : [];
+    const runtime = app.gateway.runtime();
+    return AGENT_ROUTES.filter((route) => route !== AGENT_LOCAL_ROUTE || localRouteUsable(runtime, listed));
+}
+/** "fake-chat:3b: no sabe usar herramientas". */
+function unusableLine(row, reason) {
+    return uiFormat(COPY.unusable, { m: safeLabel(row.id, 80), r: localUnusableText(reason) });
+}
+function sayUnusable(app, value, listed) {
+    const ref = value.startsWith(UNUSABLE_PREFIX) ? value.slice(UNUSABLE_PREFIX.length) : value;
+    const row = listed.models.find((item) => item.ref === ref);
+    if (row?.unusable)
+        app.commit(unusableLine(row, row.unusable));
+}
+/** Runs a command for Conectar or Avanzado: through the command switch, else /conectar directly. */
+async function runCommand(app, id, deps) {
+    if (deps.runCommand) {
+        await deps.runCommand(id);
+        return;
+    }
+    if (id === "/apis") {
+        await connectApi(app, "", deps);
+        return;
+    }
+    app.commit(uiFormat(COPY.typeCommand, { c: safeLabel(id, 20) }));
+}
+/** Page 1. An unusable local model or the "why no local model" row says why, then the page opens again. */
+async function simplePage(app, picking) {
+    const runtime = app.gateway.runtime();
+    const local = localSection(runtime, picking.listed);
+    for (;;) {
+        const picked = await app.screen.choose(simplePagePrompt({
+            current: app.session.model(), team: teamOn(app.state), routes: routesFor(app, picking.listed, false), live: picking.live, ready: picking.ready,
+            recent: app.state.recentModels ?? [], local, ctx: app.view(),
+        }));
+        if (picked === LOCAL_INFO && local.kind === "empty")
+            app.commit(localEmptyText(local.why));
+        else if (picked === NO_MODEL)
+            app.commit(noModelText());
+        else if (picked?.startsWith(UNUSABLE_PREFIX) === true)
+            sayUnusable(app, picked, picking.listed);
+        else
+            return picked;
+    }
+}
+/** Why no local model can be picked: Ollama's state, or each model's reason ("hidden": no local provider is on, nothing to report). */
+function noLocalModelLines(local) {
+    switch (local.kind) {
+        case "hidden": return [];
+        case "empty": return [localEmptyText(local.why)];
+        case "rows": return local.rows.flatMap((row) => (row.unusable ? [unusableLine(row, row.unusable)] : []));
+    }
+}
+/**
+ * Every local model (/local, "Ver los n de tu ordenador…"); an unusable one says why and the list opens again.
+ * With nothing to pick it opens no list: it says why (Ollama off, or each model's reason) and how to get one.
+ */
+async function localPage(app, picking, deps) {
+    const local = localSection(app.gateway.runtime(), picking.listed);
+    if (local.kind !== "rows" || local.rows.every((row) => row.unusable !== undefined)) {
+        app.commit(...noLocalModelLines(local), ui(COPY.howToLocal));
+        return;
+    }
+    for (;;) {
+        const picked = await app.screen.choose(localModelsPrompt(local.rows, app.view()));
+        if (picked === undefined)
+            return;
+        if (!picked.startsWith(UNUSABLE_PREFIX)) {
+            await activate(app, picked, picking, deps);
+            return;
+        }
+        sayUnusable(app, picked, picking.listed);
+    }
+}
+/** Avanzado: the model team switch, and with the team on the commands that tune it. */
+async function advanced(app, deps) {
+    const team = teamOn(app.state);
+    const picked = await app.screen.choose(advancedPrompt(team));
+    if (picked === TEAM_SWITCH)
+        await app.setModelTeam(!team);
+    else if (picked !== undefined)
+        await runCommand(app, picked, deps);
+}
+function searchItem(model, name, needsKey, app) {
     const ctx = app.view();
-    const groupW = groupWidth(ctx);
-    const nameWidth = Math.max(MIN_NAME_W, ctx.width - CHOICE_CHROME - groupW - textWidth(right));
-    return joinSafe([...(groupW > 0 ? [padTo(group, groupW, app)] : []), padTo(name, nameWidth, app), spaces(1), right]);
-}
-function recommendedOption(offer, group, name, layout, current, app) {
-    const ctx = app.view();
-    const right = modelColumns(offer.model, layout, offer.model.ref === current, ctx);
-    const row = recommendedLine(groupLabel(group, app), safeLabel(name, 80), right, app);
-    const connect = offer.needsConnect ? ctx.theme.style.dim(ui({ en: "needs an OpenRouter key: connect and activate", es: "necesita clave de OpenRouter: conectar y activar" })) : undefined;
-    const parts = [...(groupWidth(ctx) === 0 ? [groupLabel(group, app)] : []), ...(connect ? [connect] : [])];
-    return { label: row, value: offer.model.ref, ...(parts.length > 0 ? { detail: joinSafe(parts, ctx.theme.style.dim(ui({ en: " · ", es: " · " }))) } : {}) };
-}
-/** First page: Automático, two free, two cheap and two premium, then "see all". */
-async function recommendedPage(app, offers, liveCount, now) {
-    const ctx = app.view();
-    const current = app.session.model();
-    const layout = columnLayout(ctx.width - groupWidth(ctx) - OPTION_PREFIX_W);
-    const picks = recommendModels(offers.map((offer) => offer.model), now);
-    const names = displayNames(picks.map((pick) => pick.model));
-    const byRef = new Map(offers.map((offer) => [offer.model.ref, offer]));
-    const auto = {
-        label: joinSafe([ctx.theme.style.accent(routeName("freevibe/agent")), ...(current === "freevibe/agent" ? [spaces(1), ctx.theme.style.accent(ui({ en: "(current)", es: "(actual)" }))] : [])]),
-        value: "freevibe/agent",
-        detail: ui({ en: "picks the best ready model per task and switches when one fails", es: "elige el mejor modelo listo para cada tarea y cambia si uno falla" }),
-    };
-    const rows = picks.flatMap((pick) => {
-        const offer = byRef.get(pick.model.ref);
-        return offer ? [recommendedOption(offer, pick.group, names.get(pick.model.ref) ?? pick.model.displayName, layout, current, app)] : [];
-    });
-    const all = { label: uiFormat({ en: "See all models ({n}) · search", es: "Ver todos los modelos ({n}) · buscar" }, { n: count(liveCount) }), value: SHOW_ALL };
-    const cancel = { label: ui({ en: "Cancel", es: "Cancelar" }), value: undefined };
-    const header = modelColumnsHeader(layout, ctx);
-    return app.screen.choose({
-        title: ui({ en: "Models · Recommended", es: "Modelos · Recomendados" }),
-        body: [ui({ en: "The best models with tools by score (★, dim when estimated), recent first. Prices per 1M tokens.", es: "Los mejores modelos con herramientas por puntuación (★, atenuada si es estimada), primero los recientes. Precios por 1 M de tokens." }),
-            joinSafe([spaces(OPTION_PREFIX_W), recommendedLine(EMPTY_SAFE, header.label, header.right, app)])],
-        bodyWrap: "words",
-        options: [auto, ...rows, all, cancel],
-        initialIndex: 0,
-        cancelValue: undefined,
-        tone: "normal",
-        hint: ui({ en: "↑↓ Enter · Esc cancel", es: "↑↓ Enter · Esc cancelar" }),
-    });
-}
-function searchItem(model, name, layout, current, app) {
+    const layout = columnLayout(ctx.width - SEARCH_ROW_CHROME);
+    const label = safeLabel(name, 80);
     return {
         value: model.ref,
-        label: safeLabel(name, 80),
-        right: modelColumns(model, layout, model.ref === current, app.view()),
+        label: needsKey ? joinSafe([label, ctx.theme.style.yellow(joinSafe([ui({ en: " · ", es: " · " }), ui(COPY.needsKey)]))]) : label,
+        right: modelColumns(model, layout, model.ref === app.session.model(), ctx),
         searchText: modelSearchText(model, name),
     };
 }
-/** Every model, in aligned columns, with the search bar seeded from the command argument. */
-async function searchPage(app, live, query) {
-    if (!app.screen.searchChoose)
-        return undefined;
-    const ctx = app.view();
-    const { style } = ctx.theme;
+/** A local model in the search: an unusable one is dim, says why, and is never activated. */
+function localSearchItem(row, app) {
+    const { style } = app.view().theme;
+    const name = safeLabel(row.id, 80);
+    const current = row.ref === app.session.model() ? [spaces(1), style.accent(ui(COPY.current))] : [];
+    return {
+        value: row.unusable ? `${UNUSABLE_PREFIX}${row.ref}` : row.ref,
+        label: row.unusable ? style.dim(name) : joinSafe([name, ...current]),
+        right: style.dim(row.unusable ? localUnusableText(row.unusable) : row.toolsUnknown ? localToolsUnknownText() : ui(COPY.localRight)),
+        searchText: `${row.ref} ${row.id} ${row.provider} local ordenador computer gratis free`.toLowerCase(),
+    };
+}
+/** Everything: the routes (team on, Solo local only when usable), every live model, OpenRouter's offers that need its key, and the local models. */
+function searchItems(app, picking) {
+    const { style } = app.view().theme;
     const current = app.session.model();
-    const layout = columnLayout(ctx.width - SEARCH_ROW_CHROME);
-    const names = displayNames(live);
-    const routes = AGENT_ROUTES.map((route) => ({
+    const routes = routesFor(app, picking.listed, false).map((route) => ({
         value: route,
-        label: route === current ? joinSafe([style.accent(routeName(route)), spaces(1), style.accent(ui({ en: "(current)", es: "(actual)" }))]) : style.accent(routeName(route)),
+        label: route === current ? joinSafe([style.accent(routeName(route)), spaces(1), style.accent(ui(COPY.current))]) : style.accent(routeName(route)),
         right: style.dim(ui({ en: "automatic route", es: "ruta automática" })),
         searchText: routeSearchText(route),
     }));
-    const items = [...routes, ...live.map((model) => searchItem(model, names.get(model.ref) ?? model.displayName, layout, current, app))];
+    const localRefs = new Set(picking.listed.models.map((row) => row.ref));
+    const live = picking.live.filter((model) => !localRefs.has(model.ref));
+    const liveRefs = new Set(live.map((model) => model.ref));
+    const offers = picking.offers.filter((offer) => offer.needsConnect && !liveRefs.has(offer.model.ref)).map((offer) => offer.model);
+    const names = displayNames([...live, ...offers]);
+    const name = (model) => names.get(model.ref) ?? model.displayName;
+    return [
+        ...routes,
+        ...live.map((model) => searchItem(model, name(model), model.keyState !== "local" && !picking.ready(model.providerId), app)),
+        ...offers.map((model) => searchItem(model, name(model), true, app)),
+        ...usableFirst(picking.listed.models).map((row) => localSearchItem(row, app)),
+    ];
+}
+/** Every model, in aligned columns, with the search bar seeded from the command argument. */
+async function searchPage(app, items, query) {
+    if (!app.screen.searchChoose)
+        return undefined;
+    const ctx = app.view();
     return app.screen.searchChoose({
-        title: uiFormat({ en: "Models · {n} · type to filter", es: "Modelos · {n} · escribe para filtrar" }, { n: count(live.length) }),
-        placeholder: ui({ en: "Search model, provider, price (deepseek, claude, qwen, free, cheap)...", es: "Buscar modelo, proveedor o precio (deepseek, claude, qwen, gratis, barato)..." }),
+        title: uiFormat({ en: "Models · {n} · type to filter", es: "Modelos · {n} · escribe para filtrar" }, { n: count(items.length) }),
+        placeholder: ui({ en: "Search model, provider, price (deepseek, claude, qwen, free, cheap, local)...", es: "Buscar modelo, proveedor o precio (deepseek, claude, qwen, gratis, barato, local)..." }),
         items,
         cancelValue: undefined,
         maxVisible: MAX_VISIBLE,
         initialQuery: query,
-        header: modelColumnsHeader(layout, ctx),
+        header: modelColumnsHeader(columnLayout(ctx.width - SEARCH_ROW_CHROME), ctx),
+        emptyText: (typed) => uiFormat(COPY.emptySearch, { q: safeLabel(typed.trim(), 40) }),
     });
 }
 /**
@@ -218,14 +330,33 @@ async function activateTyped(app, provider, ref, deps) {
 }
 function switchedLine(model) {
     return model.isFree
-        ? uiFormat({ en: "✓ Model → {m} ({p}, free)", es: "✓ Modelo → {m} ({p}, gratis)" }, { m: safeLabel(model.displayName, 40), p: safeLabel(model.providerId, 16) })
+        ? uiFormat({ en: "✓ Model → {m} ({p}, free)", es: "✓ Modelo → {m} ({p}, gratis)" }, { m: safeLabel(shownModelName(model), 40), p: safeLabel(model.providerName, 24) })
         : uiFormat({ en: "✓ Model → {m} ({p}, {i}/{o} per 1M)", es: "✓ Modelo → {m} ({p}, {i}/{o} por 1 M)" }, {
-            m: safeLabel(model.displayName, 40), p: safeLabel(model.providerId, 16), i: safeLabel(priceText(model.inputPer1M), 12), o: safeLabel(priceText(model.outputPer1M), 12),
+            m: safeLabel(model.displayName, 40), p: safeLabel(model.providerName, 24), i: safeLabel(priceText(model.inputPer1M), 12), o: safeLabel(priceText(model.outputPer1M), 12),
         });
 }
-/** Switches to `ref`, after the price consent for paid models (and connecting OpenRouter if needed). */
-async function activate(app, ref, offers, deps) {
-    const offer = offers.find((item) => item.model.ref === ref);
+/** A local model the user picked: free, on this computer (the service writes config.localModel for an Ollama one). */
+async function activateLocal(app, row) {
+    await app.chooseModel(row.ref);
+    app.commit(uiFormat(COPY.localSwitched, { m: safeLabel(row.id, 60) }));
+    if (row.toolsUnknown)
+        app.commit(app.view().theme.style.dim(localToolsUnknownText()));
+}
+/**
+ * Switches to `ref`, after the price consent for paid models (and connecting OpenRouter if needed). A route the
+ * team off does not run is refused here, whichever list or typed ref it came from.
+ */
+async function activate(app, ref, picking, deps) {
+    if (isAgentRoute(ref) && !routeAllowed(app, ref)) {
+        app.commit(ui(COPY.routeNeedsTeam));
+        return;
+    }
+    const local = picking.listed.models.find((row) => row.ref === ref && row.unusable === undefined);
+    if (local) {
+        await activateLocal(app, local);
+        return;
+    }
+    const offer = picking.offers.find((item) => item.model.ref === ref);
     if (offer && !offer.model.isFree && !await consent(app, offer, deps))
         return;
     if (offer?.needsConnect) {
@@ -238,45 +369,120 @@ async function activate(app, ref, offers, deps) {
     if (offer)
         app.commit(switchedLine(offer.model));
 }
-/** Plain terminals without the search list: the catalog picker of ready providers. */
-async function linePicker(app, offers, deps) {
-    const runtime = app.gateway.runtime();
-    const models = readyProviders(runtime).flatMap((provider) => {
-        const privacy = privacyOf(provider, runtime.config.localModel);
-        if (provider.kind === "local") {
-            const model = runtime.config.localModel;
-            return model ? [{ provider: provider.id, model, privacy, tools: app.gateway.localInfo()?.capabilities.includes("tools") === true, keyState: "local" }] : [];
-        }
-        return provider.models.map((model) => ({ provider: provider.id, model: model.id, privacy, tools: model.tags.includes("tools"), keyState: hasKey(provider, runtime) ? "key" : "keyless" }));
-    });
-    const picked = await app.screen.choose(modelPickerPrompt({ current: app.session.model(), models }, app.view()));
-    if (picked)
-        await activate(app, picked, offers, deps);
-}
-/** /modelo [query|ref]: recommended first page, searchable full list, consent before paid models. */
-export async function chooseModel(app, arg, deps = {}) {
-    const now = deps.now ?? Date.now();
-    const live = await app.discoverModels();
-    const offers = [...live.map((model) => ({ model, needsConnect: false })), ...connectOffers(app, deps, now)];
-    const typed = arg.trim();
-    if (typed) {
-        if (isAgentRoute(typed) || offers.some((offer) => offer.model.ref === typed)) {
-            await activate(app, typed, offers, deps);
-            return;
-        }
-        const slash = typed.indexOf("/");
-        const provider = slash > 0 ? readyProviders(app.gateway.runtime()).find((item) => item.id === typed.slice(0, slash)) : undefined;
-        if (provider) {
-            await activateTyped(app, provider, typed, deps);
-            return;
-        }
-    }
-    if (!app.screen.searchChoose) {
-        await linePicker(app, offers, deps);
+/** A typed `<local provider>/<model>`: it switches when the model is installed and usable, and otherwise says why. */
+async function chooseTypedLocal(app, provider, typed, picking) {
+    const id = typed.slice(provider.id.length + 1);
+    const row = picking.listed.models.find((item) => item.provider === provider.id && (item.id === id || sameModel(item.id, id)));
+    if (row?.unusable) {
+        sayUnusable(app, row.ref, picking.listed);
         return;
     }
-    const first = typed ? SHOW_ALL : await recommendedPage(app, offers, live.length, now);
-    const picked = first === SHOW_ALL ? await searchPage(app, live, typed) : first;
+    if (row) {
+        await activateLocal(app, row);
+        return;
+    }
+    const ollama = localApi(provider, app.gateway.runtime()) === "ollama";
+    app.commit(ollama && !picking.listed.running ? localEmptyText(picking.listed.otherUser === true ? "other-user" : "off") : uiFormat(COPY.notInstalled, { m: safeLabel(typed, 80) }));
+}
+/**
+ * `/modelo <ref>`: a route (with the team off only the ones allowedWithoutTeam keeps), a local model, a listed
+ * or offered model, or a model of a ready provider the live list does not show. True when the ref was
+ * handled (switched or explained); false sends a plain word to the search. A ref nothing matches says so.
+ */
+async function chooseTyped(app, typed, picking, deps) {
+    if (isAgentRoute(typed)) {
+        await activate(app, typed, picking, deps);
+        return true;
+    }
+    const runtime = app.gateway.runtime();
+    const slash = typed.indexOf("/");
+    const provider = slash > 0 ? runtime.catalog.providers.find((item) => item.id === typed.slice(0, slash)) : undefined;
+    if (provider?.kind === "local") {
+        await chooseTypedLocal(app, provider, typed, picking);
+        return true;
+    }
+    if (picking.offers.some((offer) => offer.model.ref === typed)) {
+        await activate(app, typed, picking, deps);
+        return true;
+    }
+    const ready = provider ? readyProviders(runtime).find((item) => item.id === provider.id) : undefined;
+    if (ready) {
+        await activateTyped(app, ready, typed, deps);
+        return true;
+    }
+    if (provider || (slash > 0 && filterSearchItems(searchItems(app, picking), typed).length === 0)) {
+        app.commit(uiFormat(COPY.noMatch, { m: safeLabel(typed, 80) }));
+        return true;
+    }
+    return false;
+}
+/**
+ * Plain terminals without the search list: ready providers' models and the usable local models. This list is
+ * page 1 there, so with the team off a provider-side router is no row (Review Focus 2) unless the session
+ * holds it; typed (`/modelo kilo/kilo-auto/free`) it stays reachable.
+ */
+async function linePicker(app, picking, deps) {
+    const runtime = app.gateway.runtime();
+    const current = app.session.model();
+    const shown = (ref, id) => teamOn(app.state) || !isRouterId(id) || ref === current;
+    const cloud = readyProviders(runtime).filter((provider) => provider.kind !== "local").flatMap((provider) => {
+        const privacy = privacyOf(provider, runtime.config.localModel);
+        return provider.models.filter((model) => shown(`${provider.id}/${model.id}`, model.id)).map((model) => ({ provider: provider.id, model: model.id, privacy, tools: model.tags.includes("tools"), keyState: hasKey(provider, runtime) ? "key" : "keyless" }));
+    });
+    const local = picking.listed.models.filter((row) => row.unusable === undefined).map((row) => {
+        const provider = runtime.catalog.providers.find((item) => item.id === row.provider);
+        return { provider: row.provider, model: row.id, privacy: provider ? privacyOf(provider, row.id) : "local", tools: row.toolsUnknown !== true, keyState: "local" };
+    });
+    const prompt = modelPickerPrompt({ current, models: [...cloud, ...local], routes: routesFor(app, picking.listed, true) }, app.view());
+    if (prompt.options.length === 0) {
+        app.commit(ui(COPY.nothingReady));
+        return;
+    }
+    const picked = await app.screen.choose(prompt);
     if (picked)
-        await activate(app, picked, offers, deps);
+        await activate(app, picked, picking, deps);
+}
+/**
+ * /modelo [query|ref]: page 1 in plain words (current, recent, free, local, then more, connect, advanced),
+ * the searchable full list, consent before paid models. `only: "local"` lists every local model (/local).
+ */
+export async function chooseModel(app, arg, deps = {}, options = {}) {
+    const now = deps.now ?? Date.now();
+    const [live, listed] = await Promise.all([app.discoverModels(), listLocal(app)]);
+    const runtime = app.gateway.runtime();
+    // A local provider never needs a key (Ollama is "ready" only once config.localModel is set: R12).
+    const readyIds = new Set([...readyProviders(runtime), ...runtime.catalog.providers.filter((provider) => provider.kind === "local")].map((provider) => provider.id));
+    const picking = {
+        live, listed, ready: (providerId) => readyIds.has(providerId),
+        offers: [...live.map((model) => ({ model, needsConnect: false })), ...connectOffers(app, deps, now)],
+    };
+    if (options.only === "local") {
+        await localPage(app, picking, deps);
+        return;
+    }
+    const typed = arg.trim();
+    if (typed && await chooseTyped(app, typed, picking, deps))
+        return;
+    if (!app.screen.searchChoose) {
+        await linePicker(app, picking, deps);
+        return;
+    }
+    const first = typed ? MORE : await simplePage(app, picking);
+    if (first === undefined)
+        return;
+    if (first === MORE_LOCAL)
+        await localPage(app, picking, deps);
+    else if (first === CONNECT)
+        await runCommand(app, "/apis", deps);
+    else if (first === ADVANCED)
+        await advanced(app, deps);
+    else if (first !== MORE)
+        await activate(app, first, picking, deps);
+    else {
+        const picked = await searchPage(app, searchItems(app, picking), typed);
+        if (picked?.startsWith(UNUSABLE_PREFIX) === true)
+            sayUnusable(app, picked, listed);
+        else if (picked !== undefined)
+            await activate(app, picked, picking, deps);
+    }
 }

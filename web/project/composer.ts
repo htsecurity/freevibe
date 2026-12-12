@@ -37,6 +37,8 @@ export interface ComposerDeps {
   readonly notify: (text: string | undefined, tone?: "info" | "warn" | "error") => void;
   /** A card waits for an answer: its keys come before the `@` list's (§5.4). */
   readonly cardPending: () => boolean;
+  /** R2: a message refused because no model can run opens the model picker on this tab. */
+  readonly openModels: () => void;
 }
 
 export interface ProjectComposer {
@@ -91,6 +93,8 @@ function renderControls(status: StatusWire | undefined, mode: ModeControl): void
   const label = (key: MessageKey | undefined): string => (key === undefined ? t("ctlNone") : t(key));
   setControl("ctl-model", "ctlModel", modelText(controls.model), true);
   setControl("ctl-mode", "ctlMode", label(controls.mode));
+  // The mode the control shows, for its colour (Accept all in red, spec 2026-12-11).
+  byId("ctl-mode", HTMLElement).dataset.mode = status?.mode ?? "";
   mode.render(status, status?.chatOnly === true);
   setControl("ctl-effort", "ctlEffort", label(controls.effort), true);
   renderCostChip(status);
@@ -237,6 +241,7 @@ export function initProjectComposer(deps: ComposerDeps): ProjectComposer {
       input.value = typed === "" ? text : `${text}\n${typed}`;
       boxChanged();
       deps.notify(result.message !== undefined ? localized(result.message as WireLocalized) : t("sendFailed"), "error");
+      if (result.detail?.openModels === true) deps.openModels();
       return;
     }
     deps.notify(undefined);

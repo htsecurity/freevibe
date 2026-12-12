@@ -1,6 +1,7 @@
 import { fetchModelList } from "./probe.js";
 import { isOllamaBaseUrl, listOllamaModels, ollamaOriginOf } from "./ollama.js";
 import { isPaidOnly } from "./readiness.js";
+import { localApi } from "./local-api.js";
 import { tr } from "../lib/lang.js";
 function isZeroPrice(value) {
     if (value === undefined)
@@ -42,12 +43,21 @@ async function discoverOllama(provider, access, options) {
         return { ok: false, error: status.error, latencyMs };
     return { ok: true, models: applyFreeFilter(status.models.map((model) => ({ id: model.name })), provider), latencyMs };
 }
+/**
+ * Whether a local provider is listed with Ollama's /api/tags: with the config, the same rule as the turn
+ * (localApi: a custom server off Ollama's port speaks OpenAI); without it, by Ollama's port.
+ */
+function speaksOllama(provider, access, ctx) {
+    if (provider.kind !== "local")
+        return false;
+    return ctx === undefined ? isOllamaBaseUrl(access.baseUrl) : localApi(provider, ctx) === "ollama";
+}
 /** The free models a provider offers right now, from its live model list. */
-export async function discoverModels(provider, access, options = {}) {
+export async function discoverModels(provider, access, options = {}, ctx) {
     // A paid-only provider gives nothing away; its priced models are listed by the live catalog.
     if (isPaidOnly(provider))
         return { ok: true, models: [], latencyMs: 0 };
-    if (provider.kind === "local" && isOllamaBaseUrl(access.baseUrl))
+    if (speaksOllama(provider, access, ctx))
         return discoverOllama(provider, access, options);
     const result = await fetchModelList(provider, access, options);
     if (!result.ok) {

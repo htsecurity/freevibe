@@ -1,7 +1,8 @@
 /**
  * The Modo control of the composer (web spec §5.2, P44, D16, D18, F18): a menu with the four saved modes
  * and, set apart in amber, «Permisos completos» (its detail says "solo esta sesión") (on the host the server answers with its consent
- * card, Cancel preselected); Shift+Tab in the composer cycles the saved modes through the server's
+ * card, Cancel preselected), then «Aceptar todo» in red (spec 2026-12-11: its own danger card on the host,
+ * refused in the sandbox with its own toast); Shift+Tab in the composer cycles the saved modes through the server's
  * `nextMode` (never Full), announces the new mode in an aria-live line and offers "Deshacer" for 8 s,
  * which goes back through the same `PUT /mode` rule. Shift+Tab is focus navigation, not a mode change,
  * when a card waits for an answer or right after Esc (F18). Values come only from the live snapshot.
@@ -56,6 +57,8 @@ export function initModeControl(deps) {
         if (mode === current)
             return;
         const result = await planePut(api("mode"), { mode }, actionResultOf);
+        if (result.ok && result.data.status === "refused" && result.data.code === "host-only")
+            return deps.notify(t("modeHostOnly"), "warn");
         if (!result.ok || result.data.status === "refused")
             return deps.notify(t("modeRefused"), "warn");
         deps.notify(result.data.status === "awaiting-consent" ? t("modeAsked") : undefined, "info");
@@ -71,7 +74,7 @@ export function initModeControl(deps) {
         return node;
     }
     function drawMenu() {
-        menu.replaceChildren(el("p", { className: "menu-label", text: t("modeMenuLabel") }), ...SAVED.map(item), el("hr", { className: "menu-sep" }), item("full"));
+        menu.replaceChildren(el("p", { className: "menu-label", text: t("modeMenuLabel") }), ...SAVED.map(item), el("hr", { className: "menu-sep" }), item("full"), item("accept-all"));
     }
     function openMenu() {
         drawMenu();

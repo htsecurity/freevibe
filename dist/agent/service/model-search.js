@@ -13,20 +13,35 @@ export const ROUTE_SEARCH_WORDS = "auto automatico rapido razonamiento privado l
 function idTail(model) {
     return model.modelId.replace(/:free$/iu, "").split("/").at(-1) ?? model.modelId;
 }
+/** A provider's trailing «(free)» in a model's name: noise wherever the row already says «gratis». */
+const FREE_SUFFIX = /\s*\(free\)\s*$/iu;
+/** The name without the provider's trailing «(free)»: «Muse Ember 1.1 (free)» → «Muse Ember 1.1». */
+export function withoutFreeSuffix(name) {
+    return name.replace(FREE_SUFFIX, "").trim() || name;
+}
+/** A model's name as a row with a price tag shows it: a free model drops its «(free)», the tag says it. */
+export function shownModelName(model) {
+    return model.isFree ? withoutFreeSuffix(model.displayName) : model.displayName;
+}
+/** A model's live facts with the name as a «gratis» tag shows it (shownModelName): the web's welcome card and status. */
+export function shownFacts(facts) {
+    return facts.name === undefined ? facts : { ...facts, name: shownModelName({ displayName: facts.name, isFree: facts.isFree }) };
+}
 /**
- * Display names, with the id (or provider) added where two rows would otherwise read the same,
- * e.g. "DeepSeek V4 Flash · deepseek-v4-flash-0917".
+ * Display names (a free model's «(free)» dropped: every row shows its price), with the id (or provider)
+ * added where two rows would otherwise read the same, e.g. "DeepSeek V4 Flash · deepseek-v4-flash-0917".
  */
 export function displayNames(models) {
     const countBy = (keyOf) => models.reduce((acc, model) => acc.set(keyOf(model), (acc.get(keyOf(model)) ?? 0) + 1), new Map());
-    const plain = (model) => model.displayName.toLowerCase();
-    const withId = (model) => `${model.displayName} · ${idTail(model)}`;
+    // A free model's «(free)» goes; a free and a paid model of the same name need no id: every row shows its price.
+    const plain = (model) => `${shownModelName(model).toLowerCase()}\u0000${String(model.isFree)}`;
+    const withId = (model) => `${shownModelName(model)} · ${idTail(model)}`;
     const names = countBy(plain);
-    const ids = countBy((model) => withId(model).toLowerCase());
+    const ids = countBy((model) => `${withId(model).toLowerCase()}\u0000${String(model.isFree)}`);
     return new Map(models.map((model) => {
         if ((names.get(plain(model)) ?? 0) <= 1)
-            return [model.ref, model.displayName];
-        if ((ids.get(withId(model).toLowerCase()) ?? 0) <= 1)
+            return [model.ref, shownModelName(model)];
+        if ((ids.get(`${withId(model).toLowerCase()}\u0000${String(model.isFree)}`) ?? 0) <= 1)
             return [model.ref, withId(model)];
         return [model.ref, `${withId(model)} · ${model.providerId}`];
     }));

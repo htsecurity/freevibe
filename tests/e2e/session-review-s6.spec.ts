@@ -9,6 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { AUTO_MODE_DETAIL } from "../../src/agent/service/copy.js";
 import { updateAppState } from "../../src/app/app-state.js";
 import { FULL_MODE_DETAIL } from "../../src/app/views/help.js";
+import { FREE } from "../helpers/s7-api.js";
 import { projectRig, type ProjectRig } from "./project-rig.js";
 
 let rig: ProjectRig | undefined;
@@ -55,7 +56,8 @@ test("a saved Auto default shows the auto-host notice and the amber chip at open
 });
 
 test("in a chat-only project /nuevo clears the old conversation from the screen", { tag: ["@P16", "@S6-R1-04"] }, async ({ page }) => {
-  rig = await projectRig(page, [], { chatOnly: true });
+  // A live free model: the chat-only project starts on it (the one-model default).
+  rig = await projectRig(page, [], { chatOnly: true, hub: { discover: async () => [FREE] } });
   await send(page, "una pregunta");
   await expect(page.locator(".msg-ai").filter({ hasText: "Hecho." })).toBeVisible();
   await expect(page.locator(".msg-user")).toHaveCount(1);

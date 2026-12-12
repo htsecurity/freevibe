@@ -27,6 +27,8 @@ export interface SearchChoicePrompt<T> {
   readonly initialQuery?: string;
   /** Muted column titles drawn above the rows, aligned like a row. */
   readonly header?: { readonly label: SafeText; readonly right?: SafeText };
+  /** The line shown when nothing matches the query (the caller sanitizes the query it quotes). */
+  readonly emptyText?: (query: string) => SafeText;
 }
 
 export interface SearchSelectState {
@@ -161,7 +163,8 @@ export function renderSearchSelect<T>(
         const mark = selected ? theme.style.accent(theme.glyph.prompt) : spaces(1);
         return row(mark, selected ? theme.style.bold(item.label) : item.label, item.right ?? EMPTY_SAFE);
       })
-    : [joinSafe([spaces(2), theme.style.dim(ui({ en: "No matching models. Try: free, deepseek, qwen, claude, kimi...", es: "Sin resultados. Prueba: gratis, deepseek, qwen, claude, kimi, barato..." }))])];
+    : [joinSafe([spaces(2), theme.style.dim(prompt.emptyText?.(state.query)
+        ?? ui({ en: "No matching models. Try: free, deepseek, qwen, claude, kimi...", es: "Sin resultados. Prueba: gratis, deepseek, qwen, claude, kimi, barato..." }))])];
 
   const rangeText = matches.length === 0
     ? uiFormat({ en: "0 of {t}", es: "0 de {t}" }, { t: prompt.items.length })

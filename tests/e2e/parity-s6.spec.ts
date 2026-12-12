@@ -119,7 +119,7 @@ async function openTool(page: Page, tool: string): Promise<void> {
 /** Every request body the model was sent, as text. */
 const asked = (rig: S6Rig): string[] => rig.api.agent.requests.map((request) => JSON.stringify(request.body));
 
-test("Shift+Tab cycles ask → auto-edit → auto → plan → ask, never Full; from Full the next is ask", { tag: "@P07" }, async ({ page }) => {
+test("Shift+Tab cycles ask → auto-edit → plan → ask, never Auto or Full; from Full the next is ask", { tag: "@P07" }, async ({ page }) => {
   await openProject(page, perTurn([]));
   await expect(modeValue(page)).toHaveText("Preguntar");
   const seen: string[] = [];
@@ -132,7 +132,7 @@ test("Shift+Tab cycles ask → auto-edit → auto → plan → ask, never Full; 
     await expect(page.locator("#proj-mode-live")).toHaveText(`Modo: ${now}`);
     seen.push(now);
   }
-  expect(seen).toEqual(["Auto-editar", "Auto", "Solo plan", "Preguntar", "Auto-editar"]);
+  expect(seen).toEqual(["Editar sin preguntar", "Solo planear", "Preguntar", "Editar sin preguntar", "Solo planear"]);
   await pickMode(page, "full");
   const accept = card(page).locator(".pcard-opt").filter({ hasNotText: /Cancelar/u }).first();
   const value = (await accept.getAttribute("data-value")) ?? "";
@@ -143,7 +143,7 @@ test("Shift+Tab cycles ask → auto-edit → auto → plan → ask, never Full; 
   await expect(modeValue(page)).toHaveText("Preguntar");
 });
 
-test("Auto on the host shows the auto-host notice every time, from the menu and from Shift+Tab", { tag: "@P55" }, async ({ page }) => {
+test("Auto on the host shows the auto-host notice every time it is turned on from the menu; Shift+Tab never reaches it", { tag: "@P55" }, async ({ page }) => {
   await openProject(page, perTurn([]));
   await pickMode(page, "auto");
   await expect(lines(page, AUTO_HOST)).toHaveCount(1);
@@ -152,7 +152,9 @@ test("Auto on the host shows the auto-host notice every time, from the menu and 
   await expect(page.locator("#ctl-autohost")).toBeHidden();
   await prompt(page).focus();
   await prompt(page).press("Shift+Tab");
-  await expect(modeValue(page)).toHaveText("Auto");
+  await expect(modeValue(page)).toHaveText("Solo planear");
+  await expect(lines(page, AUTO_HOST)).toHaveCount(1);
+  await pickMode(page, "auto");
   await expect(lines(page, AUTO_HOST)).toHaveCount(2);
 });
 
@@ -272,6 +274,30 @@ test("the palette: a typo says «¿Quisiste decir…?» and a bare / opens the p
   await prompt(page).fill("/");
   await expect(page.locator("#proj-slash")).toBeVisible();
   await expect(page.locator("#proj-slash .slash-item").first()).toBeVisible();
+});
+
+test("a bare / lists the 12 basics, every one reachable with ↓, and says how to find the rest", { tag: "@P05" }, async ({ page }) => {
+  await openProject(page, perTurn([]));
+  const list = page.locator("#proj-slash");
+  const rows = list.locator(".slash-item");
+  const hint = list.locator(".slash-hint");
+  await prompt(page).fill("/");
+  await expect(rows).toHaveCount(12);
+  await expect(rows.first().locator(".slash-name")).toHaveText("/modelo");
+  await expect(rows.last().locator(".slash-name")).toHaveText("/salir");
+  await expect(hint).toHaveText("Escribe para buscar entre todos · /ayuda todo");
+  await expect(hint).toBeInViewport();
+  for (let step = 0; step < 11; step += 1) await prompt(page).press("ArrowDown");
+  await expect(rows.last()).toHaveAttribute("aria-selected", "true");
+  await expect(rows.last()).toBeInViewport();
+  await expect(hint).toBeInViewport();
+  await expect(prompt(page)).toHaveAttribute("aria-activedescendant", "proj-slash-11");
+  await prompt(page).press("ArrowDown");
+  await expect(rows.first()).toHaveAttribute("aria-selected", "true");
+  await prompt(page).fill("");
+  await prompt(page).pressSequentially("/mo");
+  await expect(rows.first().locator(".slash-name")).toHaveText("/modelo");
+  await expect(hint).toHaveCount(0);
 });
 
 test("reasoning: the empty state is the terminal's; Alt+T opens the last thought", { tag: "@P09" }, async ({ page }) => {

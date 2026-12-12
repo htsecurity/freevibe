@@ -51,6 +51,16 @@ export class Cooldowns {
     return Math.max(0, ...left);
   }
 
+  /** The longest active bench that covers this provider/model, with why it was set (the reason a cooldown attempt reports). */
+  benched(provider: string, model: string): { readonly ms: number; readonly reason: FailureKind } | undefined {
+    const now = this.#clock();
+    const covering = [providerKey(provider), modelKey(provider, model)]
+      .map((key) => this.#entries.get(key))
+      .filter((entry): entry is CooldownEntry => entry !== undefined && entry.until > now)
+      .sort((a, b) => b.until - a.until)[0];
+    return covering === undefined ? undefined : { ms: covering.until - now, reason: covering.reason };
+  }
+
   active(): CooldownEntry[] {
     const now = this.#clock();
     return [...this.#entries.values()].filter((entry) => entry.until > now).map((entry) => ({ ...entry }));

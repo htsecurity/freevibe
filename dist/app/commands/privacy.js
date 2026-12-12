@@ -1,3 +1,4 @@
+import { teamOn } from "../../agent/orchestrator/model-team.js";
 import { joinSafe, ui, uiFormat } from "../../lib/safe-text.js";
 import { openUrl as openInBrowser } from "../../lib/term.js";
 import { readyProviders } from "../../providers/readiness.js";
@@ -44,8 +45,19 @@ function optOutOption(provider, optOut) {
         case "docs": return { label: uiFormat({ en: "Open the {p} docs", es: "Abrir la documentación de {p}" }, { p: name }), value: optOut.url, detail: ui({ en: "no data-policy page is listed for it", es: "no tengo su página de política de datos" }) };
     }
 }
-/** The /privacidad card: one block per ready provider, then the opt-out actions. */
-export function privacyPrompt(runtime, ctx) {
+/** What «Usar solo Ollama» keeps here: the advisor and the subtasks exist only with the model team on. */
+const LOCAL_ONLY_DETAIL = {
+    single: {
+        en: "requests to the AI stay on this computer; web search and web pages still use the internet",
+        es: "las peticiones a la IA se quedan en este equipo; la búsqueda web y las páginas web siguen usando internet",
+    },
+    team: {
+        en: "requests to the AI, the advisor's and subtasks' included, stay on this computer; web search and web pages still use the internet",
+        es: "las peticiones a la IA, también las del asesor y las subtareas, se quedan en este equipo; la búsqueda web y las páginas web siguen usando internet",
+    },
+};
+/** The /privacidad card: one block per ready provider, then the opt-out actions. `team`: the model team is on. */
+export function privacyPrompt(runtime, ctx, team = false) {
     const ready = readyProviders(runtime).filter((provider) => provider.kind !== "local");
     const body = ready.length > 0
         ? ready.flatMap((provider) => providerLines(provider, ctx))
@@ -57,10 +69,7 @@ export function privacyPrompt(runtime, ctx) {
     const local = {
         label: ctx.theme.style.green(ui({ en: "Use Ollama only", es: "Usar solo Ollama" })),
         value: LOCAL,
-        detail: ui({
-            en: "requests to the AI, the advisor's and subtasks' included, stay on this computer; web search and web pages still use the internet",
-            es: "las peticiones a la IA, también las del asesor y las subtareas, se quedan en este equipo; la búsqueda web y las páginas web siguen usando internet",
-        }),
+        detail: team ? ui(LOCAL_ONLY_DETAIL.team) : ui(LOCAL_ONLY_DETAIL.single),
     };
     return {
         title: ui({ en: "Privacy · who sees your code", es: "Privacidad · quién ve tu código" }),
@@ -74,7 +83,7 @@ export function privacyPrompt(runtime, ctx) {
     };
 }
 export async function privacyCommand(app, deps) {
-    const choice = await app.screen.choose(privacyPrompt(app.gateway.runtime(), app.view()));
+    const choice = await app.screen.choose(privacyPrompt(app.gateway.runtime(), app.view(), teamOn(app.state)));
     if (choice === undefined)
         return;
     if (choice !== LOCAL) {

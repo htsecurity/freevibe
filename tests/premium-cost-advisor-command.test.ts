@@ -37,7 +37,7 @@ afterEach(async () => {
 function appState(budgetUsd: number | undefined): AppState {
   return {
     trustedFolders: {}, privacyAck: true, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-    effort: "medium", autoAdvisor: false, autoSubtasks: false, sandboxNetwork: "online", roleModels: { advisor: "alpha/alpha-coder" }, spanishOffered: false,
+    effort: "medium", autoAdvisor: false, autoSubtasks: false, modelTeam: true, sandboxNetwork: "online", roleModels: { advisor: "alpha/alpha-coder" }, spanishOffered: false,
     ...(budgetUsd === undefined ? {} : { budgetUsd }),
   };
 }

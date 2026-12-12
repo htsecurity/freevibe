@@ -25,7 +25,7 @@ function commandOf(value: unknown): CommandMeta | undefined {
   if (id === undefined || es === undefined || en === undefined || summary === undefined || web === undefined) return undefined;
   const reason = localizedOf(value.webReason);
   return {
-    id, names: { es, en }, group: str(value.group) ?? "", risky: value.risky === true, summary,
+    id, names: { es, en }, group: str(value.group) ?? "", risky: value.risky === true, basic: value.basic === true, summary,
     paletteRank: num(value.paletteRank) ?? null, web, ...(reason !== undefined ? { webReason: reason } : {}),
   };
 }
@@ -41,10 +41,14 @@ export interface PaletteMatch {
   readonly name: string;
 }
 
-/** The palette for a typed `/word` (lower-cased), as the TUI ranks it. */
+/** Rows the "/" palette draws: room for every basic command a bare "/" offers (BASIC_COMMANDS, 12). */
+export const PALETTE_MAX_ROWS = 12;
+
+/** The palette for a typed `/word` (lower-cased), as the TUI ranks it; a bare "/" offers only the basic commands. */
 export function paletteMatches(commands: readonly CommandMeta[], typed: string, lang: "es" | "en"): readonly PaletteMatch[] {
   const query = typed.toLowerCase();
-  const ranked = commands.flatMap((command) => {
+  const offered = query === "/" ? commands.filter((command) => command.basic) : commands;
+  const ranked = offered.flatMap((command) => {
     const all = [...command.names.es, ...command.names.en];
     const exact = all.find((name) => name.toLowerCase() === query);
     const name = exact ?? command.names[lang].find((candidate) => candidate.toLowerCase().startsWith(query));

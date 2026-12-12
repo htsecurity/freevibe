@@ -6,6 +6,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { mint } from "../helpers/app-plane.js";
+import { FREE } from "../helpers/s7-api.js";
 import { apiRig, type ApiRig } from "../helpers/web-api.js";
 import { scripted } from "../helpers/web-hub.js";
 
@@ -31,6 +32,8 @@ test("a refused folder continues as a chat-only workspace without file controls"
   made = await apiRig({
     reply: scripted([], "Hola desde el modo solo chat."),
     gateway: { dashboardHtml: undefined },
+    // A live free model: the chat-only workspace starts on it (the one-model default).
+    hub: { discover: async () => [FREE] },
     plane: {
       picker: { pick: async () => ({ path: refused }) },
       features: () => Promise.resolve({ nativePicker: true, sandboxEngine: "none", webShell: true }),

@@ -2,14 +2,14 @@
  * The composer's slash palette (web spec §5.2, D8): typing `/word` lists the commands from `/meta`, ranked
  * as the TUI's completeSlash ranks them (commands.ts). ↑/↓ move, Tab or Enter completes the highlighted
  * name (Enter on a complete name sends it, so `/modo plan` typed and sent equals the menu), Esc closes the
- * list without stopping anything. A command the browser cannot run says "solo en la terminal".
+ * list without stopping anything. A command the browser cannot run says "solo en la terminal". A bare "/"
+ * lists the basic commands and ends with a hint row (not an option) that says how to find the rest.
  */
 import { byId, el } from "../dom.js";
 import { lang, localized, t } from "../i18n.js";
 import type { CommandMeta } from "../../src/web/protocol.js";
-import { loadCommands, paletteMatches, type PaletteMatch } from "./commands.js";
+import { loadCommands, paletteMatches, PALETTE_MAX_ROWS, type PaletteMatch } from "./commands.js";
 
-const MAX_ROWS = 8;
 const WORD = /^\/[^\s/]*$/u;
 
 export interface SlashPalette {
@@ -23,6 +23,7 @@ export function initSlashPalette(box: HTMLTextAreaElement, changed: () => void):
   let commands: readonly CommandMeta[] = [];
   let matches: readonly PaletteMatch[] = [];
   let active = 0;
+  let bare = false;
 
   function close(): void {
     if (list.hidden) return;
@@ -32,8 +33,15 @@ export function initSlashPalette(box: HTMLTextAreaElement, changed: () => void):
     box.setAttribute("aria-controls", "proj-files");
   }
 
+  /** The closing line of a bare "/": a disabled option outside `matches`, so ↑/↓ never land on it. */
+  function hintRow(): HTMLElement {
+    const row = el("li", { className: "slash-hint", id: "proj-slash-hint", role: "option", "aria-disabled": "true", "aria-selected": "false", text: t("paletteHint") });
+    row.addEventListener("mousedown", (event) => event.preventDefault());
+    return row;
+  }
+
   function draw(): void {
-    list.replaceChildren(...matches.map((match, index) => {
+    const rows = matches.map((match, index) => {
       const terminalOnly = match.command.web === "terminal-only";
       const row = el("li", { className: "slash-item", id: `proj-slash-${index}`, role: "option", "aria-selected": String(index === active), dataset: { web: match.command.web } }, [
         el("code", { className: "slash-name", text: match.name }),
@@ -44,15 +52,18 @@ export function initSlashPalette(box: HTMLTextAreaElement, changed: () => void):
         pick(index);
       });
       return row;
-    }));
+    });
+    list.replaceChildren(...rows, ...(bare ? [hintRow()] : []));
     box.setAttribute("aria-controls", "proj-slash");
     box.setAttribute("aria-activedescendant", `proj-slash-${active}`);
+    rows[active]?.scrollIntoView({ block: "nearest" });
   }
 
   function update(): void {
     const text = box.value;
     if (!WORD.test(text) || box.selectionStart !== text.length) return close();
-    matches = paletteMatches(commands, text, lang()).slice(0, MAX_ROWS);
+    matches = paletteMatches(commands, text, lang()).slice(0, PALETTE_MAX_ROWS);
+    bare = text === "/";
     if (matches.length === 0) return close();
     active = Math.min(active, matches.length - 1);
     list.hidden = false;

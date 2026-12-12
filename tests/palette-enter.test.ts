@@ -1,9 +1,11 @@
 import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it } from "vitest";
-import { classifyInput, completeSlash } from "../src/app/slash.js";
+import { classifyInput, completeSlash, SLASH_ALIASES } from "../src/app/slash.js";
+import { BASIC_COMMANDS } from "../src/app/views/help.js";
 import { setLang, type Lang } from "../src/lib/lang.js";
 import { ui } from "../src/lib/safe-text.js";
 import { createRichScreen } from "../src/tui/rich-screen.js";
+import type { Completion } from "../src/tui/screen.js";
 import { createTerminal } from "../src/tui/terminal.js";
 
 class FakeInput extends EventEmitter {
@@ -118,35 +120,70 @@ describe("slash palette: Enter submits what was typed", () => {
   });
 });
 
+/** The command ids a typed text's palette offers, in order. */
+function paletteIds(text: string): string[] {
+  return (completeSlash(text, text.length)?.candidates ?? []).map((candidate) => SLASH_ALIASES.get(candidate.insert) ?? candidate.insert);
+}
+
+/** What a real rich screen draws after `text` is typed into it (ANSI included). */
+async function drawn(lang: Lang, text: string, complete: (text: string, cursor: number) => Completion | undefined = completeSlash): Promise<string> {
+  setLang(lang);
+  const input = new FakeInput();
+  const output = new FakeOutput();
+  const screen = createRichScreen(createTerminal({ input, output, env: {}, platform: process.platform }));
+  screen.start();
+  void screen.readInput({ placeholder: ui({ en: "Task", es: "Tarea" }), history: [], complete });
+  input.emit("data", text);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  screen.stop();
+  return output.text;
+}
+
+const paletteText = (text: string, lang: Lang = "es"): Promise<string> => drawn(lang, text);
+
 describe("slash palette ranking", () => {
-  it("exact match first, then the curated list, then alphabetical", () => {
+  it("a bare / shows the 12 basic commands and a line that says how to find the rest", async () => {
     setLang("es");
-    const all = (completeSlash("/", 1)?.candidates ?? []).map((c) => c.insert);
-    expect(all.slice(0, 7)).toEqual(["/modelo", "/plan-uso", "/objetivo", "/presupuesto", "/estadisticas", "/sandbox", "/ayuda"]);
-    const rest = all.slice(7);
+    expect(paletteIds("/")).toEqual(BASIC_COMMANDS);
+    const text = await paletteText("/");
+    expect(text).toMatch(/\/ayuda todo/u);
+    expect(text).toContain("Escribe para buscar entre todos · /ayuda todo");
+    expect(text).toContain("/salir");
+    expect(text).not.toContain("sigue escribiendo");
+    expect(await paletteText("/", "en")).toContain("Type to search every command · /help all");
+  });
+
+  it("a bare / offers the current language's first name of each basic command, in order", () => {
+    setLang("es");
+    expect((completeSlash("/", 1)?.candidates ?? []).map((c) => c.insert)).toEqual(["/modelo", "/conectar", "/modo", "/nuevo", "/reanudar", "/deshacer", "/ajustes", "/uso", "/privacidad", "/idioma", "/ayuda", "/salir"]);
+    setLang("en");
+    expect((completeSlash("/", 1)?.candidates ?? []).map((c) => c.insert)).toEqual(["/model", "/connect", "/mode", "/new", "/resume", "/undo", "/settings", "/usage", "/privacy", "/lang", "/help", "/exit"]);
+  });
+
+  it("a typed prefix: exact match first, then the basic commands, then alphabetical", () => {
+    setLang("es");
+    const all = (completeSlash("/p", 2)?.candidates ?? []).map((c) => c.insert);
+    // /ajustes (as /preferencias) and /privacidad are basic commands, in BASIC_COMMANDS order.
+    expect(all.slice(0, 2)).toEqual(["/preferencias", "/privacidad"]);
+    const rest = all.slice(2);
     expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b)));
+    expect(rest).toContain("/plan-uso");
     expect(completeSlash("/estado", 7)?.candidates[0]?.insert).toBe("/estado");
   });
 
-  it("English names come first in the English UI", () => {
-    setLang("en");
-    const all = (completeSlash("/", 1)?.candidates ?? []).map((c) => c.insert);
-    expect(all.slice(0, 7)).toEqual(["/model", "/plan", "/goal", "/maxcost", "/stats", "/sandbox", "/help"]);
+  it("the down arrow reaches the twelfth basic command", async () => {
+    const { text } = await submitted("es", ["/", ...Array.from({ length: 12 }, () => DOWN), ENTER]);
+    expect(text).toBe("/salir");
   });
 
-  it("shows a faint '+N more' row when the list overflows", async () => {
-    setLang("es");
-    const total = completeSlash("/", 1)?.candidates.length ?? 0;
-    expect(total).toBeGreaterThan(7);
-    const input = new FakeInput();
-    const output = new FakeOutput();
-    const screen = createRichScreen(createTerminal({ input, output, env: {}, platform: process.platform }));
-    screen.start();
-    void screen.readInput({ placeholder: ui({ en: "Task", es: "Tarea" }), history: [], complete: completeSlash });
-    input.emit("data", "/");
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    screen.stop();
-    expect(output.text).toContain("/modelo");
-    expect(output.text).toContain(`+${total - 7} más · sigue escribiendo`);
+  it("a typed prefix with more rows than fit still shows a faint '+N more' row", async () => {
+    const many = (text: string, cursor: number): Completion | undefined => text.slice(0, cursor) === "/x"
+      ? { start: 0, end: cursor, kind: "slash", candidates: Array.from({ length: 15 }, (_, index) => ({ insert: `/x${index}`, label: ui({ en: `/x${index}`, es: `/x${index}` }) })) }
+      : undefined;
+    const text = await drawn("es", "/x", many);
+    expect(text).toContain("/x11");
+    expect(text).not.toContain("/x12");
+    expect(text).toContain("+3 más · sigue escribiendo");
+    expect(text).not.toContain("/ayuda todo");
   });
 });

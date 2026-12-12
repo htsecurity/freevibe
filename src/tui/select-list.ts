@@ -181,6 +181,12 @@ function optionRows(label: SafeText, detail: SafeText | undefined, number: numbe
   return [...labelRows, ...detailRows];
 }
 
+/** The dim heading over the first option of a group (`section` differs from the option before it); none otherwise. */
+function sectionRows(section: SafeText | undefined, previous: SafeText | undefined, inner: number, theme: Theme): SafeText[] {
+  if (section === undefined || section === previous) return [];
+  return [joinSafe([spaces(2), theme.style.textFaint(truncateCells(section, Math.max(1, inner - 2), theme))])];
+}
+
 export interface SelectRenderOptions {
   /** Total width in cells (the live region gives `columns − 1`). */
   readonly width: number;
@@ -245,8 +251,12 @@ export function renderSelectView<T>(prompt: ChoicePrompt<T>, state: SelectState,
   const inner = Math.max(1, Math.floor(options.width) - 4);
   // A guarded prompt (permission prompts) may quote a command in a label: those wrap losslessly.
   const labelWrap = prompt.keyGuardMs === undefined ? "words" : "exact";
-  const blocks = (details: boolean): SafeText[][] => prompt.options.map((option, index) =>
-    optionRows(option.label, details || index === state.index ? option.detail : undefined, index + 1, index === state.index, inner, theme, labelWrap));
+  // A section line belongs to the block of the option it heads, so the window counts it in that option's height.
+  // With very little room (details off) section lines go too, like the detail lines.
+  const blocks = (details: boolean): SafeText[][] => prompt.options.map((option, index) => [
+    ...(details ? sectionRows(option.section, prompt.options[index - 1]?.section, inner, theme) : []),
+    ...optionRows(option.label, details || index === state.index ? option.detail : undefined, index + 1, index === state.index, inner, theme, labelWrap),
+  ]);
   const hint = prompt.hint === undefined ? [] : wrapText(theme.style.textMuted(prompt.hint), inner);
   const body = prompt.body.flatMap((line) => prompt.bodyWrap === "words" ? wrapText(line, inner) : wrapExact(line, inner, theme.style.textFaint(theme.glyph.gap)));
   const box = (rows: readonly SafeText[]): SafeText[] => drawBox({

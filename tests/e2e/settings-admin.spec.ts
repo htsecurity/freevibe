@@ -167,8 +167,8 @@ test("Privacidad shows each provider's training verdict, its note and policy, an
 
 test("Ajustes saves the default mode, the step cap, the shell from the detected list and the language", { tag: "@P79" }, async ({ page }) => {
   const target = await boot(page, "#/ajustes/general");
-  await page.locator("#mode-group").getByRole("button", { name: "Planificar" }).click();
-  await expect(page.locator("#mode-group").getByRole("button", { name: "Planificar" })).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#mode-group").getByRole("button", { name: "Solo planear" }).click();
+  await expect(page.locator("#mode-group").getByRole("button", { name: "Solo planear" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => target.app().mode).toBe("plan");
   await page.goto(`${target.origin}/#/ajustes/agente`);
   // The page fills its fields once settings and the shell list arrive; type after that.
@@ -370,7 +370,7 @@ test("Sistema › Uso y cuotas counts today's requests and Actualizar reads them
   await oneRequest(target, "kilo/alpha-coder");
   await page.locator("#usage-refresh").click();
   const keyless = page.locator("#usage-rows li[data-provider='kilo']");
-  await expect(keyless.locator(".usage-line")).toHaveText("1*/200 pet./hora · no publicado · compartido con tu red");
+  await expect(keyless.locator(".usage-line")).toHaveText("1*/200 peticiones/hora · no publicado · compartido con tu red");
   await expect(page.locator("#usage-trainers")).toContainText(`Pueden entrenar con lo que envías: ${KEYLESS_NAME}`);
   await keyless.locator("summary").click();
   await expect(keyless.locator(".usage-detail")).toContainText("Hoy*: 1* bien · 0* con límite (429) · 0* fallidas");
@@ -390,7 +390,7 @@ test("Uso y cuotas shows a pause, a used-up quota and a key to check, with their
   const groq = page.locator("#usage-rows li[data-provider='groq']");
   await expect(groq.locator(".usage-state")).toHaveText("en pausa hasta 14:05 (límite, 429)");
   await expect(groq.locator(".usage-state")).toHaveAttribute("data-tone", "warning");
-  await expect(groq.locator(".usage-line")).toHaveText("412/1.000 pet./día (en vivo 13:40) · quedan 588 · 14:00 (cabecera)");
+  await expect(groq.locator(".usage-line")).toHaveText("412/1.000 peticiones/día (en vivo 13:40) · quedan 588 · 14:00 (cabecera)");
   await expect(groq).toContainText("(en vivo: incluye otras apps)");
   await expect(page.locator("#usage-rows li[data-provider='cerebras'] .usage-state")).toHaveText("agotado, vuelve a las 18:00");
   await expect(page.locator("#usage-rows li[data-provider='cerebras'] .usage-state")).toHaveAttribute("data-tone", "danger");

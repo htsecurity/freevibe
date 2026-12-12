@@ -6,7 +6,7 @@
  * upstream; HOME and FREEVIBE_HOME are a fresh temp folder; no network.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { readAppState } from "../src/app/app-state.js";
+import { readAppState, updateAppState } from "../src/app/app-state.js";
 import { filterModels } from "../src/agent/service/model-search.js";
 import type { LiveModelInfo } from "../src/providers/live-catalog.js";
 import type { ModelListWire } from "../src/web/model-list.js";
@@ -132,9 +132,32 @@ describe("effort, budget and goal", () => {
   });
 });
 
+/** A provider-side router: a different model answers each time (isRouterId). */
+const ROUTER = model("alpha/kilo-auto/free", { isFree: true, inputPer1M: 0, outputPer1M: 0, coding: 95, general: 95 });
+
 describe("the model list and search", () => {
+  it("GET /models with the team off lists no route and no router", async () => {
+    const made = await apiRig({ hub: { discover: async () => [...LIVE, ROUTER] } });
+    cleanup.push(made.close);
+    const pid = await made.openTrusted("proyectos/app");
+    const body = dataOf<ModelListWire>(await made.get(`/app/api/models?pid=${pid}`));
+    expect(body.routes).toEqual([]);
+    expect(body.recommended.length).toBeGreaterThan(0);
+    expect(body.recommended.map((item) => item.model.ref)).not.toContain(ROUTER.ref);
+    // R18: the router stays findable in the search (Más modelos…), still with no route.
+    const found = dataOf<ModelListWire>(await made.send("POST", "/app/api/models/search", { q: "auto", pid }));
+    expect(found.models.map((row) => row.ref)).toContain(ROUTER.ref);
+    expect(found.routes).toEqual([]);
+    // With the team on the same list recommends the router and offers the routes.
+    await updateAppState((state) => ({ ...state, modelTeam: true }));
+    const team = dataOf<ModelListWire>(await made.get(`/app/api/models?pid=${pid}`));
+    expect(team.recommended.map((item) => item.model.ref)).toContain(ROUTER.ref);
+    expect(team.routes.map((route) => route.ref)).toContain("freevibe/agent");
+  });
+
   it("lists routes, rows and recommendations for the project", async () => {
     const made = await rig();
+    await updateAppState((state) => ({ ...state, modelTeam: true }));
     const pid = await made.openTrusted("proyectos/app");
     const list = dataOf<ModelListWire>(await made.get(`/app/api/models?pid=${pid}`));
     expect(list.routes.map((route) => route.ref)).toContain("freevibe/agent");
@@ -154,6 +177,8 @@ describe("the model list and search", () => {
 describe("roles", () => {
   it("a paid coder is saved only after activate; without the answer app.json keeps its roles", async () => {
     const made = await rig();
+    // The coder role switches the session only with the model team on (a role is a team setting).
+    await updateAppState((state) => ({ ...state, modelTeam: true }));
     const pid = await made.openTrusted("proyectos/app");
     const data = dataOf<Awaiting>(await made.send("PUT", "/app/api/roles/coder", { model: PAID.ref, pid }));
     expect(data.status).toBe("awaiting-consent");
@@ -162,6 +187,19 @@ describe("roles", () => {
     expect(await answer(made, data.promptId, "activate")).toBe(200);
     expect((await readAppState()).roleModels.coder).toBe(PAID.ref);
     await until(async () => ((await sessionModel(made, pid)) === PAID.ref ? true : undefined));
+  });
+
+  it("with the team off a saved coder role is kept for later and the session keeps its one model", async () => {
+    const made = await rig();
+    const pid = await made.openTrusted("proyectos/app");
+    expect(dataOf(await made.send("PUT", "/app/api/roles/coder", { model: "beta/beta-coder", pid }))).toEqual({ status: "applied" });
+    expect((await readAppState()).roleModels.coder).toBe("beta/beta-coder");
+    expect(await sessionModel(made, pid)).toBe(MODEL);
+    const roles = dataOf<{ roles: { role: string; model?: string; manual: boolean }[]; modelTeam: boolean }>(await made.get(`/app/api/roles?pid=${pid}`));
+    expect(roles.modelTeam).toBe(false);
+    // The saved coder shows as saved (it applies with the team on); every other role names the one model.
+    expect(roles.roles.find((row) => row.role === "coder")).toMatchObject({ model: "beta/beta-coder", manual: true });
+    expect(roles.roles.filter((row) => row.role !== "coder").every((row) => row.model === MODEL && !row.manual)).toBe(true);
   });
 
   it("a helper role refuses a model no connected API could serve (v0.4 orch a5#6)", async () => {

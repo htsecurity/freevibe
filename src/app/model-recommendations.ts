@@ -1,7 +1,7 @@
 import type { LiveModelInfo } from "../providers/live-catalog.js";
 
 /**
- * The "Recomendados" first page of /modelo, computed from live data only: the best two free, two
+ * The web picker's recommended models (the terminal's /modelo page 1 is model-page.ts), computed from live data only: the best two free, two
  * cheap and two premium models by capability score that can use tools, preferring recent releases.
  * No model names are listed here, so tomorrow's release is recommended the day it is listed.
  */

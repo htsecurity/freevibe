@@ -86,6 +86,15 @@ function arenaOf(entries) {
     }
     return out;
 }
+const TOOL_PARAMS = new Set(["tools", "tool_choice"]);
+/**
+ * A listing whose parameters are tool parameters only, `tool_choice` among them: a constrained-decoding
+ * model that returns tool calls and never text (ScaleDown Toolcall lists exactly ["tool_choice", "tools"]).
+ * A bare ["tools"] is not enough: that is the shorthand synthetic entries use for "can use tools".
+ */
+export function toolsOnlyParams(params) {
+    return params !== undefined && params.includes("tool_choice") && params.every((param) => TOOL_PARAMS.has(param));
+}
 /** Parses one list entry; returns undefined for anything that is not a usable model record. */
 export function parseMarketEntry(raw, programmingRank) {
     const parsed = richEntrySchema.safeParse(raw);
@@ -111,6 +120,7 @@ export function parseMarketEntry(raw, programmingRank) {
         tools: (e.supported_parameters ?? []).includes("tools"),
         reasoningEfforts: e.reasoning?.supported_efforts ?? [],
         textOutput: !outputs || outputs.length === 0 || outputs.includes("text"),
+        ...(toolsOnlyParams(e.supported_parameters ?? undefined) ? { toolsOnly: true } : {}),
         isAlias: parts.isAlias,
         ...(typeof aa?.intelligence_index === "number" ? { intelligence: aa.intelligence_index } : {}),
         ...(typeof aa?.engineering_index === "number" ? { engineering: aa.engineering_index } : {}),

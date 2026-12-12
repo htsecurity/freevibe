@@ -8,6 +8,7 @@ import type { UsageStore } from "../../gateway/usage.js";
 import type { UpstreamEvent } from "../types.js";
 import { tapError } from "./error-resets.js";
 import { callOllamaNative, type LocalSettings } from "./ollama-native.js";
+import { localApi } from "../../providers/local-api.js";
 import { applyOutgoingQuirks } from "./quirks.js";
 import { recordLiveHeaders, tapSuccess, type TapDeps, type TapTarget } from "./tap.js";
 import { UpstreamTracker, type TrackedTarget, type UpstreamListener } from "./tracker.js";
@@ -94,6 +95,8 @@ interface State {
   secrets: readonly string[];
   deps: InterceptorDeps | undefined;
   local: LocalSettings;
+  /** Local providers that speak Ollama's API (localApi). */
+  nativeLocal: ReadonlySet<string>;
 }
 
 export function createUpstreamInterceptor(options: InterceptorOptions = {}): UpstreamInterceptor {
@@ -101,10 +104,11 @@ export function createUpstreamInterceptor(options: InterceptorOptions = {}): Ups
   const clock = options.clock ?? Date.now;
   const totalMemory = options.totalMemory ?? totalmem();
   const tracker = new UpstreamTracker(options.log);
-  const state: State = { prefixes: [], secrets: [], deps: undefined, local: options.local ?? {} };
+  const state: State = { prefixes: [], secrets: [], deps: undefined, local: options.local ?? {}, nativeLocal: new Set() };
 
   const send = (entry: ProviderPrefix, url: string, init: RequestInit): Promise<Response> => {
-    const native = entry.provider.kind === "local" && url === `${entry.baseUrl}/chat/completions`;
+    // Ollama's native /api/chat only for an Ollama-API provider; a custom local server is OpenAI-compatible.
+    const native = state.nativeLocal.has(entry.provider.id) && url === `${entry.baseUrl}/chat/completions`;
     return native ? callOllamaNative(entry.baseUrl, init, { fetchImpl: realFetch, settings: state.local, totalMemory }) : realFetch(url, init);
   };
 
@@ -134,6 +138,7 @@ export function createUpstreamInterceptor(options: InterceptorOptions = {}): Ups
     fetch: intercept,
     setContext(ctx) {
       state.prefixes = providerPrefixes(ctx);
+      state.nativeLocal = new Set(ctx.catalog.providers.filter((provider) => provider.kind === "local" && localApi(provider, ctx) === "ollama").map(({ id }) => id));
       state.secrets = Object.values(ctx.keys).map((key) => key.value);
     },
     attach(deps) {

@@ -28,7 +28,7 @@ function fakeApp(lines: readonly string[], choices: readonly unknown[]): { reado
     view: () => viewContext(100, "es"),
     commit: (...rows: readonly SafeText[]) => { committed.push(...plain(rows)); },
     restartGateway: async () => undefined,
-    roleAssignments: () => ({}),
+    roleAssignments: () => ({}), state: { modelTeam: true },
     gateway: { runtime: () => runtime },
     screen: {
       readLine: async () => typed.shift(),

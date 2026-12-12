@@ -49,7 +49,7 @@ Ask the agent to write a test for everything it fixes and to run it. A free mode
 
 - Every agent step (reading a file, running a command) is one request. One task can take 20 or more.
 - Use `freevibe/fast` or your local model for quick questions and autocomplete, and keep the big models for the hard parts.
-- Add several free keys: freevibe moves to the next provider when one runs out, so every key adds up.
+- Add several free keys: freevibe's gateway moves to the next provider when one runs out, so every key adds up.
 - `freevibe status` shows which providers are resting and how much you used today.
 
 ## 6. Local models (Ollama): raise the context

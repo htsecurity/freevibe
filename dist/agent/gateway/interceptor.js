@@ -3,6 +3,7 @@ import { z } from "zod";
 import { providerAvailability } from "../../gateway/targets.js";
 import { tapError } from "./error-resets.js";
 import { callOllamaNative } from "./ollama-native.js";
+import { localApi } from "../../providers/local-api.js";
 import { applyOutgoingQuirks } from "./quirks.js";
 import { recordLiveHeaders, tapSuccess } from "./tap.js";
 import { UpstreamTracker } from "./tracker.js";
@@ -39,9 +40,10 @@ export function createUpstreamInterceptor(options = {}) {
     const clock = options.clock ?? Date.now;
     const totalMemory = options.totalMemory ?? totalmem();
     const tracker = new UpstreamTracker(options.log);
-    const state = { prefixes: [], secrets: [], deps: undefined, local: options.local ?? {} };
+    const state = { prefixes: [], secrets: [], deps: undefined, local: options.local ?? {}, nativeLocal: new Set() };
     const send = (entry, url, init) => {
-        const native = entry.provider.kind === "local" && url === `${entry.baseUrl}/chat/completions`;
+        // Ollama's native /api/chat only for an Ollama-API provider; a custom local server is OpenAI-compatible.
+        const native = state.nativeLocal.has(entry.provider.id) && url === `${entry.baseUrl}/chat/completions`;
         return native ? callOllamaNative(entry.baseUrl, init, { fetchImpl: realFetch, settings: state.local, totalMemory }) : realFetch(url, init);
     };
     const intercept = async (url, init) => {
@@ -70,6 +72,7 @@ export function createUpstreamInterceptor(options = {}) {
         fetch: intercept,
         setContext(ctx) {
             state.prefixes = providerPrefixes(ctx);
+            state.nativeLocal = new Set(ctx.catalog.providers.filter((provider) => provider.kind === "local" && localApi(provider, ctx) === "ollama").map(({ id }) => id));
             state.secrets = Object.values(ctx.keys).map((key) => key.value);
         },
         attach(deps) {

@@ -82,8 +82,8 @@ export function auditSandbox(audit: AuditLog, pid: string, line: SandboxAuditLin
   void audit.write(line.event, { pid, ...line.fields });
 }
 
-/** SC-18: a mode change is audited when it turns the session to Auto or Full (the modes that run unasked). */
+/** SC-18: a mode change is audited when it turns the session to Auto, Full or Accept all (the modes that run unasked). */
 export function auditModeChange(audit: AuditLog, pid: string, change: ModeChange): void {
-  if (change.to !== "auto" && change.to !== "full") return;
+  if (change.to !== "auto" && change.to !== "full" && change.to !== "accept-all") return;
   void audit.write("mode.change", { pid, from: change.from, to: change.to, via: change.via, by: change.by ?? "unknown" });
 }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectApi, connectCustomApi, type ConnectApp, type ConnectDeps } from "../src/app/commands/connect.js";
+import { ALL_PROVIDERS, RECOMMENDED_CONNECT } from "../src/app/views/connect-picker.js";
 import { customProviderSchema, loadConfig, updateConfig } from "../src/lib/config.js";
 import { readStoredKeys } from "../src/lib/keys.js";
 import type { Runtime } from "../src/lib/runtime.js";
@@ -41,7 +42,7 @@ function fakeApp(lines: readonly string[], choices: readonly unknown[] = [], run
     view: () => viewContext(100, "es"),
     commit: (...rows: readonly SafeText[]) => { committed.push(...plain(rows)); },
     restartGateway: async () => { events.push("restart"); },
-    roleAssignments: () => ({}),
+    roleAssignments: () => ({}), state: { modelTeam: true },
     gateway: { runtime: () => runtime },
     screen: {
       readLine: async () => { events.push("readLine"); return typed.shift(); },
@@ -157,35 +158,62 @@ describe("/conectar picker", () => {
   const labelOf = (prompt: ChoicePrompt<unknown> | undefined, value: string): string =>
     plain(prompt?.options.filter((option) => option.value === value).flatMap((option) => [option.label, ...(option.detail ? [option.detail] : [])]) ?? []).join(" ");
 
-  it("puts OpenRouter first as the recommended one-key option and the custom API last", async () => {
+  it("page 1: the three recommended free providers not connected yet, then «Ver todos…», no Cancel row", async () => {
     const fake = fakeApp([], [undefined]);
     await connectApi(fake.app, "", deps(fake.events));
-    const order = values(fake.prompts[0]);
+    expect(values(fake.prompts[0])).toEqual([...RECOMMENDED_CONNECT, ALL_PROVIDERS]);
+    expect(fake.prompts[0]?.cancelValue).toBeUndefined();
+    expect(String(fake.prompts[0]?.title)).toBe("Conectar un proveedor");
+    expect(labelOf(fake.prompts[0], "groq")).toBe("Groq · gratis · necesita clave");
+    expect(labelOf(fake.prompts[0], "openrouter")).toBe("OpenRouter · gratis y de pago · necesita clave");
+    expect(labelOf(fake.prompts[0], ALL_PROVIDERS)).toBe("Ver todos…");
+    // Esc on page 1 closes /conectar: nothing else opens.
+    expect(fake.prompts).toHaveLength(1);
+  });
+
+  it("page 1 opens the picked provider's key flow; with all three connected, the full list opens at once", async () => {
+    const fake = fakeApp([], ["groq", undefined]);
+    await connectApi(fake.app, "", deps(fake.events));
+    expect(String(fake.prompts[1]?.title)).toBe("Clave de Groq");
+    const keys = Object.fromEntries(RECOMMENDED_CONNECT.flatMap((id) => {
+      const env = catalog.providers.find((item) => item.id === id)?.keyEnv;
+      return env ? [[env, { value: "k", source: "file" as const }]] : [];
+    }));
+    const all = fakeApp([], [undefined], { catalog, config: testConfig(), keys });
+    await connectApi(all.app, "", deps(all.events));
+    expect(values(all.prompts[0])).toContain("custom");
+    expect(values(all.prompts[0])).not.toContain(ALL_PROVIDERS);
+  });
+
+  it("puts OpenRouter first as the recommended one-key option and the custom API last", async () => {
+    const fake = fakeApp([], [ALL_PROVIDERS, undefined]);
+    await connectApi(fake.app, "", deps(fake.events));
+    const order = values(fake.prompts[1]);
     expect(order[0]).toBe("openrouter");
     expect(order.at(-2)).toBe("custom");
     expect(order.at(-3)).toBe("ollama");
-    expect(labelOf(fake.prompts[0], "openrouter")).toContain("Recomendado · OpenRouter — 1 clave: modelos gratis y de pago con precio");
-    expect(labelOf(fake.prompts[0], "openrouter")).toContain("gratis+pago");
+    expect(labelOf(fake.prompts[1], "openrouter")).toContain("Recomendado · OpenRouter — 1 clave: modelos gratis y de pago con precio");
+    expect(labelOf(fake.prompts[1], "openrouter")).toContain("gratis+pago");
   });
 
   it("lists free tiers before cheap paid, then Anthropic and OpenAI, and keeps every provider", async () => {
-    const fake = fakeApp([], [undefined]);
+    const fake = fakeApp([], [ALL_PROVIDERS, undefined]);
     await connectApi(fake.app, "", deps(fake.events));
-    const order = values(fake.prompts[0]).map(String);
+    const order = values(fake.prompts[1]).map(String);
     const at = (id: string): number => order.indexOf(id);
     expect(at("gemini")).toBeLessThan(at("groq"));
     expect(at("groq")).toBeLessThan(at("deepseek"));
     expect(at("deepseek")).toBeLessThan(at("anthropic"));
     expect(at("anthropic")).toBeLessThan(at("openai"));
     for (const provider of catalog.providers) expect(order).toContain(provider.id);
-    expect(labelOf(fake.prompts[0], "gemini")).toContain("gratis");
-    expect(labelOf(fake.prompts[0], "deepseek")).toContain("pago");
+    expect(labelOf(fake.prompts[1], "gemini")).toContain("gratis");
+    expect(labelOf(fake.prompts[1], "deepseek")).toContain("pago");
   });
 
   it("shows that Kilo already works without a key", async () => {
-    const fake = fakeApp([], [undefined]);
+    const fake = fakeApp([], [ALL_PROVIDERS, undefined]);
     await connectApi(fake.app, "", deps(fake.events));
-    expect(labelOf(fake.prompts[0], "kilo")).toContain("funciona sin clave");
+    expect(labelOf(fake.prompts[1], "kilo")).toContain("funciona sin clave");
   });
 
   it("prints the provider list for an unknown id", async () => {
@@ -225,6 +253,23 @@ describe("/apis custom API keeps a provider another window added meanwhile (S1-R
     await updateConfig({ customProviders: [other] });
     await connectApi(fake.app, "custom", deps(fake.events));
     expect((await loadConfig()).customProviders.map((item) => item.id)).toEqual(["other-api", "mi-api"]);
+  });
+});
+
+describe("/apis custom API confirmation (one model by default)", () => {
+  it("with the team off it says the models are ready to pick in /modelo, not that roles changed", async () => {
+    const fake = fakeApp(["Mi API", "https://api.example.com/v1", "", "m1"], ["openai", "paid"]);
+    const off: ConnectApp = { ...fake.app, state: { modelTeam: false } };
+    await connectApi(off, "custom", deps(fake.events));
+    const text = fake.committed.join("\n");
+    expect(text).toContain("✓ Conectado Mi API (mi-api) con 1 modelo(s). Elige uno en /modelo.");
+    expect(text).not.toContain("Roles");
+  });
+
+  it("with the team on it still says the roles were updated", async () => {
+    const fake = fakeApp(["Mi API", "https://api.example.com/v1", "", "m1"], ["openai", "paid"]);
+    await connectApi(fake.app, "custom", deps(fake.events));
+    expect(fake.committed.join("\n")).toContain("Roles actualizados automáticamente.");
   });
 });
 

@@ -1,6 +1,7 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { z } from "zod";
+import { acceptsAllOnHost } from "../permissions/accept-all.js";
 import { createPinnedFetch, PRIVATE_ADDRESS_CODE } from "./pinned-fetch.js";
 import { cutLine } from "./truncate.js";
 import { isDocsHost, normalizeHost } from "./web-hosts.js";
@@ -139,7 +140,7 @@ function webRequest(url, requestedBy, from) {
 /** undefined when the hop may go ahead; otherwise why not. Runs before any DNS lookup of the host. */
 async function refusedHop(gate, url, from) {
     const host = normalizeHost(url.hostname);
-    if (gate.approved.has(host) || gate.policy.permits(host))
+    if (gate.acceptAll || gate.approved.has(host) || gate.policy.permits(host))
         return undefined;
     if (!gate.policy.ask)
         return `Not fetched: ${host} is not an allowed documentation host and nobody can approve it here.`;
@@ -305,8 +306,9 @@ export function createWebFetchTool(options = {}) {
             const parsed = fetchSchema.safeParse(typeof raw === "string" ? JSON.parse(raw) : raw);
             return parsed.success ? { ok: true, args: parsed.data } : { ok: false, error: "Expected {url: string}." };
         },
-        // No mode check: a host outside the policy asks in every mode (plan and full included) and in subtasks.
-        async prepare(args, _context, requestedBy) {
+        // One mode check: a host outside the policy asks in every mode (plan and full included) and in subtasks,
+        // except Accept all on the host (spec 2026-12-11). Local and private addresses are refused in every mode.
+        async prepare(args, context, requestedBy) {
             // The target is checked first, so a blocked one is reported (exit 3 in -p) offline too.
             const checked = validatePublicUrl(args.url);
             if (!checked.ok) {
@@ -318,7 +320,7 @@ export function createWebFetchTool(options = {}) {
                 return { name: "web_fetch", args, refusal: "Internet access is disabled in offline mode." };
             }
             const call = { ...args, requestedBy };
-            if (policy.permits(normalizeHost(checked.url.hostname)))
+            if (acceptsAllOnHost(context) || policy.permits(normalizeHost(checked.url.hostname)))
                 return { name: "web_fetch", args: call };
             return { name: "web_fetch", args: call, permission: webRequest(checked.url, requestedBy) };
         },
@@ -328,7 +330,7 @@ export function createWebFetchTool(options = {}) {
                 return blockedResult(checked, policy);
             // A card answered for this call approved its first host, for this call only.
             const approved = new Set(info?.answered === true ? [normalizeHost(checked.url.hostname)] : []);
-            const gate = { policy, approved, requestedBy: args.requestedBy ?? UNKNOWN_ORIGIN };
+            const gate = { policy, approved, requestedBy: args.requestedBy ?? UNKNOWN_ORIGIN, acceptAll: acceptsAllOnHost(context) };
             try {
                 const fetched = await fetchPublic(checked.url, { fetchImpl, lookup, gate }, context.signal);
                 if (!fetched.ok)

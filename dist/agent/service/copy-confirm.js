@@ -9,7 +9,7 @@
  */
 export const FOLDER_COPY_WEB = {
     keylessReady: { en: "Ready out of the box with {p} ({l}). You can add your own AI key later in Settings → Providers.", es: "Listo para empezar gratis con {p} ({l}). Puedes añadir tu propia clave más adelante en Ajustes → Proveedores." },
-    keylessMayTrain: { en: "Free {p} may log prompts. For private code, use local AI (Settings → Local AI).", es: "{p} gratis puede guardar prompts. Para código privado, usa la IA local (Ajustes → IA local)." },
+    keylessMayTrain: { en: "Free {p} may keep your messages. For private code, use local AI (Settings → Local AI).", es: "{p} gratis puede guardar tus mensajes. Para código privado, usa la IA local (Ajustes → IA local)." },
     noProvider: { en: "Add a free or paid AI key in Settings → Providers, or use local AI (Settings → Local AI).", es: "Añade una clave de IA gratis o de pago en Ajustes → Proveedores, o usa la IA local (Ajustes → IA local)." },
     localDetected: { en: "Local model detected: {m}. To work 100% offline, turn it on in Settings → Local AI.", es: "Modelo local detectado: {m}. Para trabajar 100% offline, actívalo en Ajustes → IA local." },
     notNow: { en: "Not now", es: "Ahora no" },
@@ -21,7 +21,7 @@ export const FOLDER_COPY = {
     keylessHourly: { en: "up to {n} requests per hour", es: "hasta {n} peticiones por hora" },
     keylessFreeTier: { en: "free tier", es: "plan gratis" },
     keylessReady: { en: "Ready to use for free with {p} ({l}). Add other AI services anytime with /connect.", es: "Listo para usar gratis con {p} ({l}). Añade otros servicios de IA cuando quieras con /conectar." },
-    keylessMayTrain: { en: "Free {p} may log prompts. Use /local or your own API key for private code.", es: "{p} gratis puede guardar prompts. Usa /local o tu propia API para código privado." },
+    keylessMayTrain: { en: "Free {p} may keep your messages. Use /local or your own key for private code.", es: "{p} gratis puede guardar tus mensajes. Usa /local o tu propia clave para código privado." },
     noProvider: { en: "Connect a free or paid API with /connect, or use Ollama with /local.", es: "Conecta cualquier API gratis o de pago con /conectar, o usa Ollama con /local." },
     localDetected: { en: "Local model detected: {m} (type /local for 100% offline).", es: "Modelo local detectado: {m} (usa /local para trabajar 100% offline)." },
     trustYes: { en: "Yes, trust this folder and start", es: "Sí, confiar en esta carpeta y empezar" },

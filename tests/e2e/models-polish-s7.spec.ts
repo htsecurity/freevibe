@@ -6,6 +6,7 @@
 import { expect, test } from "@playwright/test";
 import { startEmbeddedGateway } from "../../src/agent/gateway/embedded.js";
 import { keysFor, testCatalog, testConfig } from "../helpers/fixtures.js";
+import { updateAppState } from "../../src/app/app-state.js";
 import { projectRig, type ProjectRig } from "./project-rig.js";
 
 const CLOSED = "http://127.0.0.1:9/v1";
@@ -23,6 +24,8 @@ function paidOnlyCatalog(): ReturnType<typeof testCatalog> {
 
 test("no free coder: the Roles coder row reads «Automático · automático (gratis sin tope)» (S7-R4-01)", { tag: "@P30" }, async ({ page }) => {
   rig = await projectRig(page, [], {
+    // The team's automatic coder row (with the team off every role is the one session model).
+    beforeOpen: () => updateAppState((state) => ({ ...state, modelTeam: true })),
     hub: { discover: async () => [], gatewayFactory: () => startEmbeddedGateway({ load: async () => ({ config: testConfig(), catalog: paidOnlyCatalog(), keys: keysFor("ALPHA_API_KEY") }), usagePath: false }) },
   });
   await page.goto(`${rig.origin}/#/ajustes/modelos`);

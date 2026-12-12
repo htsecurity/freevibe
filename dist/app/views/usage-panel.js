@@ -25,7 +25,7 @@ function todayText(usage) {
 function noMeterText(row, ctx) {
     const { usage, provider } = row;
     if (provider?.kind === "local")
-        return joinSafe([tokensText(usage.today), ui({ en: " tokens", es: " tokens" })]);
+        return joinSafe([tokensText(usage.today), ui({ en: " of text", es: " de texto" })]);
     if (usage.state.kind === "no-key" || usage.state.kind === "disabled")
         return ui({ en: "—", es: "—" });
     if (provider && provider.quotas.length > 0)
@@ -142,21 +142,43 @@ function columnHeader(ctx) {
         return [];
     return wrapText(dim(joinSafe([...base, cell(ui({ en: "Usage / limit", es: "Uso / límite" }), COLUMNS.usage), ui({ en: "Reset", es: "Reinicio" })])), ctx.width);
 }
+/** The footnote sentence (rule 3): also in the short /ayuda, after its own «Cifras de uso:» label. */
+export const USAGE_FOOTNOTE = {
+    en: "* Counts only what goes through freevibe. Other apps using the same key, account or network spend it too.",
+    es: "* Solo cuenta lo que pasa por freevibe. Otras apps con la misma clave, cuenta o red también gastan.",
+};
 /** The footnote (rule 3) and the legend: shown in /uso and /ayuda uso. */
 export function usageFootnote(ctx) {
     return [
-        ...indented(ui({ en: "* Counts only what goes through freevibe (this app and its gateway). Other apps using the same key, account or network spend it too.", es: "* Solo cuenta lo que pasa por freevibe (esta app y su gateway). Otras apps con la misma clave, cuenta o red también gastan." }), ctx),
+        ...indented(ui(USAGE_FOOTNOTE), ctx),
         ...indented(ui({ en: "~ = estimated · ? = unknown", es: "~ = estimado · ? = desconocido" }), ctx),
     ];
 }
-function trainersLine(rows, ctx) {
-    const names = rows.filter((row) => row.usage.privacy === "yes").map((row) => label(row.usage.name));
-    if (names.length === 0)
-        return [];
-    return indented(ctx.theme.style.warning(uiFormat({ en: "May train on what you send: {p} (per the catalog).", es: "Pueden entrenar con lo que envías: {p} (según el catálogo)." }, { p: joinSafe(names, ui({ en: ", ", es: ", " })) })), ctx);
+/**
+ * The providers /uso lists (Task 9: "only providers that are ready"): the ones set up and in use, a paused,
+ * used-up or needs-a-look one included. No key, disabled, and a local runtime that is not running or has no
+ * model are left out: /conectar sets those up.
+ */
+export function readyUsageRows(rows) {
+    return rows.filter(({ usage }) => !["no-key", "disabled", "not-running", "no-local-model"].includes(usage.state.kind));
 }
+/** Under the table when some providers are not set up: where to connect them, never a «sin clave» row each. */
+function connectMoreLine(hidden, ctx) {
+    if (hidden === 0)
+        return [];
+    return indented(ctx.theme.style.textMuted(ui({ en: "Connect more providers with /connect.", es: "Conecta más proveedores con /conectar." })), ctx);
+}
+/**
+ * The /uso table: ready providers only. The privacy warning is not repeated here: it is on the trust card,
+ * the first turn of a session, and /privacidad.
+ */
 export function usagePanelLines(rows, ctx) {
-    return [...headerLines(ctx), ...columnHeader(ctx), ...rows.flatMap((row) => providerRows(row, ctx)), ...usageFootnote(ctx), ...trainersLine(rows, ctx)];
+    const shown = readyUsageRows(rows);
+    const empty = shown.length === 0 ? indented(ui({ en: "No provider is ready yet: /connect", es: "Aún no hay ningún proveedor listo: /conectar" }), ctx) : [];
+    return [
+        ...headerLines(ctx), ...(shown.length > 0 ? columnHeader(ctx) : []), ...shown.flatMap((row) => providerRows(row, ctx)), ...empty,
+        ...connectMoreLine(shown.length === 0 ? 0 : rows.length - shown.length, ctx), ...usageFootnote(ctx),
+    ];
 }
 /**
  * The menu under the printed panel: Enter on a provider prints its detail, `r` refreshes, Esc closes.
@@ -167,7 +189,7 @@ export function usagePanelPrompt(rows) {
         title: ui({ en: "Detail per provider", es: "Detalle por proveedor" }),
         body: [],
         maxRows: DETAIL_MENU_ROWS,
-        options: rows.map((row) => ({ label: label(row.usage.name), value: { kind: "detail", provider: row.usage.provider } })),
+        options: readyUsageRows(rows).map((row) => ({ label: label(row.usage.name), value: { kind: "detail", provider: row.usage.provider } })),
         initialIndex: 0,
         cancelValue: { kind: "close" },
         tone: "normal",
@@ -175,11 +197,11 @@ export function usagePanelPrompt(rows) {
         hint: ui({ en: "↑↓ Enter detail per model · r refresh · Esc close", es: "↑↓ Enter detalle por modelo · r actualizar · Esc cerrar" }),
     };
 }
-/** Enter on a row: per-model state and meters, today's outcomes, tokens, last live reading, limit sources. */
+/** Enter on a row: per-model state and meters, today's outcomes, text (tokens), last live reading, limit sources. */
 export function usageDetailLines(row, ctx) {
     const { usage, provider } = row;
     const { today } = usage;
-    const outcomes = uiFormat({ en: "Today*: {ok} ok · {rl} rate-limited · {f} failed · tokens {t}", es: "Hoy*: {ok} bien · {rl} con límite (429) · {f} fallidas · tokens {t}" }, { ok: ownCount(today.ok), rl: ownCount(today.rateLimited), f: ownCount(today.failed), t: tokensText(today) });
+    const outcomes = uiFormat({ en: "Today*: {ok} ok · {rl} rate-limited · {f} failed · text {t}", es: "Hoy*: {ok} bien · {rl} con límite (429) · {f} fallidas · texto {t}" }, { ok: ownCount(today.ok), rl: ownCount(today.rateLimited), f: ownCount(today.failed), t: tokensText(today) });
     const models = usage.models.map((item) => {
         const meters = usage.meters.filter((meter) => meter.model === item.model).map((meter) => meterText(meter, ctx, quotaOf(provider, meter), false));
         return dotted([label(item.model, MAX_MODEL), stateText(item.state, ctx), ...meters]);

@@ -1,3 +1,4 @@
+import { awaitsCommandName } from "./wrappers.js";
 const FD_NUMBER = /^\d+$/u;
 const NETWORK_DEVICE = /^\/dev\/(tcp|udp)\//u;
 const NETWORK_PREFIXES = ["/dev/tcp/", "/dev/udp/"];
@@ -21,9 +22,9 @@ const isSubstitution = (token) => token?.kind === "op" && (token.op === "$(" || 
 /** What bash computes in a redirect word: a parameter, a substitution or a brace list. */
 const COMPUTED_WORD = /[$`{}]/u;
 function flush(builder, next) {
-    const { words, stdin, rewritten, networkRedirect, computedRedirect, outputs } = builder;
-    if (words.length > 0 || networkRedirect || computedRedirect || outputs.length > 0) {
-        builder.done.push({ words, stdin, rewritten, networkRedirect, computedRedirect, outputs });
+    const { words, stdin, rewritten, networkRedirect, computedRedirect, computedName, outputs } = builder;
+    if (words.length > 0 || networkRedirect || computedRedirect || computedName || outputs.length > 0) {
+        builder.done.push({ words, stdin, rewritten, networkRedirect, computedRedirect, outputs, ...(computedName ? { computedName } : {}) });
     }
     builder.words = [];
     builder.outputs = [];
@@ -31,6 +32,7 @@ function flush(builder, next) {
     builder.rewritten = false;
     builder.networkRedirect = false;
     builder.computedRedirect = false;
+    builder.computedName = false;
 }
 /**
  * Whether bash rewrites a word before the command sees it: a `$` outside single quotes (`$X`, `$'…'`,
@@ -123,7 +125,8 @@ function isFdNumber(tokens, i) {
 /** The simple commands of `tokenized` (the tokens of `command`), redirections attached to their command. */
 export function simpleCommands(command, tokenized) {
     const { tokens } = tokenized;
-    const builder = { done: [], words: [], stdin: "none", rewritten: false, networkRedirect: false, computedRedirect: false, outputs: [] };
+    const builder = { done: [], words: [], stdin: "none", rewritten: false, networkRedirect: false, computedRedirect: false, computedName: false, outputs: [] };
+    const opened = [];
     let insideBackquote = false;
     let i = 0;
     while (i < tokens.length) {
@@ -150,11 +153,21 @@ export function simpleCommands(command, tokenized) {
         }
         else {
             const opensSubstitution = token.op === "$(" || (token.op === "`" && !insideBackquote);
+            const closesBackquote = token.op === "`" && insideBackquote;
             if (token.op === "`")
                 insideBackquote = !insideBackquote;
             if (opensSubstitution && builder.words.length > 0)
                 builder.rewritten = true;
+            // A `$(` glued to the word before it (`x=$(…)`, `v$(…)`) is part of that word, not a new one.
+            const previous = tokens[i - 1];
+            const glued = previous?.kind === "word" && previous.end === token.start;
+            const namePosition = !glued && awaitsCommandName(builder.words);
+            if (opensSubstitution || token.op === "(" || token.op === "<(" || token.op === ">(")
+                opened.push({ op: token.op, computedName: opensSubstitution && namePosition });
+            const closed = token.op === ")" || closesBackquote ? opened.pop() : undefined;
             flush(builder, token.op === "|" ? "pipe" : "none");
+            if (closed?.computedName === true)
+                builder.computedName = true;
             i += 1;
         }
     }

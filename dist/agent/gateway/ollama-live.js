@@ -46,16 +46,22 @@ async function probe(origin, route, fetchImpl, model) {
         return undefined;
     }
 }
-export async function showOllamaModel(baseUrl, model, fetchImpl = fetch) {
+export async function describeOllamaModel(baseUrl, model, fetchImpl = fetch) {
     const origin = ollamaLoopbackOrigin(baseUrl);
     if (!origin || !isLocalOllamaModel(model))
-        return undefined;
+        return { kind: "remote" };
     const { data } = showSchema.safeParse(await probe(origin, "show", fetchImpl, model));
-    if (!data || data.remote_host || data.remote_model)
-        return undefined;
+    if (!data)
+        return { kind: "unknown" };
+    if (data.remote_host || data.remote_model)
+        return { kind: "remote" };
     const entry = Object.entries(data.model_info).find(([key]) => key.endsWith(".context_length"));
     const contextLength = positiveInteger.safeParse(entry?.[1]).data;
-    return { capabilities: data.capabilities, ...(contextLength ? { contextLength } : {}) };
+    return { kind: "local", info: { capabilities: data.capabilities, ...(contextLength ? { contextLength } : {}) } };
+}
+export async function showOllamaModel(baseUrl, model, fetchImpl = fetch) {
+    const described = await describeOllamaModel(baseUrl, model, fetchImpl);
+    return described.kind === "local" ? described.info : undefined;
 }
 export async function ollamaRunningWindow(baseUrl, model, fetchImpl = fetch) {
     const origin = ollamaLoopbackOrigin(baseUrl);

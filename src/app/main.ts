@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { startEmbeddedGateway } from "../agent/gateway/embedded.js";
 import { runHeadless } from "../agent/headless.js";
 import { parseRunLimits } from "../agent/headless-limits.js";
-import { headlessRoles, headlessSessionModel } from "../agent/orchestrator/session-roles.js";
+import { headlessSetup } from "../agent/orchestrator/session-roles.js";
+import { allowedWithoutTeam, catalogFreeRefs, MODEL_TEAM_COPY, teamOn } from "../agent/orchestrator/model-team.js";
 import { resolveShell } from "../agent/exec/shell.js";
 import { createSecretSet, redactWith } from "../agent/fs/secret-set.js";
 import { createSandboxCommandAutoApproval } from "../agent/permissions/policy.js";
@@ -33,6 +34,7 @@ import { createTerminal } from "../tui/terminal.js";
 import { withSavedTheme, type ThemeChoice } from "../tui/theme.js";
 import { appStateNotices, readAppState, modeFor, trustProject } from "./app-state.js";
 import { MODE_FLAG_ERROR } from "./modes.js";
+import { acceptAllFlagError } from "./accept-all-flag.js";
 import { configFileNotes } from "../lib/config.js";
 import { AppController, hostExecutorFor, viewContext } from "./controller.js";
 import { chooseFirstLanguage } from "./first-language.js";
@@ -40,7 +42,8 @@ import { offerStarPrompt } from "./star-prompt.js";
 import { webPanelLineFor } from "./presence-line.js";
 import { sandboxInUse, sessionInOtherProcess } from "./views/in-use.js";
 import { createProjectFolder, inspectFolder, type FolderCheck } from "./trust.js";
-import { FOLDER_COPY } from "../agent/service/copy.js";
+import { FOLDER_COPY, headlessModelFailedMessage } from "../agent/service/copy.js";
+import { isModelFailure } from "../agent/loop.js";
 import { chatOnlyPrompt, firstRunPrompt, homeFolderPrompt, nextTimeLine, refusedFolderPrompt } from "./views/first-run.js";
 import { webAccessFlags } from "./web-flags.js";
 import { createWaitingLine, notAllowedLine, trustedNowLines, TRUST_NEEDS_PROMPT, unknownModelMessage, untrustedFolderMessage } from "./headless-start.js";
@@ -96,6 +99,10 @@ export async function runApp(context: AppCommandContext): Promise<number> {
   const prompt = flagString(flags, "prompt");
   const mode = modeFor(flagString(flags, "mode"));
   if (flags.mode !== undefined && !mode) return fail(ui(MODE_FLAG_ERROR));
+  // --accept-all (spec 2026-12-11): the interactive app on the host only; its card shows before the first prompt.
+  const acceptAll = flags["accept-all"] !== undefined || flags["aceptar-todo"] !== undefined;
+  const acceptAllError = acceptAllFlagError({ acceptAll, prompt: prompt !== undefined, sandbox, mode: flags.mode !== undefined });
+  if (acceptAllError) return fail(acceptAllError);
   if ((flags.model !== undefined && !flagString(flags, "model")) || flags.lang === true) {
     return fail(ui({ en: "--model and --lang require a value.", es: "--model y --lang requieren un valor." }));
   }
@@ -176,7 +183,8 @@ export async function runApp(context: AppCommandContext): Promise<number> {
       writer = resumed?.ok ? resumed.writer : store.start(first.root);
       let text = "";
       const json = flagBool(flags, "json");
-      const publish = (event: AgentEvent): void => { out.line(JSON.stringify(event, (_name, value: unknown) => typeof value === "string" ? redact(stripTerminal(value)) : value)); };
+      const jsonLine = (value: unknown): void => { out.line(JSON.stringify(value, (_name, item: unknown) => typeof item === "string" ? redact(stripTerminal(item)) : item)); };
+      const publish = (event: AgentEvent): void => { jsonLine(event); };
       const flush = (): void => {
         if (!text) return;
         if (json) publish({ type: "text", text });
@@ -187,24 +195,31 @@ export async function runApp(context: AppCommandContext): Promise<number> {
       const liveModels = await discoverAllReadyModels(gateway.runtime(), { localInfo: gateway.localInfo(), marketCacheDir: freevibePaths().cache }).catch(() => []);
       const unknownModel = model === undefined ? undefined : unknownModelMessage(model, agentRoutingContext(gateway.runtime(), gateway.localInfo()), liveModels.map(({ ref }) => ref));
       if (unknownModel !== undefined) return fail(unknownModel);
+      // One model for everything unless the model team is on: a route other than Privado and the local route needs the team.
+      const team = teamOn(current);
+      if (!team && model !== undefined && !allowedWithoutTeam(model)) return fail(ui(MODEL_TEAM_COPY.routeNeedsTeam));
       // a6#1: someone watching a slow free model sees which one the run waits for (stderr; --json already streams every attempt).
       const waiting = json ? undefined : createWaitingLine({ write: (line) => { process.stderr.write(`${line}\n`); } });
       const prefs = { preference: current.tierPreference, ...(current.budgetUsd !== undefined ? { budgetUsd: current.budgetUsd } : {}), wantsCheapPremium: true, efforts: [current.effort] };
       // The app's role choice (saved roles, else the live optimizer); -p runs the coder (free unless opted in).
       const roleInput = { runtime: gateway.runtime(), liveModels, ...(gateway.localInfo() ? { localInfo: gateway.localInfo() } : {}), state: current };
-      const roles = headlessRoles(roleInput);
-      const architect = roles.architect;
+      const setup = headlessSetup({ ...roleInput, ...(model ? { flag: model } : {}), projectModel: current.projectModels[first.root], team, catalogFree: catalogFreeRefs(gateway.runtime()) });
+      // Team off and no free model anywhere: nothing runs on a route; the user names a model or connects one.
+      if (setup.model === undefined && !team) return fail(ui(MODEL_TEAM_COPY.noFreeModelHeadless));
+      const architect = setup.team.roles.architect;
       // F4: -p's writes bump the project's epoch; the finally waits for the last bump before the marker goes.
       // S3-R1-04: a failed bump is one redacted stderr line; the local note still counts.
       const onError = headlessEpochFailure((line) => { process.stderr.write(line); }, redact);
       changes = createChangeTracker({ shared: sharedWrites(first.root, presence.agentId, "headless", { onError }) });
       const result = await runHeadless({
-        executor, gateway, prompt, liveModels, fallback: { liveModels, prefs, ...(architect ? { architect } : {}) }, lang: getLang(), mode: mode ?? (sandbox ? "auto-edit" : current.mode), model: headlessSessionModel({ ...roleInput, ...(model ? { flag: model } : {}), projectModel: current.projectModels[first.root] }),
+        executor, gateway, prompt, liveModels, ...(setup.withFallback ? { fallback: { liveModels, prefs, ...(architect ? { architect } : {}) } } : {}), lang: getLang(), mode: mode ?? (sandbox ? "auto-edit" : current.mode), model: setup.model,
         allowEdits: sandbox ? true : flagBool(flags, "allow-edits"), allowCommands: context.allowCommands, allowWeb: web.allowWeb, ...(web.allowWebHosts ? { allowWebHosts: web.allowWebHosts } : {}), allowTests: flagBool(flags, "allow-tests"), signal: abort.signal,
         ...(autoApproval ? { autoApproval } : {}),
         changes,
-        // The saved team: -p offers ask_advisor and run_subtask exactly when the app would.
-        team: { roles, autoAdvisor: current.autoAdvisor, autoSubtasks: current.autoSubtasks },
+        // The saved team: -p offers ask_advisor and run_subtask exactly when the app would (never with the team off).
+        team: setup.team,
+        // One model for everything: a long 429 ends the run (exit 1) instead of waiting as quota (exit 4).
+        ...(team ? {} : { singleModel: true }),
         stepCap: current.stepCap, shell: resolveShell({ override: current.shell }), history: resumed?.ok ? resumed.session.entries : undefined, writer,
         ...(current.budgetUsd !== undefined ? { budgetUsd: current.budgetUsd } : {}),
         ...(current.maxStepUsd !== undefined ? { maxStepUsd: current.maxStepUsd } : {}),
@@ -227,7 +242,13 @@ export async function runApp(context: AppCommandContext): Promise<number> {
       }
       // a5#12: exit 3 always says what was refused and which option allows it, also under --json.
       if (result.refusedActions.length > 0 || (result.code === 3 && !result.refusedProjectTask)) out.error(notAllowedLine(result.refusedActions.map((action) => redact(action))));
-      if (!json && result.code !== 0 && !abort.signal.aborted) out.error(ui({ en: "The turn did not complete successfully.", es: "El turno no se completó correctamente." }));
+      // Team off and the one model failed (after its retries, or busy past the countdown): name it and how to change it.
+      const modelFailed = !team && !abort.signal.aborted && result.error !== undefined && (isModelFailure(result.error) || result.error.kind === "rate_limited");
+      if (modelFailed) {
+        const message = tr(headlessModelFailedMessage(setup.model ?? ""));
+        out.error(safeLabel(redact(message), Number.POSITIVE_INFINITY));
+        if (json) jsonLine({ type: "model-failed", model: setup.model ?? "", message });
+      } else if (!json && result.code !== 0 && !abort.signal.aborted) out.error(ui({ en: "The turn did not complete successfully.", es: "El turno no se completó correctamente." }));
       return abort.signal.aborted ? 130 : result.code;
     } finally {
       process.off("SIGINT", stop);
@@ -286,7 +307,9 @@ export async function runApp(context: AppCommandContext): Promise<number> {
         const epochFailures = lateEpochFailureSink();
         controller = new AppController({ gateway, screen, root, displayRoot, chatOnly: selected.chatOnly,
           subfolder: selected.folder.kind !== "refused" && selected.folder.subfolder,
-          state: current, mode, model, continueLast, sandbox, sandboxNet, sandboxFresh,
+          state: current, mode, model, continueLast, sandbox, sandboxNet, sandboxFresh, acceptAll,
+          // The interactive app lists the local models in the background at each session open (/modelo, localChoice).
+          refreshLocalModels: true,
           ...(context.firstPrompt !== undefined ? { firstPrompt: context.firstPrompt } : {}),
           ...(presence ? { sharedWrites: sharedWrites(displayRoot, presence.agentId, "tui", { onError: epochFailures.onError }) } : {}),
         });

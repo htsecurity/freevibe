@@ -18,6 +18,8 @@
 .mode-item-detail { font-size: 12px; color: var(--muted); }
 .mode-item[aria-checked="true"] { background: var(--tint-accent); }
 .mode-item[data-mode="full"] .mode-item-name { color: var(--gold); }
+.mode-item[data-mode="accept-all"] .mode-item-name { color: var(--danger); }
+#ctl-mode[data-mode="accept-all"] .ctl-value { color: var(--danger); }
 .menu-sep { margin: 6px 4px; border: 0; border-top: 1px solid var(--line); }
 
 .mode-toast {
@@ -32,6 +34,9 @@
 .slash-name { flex: none; font-weight: 500; }
 .slash-detail { min-width: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slash-item[data-web="terminal-only"] .slash-name { color: var(--muted); }
+/* A bare "/" lists the 12 basics: taller than a file list, bounded by the viewport; the hint stays in view. */
+.slash-list { max-height: min(480px, 50vh); scroll-padding-bottom: 40px; }
+.slash-hint { position: sticky; bottom: -4px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--surface); font-size: 12px; color: var(--muted); }
 .shell-hint { color: var(--danger); }
 
 /* ---------- Sesión menu ---------- */
@@ -111,6 +116,8 @@
   }
   .tp-body { padding: 12px 14px 24px; }
   .slash-detail { white-space: normal; }
+  /* The phone composer sits in the page's flow: a taller list would push the box below the fold. */
+  .slash-list { max-height: min(220px, 30vh); }
 }
 
 /* The undo overwrite card's files that changed again (P22). */

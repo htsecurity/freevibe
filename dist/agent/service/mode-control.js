@@ -1,10 +1,15 @@
 import { nextMode } from "../../app/modes.js";
-import { fullModeCard } from "./cards.js";
-import { autoHostNoticeNeeded, fullConsentNeeded } from "./consent.js";
-import { AUTO_HOST_NOTICE, GRANTS_CLEARED_NOTICE } from "./copy.js";
+import { tr } from "../../lib/lang.js";
+import { acceptAllCard, fullModeCard } from "./cards.js";
+import { acceptAllConsent, autoHostNoticeNeeded, fullConsentNeeded } from "./consent.js";
+import { ACCEPT_ALL_SANDBOX_REFUSAL, AUTO_HOST_NOTICE, GRANTS_CLEARED_NOTICE } from "./copy.js";
 import { APPLIED } from "./action-result.js";
-/** The binding action of the Full consent (broker.retarget cancels it by it). */
+/** The binding action of the Full and Accept all consents (broker.retarget cancels them by it). */
 export const SET_MODE_ACTION = "set-mode";
+const CONSENTS = {
+    full: { kind: "consent/full-mode", card: fullModeCard },
+    "accept-all": { kind: "consent/accept-all", card: acceptAllCard },
+};
 export function createModeControl(deps) {
     const { port } = deps;
     const announce = () => {
@@ -46,28 +51,39 @@ export function createModeControl(deps) {
         deps.changed();
         return APPLIED;
     };
-    const askConsent = () => {
-        const opened = deps.open({
-            kind: "consent/full-mode", scope: deps.scope, lifetime: "ui", card: fullModeCard(), binding: { action: SET_MODE_ACTION, target: "full" },
-        });
+    const askConsent = (target) => {
+        const { kind, card } = CONSENTS[target];
+        const opened = deps.open({ kind, scope: deps.scope, lifetime: "ui", card: card(), binding: { action: SET_MODE_ACTION, target } });
         void opened.resolution.then((resolution) => {
-            // The binding is checked again: only a confirmed Full consent applies Full.
-            const confirmed = resolution.by === "client" && resolution.value === "yes" && resolution.binding?.action === SET_MODE_ACTION && resolution.binding.target === "full";
+            // The binding is checked again: only a confirmed consent for this very mode applies it.
+            const confirmed = resolution.by === "client" && resolution.value === "yes" && resolution.binding?.action === SET_MODE_ACTION && resolution.binding.target === target;
             if (!confirmed)
                 return;
             try {
-                apply("full", "consent", resolution.client);
+                // The session may have entered the sandbox while the card was open (review 2026-12-11): Accept all is for the host only.
+                if (target === "accept-all" && acceptAllConsent(port.executor(), port.chatOnly) === "refused")
+                    throw new Error(tr(ACCEPT_ALL_SANDBOX_REFUSAL));
+                apply(target, "consent", resolution.client);
             }
             catch (error) {
-                deps.failed(error);
+                deps.failed(error, target);
             }
         });
         return { status: "awaiting-consent", promptId: opened.id };
     };
+    /** Accept all: refused in a sandbox session for every client; on the host the TUI drew the card itself. */
+    const setAcceptAll = (by, via) => {
+        const need = acceptAllConsent(port.executor(), port.chatOnly);
+        if (need === "refused")
+            return { status: "refused", code: "host-only" };
+        return need === "needed" && by.kind !== "tui" ? askConsent("accept-all") : apply("accept-all", via, by);
+    };
     return {
         setMode(mode, by, via = "menu") {
+            if (mode === "accept-all")
+                return Promise.resolve(setAcceptAll(by, via));
             const needsConsent = mode === "full" && by.kind !== "tui" && fullConsentNeeded(port.executor(), port.chatOnly);
-            return Promise.resolve(needsConsent ? askConsent() : apply(mode, via, by));
+            return Promise.resolve(needsConsent ? askConsent("full") : apply(mode, via, by));
         },
         cycleMode(by) {
             const mode = port.current();

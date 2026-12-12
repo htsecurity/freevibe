@@ -30,6 +30,11 @@ export interface ModelPort {
   localReady?(): boolean;
   /** Switches the session; `pin` keeps it for this project (the automatic coder passes false). */
   apply(ref: string, pin: boolean): Promise<void>;
+  /**
+   * After a switch: a local Ollama-API model becomes config.localModel (local-models.ts rememberLocalPick).
+   * True when the config changed, so the service restarts the gateway (now when idle, after the turn otherwise).
+   */
+  rememberLocal?(ref: string): Promise<boolean>;
 }
 
 export interface ModelControlDeps {

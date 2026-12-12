@@ -97,7 +97,7 @@ export const projectPath = (suffix) => new RegExp(`^/app/api/projects/([0-9a-f]{
 export const PROMPT_DIFF_PATH = /^\/app\/api\/prompts\/([A-Za-z0-9_-]{22})\/diff$/u;
 /* ───────────────────────── Session tools and composer controls (§2.4, S6) ───────────────────────── */
 /** `PUT /mode` (P44): the four saved modes or Full (session-only, confirmed on the host). */
-export const modeBodySchema = z.object({ mode: z.enum(["ask", "auto-edit", "auto", "plan", "full"]) }).strict();
+export const modeBodySchema = z.object({ mode: z.enum(["ask", "auto-edit", "auto", "plan", "full", "accept-all"]) }).strict();
 /** `POST /resume` (P17): a stored session's id (session-store's own rule decides the rest). */
 export const resumeBodySchema = z.object({ sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u) }).strict();
 /** `POST /changes/diff` (P21, F13): an index `GET /changes` issued; never a path. */

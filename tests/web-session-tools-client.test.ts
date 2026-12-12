@@ -6,10 +6,11 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { completeSlash } from "../src/app/slash.js";
+import { BASIC_COMMANDS } from "../src/app/views/help.js";
 import { getLang, setLang } from "../src/lib/lang.js";
 import type { ProjectState, WireFrame } from "../src/web/protocol.js";
 import { commandMeta } from "../src/web/routes/meta.js";
-import { commandsOf, paletteMatches } from "../web/project/command-match.js";
+import { commandsOf, PALETTE_MAX_ROWS, paletteMatches } from "../web/project/command-match.js";
 import { applyFrame, modelFromState, takeUiOpen, type ProjectModel } from "../web/project/model.js";
 import { uiOpenTarget } from "../web/project/ui-open.js";
 import { handoffOf, infoCardOf, modeCycleOf, undoPlanOf } from "../web/project/wire-tools.js";
@@ -33,6 +34,11 @@ describe("the slash palette", () => {
       }
     });
   }
+
+  it("draws every basic command a bare / offers, so ↓ reaches /salir", () => {
+    expect(PALETTE_MAX_ROWS).toBeGreaterThanOrEqual(BASIC_COMMANDS.length);
+    expect(paletteMatches(commands, "/", "es").slice(0, PALETTE_MAX_ROWS).map((match) => match.command.id)).toEqual(BASIC_COMMANDS);
+  });
 
   it("marks a terminal-only command so the row can say so", () => {
     const terminal = commands.filter((command) => command.web === "terminal-only");

@@ -83,7 +83,7 @@ describe("Spanish mode shows no English role or strategy ids", () => {
     ];
     for (const [arg, script] of runs) {
       const answers = [...script];
-      const state = await updateAppState((current) => current);
+      const state = await updateAppState((current) => ({ ...current, modelTeam: true }));
       const app: RolesApp = {
         state,
         writer: undefined,
@@ -95,6 +95,8 @@ describe("Spanish mode shows no English role or strategy ids", () => {
         resolveRole: (role: AgentRole) => AUTO[role],
         startCoder: () => AUTO.coder,
         open: async () => undefined,
+        setModelTeam: async () => undefined,
+        modelFacts: () => undefined,
         session: { history: () => [], model: () => "openrouter/orbit/lumen-4-flash:free" },
         gateway: { runtime: (): Runtime => ({ catalog, config: testConfig(), keys: {} }) },
         screen: {

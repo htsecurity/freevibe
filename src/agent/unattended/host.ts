@@ -77,6 +77,9 @@ export function createUnattendedHost(options: UnattendedHostOptions): Unattended
       // The loop never asks an unattended run (it has beforeRequest and its own spend caps); if it did, spending stops.
       case "spend-checkpoint":
         return { kind: "stop" };
+      // Only a single-model session on a host someone answers asks this; an unattended run never does.
+      case "model-failed":
+        return { kind: "stop" };
       case "quota": {
         const current = now();
         if (current >= budget.deadline) return { kind: "stop" };

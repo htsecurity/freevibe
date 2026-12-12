@@ -70,7 +70,7 @@ function scripted(parent: readonly Call[], child: readonly Call[] = []): (body: 
 function appState(autoSubtasks: boolean): AppState {
   return {
     trustedFolders: {}, privacyAck: true, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-    effort: "medium", autoAdvisor: false, autoSubtasks, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
+    effort: "medium", autoAdvisor: false, autoSubtasks, modelTeam: true, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
   };
 }
 

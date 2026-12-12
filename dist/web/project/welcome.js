@@ -1,4 +1,5 @@
 import { previousSession, recentSession } from "../../agent/service/handoff.js";
+import { shownFacts } from "../../agent/service/model-search.js";
 import { gitBranch } from "../../app/git-branch.js";
 import { hasKey, readyProviders } from "../../providers/readiness.js";
 import { VERSION } from "../../version.js";
@@ -24,7 +25,8 @@ function readyOf(gateway) {
 export function welcomeWire(facts, live) {
     const localModel = live.gateway.runtime().config.localModel;
     const contextTokens = live.gateway.localWindow();
-    const modelFacts = live.snapshot?.facts;
+    // A free model's name without the provider's «(free)»: the card adds «gratis» (welcome-view.ts).
+    const modelFacts = live.snapshot?.facts !== undefined ? shownFacts(live.snapshot.facts) : undefined;
     return {
         version: VERSION,
         folder: live.folder,
@@ -40,5 +42,7 @@ export function welcomeWire(facts, live) {
         ...(live.snapshot?.sandbox !== undefined ? { sandbox: live.snapshot.sandbox } : {}),
         ...(live.state.effort !== undefined ? { effort: live.state.effort } : {}),
         ...(live.state.budgetUsd !== undefined ? { budgetUsd: live.state.budgetUsd } : {}),
+        ...(live.noModel ? { noModel: true } : {}),
+        ...(live.teamKept ? { teamKept: true } : {}),
     };
 }

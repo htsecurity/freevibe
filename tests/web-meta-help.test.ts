@@ -10,7 +10,7 @@ describe("helpMeta", () => {
   it("names only commands /meta lists, and gives every command's group a title", () => {
     const help = helpMeta();
     const ids = new Set(commandMeta().map((command) => command.id));
-    expect(help.key.map((group) => group.title.es)).toEqual(["Empezar", "Trabajo", "Sesión"]);
+    expect(help.key.map((group) => group.title.es)).toEqual(["Empezar", "Tu trabajo", "Más"]);
     for (const group of help.key) for (const id of group.ids) expect(ids.has(id), id).toBe(true);
     const titled = new Set(help.groups.map((group) => group.id));
     for (const command of HELP_COMMANDS) expect(titled.has(command.group), command.id).toBe(true);

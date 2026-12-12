@@ -39,10 +39,11 @@ export const SANDBOX_DESK_COPY = {
 /** The mode names of the status line (the TUI's footer words), for the exit line. */
 export const MODE_NAMES = {
     ask: { es: "Preguntar", en: "Ask" },
-    "auto-edit": { es: "Auto-editar", en: "Auto-edit" },
+    "auto-edit": { es: "Editar sin preguntar", en: "Edit without asking" },
     auto: { es: "Auto", en: "Auto" },
     full: { es: "Permisos completos", en: "Full permissions" },
-    plan: { es: "Solo plan", en: "Plan" },
+    "accept-all": { es: "Aceptar todo", en: "Accept all" },
+    plan: { es: "Solo planear", en: "Plan only" },
 };
 const networkName = (network) => (network === "online" ? SANDBOX_DESK_COPY.online : SANDBOX_DESK_COPY.offline);
 export function createSandboxDesk(deps) {

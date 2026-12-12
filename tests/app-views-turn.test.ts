@@ -138,6 +138,13 @@ describe("turn view", () => {
     }
     expect(plain(turnSummaryLines(summary(undefined), viewContext(120, "es")))[0]).toBe(" ✓ Hecho · 5 peticiones (kilo ×4, groq ×1) · 2 archivos (+31 −1) · 1 comando · 9,8 s");
     expect(plain(turnSummaryLines(summary("requests"), viewContext(120, "es")))[0]).toContain("Paró al llegar a tu límite de peticiones (5).");
+    // v0.6.0: providers by their catalog name; one model and one provider need no breakdown.
+    const names = { providerName: (id: string): string => ({ kilo: "Kilo", groq: "Groq" })[id] ?? id };
+    expect(plain(turnSummaryLines(summary(undefined), viewContext(120, "es"), { ...names, team: true }))[0]).toContain("5 peticiones (Kilo ×4, Groq ×1)");
+    expect(plain(turnSummaryLines(summary(undefined), viewContext(120, "es"), { ...names, team: false }))[0]).toContain("5 peticiones (Kilo ×4, Groq ×1)");
+    const one = { ...summary(undefined), requests: 1, byProvider: { kilo: 1 } };
+    expect(plain(turnSummaryLines(one, viewContext(120, "es"), { ...names, team: false }))[0]).toBe(" ✓ Hecho · 1 petición · 2 archivos (+31 −1) · 1 comando · 9,8 s");
+    expect(plain(turnSummaryLines(one, viewContext(120, "es"), { ...names, team: true }))[0]).toContain("1 petición (Kilo ×1)");
   });
 
   it("AgentEvent sandbox draws nothing until S25", () => {
@@ -189,7 +196,7 @@ describe("turn view", () => {
     expect(plain(privacyNoticeOnce(local.seen, "ollama", "leaves-machine", ctx).lines)[0]).toContain("salen de tu ordenador");
   });
 
-  it("status line: one line, provider meters only near their limit, no raw ids or «ctx ?»", () => {
+  it("status line: one line, no provider meter even near its limit (it lives in /uso), no raw ids or «ctx ?»", () => {
     const ctx = viewContext(120, "es");
     const meter = { quotaId: "q", unit: "requests" as const, window: "hour" as const, used: 41, usedBasis: "freevibe-only" as const, limit: 200, counted: { from: 0, to: 1, kind: "rolling" as const }, sharedScope: false };
     const base = { model: "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free", turnRequests: 0, mode: "ask" as const, chatOnly: false, running: false, context: { estimate: 500 } };
@@ -199,9 +206,10 @@ describe("turn view", () => {
     expect(calm[0]).not.toContain("nvidia/");
     expect(calm[0]).not.toContain("?");
     const hot = plain(footerLines({ ...base, meters: [{ provider: "kilo", meter: { ...meter, used: 180 } }] }, ctx));
-    expect(hot[0]).toContain("kilo 180*/200");
+    expect(hot).toEqual(calm);
+    // No Shift+Tab hint in the footer any more: /modo names Mayús+Tab.
     const ascii = { ...ctx, theme: createTheme({ color: false, ascii: true }) };
-    expect(plain(footerLines({ ...base, meters: [] }, ascii))[0]).toContain("Shift+Tab modo");
+    expect(plain(footerLines({ ...base, meters: [] }, ascii))[0]).not.toContain("Shift+Tab");
   });
 
   it("status line: while a turn runs the Esc hint (the only one on screen) survives a narrow line", () => {

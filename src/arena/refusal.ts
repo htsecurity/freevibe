@@ -77,6 +77,8 @@ function ineligibleText(ref: string, model: LiveModelInfo): Localized {
       return { en: `${ref} has no published price, so its spending cannot be capped`, es: `${ref} no tiene un precio publicado, así que su gasto no se puede limitar` };
     case "variant":
       return { en: `${ref} is a batch or private-compute (TEE) variant`, es: `${ref} es una variante por lotes o de cómputo privado (TEE)` };
+    case "no-text":
+      return { en: `${ref} only returns tool calls and never answers in text`, es: `${ref} solo devuelve llamadas a herramientas y nunca responde con texto` };
     default:
       return { en: `${ref} is kept out of the arena`, es: `${ref} está fuera de la arena` };
   }

@@ -136,7 +136,7 @@ const SERVICE: { readonly [K in ServiceEvent["type"]]: readonly Extract<ServiceE
   queue: [{ type: "queue", items: [{ id: "q1", text: P("queued") }] }],
   "held-draft": [{ type: "held-draft", text: P("draft") }],
   info: [{ type: "info", text: L("info"), tone: "warn" }],
-  action: [{ type: "action", kind: "open-keys", suggestions: [P("groq")] }, { type: "action", kind: "connect", provider: P("openrouter"), consentId: P("consent") }],
+  action: [{ type: "action", kind: "open-keys", suggestions: [P("groq")] }, { type: "action", kind: "connect", provider: P("openrouter"), consentId: P("consent") }, { type: "action", kind: "open-models" }],
   "session-opened": [{ type: "session-opened", id: P("session"), resumed: true, handoff: L("handoff") }],
   reset: [{ type: "reset" }],
   "ui-open": [{ type: "ui-open", panel: "/reanudar", arg: P("arg") }],

@@ -52,7 +52,7 @@ function todayText(usage: ProviderUsage): SafeText {
 /** The usage column when no meter exists: local tokens, a published text-only limit, or nothing known. */
 function noMeterText(row: UsageRow, ctx: ViewContext): SafeText {
   const { usage, provider } = row;
-  if (provider?.kind === "local") return joinSafe([tokensText(usage.today), ui({ en: " tokens", es: " tokens" })]);
+  if (provider?.kind === "local") return joinSafe([tokensText(usage.today), ui({ en: " of text", es: " de texto" })]);
   if (usage.state.kind === "no-key" || usage.state.kind === "disabled") return ui({ en: "—", es: "—" });
   if (provider && provider.quotas.length > 0) return ctx.theme.style.textMuted(ui({ en: "no number we can show", es: "sin cifra que podamos mostrar" }));
   return ctx.theme.style.textMuted(ui({ en: "no published number", es: "sin cifra publicada" }));
@@ -175,22 +175,46 @@ function columnHeader(ctx: ViewContext): SafeText[] {
   return wrapText(dim(joinSafe([...base, cell(ui({ en: "Usage / limit", es: "Uso / límite" }), COLUMNS.usage), ui({ en: "Reset", es: "Reinicio" })])), ctx.width);
 }
 
+/** The footnote sentence (rule 3): also in the short /ayuda, after its own «Cifras de uso:» label. */
+export const USAGE_FOOTNOTE = {
+  en: "* Counts only what goes through freevibe. Other apps using the same key, account or network spend it too.",
+  es: "* Solo cuenta lo que pasa por freevibe. Otras apps con la misma clave, cuenta o red también gastan.",
+} as const;
+
 /** The footnote (rule 3) and the legend: shown in /uso and /ayuda uso. */
 export function usageFootnote(ctx: ViewContext): SafeText[] {
   return [
-    ...indented(ui({ en: "* Counts only what goes through freevibe (this app and its gateway). Other apps using the same key, account or network spend it too.", es: "* Solo cuenta lo que pasa por freevibe (esta app y su gateway). Otras apps con la misma clave, cuenta o red también gastan." }), ctx),
+    ...indented(ui(USAGE_FOOTNOTE), ctx),
     ...indented(ui({ en: "~ = estimated · ? = unknown", es: "~ = estimado · ? = desconocido" }), ctx),
   ];
 }
 
-function trainersLine(rows: readonly UsageRow[], ctx: ViewContext): SafeText[] {
-  const names = rows.filter((row) => row.usage.privacy === "yes").map((row) => label(row.usage.name));
-  if (names.length === 0) return [];
-  return indented(ctx.theme.style.warning(uiFormat({ en: "May train on what you send: {p} (per the catalog).", es: "Pueden entrenar con lo que envías: {p} (según el catálogo)." }, { p: joinSafe(names, ui({ en: ", ", es: ", " })) })), ctx);
+/**
+ * The providers /uso lists (Task 9: "only providers that are ready"): the ones set up and in use, a paused,
+ * used-up or needs-a-look one included. No key, disabled, and a local runtime that is not running or has no
+ * model are left out: /conectar sets those up.
+ */
+export function readyUsageRows(rows: readonly UsageRow[]): UsageRow[] {
+  return rows.filter(({ usage }) => !["no-key", "disabled", "not-running", "no-local-model"].includes(usage.state.kind));
 }
 
+/** Under the table when some providers are not set up: where to connect them, never a «sin clave» row each. */
+function connectMoreLine(hidden: number, ctx: ViewContext): SafeText[] {
+  if (hidden === 0) return [];
+  return indented(ctx.theme.style.textMuted(ui({ en: "Connect more providers with /connect.", es: "Conecta más proveedores con /conectar." })), ctx);
+}
+
+/**
+ * The /uso table: ready providers only. The privacy warning is not repeated here: it is on the trust card,
+ * the first turn of a session, and /privacidad.
+ */
 export function usagePanelLines(rows: readonly UsageRow[], ctx: ViewContext): SafeText[] {
-  return [...headerLines(ctx), ...columnHeader(ctx), ...rows.flatMap((row) => providerRows(row, ctx)), ...usageFootnote(ctx), ...trainersLine(rows, ctx)];
+  const shown = readyUsageRows(rows);
+  const empty = shown.length === 0 ? indented(ui({ en: "No provider is ready yet: /connect", es: "Aún no hay ningún proveedor listo: /conectar" }), ctx) : [];
+  return [
+    ...headerLines(ctx), ...(shown.length > 0 ? columnHeader(ctx) : []), ...shown.flatMap((row) => providerRows(row, ctx)), ...empty,
+    ...connectMoreLine(shown.length === 0 ? 0 : rows.length - shown.length, ctx), ...usageFootnote(ctx),
+  ];
 }
 
 /**
@@ -202,7 +226,7 @@ export function usagePanelPrompt(rows: readonly UsageRow[]): ChoicePrompt<UsageC
     title: ui({ en: "Detail per provider", es: "Detalle por proveedor" }),
     body: [],
     maxRows: DETAIL_MENU_ROWS,
-    options: rows.map((row) => ({ label: label(row.usage.name), value: { kind: "detail", provider: row.usage.provider } })),
+    options: readyUsageRows(rows).map((row) => ({ label: label(row.usage.name), value: { kind: "detail", provider: row.usage.provider } })),
     initialIndex: 0,
     cancelValue: { kind: "close" },
     tone: "normal",
@@ -211,11 +235,11 @@ export function usagePanelPrompt(rows: readonly UsageRow[]): ChoicePrompt<UsageC
   };
 }
 
-/** Enter on a row: per-model state and meters, today's outcomes, tokens, last live reading, limit sources. */
+/** Enter on a row: per-model state and meters, today's outcomes, text (tokens), last live reading, limit sources. */
 export function usageDetailLines(row: UsageRow, ctx: ViewContext): SafeText[] {
   const { usage, provider } = row;
   const { today } = usage;
-  const outcomes = uiFormat({ en: "Today*: {ok} ok · {rl} rate-limited · {f} failed · tokens {t}", es: "Hoy*: {ok} bien · {rl} con límite (429) · {f} fallidas · tokens {t}" }, { ok: ownCount(today.ok), rl: ownCount(today.rateLimited), f: ownCount(today.failed), t: tokensText(today) });
+  const outcomes = uiFormat({ en: "Today*: {ok} ok · {rl} rate-limited · {f} failed · text {t}", es: "Hoy*: {ok} bien · {rl} con límite (429) · {f} fallidas · texto {t}" }, { ok: ownCount(today.ok), rl: ownCount(today.rateLimited), f: ownCount(today.failed), t: tokensText(today) });
   const models = usage.models.map((item) => {
     const meters = usage.meters.filter((meter) => meter.model === item.model).map((meter) => meterText(meter, ctx, quotaOf(provider, meter), false));
     return dotted([label(item.model, MAX_MODEL), stateText(item.state, ctx), ...meters]);

@@ -33,7 +33,7 @@ afterEach(async () => {
 
 const STATE: AppState = {
   trustedFolders: {}, privacyAck: true, projectModels: {}, mode: "auto-edit", ui: "plain", thinking: false, tierPreference: "balanced",
-  effort: "medium", autoAdvisor: false, autoSubtasks: false, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
+  effort: "medium", autoAdvisor: false, autoSubtasks: false, modelTeam: true, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
 };
 
 type Body = { readonly messages: readonly { readonly role: string }[] };

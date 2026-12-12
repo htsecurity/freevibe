@@ -49,14 +49,29 @@ async function probe(origin: string, route: string, fetchImpl: FetchLike, model?
   }
 }
 
-export async function showOllamaModel(baseUrl: string, model: string, fetchImpl: FetchLike = fetch): Promise<OllamaModelInfo | undefined> {
+/**
+ * What Ollama's /api/show says about a model: it runs here (with its capabilities), it is served from a remote
+ * host (or is a `:cloud` model, or the URL is not a loopback Ollama), or Ollama did not answer in a usable way.
+ */
+export type OllamaDescription =
+  | { readonly kind: "local"; readonly info: OllamaModelInfo }
+  | { readonly kind: "remote" }
+  | { readonly kind: "unknown" };
+
+export async function describeOllamaModel(baseUrl: string, model: string, fetchImpl: FetchLike = fetch): Promise<OllamaDescription> {
   const origin = ollamaLoopbackOrigin(baseUrl);
-  if (!origin || !isLocalOllamaModel(model)) return undefined;
+  if (!origin || !isLocalOllamaModel(model)) return { kind: "remote" };
   const { data } = showSchema.safeParse(await probe(origin, "show", fetchImpl, model));
-  if (!data || data.remote_host || data.remote_model) return undefined;
+  if (!data) return { kind: "unknown" };
+  if (data.remote_host || data.remote_model) return { kind: "remote" };
   const entry = Object.entries(data.model_info).find(([key]) => key.endsWith(".context_length"));
   const contextLength = positiveInteger.safeParse(entry?.[1]).data;
-  return { capabilities: data.capabilities, ...(contextLength ? { contextLength } : {}) };
+  return { kind: "local", info: { capabilities: data.capabilities, ...(contextLength ? { contextLength } : {}) } };
+}
+
+export async function showOllamaModel(baseUrl: string, model: string, fetchImpl: FetchLike = fetch): Promise<OllamaModelInfo | undefined> {
+  const described = await describeOllamaModel(baseUrl, model, fetchImpl);
+  return described.kind === "local" ? described.info : undefined;
 }
 
 export async function ollamaRunningWindow(baseUrl: string, model: string, fetchImpl: FetchLike = fetch): Promise<number | undefined> {

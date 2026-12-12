@@ -26,35 +26,35 @@ describe("key hints on the first screens", () => {
 });
 
 describe("key hints on the status line", () => {
-  it("idle and wide: how to change mode, where the commands are and how to quit (en)", () => {
+  it("idle: only where the commands are; Mayús+Tab and Ctrl+C twice live in /modo and /ayuda todo (en)", () => {
     const line = plain(footerLines(idle, viewContext(100, "en")))[0] ?? "";
-    expect(line).toContain("Tab mode");
     expect(line).toContain("/help");
-    expect(line).toContain("Ctrl+C twice: quit");
+    expect(line).not.toMatch(/Tab|Ctrl\+C|Esc/u);
   });
 
-  it("idle and wide: the same hints in Spanish", () => {
+  it("idle: the same in Spanish", () => {
     const line = plain(footerLines(idle, viewContext(100, "es")))[0] ?? "";
-    expect(line).toContain("Tab modo");
     expect(line).toContain("/ayuda");
-    expect(line).toContain("Ctrl+C dos veces: salir");
+    expect(line).not.toMatch(/Tab|Ctrl\+C|Esc/u);
   });
 
-  it("narrow: the extra hints give way before the mode hint, and nothing overflows", () => {
+  it("narrow: /ayuda gives way before the mode and the model, and nothing overflows", () => {
     for (const lang of ["en", "es"] as const) {
-      const ctx = viewContext(48, lang);
+      const ctx = viewContext(24, lang);
       const lines = plain(footerLines(idle, ctx));
       expect(lines).toHaveLength(1);
       expect((lines[0] ?? "").length).toBeLessThanOrEqual(ctx.width);
-      expect(lines[0]).toContain(lang === "es" ? "Tab modo" : "Tab mode");
-      expect(lines[0]).not.toContain("Ctrl+C");
+      expect(lines[0]).toContain(lang === "es" ? "Preguntar" : "Ask");
+      expect(lines[0]).not.toMatch(/\/ayuda|\/help/u);
     }
   });
 
-  it("while a turn runs the only key hint is Esc: the quit hint is not shown", () => {
+  it("while a turn runs Esc joins /ayuda, and outlasts it on a narrow line; never the quit hint", () => {
     const line = plain(footerLines({ ...idle, running: true, turnRequests: 1 }, viewContext(100, "en")))[0] ?? "";
-    expect(line).toContain("Esc stop");
+    expect(line).toContain("/help · Esc stop");
     expect(line).not.toContain("Ctrl+C");
-    expect(line).not.toContain("/help");
+    const narrow = plain(footerLines({ ...idle, running: true, turnRequests: 1 }, viewContext(36, "en")))[0] ?? "";
+    expect(narrow).toContain("Esc stop");
+    expect(narrow).not.toContain("/help");
   });
 });

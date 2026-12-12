@@ -197,6 +197,9 @@ export function decodePermissionAnswer(answer) {
 export function decodeQuestionAnswer(answer, facts) {
     switch (answer.value) {
         case "continue": return { answer: { kind: "continue" } };
+        // model-failed: the same model again.
+        case "retry": return { answer: { kind: "continue" } };
+        case "pick-model": return { answer: { kind: "stop" }, openModels: true };
         // An empty note stops, as the TUI always did.
         case "tell": return { answer: answer.note !== undefined && answer.note !== "" ? { kind: "tell", note: answer.note } : { kind: "stop" } };
         case "retry-other-model": return { answer: { kind: "retry-other-model" } };

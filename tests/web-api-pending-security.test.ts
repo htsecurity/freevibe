@@ -8,8 +8,9 @@
  *   tests/service-cards-web-idn.test.ts and tests/e2e/sandbox.spec.ts.
  * - T-PEND-2b (web half): apply the sandbox copy, leave the sandbox into Auto, and `npm test` shows the
  *   dirty card (the TUI half is tests/controller-sandbox-apply-review.test.ts).
- * - T-PEND-3 (web half): the Auto notice reaches a web client from setMode, cycleMode, a saved Auto at
- *   startup and leaving the sandbox into Auto; inside the sandbox none of them prints it. The fifth TUI
+ * - T-PEND-3 (web half): the Auto notice reaches a web client from setMode, a saved Auto at startup and
+ *   leaving the sandbox into Auto; inside the sandbox none of them prints it. cycleMode (Shift+Tab) cycles
+ *   only Preguntar, Editar sin preguntar and Solo planear, so it never turns Auto on. The fifth TUI
  *   trigger (/ajustes) is the settings page's (S8) and changes the same saved mode the startup case reads.
  */
 import { writeFile } from "node:fs/promises";
@@ -43,7 +44,7 @@ interface Rig {
   readonly root: string;
 }
 
-async function rig(savedMode?: "auto"): Promise<Rig> {
+async function rig(savedMode?: "auto", team = false): Promise<Rig> {
   const sandbox = fakePersistentSandbox();
   cleanup.push(sandbox.cleanup);
   const made = await apiRig({ hub: { openSandbox: sandbox.open } });
@@ -51,6 +52,8 @@ async function rig(savedMode?: "auto"): Promise<Rig> {
   const root = await made.folder("proyectos/app", { "package.json": JSON.stringify({ name: "app", scripts: { test: "vitest" } }) });
   await made.trust(root);
   if (savedMode !== undefined) await updateAppState((state) => ({ ...state, mode: savedMode }));
+  // run_subtask is offered only with the model team on.
+  if (team) await updateAppState((state) => ({ ...state, modelTeam: true }));
   const opened = await made.send("POST", "/app/api/projects/open", { path: root });
   const { pid } = jsonOf(opened).data as { pid: string };
   return { made, sandbox, pid, root };
@@ -130,7 +133,7 @@ describe("T-PEND-1 in the web: web_fetch asks per host", () => {
   });
 
   it("asks for a subtask child, through the same service card", async () => {
-    const r = await rig();
+    const r = await rig(undefined, true);
     r.made.setReply((body: ChatBody) => {
       const tools = body.messages.filter(({ role }) => role === "tool").length;
       if (JSON.stringify(body.messages).includes(CHILD_TASK)) return tools === 0 ? toolCall("child", { name: "web_fetch", args: { url: "https://example.com/hija" } }) : chatJson("hija hecha");
@@ -190,15 +193,16 @@ describe("T-PEND-2b in the web: apply, leave into Auto, npm test asks", () => {
 });
 
 describe("T-PEND-3 in the web: the Auto notice reaches a web client", () => {
-  it("from setMode and from cycleMode on the host", async () => {
+  it("from setMode on the host, each time Auto is turned on; cycleMode never reaches Auto", async () => {
     const r = await rig();
     const reader = await stream(r);
     expect(await service(r).setMode("auto", WEB)).toEqual({ status: "applied" });
     await reader.next(autoNotice);
     expect(await service(r).setMode("ask", WEB)).toEqual({ status: "applied" });
-    service(r).cycleMode();
+    for (let step = 0; step < 3; step += 1) service(r).cycleMode();
+    expect((await projectState(r)).snapshot?.mode).toBe("ask");
     expect(autoNotices(reader)).toBe(1);
-    service(r).cycleMode();
+    expect(await service(r).setMode("auto", WEB)).toEqual({ status: "applied" });
     await until(() => (autoNotices(reader) === 2 ? true : undefined));
   });
 
@@ -217,6 +221,8 @@ describe("T-PEND-3 in the web: the Auto notice reaches a web client", () => {
     expect(await service(r).setMode("ask", WEB)).toEqual({ status: "applied" });
     service(r).cycleMode();
     service(r).cycleMode();
+    expect((await projectState(r)).snapshot?.mode).toBe("plan");
+    expect(await service(r).setMode("auto", WEB)).toEqual({ status: "applied" });
     expect((await projectState(r)).snapshot?.mode).toBe("auto");
     expect(autoNotices(reader)).toBe(0);
     expect((await r.made.send("POST", `/app/api/projects/${r.pid}/sandbox/exit`, {})).status).toBe(200);

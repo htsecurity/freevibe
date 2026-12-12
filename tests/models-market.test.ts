@@ -40,6 +40,17 @@ describe("splitMarketId", () => {
   });
 });
 
+describe("parseMarketEntry", () => {
+  it("marks a model whose parameters are tool parameters only (it never answers in text)", () => {
+    const [toolcall, coder] = parse([
+      { ...(raw("scaledown/toolcall:free") as object), supported_parameters: ["tool_choice", "tools"] },
+      { ...(raw("acme/coder-3") as object), supported_parameters: ["max_tokens", "tool_choice", "tools"] },
+    ]);
+    expect(toolcall?.toolsOnly).toBe(true);
+    expect(coder?.toolsOnly).toBeUndefined();
+  });
+});
+
 describe("analyzeMarket", () => {
   it("uses measured scores, lets a free variant inherit them and flags new and expiring models", () => {
     const models = parse([

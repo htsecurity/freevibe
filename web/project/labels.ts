@@ -13,6 +13,7 @@ export const MODE_KEYS: Readonly<Record<PermissionModeWire, MessageKey>> = {
   auto: "modeAuto",
   plan: "modePlan",
   full: "modeFull",
+  "accept-all": "modeAcceptAll",
 };
 
 export const EFFORT_KEYS: Readonly<Record<EffortWire, MessageKey>> = { low: "effortLow", medium: "effortMedium", high: "effortHigh", max: "effortMax" };
@@ -45,7 +46,8 @@ export function controlsOf(status: StatusWire | undefined): Controls {
     // Chat-only runs no command, so Auto there is not "on your computer" (S6-R1-05).
     autoHost: status.mode === "auto" && status.sandbox === undefined && status.chatOnly !== true,
     effort: status.effort !== undefined ? EFFORT_KEYS[status.effort] : undefined,
-    model: route !== undefined ? { key: route } : { text: status.model },
+    // R2: the session holds a route it may not run with the team off; it has no model yet (the TUI's «Sin modelo»).
+    model: status.noModel === true ? { key: "ctlNoModel" } : route !== undefined ? { key: route } : { text: status.model },
     where: status.sandbox === undefined ? "locHost" : status.sandbox === "online" ? "locSandboxOnline" : "locSandboxOffline",
   };
 }

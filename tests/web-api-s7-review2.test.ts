@@ -117,6 +117,8 @@ describe("S7-R2-04: an automatic coder never starts a session on a paid model wi
 
   it("with a cap above $0 saved, the automatic paid coder starts (the cap is the opt-in)", async () => {
     const made = await s7Rig(cleanup, undefined, REACHABLE);
+    // The team's automatic coder; with the team off a new project always starts on a free model.
+    await updateAppState((state) => ({ ...state, modelTeam: true }));
     const first = await made.openTrusted("proyectos/app");
     expect((await made.send("PUT", `/app/api/projects/${first}/budget`, { usd: 5 })).status).toBe(200);
     const opened = await unpinnedProject(made, "proyectos/nuevo");
@@ -125,6 +127,8 @@ describe("S7-R2-04: an automatic coder never starts a session on a paid model wi
 
   it("a manual paid coder answered with Activar is the next project's start model", async () => {
     const made = await s7Rig(cleanup, undefined, REACHABLE);
+    // The team's automatic coder; with the team off a new project always starts on a free model.
+    await updateAppState((state) => ({ ...state, modelTeam: true }));
     const first = await made.openTrusted("proyectos/app");
     const asked = dataOf<Awaiting>(await made.send("PUT", "/app/api/roles/coder", { model: PAID.ref, pid: first }));
     expect(await answerWhenReady(made, asked.promptId, "activate")).toBe(200);

@@ -159,7 +159,7 @@ describe("/slash typed in the composer (D8)", () => {
 });
 
 describe("mode routes (P44, D18)", () => {
-  it("Shift+Tab never reaches Full; Full on the host asks with Cancel preselected; Auto on the host gives the notice", async () => {
+  it("Shift+Tab cycles the three basic modes, never Auto or Full; Full on the host asks with Cancel preselected; Auto on the host gives the notice", async () => {
     const made = await rig();
     const pid = await made.openTrusted("proyectos/app");
     const events = await live(made, pid);
@@ -168,8 +168,9 @@ describe("mode routes (P44, D18)", () => {
       const cycled = dataOf<{ mode?: string }>(await made.send("POST", api(pid, "mode/cycle")));
       seen.add(cycled.mode ?? "");
     }
-    expect([...seen].sort()).toEqual(["ask", "auto", "auto-edit", "plan"]);
+    expect([...seen].sort()).toEqual(["ask", "auto-edit", "plan"]);
     expect(seen.has("full")).toBe(false);
+    expect(dataOf<{ status: string }>(await made.send("PUT", api(pid, "mode"), { mode: "auto" })).status).toBe("applied");
     await events.next((frame) => frame.e.type === "notice" && (frame.e["notice"] as { kind?: string }).kind === "auto-host");
 
     const full = dataOf<{ status: string; promptId?: string }>(await made.send("PUT", api(pid, "mode"), { mode: "full" }));
@@ -201,18 +202,18 @@ describe("mode routes (P44, D18)", () => {
     const pid = await made.openTrusted("proyectos/app");
     expect(dataOf<{ status: string }>(await made.send("PUT", api(pid, "mode"), { mode: "auto" })).status).toBe("applied");
     expect(dataOf<{ status: string }>(await made.send("PUT", api(pid, "mode"), { mode: "plan" })).status).toBe("applied");
-    // plan → ask → auto-edit → auto: one cycle step reaches Auto.
+    // plan → ask → auto-edit → plan: the cycle never reaches Auto, so it adds no line.
     for (let step = 0; step < 3; step += 1) await made.send("POST", api(pid, "mode/cycle"));
     await input(made, pid, "/modo manual");
     await input(made, pid, "/modo auto", "m2");
     const audited = async (): Promise<number> => (await auditLines(made)).filter((line) => line["event"] === "mode.change").length;
-    await expect.poll(audited).toBe(3);
+    await expect.poll(audited).toBe(2);
     const full = dataOf<{ status: string; promptId: string }>(await made.send("PUT", api(pid, "mode"), { mode: "full" }));
     expect((await made.send("POST", `/app/api/prompts/${full.promptId}/answer`, { value: "yes" })).status).toBe(200);
-    await expect.poll(audited).toBe(4);
+    await expect.poll(audited).toBe(3);
     const changes = (await auditLines(made)).filter((line) => line["event"] === "mode.change");
     expect(changes.map((line) => [line["to"], line["via"], line["by"]])).toEqual([
-      ["auto", "menu", "web"], ["auto", "cycle", "web"], ["auto", "slash", "web"], ["full", "consent", "web"],
+      ["auto", "menu", "web"], ["auto", "slash", "web"], ["full", "consent", "web"],
     ]);
     expect(changes.every((line) => line["pid"] === pid && typeof line["from"] === "string")).toBe(true);
   });

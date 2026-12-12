@@ -2,13 +2,17 @@ import type { Provider } from "../../catalog/schema.js";
 import type { TargetContext } from "../../gateway/targets.js";
 import { joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
 import { hasKey, isReady } from "../../providers/readiness.js";
-import type { ChoiceOption } from "../../tui/screen.js";
+import type { ChoiceOption, ChoicePrompt } from "../../tui/screen.js";
 import { spaces } from "../../tui/theme.js";
 import { textWidth } from "../../tui/width.js";
 import { label, type ViewContext } from "./format.js";
 
 /** One key for free models and every paid model with its price: the first row of the picker. */
 export const RECOMMENDED_PROVIDER = "openrouter";
+/** /conectar page 1 (Task 9): three free providers worth connecting first; the full list is behind «Ver todos…». */
+export const RECOMMENDED_CONNECT: readonly string[] = ["openrouter", "gemini", "groq"];
+/** Page 1's last row: today's full list. */
+export const ALL_PROVIDERS = "__all__";
 /** Paid providers shown first, cheapest first; the rest follow by catalog rank. */
 const PAID_FIRST: readonly string[] = ["deepseek", "anthropic", "openai"];
 export const CUSTOM_API = "custom";
@@ -107,6 +111,43 @@ export function connectPickerOptions(ctx: TargetContext, view: ViewContext): Cho
     view.theme.style.dim(ui({ en: "any OpenAI- or Anthropic-compatible URL", es: "cualquier URL compatible con OpenAI o Anthropic" })),
   ]);
   return [...rows, { label: custom, value: CUSTOM_API }];
+}
+
+const PAGE_COPY = {
+  title: { en: "Connect a provider", es: "Conectar un proveedor" },
+  all: { en: "See all…", es: "Ver todos…" },
+  hint: { en: "↑↓ Enter · Esc close", es: "↑↓ Enter · Esc cerrar" },
+  free: { en: "free", es: "gratis" },
+  freePaid: { en: "free and paid", es: "gratis y de pago" },
+  needsKey: { en: "needs a key", es: "necesita clave" },
+} as const;
+
+/** A page-1 row in plain words: «Groq · gratis · necesita clave». */
+function recommendedOption(provider: Provider, view: ViewContext): ChoiceOption<string> {
+  const { style } = view.theme;
+  const tier = connectTier(provider) === "free-paid" ? ui(PAGE_COPY.freePaid) : ui(PAGE_COPY.free);
+  const sep = style.dim(ui({ en: " · ", es: " · " }));
+  return { label: joinSafe([label(provider.name, NAME_COLUMN * 2), sep, style.green(tier), sep, style.dim(ui(PAGE_COPY.needsKey))]), value: provider.id };
+}
+
+/**
+ * /conectar page 1: the RECOMMENDED_CONNECT providers not connected yet, in that order, then «Ver todos…»;
+ * undefined when all of them are connected (the caller opens the full list). No Cancel row: Esc closes it.
+ */
+export function recommendedConnectPrompt(ctx: TargetContext, view: ViewContext): ChoicePrompt<string | undefined> | undefined {
+  const providers = RECOMMENDED_CONNECT
+    .map((id) => ctx.catalog.providers.find((provider) => provider.id === id))
+    .filter((provider): provider is Provider => provider !== undefined && connectStatus(provider, ctx) === "needs-key");
+  if (providers.length === 0) return undefined;
+  return {
+    title: ui(PAGE_COPY.title),
+    body: [],
+    options: [...providers.map((provider) => recommendedOption(provider, view)), { label: ui(PAGE_COPY.all), value: ALL_PROVIDERS }],
+    initialIndex: 0,
+    cancelValue: undefined,
+    tone: "normal",
+    hint: ui(PAGE_COPY.hint),
+  };
 }
 
 /** "No conozco «x». Proveedores: openrouter, gemini, …" for /conectar <unknown>. */

@@ -9,7 +9,9 @@ import { isRouterId, type LiveModelInfo } from "../../providers/live-catalog.js"
 import { sessionModelPaid } from "../session-window.js";
 import type { EffortLevel } from "../types.js";
 import type { OllamaModelInfo } from "../gateway/ollama-native.js";
+import type { HeadlessTeam } from "../headless.js";
 import { assignRolesFromLive } from "./live-scoring.js";
+import { allowedWithoutTeam, singleModelRoles } from "./model-team.js";
 import { autoAssignRoles, type RoleAssignments, type TierPreference } from "./roles.js";
 
 /** The saved app state the role choice reads. */
@@ -137,4 +139,50 @@ export function headlessSessionModel(input: SessionModelInput): string | undefin
   if (auto !== undefined && (knownFree(auto, input.liveModels) || (input.state.budgetUsd ?? 0) > 0)) return auto;
   const free = headlessRoles({ ...input, state: { ...input.state, budgetUsd: 0 } }).coder;
   return free !== undefined && knownFree(free, input.liveModels) ? free : undefined;
+}
+
+/**
+ * The model a session starts on with the team off (spec 2026-12-11): the app's start-coder ranking over the
+ * live models that are free, use tools, are eligible and are not a provider-side router (kilo-auto/free,
+ * openrouter/free: their answers come from a different model each time). A saved coder role is a team
+ * setting and does not count. A ranking that lands outside those models (the catalog's own scoring, whose
+ * keyless coder is a router) counts as none: then the best coder among them by coding score. Only with no
+ * such live model, the first fixed free catalog model (`live: false`, so the caller does not pin it).
+ * Undefined only when both are empty.
+ */
+export function singleStartModel(input: RoleInput & { readonly catalogFree: readonly string[] }): { readonly ref: string; readonly live: boolean } | undefined {
+  const usable = input.liveModels.filter((model) => model.isFree && model.supportsTools && model.eligible && !isRouterId(model.modelId));
+  const refs = new Set(usable.map((model) => model.ref));
+  if (usable.length > 0) {
+    const ranked = { ...input, liveModels: usable, state: { ...input.state, roleModels: {} } };
+    const coder = appStartCoder({ ...ranked, coder: headlessRoles(ranked).coder });
+    if (coder !== undefined && refs.has(coder)) return { ref: coder, live: true };
+    // The optimizer formed no team from them: the best coder among them still beats the catalog's fixed list.
+    const best = [...usable].sort((a, b) => b.coding - a.coding)[0];
+    if (best !== undefined) return { ref: best.ref, live: true };
+  }
+  const fixed = input.catalogFree.find((ref) => !isRouterId(ref.slice(ref.indexOf("/") + 1)));
+  return fixed === undefined ? undefined : { ref: fixed, live: false };
+}
+
+/** The saved state -p's setup reads: the role choice plus the helper switches. */
+export interface HeadlessSetupState extends RoleState {
+  readonly autoAdvisor: boolean;
+  readonly autoSubtasks: boolean;
+}
+
+/**
+ * `-p`'s model, team and fallback. With the team on: today's rule (headlessSessionModel, the saved team, the
+ * fallback chain). With the team off: --model (main.ts refused a route other than Privado and the local route before), else the
+ * project model when it is allowed without the team, else singleStartModel; every role is that model, no
+ * fallback and no helpers. A saved coder role is a team setting, kept for when the team is on. Headless never pins.
+ */
+export function headlessSetup(input: SessionModelInput & { readonly state: HeadlessSetupState; readonly team: boolean; readonly catalogFree: readonly string[] }): { readonly model: string | undefined; readonly team: HeadlessTeam; readonly withFallback: boolean } {
+  const { state } = input;
+  if (input.team) {
+    return { model: headlessSessionModel(input), team: { roles: headlessRoles(input), autoAdvisor: state.autoAdvisor, autoSubtasks: state.autoSubtasks }, withFallback: true };
+  }
+  const project = input.projectModel !== undefined && allowedWithoutTeam(input.projectModel) ? input.projectModel : undefined;
+  const model = input.flag ?? project ?? singleStartModel(input)?.ref;
+  return { model, team: { roles: model === undefined ? {} : singleModelRoles(model), autoAdvisor: false, autoSubtasks: false }, withFallback: false };
 }

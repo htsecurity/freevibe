@@ -18,6 +18,7 @@ import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { sandboxIdForProject } from "../../src/agent/sandbox/manager.js";
+import { updateAppState } from "../../src/app/app-state.js";
 import { workspacePaths } from "../../src/agent/sandbox/workspace/layout.js";
 import type { SandboxVmPort } from "../../src/web/sandbox-vm.js";
 import { chatJson } from "../helpers/fixtures.js";
@@ -234,8 +235,8 @@ test("a project opened with sandbox:true shows the sandbox at once @P87", async 
   // Like `freevibe --sandbox` without --sandbox-net: the saved network (online by default).
   await expect(page.locator("#ctl-where-value")).toHaveText("Sandbox · con internet");
   await expect(page.locator("#proj-loc")).toHaveText("Sandbox · con internet");
-  // …and its mode: a project opened straight into the sandbox takes Auto-editar (S9B-R2-02).
-  await expect(page.locator("#ctl-mode-value")).toHaveText("Auto-editar");
+  // …and its mode: a project opened straight into the sandbox takes Editar sin preguntar (S9B-R2-02).
+  await expect(page.locator("#ctl-mode-value")).toHaveText("Editar sin preguntar");
   expect(sandbox.calls().at(-1)?.projectRoot).toBe(folder);
 });
 
@@ -247,7 +248,8 @@ function firstUser(body: ChatBody): string {
 }
 
 test("a subtask's web address names the subtask on its card @P50", async ({ page }) => {
-  const { rig } = await sandboxRig(page);
+  // run_subtask is offered only with the model team on.
+  const { rig } = await sandboxRig(page, { beforeOpen: () => updateAppState((state) => ({ ...state, modelTeam: true })) });
   let gate: (() => void) | undefined;
   const opened = new Promise<void>((resolve) => { gate = resolve; });
   rig.api.setReply(async (body) => {

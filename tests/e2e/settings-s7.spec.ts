@@ -11,7 +11,6 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { AGENT_LOCAL_ROUTE } from "../../src/agent/gateway/agent-routes.js";
 import { readAppState } from "../../src/app/app-state.js";
 import type { UpdateResult } from "../../src/commands/update.js";
 import { loadConfig } from "../../src/lib/config.js";
@@ -170,11 +169,12 @@ async function fakeOllama(): Promise<{ readonly server: Server; readonly port: n
   return { server, port: (server.address() as AddressInfo).port };
 }
 
-test("IA local: only models that run here; Usar este during a turn waits for it, then the project runs agent-local", { tag: "@P25" }, async ({ page }) => {
+test("IA local: only models that run here; Usar este during a turn waits for it, then the project runs that model", { tag: "@P25" }, async ({ page }) => {
   const ollama = await fakeOllama();
   closers.push(() => new Promise<void>((resolve) => ollama.server.close(() => resolve())));
+  // The listing asks the catalog's Ollama provider: the test catalog's `local` (port 9), or the shipped default.
   const fetchImpl = (input: string | URL | Request, init?: RequestInit): Promise<Response> =>
-    fetch(String(input).replace("127.0.0.1:11434", `127.0.0.1:${ollama.port}`), init);
+    fetch(String(input).replace(/127\.0\.0\.1:(?:11434|9)(?=\/)/u, `127.0.0.1:${ollama.port}`), init);
   const rig = await rigWith(page, { localModels: { fetchImpl, owner: async () => "me" } });
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => { release = resolve; });
@@ -193,7 +193,7 @@ test("IA local: only models that run here; Usar este during a turn waits for it,
   await expect(page.locator("#local-models")).not.toContainText("cloud");
   await expect(page.locator("#local-models")).not.toContainText("far:latest");
   await expect(page.locator('.local-row[data-model="tiny:1b"] button')).toBeDisabled();
-  await expect(page.locator('.local-row[data-model="tiny:1b"]')).toContainText("sin herramientas");
+  await expect(page.locator('.local-row[data-model="tiny:1b"]')).toContainText("no sabe usar herramientas");
   await shot(page, "local-es-light-1440");
 
   await page.locator('.local-row[data-model="qwen3:8b"] button').click();
@@ -206,7 +206,9 @@ test("IA local: only models that run here; Usar este during a turn waits for it,
 
   release();
   await events.next((frame) => frame.e.type === "restart" && frame.e.pid === rig.pid && frame.e.when === "done");
-  await expect.poll(state).toBe(AGENT_LOCAL_ROUTE);
+  // The model team is off: the concrete model, pinned to the project (= /local in the terminal).
+  await expect.poll(state).toBe("local/qwen3:8b");
+  await expect.poll(async () => Object.values((await readAppState()).projectModels)).toContain("local/qwen3:8b");
 });
 
 test("IA local: context and Pensar más save through PUT /settings; a bad context is refused in place", { tag: ["@P25", "@P27"] }, async ({ page }) => {

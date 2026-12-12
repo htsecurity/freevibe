@@ -108,7 +108,7 @@ describe("runHeadless", () => {
 function appState(overrides: Partial<AppState> = {}): AppState {
   return {
     trustedFolders: {}, privacyAck: true, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-    effort: "medium", autoAdvisor: false, autoSubtasks: false, sandboxNetwork: "online", roleModels: {}, spanishOffered: false, ...overrides,
+    effort: "medium", autoAdvisor: false, autoSubtasks: false, modelTeam: true, sandboxNetwork: "online", roleModels: {}, spanishOffered: false, ...overrides,
   };
 }
 

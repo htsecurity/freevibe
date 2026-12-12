@@ -59,7 +59,7 @@ export const resetOf = (value) => {
         return { status: value.status };
     return value.status === "awaiting-consent" && typeof value.promptId === "string" ? { status: "awaiting-consent", promptId: value.promptId } : undefined;
 };
-export const exitOf = (value) => isRecord(value) && (value.mode === "ask" || value.mode === "auto-edit" || value.mode === "auto" || value.mode === "full" || value.mode === "plan") ? { mode: value.mode } : undefined;
+export const exitOf = (value) => isRecord(value) && (value.mode === "ask" || value.mode === "auto-edit" || value.mode === "auto" || value.mode === "full" || value.mode === "accept-all" || value.mode === "plan") ? { mode: value.mode } : undefined;
 export const networkOf = (value) => isRecord(value) && (value.network === "online" || value.network === "offline") ? { network: value.network } : undefined;
 export const applyStartOf = (value) => {
     if (!isRecord(value))

@@ -1,3 +1,4 @@
+import { withoutFreeSuffix } from "../../agent/service/model-search.js";
 import { formatModelPrice } from "../../agent/orchestrator/pricing.js";
 import { tr } from "../../lib/lang.js";
 import { joinSafe, safeNumber, ui, uiFormat } from "../../lib/safe-text.js";
@@ -136,7 +137,7 @@ export function isAliasModel(model) {
 /** The name a person sees: the API's display name (no `Org: ` prefix) when known, else a tidy id. */
 export function modelName(raw, facts, max = 32) {
     // "Org: " and a trailing "(free)" are noise next to the price badge.
-    const name = facts?.name?.replace(/^[^:]{1,40}:\s+/u, "").replace(/\s*\(free\)\s*$/iu, "").trim();
+    const name = withoutFreeSuffix(facts?.name?.replace(/^[^:]{1,40}:\s+/u, "") ?? "").trim();
     return name ? safeLabel(name, max) : shortModel(raw, max);
 }
 /** Price tone (spec palette): free success, output ≤ $2.5 plain, ≤ $16 warning, above danger. */
@@ -331,14 +332,15 @@ export function quotaOf(provider, meter) {
 }
 export function unitLabel(unit) {
     switch (unit) {
+        // Plain words (Task 9): /uso and the quota card are on the screens a new user meets.
         case "requests":
-            return ui({ en: "req.", es: "pet." });
+            return ui({ en: "requests", es: "peticiones" });
         case "tokens":
-            return ui({ en: "tokens", es: "tokens" });
+            return ui({ en: "of text", es: "de texto" });
         case "input-tokens":
-            return ui({ en: "input tokens", es: "tokens de entrada" });
+            return ui({ en: "of text sent", es: "de texto enviado" });
         case "output-tokens":
-            return ui({ en: "output tokens", es: "tokens de salida" });
+            return ui({ en: "of text received", es: "de texto recibido" });
         case "neurons":
             return ui({ en: "neurons", es: "neuronas" });
         case "calls":

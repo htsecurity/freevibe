@@ -49,7 +49,7 @@ Pide al agente que escriba una prueba para cada cosa que arregla y que la ejecut
 
 - Cada paso de un agente (leer un archivo, ejecutar un comando) es una petición. Una tarea puede gastar 20 o más.
 - Usa `freevibe/fast` o tu modelo local para preguntas rápidas y autocompletado, y deja los modelos grandes para lo difícil.
-- Añade varias claves gratis: freevibe salta al siguiente proveedor cuando uno se agota, así que cada clave suma.
+- Añade varias claves gratis: el gateway de freevibe salta al siguiente proveedor cuando uno se agota, así que cada clave suma.
 - `freevibe status` te dice qué proveedores están descansando y cuánto has usado hoy.
 
 ## 6. Modelos locales (Ollama): sube el contexto

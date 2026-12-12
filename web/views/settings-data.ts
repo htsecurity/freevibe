@@ -29,6 +29,8 @@ export interface RolesView {
   /** The automatic advisor and subtasks switches (P32, P33); absent from an older server. */
   readonly autoAdvisor?: boolean;
   readonly autoSubtasks?: boolean;
+  /** "Equipo de modelos" (spec 2026-12-11); absent from an older server. */
+  readonly modelTeam?: boolean;
 }
 
 const isRole = (value: unknown): value is RoleName => typeof value === "string" && (ROLES as readonly string[]).includes(value);
@@ -54,6 +56,7 @@ export function rolesOf(data: unknown): RolesView | undefined {
     roles: data.roles.flatMap((item) => roleOf(item) ?? []), strategy: data.strategy,
     ...(typeof data.autoAdvisor === "boolean" ? { autoAdvisor: data.autoAdvisor } : {}),
     ...(typeof data.autoSubtasks === "boolean" ? { autoSubtasks: data.autoSubtasks } : {}),
+    ...(typeof data.modelTeam === "boolean" ? { modelTeam: data.modelTeam } : {}),
   };
 }
 
@@ -130,19 +133,44 @@ export function planOf(data: unknown): PlanView | undefined {
   };
 }
 
+/** Why an installed local model cannot be picked (local-models.ts LocalUnusable). */
+export type LocalUnusableView =
+  | { readonly kind: "no-tools" }
+  | { readonly kind: "too-big"; readonly sizeBytes: number; readonly memoryBytes: number }
+  | { readonly kind: "no-info" };
+
 export interface LocalRow {
   readonly id: string;
+  /** `provider/id`, what a pick sets as the session model; absent from an older server. */
+  readonly ref?: string;
   readonly tools: boolean;
   readonly fits: boolean;
   readonly eligible: boolean;
   readonly recommended: boolean;
   readonly sizeBytes?: number;
   readonly contextLength?: number;
+  readonly unusable?: LocalUnusableView;
+  /** A custom OpenAI-compatible local server's model: its tool support cannot be read. */
+  readonly toolsUnknown?: true;
 }
+
+function unusableOf(value: unknown): LocalUnusableView | undefined {
+  if (!isRecord(value)) return undefined;
+  if (value.kind === "no-tools" || value.kind === "no-info") return { kind: value.kind };
+  const sizeBytes = num(value.sizeBytes);
+  const memoryBytes = num(value.memoryBytes);
+  return value.kind === "too-big" && sizeBytes !== undefined && memoryBytes !== undefined ? { kind: "too-big", sizeBytes, memoryBytes } : undefined;
+}
+
+/** Which local servers are on (the server's localServersOf): `none` leaves «En tu ordenador» out. */
+export type LocalServersView = "none" | "custom" | "ollama";
+
+const LOCAL_SERVERS: ReadonlySet<string> = new Set<LocalServersView>(["none", "custom", "ollama"]);
 
 export interface LocalView {
   readonly running: boolean;
   readonly otherUser: boolean;
+  readonly servers?: LocalServersView;
   readonly models: readonly LocalRow[];
   readonly current?: string;
   readonly numCtx?: number;
@@ -156,10 +184,15 @@ function localRowOf(value: unknown): LocalRow | undefined {
   if (flags.some((flag) => typeof flag !== "boolean")) return undefined;
   const sizeBytes = num(value.sizeBytes);
   const contextLength = num(value.contextLength);
+  const ref = str(value.ref);
+  const unusable = unusableOf(value.unusable);
   return {
     id: value.id as string, tools: value.tools === true, fits: value.fits === true, eligible: value.eligible === true, recommended: value.recommended === true,
+    ...(ref !== undefined ? { ref } : {}),
     ...(sizeBytes !== undefined ? { sizeBytes } : {}),
     ...(contextLength !== undefined ? { contextLength } : {}),
+    ...(unusable !== undefined ? { unusable } : {}),
+    ...(value.toolsUnknown === true ? { toolsUnknown: true as const } : {}),
   };
 }
 
@@ -170,6 +203,7 @@ export function localOf(data: unknown): LocalView | undefined {
   const window = num(data.window);
   return {
     running: data.running, otherUser: data.otherUser === true, models: data.models.flatMap((item) => localRowOf(item) ?? []), thinking: data.thinking === true,
+    ...(typeof data.servers === "string" && LOCAL_SERVERS.has(data.servers) ? { servers: data.servers as LocalServersView } : {}),
     ...(current !== undefined ? { current } : {}),
     ...(numCtx !== undefined ? { numCtx } : {}),
     ...(window !== undefined ? { window } : {}),

@@ -3,7 +3,7 @@ export const str = (value) => (typeof value === "string" ? value : undefined);
 export const num = (value) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
 const OPAQUE = /^[A-Za-z0-9_-]{22}$/u;
 const PID = /^[0-9a-f]{16}$/u;
-const MODES = new Set(["ask", "auto-edit", "auto", "full", "plan"]);
+const MODES = new Set(["ask", "auto-edit", "auto", "full", "accept-all", "plan"]);
 const EFFORTS = new Set(["low", "medium", "high", "max"]);
 const TONES = new Set(["normal", "careful", "danger"]);
 export function localizedOf(value) {
@@ -104,6 +104,7 @@ export function statusOf(value) {
         meters: statusMetersOf(value.meters),
         ...(effort === undefined ? { effort: undefined } : {}),
         ...(sandbox === undefined ? { sandbox: undefined } : {}),
+        ...(value.noModel === true ? { noModel: true } : { noModel: undefined }),
     };
 }
 function queuedOf(value) {
@@ -139,6 +140,8 @@ export function welcomeOf(value) {
         ...(effort !== undefined ? { effort } : {}),
         ...(num(value.budgetUsd) !== undefined ? { budgetUsd: num(value.budgetUsd) } : {}),
         ...(last !== undefined ? { lastSession: { ageMs: num(last.ageMs) ?? 0, firstPrompt: String(last.firstPrompt) } } : {}),
+        ...(value.noModel === true ? { noModel: true } : {}),
+        ...(value.teamKept === true ? { teamKept: true } : {}),
     };
 }
 export function projectStateOf(value) {

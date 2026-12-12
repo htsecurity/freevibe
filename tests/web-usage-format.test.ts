@@ -84,9 +84,9 @@ const idleRow: UsageRowWire = { provider: "groq", name: "Groq", state: "no-key",
 describe("rows, detail and footnote", () => {
   it("an idle provider is listed with a dash, its published limit and where to connect it", () => {
     expect(todayText(idleRow, web("es"))).toBe("—");
-    expect(usageCellText(idleRow, web("es"))).toBe("1.000 pet./día");
+    expect(usageCellText(idleRow, web("es"))).toBe("1.000 peticiones/día");
     expect(resetColumnText(idleRow, web("es"))).toBe("conéctalo en Proveedores");
-    expect(usageLineText(idleRow, web("es"))).toBe("1.000 pet./día · conéctalo en Proveedores");
+    expect(usageLineText(idleRow, web("es"))).toBe("1.000 peticiones/día · conéctalo en Proveedores");
     expect(usageLineText({ ...idleRow, meters: [] }, web("es"))).toBe("conéctalo en Proveedores");
     expect(extraLines(idleRow, web("es"))).toEqual([]);
   });
@@ -97,9 +97,9 @@ describe("rows, detail and footnote", () => {
       meters: [{ unit: "requests", window: "hour", used: 1, limit: 200, basis: "freevibe-only", shared: true, scope: "ip" }, { unit: "tokens", window: "day", used: 5, basis: "freevibe-only", shared: false }, { unit: "calls", window: "day", used: 0, basis: "freevibe-only", shared: false }],
     };
     expect(todayText(row, web("es"))).toBe("1 petición hoy*");
-    expect(usageCellText(row, web("es"))).toBe("1*/200 pet./hora");
+    expect(usageCellText(row, web("es"))).toBe("1*/200 peticiones/hora");
     expect(resetColumnText(row, web("es"))).toBe("no publicado · compartido con tu red");
-    expect(extraLines(row, web("es"))).toEqual(["respondió: m-1", "5* tokens/día · no publicado", "1 límite más en el detalle"]);
+    expect(extraLines(row, web("es"))).toEqual(["respondió: m-1", "5* de texto/día · no publicado", "1 límite más en el detalle"]);
   });
 
   it("a local row shows its tokens and whether it leaves the computer", () => {
@@ -124,9 +124,9 @@ describe("rows, detail and footnote", () => {
     };
     const detail = detailOf(row, web("es"));
     expect(detail.lines).toEqual([
-      "Hoy*: 2* bien · 1* con límite (429) · 0* fallidas · tokens 900*",
+      "Hoy*: 2* bien · 1* con límite (429) · 0* fallidas · texto 900*",
       "llama · en pausa hasta 14:31 (límite, 429)",
-      "2/1.000 pet./día (en vivo 14:30) · no publicado",
+      "2/1.000 peticiones/día (en vivo 14:30) · no publicado",
       "Última lectura en vivo: 14:30",
     ]);
     expect(detail.sources).toEqual([{ label: "free-day", url: "https://example.com/limits" }]);
@@ -150,15 +150,17 @@ describe("the status line's meters follow the TUI footer (P76)", () => {
   ];
 
   for (const lang of LANGS) {
-    it(`shows the first two at 70 % or more, worded as the footer words them (${lang})`, () => {
-      const footer = footerLines({ model: "alpha/alpha-coder", turnRequests: 0, meters: items, mode: "ask", chatOnly: false, running: false }, { ...tui(lang), width: 400 }).map(String).join("\n");
+    it(`shows the first two at 70 % or more, worded as /uso words a meter (${lang})`, () => {
+      const ctx = { ...tui(lang), width: 400 };
       const shown = statusMeterTexts(items.map((item) => ({ provider: item.provider, meter: meterWire(item.meter, item.quota) })), web(lang));
       expect(shown).toHaveLength(2);
       expect(shown[0]).toMatch(/^cerebras 70\*\/100 /u);
       expect(shown[1]).toMatch(/^alpha 2\*\/2 /u);
-      for (const text of shown) expect(footer).toContain(text);
-      expect(footer).not.toContain("groq");
-      expect(footer).not.toContain("beta 99");
+      const words = (index: number): string => `${items[index]?.provider ?? ""} ${String(tuiMeter(items[index]?.meter as Meter, ctx, items[index]?.quota, false))}`;
+      expect(shown).toEqual([words(1), words(3)]);
+      // The terminal's footer no longer carries provider meters (Task 9): /uso has them.
+      const footer = footerLines({ model: "alpha/alpha-coder", turnRequests: 0, meters: items, mode: "ask", chatOnly: false, running: false }, ctx).map(String).join("\n");
+      expect(footer).not.toMatch(/cerebras|groq|beta 99/u);
     });
   }
 

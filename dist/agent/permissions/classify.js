@@ -48,6 +48,7 @@ export const REASONS = {
     admin: { es: "freevibe no puede pedir contraseña de administrador", en: "freevibe can't ask for an administrator password" },
     discards: { es: "descarta o publica tu trabajo", en: "discards or publishes your work" },
     downloadRun: { es: "descarga y ejecuta código", en: "downloads and runs code" },
+    secrets: { es: "lee contraseñas o claves guardadas en este ordenador", en: "reads passwords or keys saved on this computer" },
     protectedFile: {
         es: "toca un archivo protegido; su contenido iría al modelo",
         en: "touches a protected file; its contents would go to the model",
@@ -57,11 +58,21 @@ export const REASONS = {
         en: "uses wildcards that could open a protected file; its contents would go to the model",
     },
 };
-const OTHER = { level: "other", reasons: [], runsProjectCode: false, runsHiddenCommand: false, network: false, known: false, hiddenReasons: [], leavesProject: false };
-/** Facts that run hidden code of one class (its Full reason line). */
-const hidden = (facts, reason) => ({ ...facts, runsHiddenCommand: true, hiddenReasons: [...facts.hiddenReasons, reason] });
+const OTHER = { level: "other", reasons: [], runsProjectCode: false, runsHiddenCommand: false, network: false, known: false, hiddenReasons: [], leavesProject: false, unreadCode: false };
+/** Facts that run hidden code of one class (its Full reason line); unread unless `read` (see Facts.unreadCode). */
+const hidden = (facts, reason, read = false) => ({ ...facts, runsHiddenCommand: true, unreadCode: facts.unreadCode || !read, hiddenReasons: [...facts.hiddenReasons, reason] });
 const HIDDEN_ON_INPUT = hidden(OTHER, FULL_REASONS.codeOnInput);
 const HIDDEN_IN_ARGUMENT = hidden(OTHER, FULL_REASONS.codeInArgument);
+/** A script interpreter's own code on the command line or its input (`python3 -c`, `cat x.py | python3`): like a script file. */
+const SCRIPT_IN_ARGUMENT = hidden(OTHER, FULL_REASONS.codeInArgument, true);
+const SCRIPT_ON_INPUT = hidden(OTHER, FULL_REASONS.codeOnInput, true);
+/**
+ * Arguments bash rewrites (`$FLAGS`, `$(…)`, `{a,b}`) for a tool whose arguments are not only files: a
+ * computed `-rf` or `push` is never read (automated review 2026-12-11). Only Accept all reads this.
+ */
+const UNREAD_ARGUMENTS = { ...OTHER, unreadCode: true };
+/** Interpreters whose code is a program, not command lines: shells, PowerShell and osascript (`do shell script`) are not. */
+const isScriptFamily = (family) => family !== "shell" && family !== "powershell" && family !== "osascript";
 const HIDDEN_ENVIRONMENT = hidden(OTHER, FULL_REASONS.environment);
 const HIDDEN_COMPUTED = hidden(OTHER, FULL_REASONS.computed);
 const red = (reason) => ({ ...OTHER, level: "red", reasons: reason ? [reason] : [] });
@@ -71,7 +82,26 @@ const amber = (reason) => ({ ...OTHER, level: "amber", reasons: [reason] });
 const projectCode = { ...OTHER, runsProjectCode: true };
 /** Deeper nesting than this is not read: it is red, so it can never hide a red command. */
 const MAX_NESTING = 4;
-const ADMIN = new Set(["sudo", "su", "doas", "runas"]);
+const ADMIN = new Set(["sudo", "su", "doas", "runas", "pkexec"]);
+/**
+ * Subcommands that publish to a registry or remote (§5.3 «publicar»; review 2026-12-11), per tool. Any
+ * word that is not a flag counts, wherever it sits: a global option's value (`docker --context x push`,
+ * `gh -R o/r release create`) or a `+toolchain` word must not hide the subcommand, so this fails closed.
+ */
+const PUBLISH = {
+    npm: new Set(["publish", "unpublish", "deprecate"]), pnpm: new Set(["publish"]), yarn: new Set(["publish"]), bun: new Set(["publish"]),
+    cargo: new Set(["publish", "yank"]), gem: new Set(["push", "yank"]), poetry: new Set(["publish"]), twine: new Set(["upload", "register"]),
+    flit: new Set(["publish"]), hatch: new Set(["publish"]), uv: new Set(["publish"]), docker: new Set(["push"]), podman: new Set(["push"]),
+    buildah: new Set(["push"]), helm: new Set(["push"]), vsce: new Set(["publish", "unpublish"]), ovsx: new Set(["publish"]), nuget: new Set(["push", "delete"]),
+};
+/** Maven goals that publish, written short or with the plugin's coordinates (`…:maven-deploy-plugin:3.1:deploy`, `jib:build`). */
+const MAVEN_PUBLISH = /deploy|release|publish|:perform|:push|jib:build/u;
+/** Two-word forms: `yarn npm publish`, `dotnet nuget push`, `gh release create`, `gh repo delete`, `gh pr merge`. */
+const PUBLISH_PAIRS = {
+    yarn: { npm: new Set(["publish"]) },
+    dotnet: { nuget: new Set(["push", "delete"]) },
+    gh: { release: new Set(["create", "upload", "delete", "edit"]), repo: new Set(["delete", "archive", "rename"]), pr: new Set(["merge"]) },
+};
 const ALWAYS_RED = new Set([
     "eval", "invoke-expression", "iex", "set-executionpolicy", "crontab", "launchctl", "schtasks",
     "shutdown", "reboot", "kill", "taskkill", "pkill", "killall", "dd", "format", "diskpart",
@@ -144,7 +174,8 @@ function gitSubcommand(args) {
 const GIT_NETWORK = new Set(["clone", "fetch", "pull", "push", "submodule", "remote", "ls-remote"]);
 function gitSubFacts(sub, rest) {
     const remote = GIT_NETWORK.has(sub);
-    if (sub === "push")
+    // send-pack and `subtree push` push too (review 2026-12-11).
+    if (sub === "push" || sub === "send-pack" || (sub === "subtree" && rest.some((arg) => arg.toLowerCase() === "push")))
         return { ...red(REASONS.discards), network: true };
     if (gitDiscardsWork(sub, rest))
         return red(REASONS.discards);
@@ -202,7 +233,7 @@ function scriptFacts(script, scope) {
     const parsed = bashCommands(script, tokenized);
     // The inner shell expands the script's own unquoted patterns (S2-R2-01).
     const wildcard = hasUnquotedPattern(tokenized.tokens) ? [red(REASONS.wildcard)] : [];
-    return hidden(merge([gatherSegments(parsed.commands, { ...scope, depth: scope.depth + 1 }), ...parsed.extra, ...wildcard]), FULL_REASONS.nestedCommand);
+    return hidden(merge([gatherSegments(parsed.commands, { ...scope, depth: scope.depth + 1 }), ...parsed.extra, ...wildcard]), FULL_REASONS.nestedCommand, true);
 }
 /**
  * `sh -c '…'`, `bash -lc '…'`: the script is the word after the first flag holding `c`. A single-dash
@@ -248,9 +279,9 @@ function nestedFacts(name, args, scope) {
     if (name === "cmd" || family === "powershell")
         return otherShellFacts(name, args, scope);
     if (family === "deno" && (args[0] ?? "").toLowerCase() === "eval")
-        return HIDDEN_IN_ARGUMENT;
+        return SCRIPT_IN_ARGUMENT;
     if (family !== undefined && hasEvalArgument(family, args))
-        return HIDDEN_IN_ARGUMENT;
+        return isScriptFamily(family) ? SCRIPT_IN_ARGUMENT : HIDDEN_IN_ARGUMENT;
     const inner = innerTool(name, family, args);
     if (inner !== undefined && runsCodeFromArgument(inner.name, inner.args))
         return HIDDEN_IN_ARGUMENT;
@@ -268,7 +299,7 @@ function findExecFacts(args, scope) {
         const end = args.findIndex((arg, i) => i >= start && (arg === ";" || arg === "+"));
         return gatherSegments([{ words: args.slice(start, end < 0 ? undefined : end), stdin: "none" }], inner);
     });
-    return hidden(merge(all), FULL_REASONS.nestedCommand);
+    return hidden(merge(all), FULL_REASONS.nestedCommand, true);
 }
 /** `npx pkg` (or `-p pkg`): the package name without version, or undefined. */
 function npxPackage(args) {
@@ -391,12 +422,42 @@ function ruleFacts(words, scope) {
         return red();
     if (name === "git")
         return runsCodeFromArgument("git", args) ? merge([gitFacts(args, scope), HIDDEN_IN_ARGUMENT]) : gitFacts(args, scope);
+    const system = publishFacts(name, lowered) ?? systemFacts(name, lowered);
+    if (system !== undefined)
+        return system;
     if (NETWORK.has(name))
         return netAmber(REASONS.network);
     const nested = nestedFacts(name, args, scope);
     const rules = deleteFacts(name, args) ?? toolchainFacts(name, args, scope.packages) ?? OTHER;
     const own = reachesNetwork(name, args) ? { ...rules, network: true } : rules;
     return nested === undefined ? own : merge([own, nested]);
+}
+/** Publishing to a registry or a remote (PUBLISH, PUBLISH_PAIRS): red, and it reaches the network. */
+function publishFacts(name, lowered) {
+    const words = lowered.filter((arg) => !isFlag(arg));
+    const verbs = PUBLISH[name];
+    const pairs = PUBLISH_PAIRS[name];
+    const single = name === "mvn"
+        ? words.some((word) => MAVEN_PUBLISH.test(word))
+        : verbs !== undefined && words.some((word) => verbs.has(word));
+    // The second word may come after an option's value (`gh release -R o/r create`): any later word counts.
+    const paired = pairs !== undefined && words.some((word, i) => {
+        const seconds = pairs[word];
+        return seconds !== undefined && words.slice(i + 1).some((later) => seconds.has(later));
+    });
+    return single || paired ? { ...red(REASONS.discards), network: true } : undefined;
+}
+/** Erasing a disk, admin rights through AppleScript, saved passwords (review 2026-12-11). */
+function systemFacts(name, lowered) {
+    const [first = "", second = ""] = lowered.filter((arg) => !isFlag(arg));
+    if (name === "diskutil" && (/^(erase|zero|secureerase|randomdisk|partitiondisk|reformat)/u.test(first) || (first === "apfs" && /^(delete|erase)/u.test(second))))
+        return red(REASONS.deletes);
+    if (name === "osascript" && lowered.join(" ").includes("administrator privileges"))
+        return red(REASONS.admin);
+    const showsSecret = lowered.some((arg) => /^-[a-z]*[wg]/u.test(arg));
+    if (name === "security" && (["dump-keychain", "export"].includes(first) || (/^find-(generic|internet)-password$/u.test(first) && showsSecret)))
+        return red(REASONS.secrets);
+    return undefined;
 }
 /** `export`/`declare` set variables for the rest of the command line, like an assignment in front. */
 const EXPORTERS = new Set(["export", "declare", "typeset", "readonly", "local"]);
@@ -406,13 +467,16 @@ const SOURCES = new Set(["source", "."]);
  * xargs, or reading its code from stdin, a here-string, a heredoc or a file descriptor.
  */
 function stdinCodeFacts(name, args, stdin, underXargs) {
+    // `source <(curl …)`: the process substitution is split off, so no file is left to read.
     if (SOURCES.has(name))
-        return args.some(isStdinPath) ? [HIDDEN_ON_INPUT] : [];
+        return args.length === 0 || args.some(isStdinPath) ? [HIDDEN_ON_INPUT] : [];
     const family = interpreterFamily(name);
     if (family === undefined)
         return stdin === "pipe" && runsWhatItReads(name) ? [HIDDEN_ON_INPUT] : [];
     const fed = stdin !== "none" || underXargs;
-    return fed || readsCodeFromStdin(family, args) ? [HIDDEN_ON_INPUT] : [];
+    if (!fed && !readsCodeFromStdin(family, args))
+        return [];
+    return [isScriptFamily(family) ? SCRIPT_ON_INPUT : HIDDEN_ON_INPUT];
 }
 /** Tools whose arguments are read for code here: a word bash rewrites (`$X`, `{a,b}`, `*`) could hide it. */
 function inspected(name) {
@@ -435,7 +499,7 @@ function factsFor(found, command, scope) {
     const env = envVerdictOf(assignments);
     const rewritten = command.rewritten === true || found.underXargs;
     const fromEnvironment = env === "code" ? [HIDDEN_ENVIRONMENT] : [];
-    const computed = found.uncertain || (rewritten && inspected(name)) ? [HIDDEN_COMPUTED] : [];
+    const computed = found.uncertain || (rewritten && inspected(name)) ? [HIDDEN_COMPUTED] : rewritten && !FILE_ARGUMENTS_ONLY.has(name) ? [UNREAD_ARGUMENTS] : [];
     const facts = merge([ruleFacts(words, scope), ...stdinCodeFacts(name, args, command.stdin, found.underXargs), ...fromEnvironment, ...computed]);
     const listed = CD_COMMANDS.has(name) ? cdStaysInside(args, scope.root) : knownLocal(words[0] ?? "", name, args, scope.packages);
     const known = scope.bash && env === "safe" && listed && !(rewritten && !FILE_ARGUMENTS_ONLY.has(name));
@@ -466,6 +530,7 @@ function merge(all) {
         known: all.every((facts) => facts.known),
         hiddenReasons: hiddenReasons.filter((reason, index) => hiddenReasons.findIndex((other) => other.es === reason.es) === index),
         leavesProject: all.some((facts) => facts.leavesProject),
+        unreadCode: all.some((facts) => facts.unreadCode),
     };
 }
 /* ───────────────────────── Protected paths (T3) ───────────────────────── */
@@ -534,10 +599,21 @@ function namesProtectedPath(command, segments, root, commands) {
     return words.some((word) => word.split(PIECE_SPLIT).some((piece) => piece.length > 0 && protectedPiece(piece)) || namesDockerConfig(word) || namesByPattern(word, patternNames)) || namesMovedHome(texts, segments, root, commands);
 }
 /** A download stage followed by a stage that runs code (`curl … | sh`). */
+/** A program run by its path (`./install.sh`, `bin/x`, `/tmp/x`, `~/x`), not looked up by name. */
+const RUN_BY_PATH = /[\\/]|^~/u;
+/**
+ * A download and something that runs code in the same command line, in any order: `curl … | sh`,
+ * `bash <(curl …)`, `source <(curl …)`, `curl -o i.sh … && ./i.sh`. Across separate commands nothing can tell.
+ */
 function pipeRunsDownload(commands) {
-    const names = commands.flatMap((command) => commandsIn(command.words).map((words) => commandName(words[0] ?? "")));
-    const fetchAt = names.findIndex((name) => FETCHERS.has(name));
-    return fetchAt >= 0 && names.slice(fetchAt + 1).some(runsWhatItReads);
+    const all = commands.flatMap((command) => commandsIn(command.words));
+    if (!all.some((words) => FETCHERS.has(commandName(words[0] ?? ""))))
+        return false;
+    return all.some((words) => {
+        const first = words[0] ?? "";
+        const name = commandName(first);
+        return !FETCHERS.has(name) && (runsWhatItReads(name) || SOURCES.has(name) || RUN_BY_PATH.test(first));
+    });
 }
 /** Every simple command of a command line (wrappers unwrapped), the `curl … | sh` rule and code fed to an interpreter. */
 function commandFacts(command, scope) {
@@ -545,7 +621,10 @@ function commandFacts(command, scope) {
     const own = found.length === 0 && command.words.length > 0 ? [assignmentOnlyFacts(command)] : found.map((each) => factsFor(each, command, scope));
     const name = commandName(found[0]?.words[0] ?? "");
     const autorun = touchesAutorunPath(name, command.words, command.outputs ?? [], scope.root) ? [OTHER] : [];
-    const computed = command.computedRedirect === true ? [hidden(red(), FULL_REASONS.computed)] : [];
+    const computed = [
+        ...(command.computedRedirect === true ? [hidden(red(), FULL_REASONS.computed)] : []),
+        ...(command.computedName === true ? [hidden(red(), FULL_REASONS.computed)] : []),
+    ];
     return command.networkRedirect === true ? [...own, ...autorun, ...computed, netAmber(REASONS.network)] : [...own, ...autorun, ...computed];
 }
 function gatherSegments(commands, scope) {
@@ -667,7 +746,7 @@ function classified(facts, compound, invisible, parts, task) {
     const grantable = !compound && !invisible && !facts.runsHiddenCommand && (facts.level === "other" || facts.level === "auto");
     return {
         level: facts.level, compound, reasons: facts.reasons, runsProjectCode: facts.runsProjectCode, invisible, grantable, parts,
-        network: facts.network, runsHiddenCommand: facts.runsHiddenCommand,
+        network: facts.network, runsHiddenCommand: facts.runsHiddenCommand, unreadCode: facts.unreadCode,
         projectTask: task && grantable && facts.level === "other" && !facts.network,
         knownLocal: facts.known && !facts.runsHiddenCommand && !facts.network,
     };

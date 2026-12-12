@@ -1,15 +1,19 @@
 import type { Provider } from "../catalog/schema.js";
 import { providerAvailability, type TargetContext } from "../gateway/targets.js";
+import { localApi } from "./local-api.js";
 import { resolveModelsUrl, type ProviderAccess } from "./probe.js";
 
 /**
  * A provider is ready when its key and settings are present and it is not disabled. Local
- * providers need no key, so they only count once a local model is chosen in the config.
+ * providers need no key: an Ollama-API one only counts once a local model is chosen in the config
+ * (routes, gateway aliases and the arena read config.localModel); a custom OpenAI-compatible local
+ * server the user connected is ready once configured. Listing local models never depends on this
+ * (agent/service/local-models.ts).
  */
 export function readyAccess(provider: Provider, ctx: TargetContext): ProviderAccess | undefined {
   const availability = providerAvailability(provider, ctx);
   if (!availability.available) return undefined;
-  if (provider.kind === "local" && !ctx.config.localModel) return undefined;
+  if (provider.kind === "local" && localApi(provider, ctx) === "ollama" && !ctx.config.localModel) return undefined;
   const listUrl = resolveModelsUrl(provider, (name) => ctx.keys[name]?.value);
   return { baseUrl: availability.baseUrl, apiKey: availability.apiKey, ...(listUrl ? { modelsUrl: listUrl } : {}) };
 }

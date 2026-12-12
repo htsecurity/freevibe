@@ -226,6 +226,32 @@ describe("option labels and picker bodies wrap at spaces (v0.4 audit a7#8, a0#8)
   });
 });
 
+describe("section lines in a windowed list", () => {
+  const sectioned: ChoicePrompt<string> = {
+    ...providers(17),
+    options: providers(17).options.map((option, index) => (index >= 4 && index < 10 ? { ...option, section: s("Gratis y listos") } : index >= 10 && index < 16 ? { ...option, section: s("En tu ordenador") } : option)),
+  };
+
+  it.each([19, 12, 8])("counts the section lines in the height: %i rows hold the title, the highlighted option and the hint", (maxRows) => {
+    let scroll = 0;
+    for (let index = 0; index < sectioned.options.length; index += 1) {
+      const view = renderSelectView(sectioned, at(sectioned, index, scroll), { width: 59, theme, maxRows });
+      scroll = view.scroll;
+      const lines = plain(view.lines);
+      expect(lines.length).toBeLessThanOrEqual(maxRows);
+      expect(lines.filter((line) => line.includes("›"))).toHaveLength(1);
+      expect(lines.at(-2)).toContain("Esc close");
+    }
+  });
+
+  it("draws every section line once when the whole list fits", () => {
+    const lines = plain(renderSelect(sectioned, at(sectioned, 0), { width: 59, theme }));
+    expect(lines.filter((line) => line.includes("Gratis y listos"))).toHaveLength(1);
+    expect(lines.filter((line) => line.includes("En tu ordenador"))).toHaveLength(1);
+    expect(lines).toHaveLength(2 + 16 * 2 + 1 + 2 + 2);
+  });
+});
+
 describe("Ctrl+C and Esc on a card (v0.4 audit a6#7)", () => {
   const esc = { type: "key", name: "escape", ctrl: false, alt: false, shift: false } as const;
   const ctrlC = { type: "key", name: "c", ctrl: true, alt: false, shift: false } as const;

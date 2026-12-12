@@ -17,11 +17,11 @@ const TITLE_SEPARATOR = () => ui(COMMON_COPY.titleSeparator);
  * `lo pide: kilo › Beam Contributor`: the provider and the model's display name (modelName, as the status
  * line shows it: the live catalog's name, else a tidy id), `(pedido)` while no model has answered yet.
  */
-function askedBy(origin, ctx, facts) {
+function askedBy(origin, ctx, facts, provider) {
     const { theme } = ctx;
     const name = modelName(origin.served ?? origin.model, facts, MAX_MODEL);
     const model = origin.served !== undefined ? name : joinSafe([name, SPACE(), theme.style.textMuted(ui(PERMISSION_COPY.requestedModel))]);
-    return uiFormat(PERMISSION_COPY.askedBy, { o: joinSafe([label(origin.provider), SPACE(), theme.glyph.prompt, SPACE(), model]) });
+    return uiFormat(PERMISSION_COPY.askedBy, { o: joinSafe([label(provider ?? origin.provider), SPACE(), theme.glyph.prompt, SPACE(), model]) });
 }
 function hintFor(request, options) {
     const keys = uiFormat({ en: "1-{n} or ↑↓ Enter · Esc = No", es: "1-{n} o ↑↓ Enter · Esc = No" }, { n: options });
@@ -111,7 +111,7 @@ function commandPrompt(request, ctx, options) {
     const head = layout === "full"
         ? [ctx.theme.style.bold(revealInvisible(request.command)), ...whereLines(request, ctx), ...(request.why !== undefined ? [whyLine(request.why)] : [])]
         : [...prose(ctx.theme.style.warning(ui({ en: "long command: review it above", es: "comando largo: revísalo arriba" })), ctx), ...whereLines(request, ctx)];
-    const requested = prose(ctx.theme.style.textMuted(askedBy(request.requestedBy, ctx, options.requesterFacts)), ctx);
+    const requested = prose(ctx.theme.style.textMuted(askedBy(request.requestedBy, ctx, options.requesterFacts, options.requesterProvider)), ctx);
     if (isAfterChanges(request)) {
         // The card's own warnings (the dirty-card body, and the other-agent line, F4): sanitized like any card text.
         const warning = card.body.flatMap((line) => prose(ctx.theme.style.warning(joinSafe([ctx.theme.glyph.warn, SPACE(), cardText(line)])), ctx));
@@ -142,7 +142,7 @@ function webPrompt(request, ctx, options) {
     const unicode = idnUnicodeHost(request.host);
     const idn = unicode !== undefined ? prose(theme.style.warning(joinSafe([theme.glyph.warn, SPACE(), uiFormat(WEB_COPY.idn, { u: revealInvisible(unicode) })])), ctx) : [];
     const from = request.redirectFrom !== undefined ? prose(redirectLine(request.redirectFrom), ctx) : [];
-    const requested = prose(theme.style.textMuted(askedBy(request.requestedBy, ctx, options.requesterFacts)), ctx);
+    const requested = prose(theme.style.textMuted(askedBy(request.requestedBy, ctx, options.requesterFacts, options.requesterProvider)), ctx);
     const risk = prose(theme.style.warning(joinSafe([theme.glyph.warn, SPACE(), ui(WEB_COPY.risk)])), ctx);
     const hidden = isDangerous(request)
         ? prose(theme.style.danger(joinSafe([theme.glyph.fail, SPACE(), ui(PERMISSION_COPY.fileInvisible)])), ctx)
@@ -196,7 +196,7 @@ function filePrompt(request, ctx, options) {
     const card = permissionCard(request);
     const base = diff.isNewFile ? ui(PERMISSION_COPY.createFileTitle) : ui(PERMISSION_COPY.changeFileTitle);
     const title = danger ? joinSafe([base, TITLE_SEPARATOR(), theme.glyph.fail, SPACE(), ui(PERMISSION_COPY.invisibleTag)]) : base;
-    const head = dotted([theme.style.bold(revealInvisible(diff.path)), changeCounts(diff, ctx), theme.style.textMuted(askedBy(request.requestedBy, ctx, options.requesterFacts))]);
+    const head = dotted([theme.style.bold(revealInvisible(diff.path)), changeCounts(diff, ctx), theme.style.textMuted(askedBy(request.requestedBy, ctx, options.requesterFacts, options.requesterProvider))]);
     const body = (options.layout ?? "full") === "full" ? diffRows(diff, ctx, { width: boxInner(ctx) }) : prose(theme.style.warning(ui({ en: "long change: review it above", es: "cambio largo: revísalo arriba" })), ctx);
     const warning = danger
         ? prose(theme.style.danger(joinSafe([theme.glyph.fail, SPACE(), ui(PERMISSION_COPY.fileInvisible)])), ctx)

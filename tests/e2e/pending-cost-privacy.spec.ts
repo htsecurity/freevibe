@@ -115,6 +115,8 @@ test("a local model that fails ends the turn in the page without one cloud reque
       discover: async () => [live("openrouter", "alpha-coder", false), live("beta", "beta-coder", true)],
     },
   });
+  // The team's fallback chain is what could leave for the cloud (with the team off nothing falls back at all).
+  await updateAppState((state) => ({ ...state, modelTeam: true }));
   await openOn(page, made, LOCAL_MODEL);
   await send(page, "hola");
   await expect(page.locator(".turn-summary")).toHaveCount(1, { timeout: 20_000 });

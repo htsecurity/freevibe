@@ -1,6 +1,7 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { z } from "zod";
+import { acceptsAllOnHost } from "../permissions/accept-all.js";
 import type { AnswerOrigin, ExecuteInfo, PermissionDecision, PermissionRequest, PreparedCall, Tool, ToolResult } from "../types.js";
 import { createPinnedFetch, PRIVATE_ADDRESS_CODE } from "./pinned-fetch.js";
 import { cutLine } from "./truncate.js";
@@ -163,12 +164,14 @@ interface HopGate {
   /** Hosts the user allowed for this one call ("Sí, solo esta vez"). */
   readonly approved: Set<string>;
   readonly requestedBy: AnswerOrigin;
+  /** Accept all on the host (policy.ts acceptsAllOnHost): every public host, redirect hops included. */
+  readonly acceptAll: boolean;
 }
 
 /** undefined when the hop may go ahead; otherwise why not. Runs before any DNS lookup of the host. */
 async function refusedHop(gate: HopGate, url: URL, from: URL | undefined): Promise<string | undefined> {
   const host = normalizeHost(url.hostname);
-  if (gate.approved.has(host) || gate.policy.permits(host)) return undefined;
+  if (gate.acceptAll || gate.approved.has(host) || gate.policy.permits(host)) return undefined;
   if (!gate.policy.ask) return `Not fetched: ${host} is not an allowed documentation host and nobody can approve it here.`;
   const decision = await gate.policy.ask(webRequest(url, gate.requestedBy, from));
   if (decision.kind === "deny") return decision.note?.trim() || `Not fetched: the user did not allow ${url.href}.`;
@@ -351,8 +354,9 @@ export function createWebFetchTool(options: WebFetchOptions = {}): Tool<FetchCal
       const parsed = fetchSchema.safeParse(typeof raw === "string" ? JSON.parse(raw) : raw);
       return parsed.success ? { ok: true, args: parsed.data } : { ok: false, error: "Expected {url: string}." };
     },
-    // No mode check: a host outside the policy asks in every mode (plan and full included) and in subtasks.
-    async prepare(args, _context, requestedBy): Promise<PreparedCall<FetchCall>> {
+    // One mode check: a host outside the policy asks in every mode (plan and full included) and in subtasks,
+    // except Accept all on the host (spec 2026-12-11). Local and private addresses are refused in every mode.
+    async prepare(args, context, requestedBy): Promise<PreparedCall<FetchCall>> {
       // The target is checked first, so a blocked one is reported (exit 3 in -p) offline too.
       const checked = validatePublicUrl(args.url);
       if (!checked.ok) {
@@ -363,7 +367,7 @@ export function createWebFetchTool(options: WebFetchOptions = {}): Tool<FetchCal
         return { name: "web_fetch", args, refusal: "Internet access is disabled in offline mode." };
       }
       const call: FetchCall = { ...args, requestedBy };
-      if (policy.permits(normalizeHost(checked.url.hostname))) return { name: "web_fetch", args: call };
+      if (acceptsAllOnHost(context) || policy.permits(normalizeHost(checked.url.hostname))) return { name: "web_fetch", args: call };
       return { name: "web_fetch", args: call, permission: webRequest(checked.url, requestedBy) };
     },
     async execute(args, context, info?: ExecuteInfo): Promise<ToolResult> {
@@ -371,7 +375,7 @@ export function createWebFetchTool(options: WebFetchOptions = {}): Tool<FetchCal
       if (!checked.ok) return blockedResult(checked, policy);
       // A card answered for this call approved its first host, for this call only.
       const approved = new Set(info?.answered === true ? [normalizeHost(checked.url.hostname)] : []);
-      const gate: HopGate = { policy, approved, requestedBy: args.requestedBy ?? UNKNOWN_ORIGIN };
+      const gate: HopGate = { policy, approved, requestedBy: args.requestedBy ?? UNKNOWN_ORIGIN, acceptAll: acceptsAllOnHost(context) };
       try {
         const fetched = await fetchPublic(checked.url, { fetchImpl, lookup, gate }, context.signal);
         if (!fetched.ok) return blockedResult(fetched, policy);

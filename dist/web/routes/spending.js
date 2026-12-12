@@ -7,7 +7,10 @@
  * effort, goal, advisor, plan and plan apply never change a running turn (the TUI queues them until it ends); the cap
  * applies at once, since lowering it is how a user stops a turn's spending.
  */
+import { allowedWithoutTeam, MODEL_TEAM_COPY, teamOn } from "../../agent/orchestrator/model-team.js";
 import { ActivityBusyError } from "../../agent/service/activity.js";
+import { ACCEPT_ALL_SANDBOX_REFUSAL } from "../../agent/service/copy.js";
+import { readAppState } from "../../app/app-state.js";
 import { PlaneError, requireValid, sendOk, WEB_SMALL_BODY_BYTES } from "../pipeline.js";
 import { emptyBodySchema, projectPath } from "../schemas.js";
 import { advisorAskBodySchema, budgetBodySchema, effortBodySchema, goalBodySchema, modelBodySchema, planBodySchema } from "../schemas-models.js";
@@ -48,6 +51,8 @@ const REFUSALS = {
     "no-advisor": [409, COPY.noAdvisor],
     budget: [409, COPY.budget],
     "paid-advisor": [409, COPY.paidAdvisor],
+    // Accept all in a sandbox session (spec 2026-12-11); the mode route answers it in its ActionResult.
+    "host-only": [409, ACCEPT_ALL_SANDBOX_REFUSAL],
     "unknown-plan": [404, COPY.unknownPlan],
     busy: [409, COPY.busy],
     "chat-only": [409, COPY.chatOnly],
@@ -88,6 +93,10 @@ async function model(context) {
     const project = await visitProject(context);
     project.touch();
     refuseWhileBusy(project);
+    // The TUI's rule (model-select.ts routeAllowed): with the team off only Privado and the local-only route run.
+    // app.json, not the session's copy: a team switched off in another tab counts before the restart rereads it.
+    if (!allowedWithoutTeam(ref) && !teamOn(await readAppState()))
+        throw new PlaneError(409, "refused", MODEL_TEAM_COPY.routeNeedsTeam);
     sendOk(context.res, actionWire(project, await project.session.service.setModel(ref, webClient(context), { pin })));
 }
 async function effort(context) {

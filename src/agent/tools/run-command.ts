@@ -28,6 +28,7 @@ import type { Localized } from "../../catalog/schema.js";
 import { hasInvisible, stripTerminal } from "../../lib/sanitize.js";
 import { classifierShellFor, grammarShell, isNotStarted, type ShellSpec } from "../exec/shell.js";
 import { classifyCommand, readProjectPackages, type ClassifiedCommand, type ClassifierShell } from "../permissions/classify.js";
+import { acceptsAllOnHost, withAcceptAllReason } from "../permissions/accept-all.js";
 import type { ChangeTracker } from "../permissions/changes.js";
 import type { GrantStore } from "../permissions/grants.js";
 import { commandDecision, isPlainProjectTask, type CommandDecision } from "../permissions/policy.js";
@@ -296,6 +297,7 @@ const withoutTrust = (classification: ClassifiedCommand): ClassifiedCommand => (
   parts: [],
   knownLocal: false,
   fullGrammar: false,
+  trustedShell: false,
 });
 
 /** The prompt shows `why` and the folder too: invisible characters there make it red and remove option 2. */
@@ -316,7 +318,7 @@ const plainTask = (classification: ClassifiedCommand): boolean => isPlainProject
 /**
  * Before a command runs: one that may write marks the project changed. A plain project task on the host
  * makes it clean again only when the user approved this very run: they answered its prompt (an ordinary
- * card, the dirty card, `-p --allow-tests`) or Full mode runs it. A stored session grant runs the task
+ * card, the dirty card, `-p --allow-tests`) or Full or Accept all runs it. A stored session grant runs the task
  * but approves nothing: it was given before the write, for the code as it was then (review R1). A clean
  * Auto run changes nothing either way. A sandbox task never clears it: nobody approved that code for
  * this computer.
@@ -324,7 +326,7 @@ const plainTask = (classification: ClassifiedCommand): boolean => isPlainProject
 function noteCommand(changes: ChangeTracker | undefined, classification: ClassifiedCommand, context: ToolContext, info: ExecuteInfo | undefined): void {
   if (changes === undefined) return;
   if (mayChangeProject(classification)) changes.note();
-  else if (plainTask(classification) && context.executor.kind === "host" && (info?.answered === true || context.mode === "full")) changes.approved();
+  else if (plainTask(classification) && context.executor.kind === "host" && (info?.answered === true || context.mode === "full" || context.mode === "accept-all")) changes.approved();
 }
 
 /**
@@ -347,7 +349,9 @@ export function createRunCommandTool(options: RunCommandOptions): Tool<RunComman
     const fullGrammar = context.mode === "full" && (sandbox || hostGrammar);
     const classified = classifyCommand(command, { shell, root: context.root, projectPackages: readProjectPackages(context.root), fullGrammar });
     const shellMismatch = context.executor.kind === "host" && context.executor.shellLabel !== options.shell.label;
-    return shellMismatch ? withoutTrust(classified) : classified;
+    // Accept all reads bash rules only where they fit, as Full's grammar does (review 2026-12-11, C-BYP-1).
+    const trusted = shellMismatch ? withoutTrust(classified) : { ...classified, trustedShell: sandbox || hostGrammar };
+    return acceptsAllOnHost(context) ? withAcceptAllReason(trusted) : trusted;
   };
   const prepare = async (args: RunCommandArgs, context: ToolContext, requestedBy: AnswerOrigin): Promise<PreparedCall<RunCommandArgs>> => {
     const classification = classify(args.command, context);

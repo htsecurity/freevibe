@@ -53,7 +53,7 @@ const CLEARED = "Permisos de comandos de la sesión borrados";
 function appState(mode: AppState["mode"]): AppState {
   return {
     trustedFolders: {}, privacyAck: true, projectModels: {}, mode, ui: "plain", thinking: false, tierPreference: "balanced",
-    effort: "medium", autoAdvisor: false, autoSubtasks: false, sandboxNetwork: "offline", roleModels: {}, spanishOffered: false,
+    effort: "medium", autoAdvisor: false, autoSubtasks: false, modelTeam: true, sandboxNetwork: "offline", roleModels: {}, spanishOffered: false,
   };
 }
 

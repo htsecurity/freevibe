@@ -34,8 +34,9 @@ describe("moved modules keep their old paths (re-export shims)", () => {
 });
 
 describe("modes.ts", () => {
-  it("cycles the saved modes and never reaches full", () => {
-    expect(modes.PERMISSION_MODES.map((mode) => modes.nextMode(mode))).toEqual(["auto-edit", "auto", "plan", "ask"]);
+  it("cycles the three basic modes and never reaches auto or full", () => {
+    expect(modes.PERMISSION_MODES.map((mode) => modes.nextMode(mode))).toEqual(["auto-edit", "plan", "ask", "ask"]);
+    expect(modes.CYCLE_MODES.map((mode) => modes.nextMode(mode))).toEqual(["auto-edit", "plan", "ask"]);
     expect(modes.nextMode("full")).toBe("ask");
   });
 

@@ -29,11 +29,11 @@ describe("-p in a folder never opened", () => {
 
   it("--trust says what was saved and repeats the trust card's privacy fact", () => {
     setLang("en");
-    const lines = trustedNowLines("/tmp/proj", { name: "Kilo AI Gateway", mayTrain: true });
+    const lines = trustedNowLines("/tmp/proj", { name: "Kilo", mayTrain: true });
     expect(lines[0]).toContain("Trusted this folder from now on (--trust): /tmp/proj.");
     expect(lines[0]).toContain("--allow-edits");
-    expect(lines[1]).toBe("Free Kilo AI Gateway may log prompts. Use /local or your own API key for private code.");
-    expect(trustedNowLines("/tmp/proj", { name: "Kilo AI Gateway", mayTrain: false })).toHaveLength(1);
+    expect(lines[1]).toBe("Free Kilo may keep your messages. Use /local or your own key for private code.");
+    expect(trustedNowLines("/tmp/proj", { name: "Kilo", mayTrain: false })).toHaveLength(1);
     expect(trustedNowLines("/tmp/proj", undefined)).toHaveLength(1);
   });
 

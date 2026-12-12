@@ -42,10 +42,11 @@ function originKey(row) {
         return "roleManual";
     return row.freeStart === true ? "roleAutoFree" : "roleAuto";
 }
-function describe(row) {
+/** `team` false: a saved role is kept for the model team (the terminal's «se aplica con Equipo de modelos»). */
+function describe(row, team) {
     const model = row.model !== undefined ? nameOf(row.model) : t("roleNone");
     const price = row.free !== undefined && row.inPer1M !== undefined && row.outPer1M !== undefined ? [priceLabel(row.free, row.inPer1M, row.outPer1M)] : [];
-    return [model, ...price, t(originKey(row))].join(" · ");
+    return [model, ...price, t(originKey(row)), ...(row.manual && !team ? [t("roleWithTeam")] : [])].join(" · ");
 }
 function modelSelect(row) {
     const label = t("roleModelFor", { role: t(ROLE_KEYS[row.role]) });
@@ -63,7 +64,7 @@ function modelSelect(row) {
 function render(view) {
     byId("roles", HTMLElement).replaceChildren(...view.roles.map((row) => el("li", { className: "row role-row", dataset: { role: row.role } }, [
         el("span", { className: "row-label", text: t(ROLE_KEYS[row.role]) }),
-        el("span", { className: "row-desc role-model", text: describe(row) }),
+        el("span", { className: "row-desc role-model", text: describe(row, view.modelTeam !== false) }),
         el("span", { className: "row-actions role-pick" }, [modelSelect(row)]),
     ])));
     for (const button of document.querySelectorAll("#strategy [data-strategy]")) {

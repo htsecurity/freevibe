@@ -65,7 +65,7 @@ export const resetOf = (value: unknown): SandboxResetWire | undefined => {
 };
 
 export const exitOf = (value: unknown): { readonly mode: StatusWire["mode"] } | undefined =>
-  isRecord(value) && (value.mode === "ask" || value.mode === "auto-edit" || value.mode === "auto" || value.mode === "full" || value.mode === "plan") ? { mode: value.mode } : undefined;
+  isRecord(value) && (value.mode === "ask" || value.mode === "auto-edit" || value.mode === "auto" || value.mode === "full" || value.mode === "accept-all" || value.mode === "plan") ? { mode: value.mode } : undefined;
 
 export const networkOf = (value: unknown): { readonly network: "online" | "offline" } | undefined =>
   isRecord(value) && (value.network === "online" || value.network === "offline") ? { network: value.network } : undefined;

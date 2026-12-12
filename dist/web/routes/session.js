@@ -38,10 +38,24 @@ function queueOf(project) {
 /** A service frame as it leaves the process: a prompt's diff is cut (F17); the rest was redacted by the log. */
 function wireFrame(frame, project) {
     if (frame.e.type === "status")
-        return { ...frame, e: { type: "status", status: statusWire(frame.e.status) } };
+        return { ...frame, e: { type: "status", status: statusWire(frame.e.status, project.session.noModelToRun()) } };
     if (frame.e.type !== "prompt-open")
         return withNoticeText(frame);
     return { ...frame, e: { type: "prompt-open", prompt: promptWire(frame.e.prompt, redactorOf(project)) } };
+}
+/** Transcript items the page draws as a conversation: with any of them the welcome card stays hidden (page.ts renderEmpty). */
+const SAID = new Set(["user", "assistant", "handoff"]);
+/** The page shows the welcome card: not chat-only, and nothing said yet (notices alone keep it). */
+function welcomeShown(project, items) {
+    return !project.chatOnly && !items.some((item) => SAID.has(item.kind));
+}
+/** The welcome as sent: the once-only team line only on a card the page will show. */
+function welcomeOf(project, items) {
+    // SC-9 (S5-R2-06): the folder is spelled before the redaction below strips bidi controls.
+    const welcome = project.session.welcome(revealInvisible(project.displayPath));
+    if (welcome?.teamKept !== true || welcomeShown(project, items))
+        return welcome;
+    return Object.fromEntries(Object.entries(welcome).filter(([key]) => key !== "teamKept"));
 }
 export function projectState(project) {
     const service = project.session.service;
@@ -49,14 +63,13 @@ export function projectState(project) {
     const first = page(projectTranscriptWire(project.session.transcript()));
     const snapshot = service.snapshot();
     const sessionId = project.session.sessionId();
-    // SC-9 (S5-R2-06): the folder is spelled before the redaction below strips bidi controls.
-    const welcome = project.session.welcome(revealInvisible(project.displayPath));
+    const welcome = welcomeOf(project, first.items);
     return {
         pid: project.pid,
         name: project.chatOnly ? "Solo chat" : project.root.split(/[\\/]/u).filter(Boolean).at(-1) ?? project.root,
         displayPath: project.displayPath,
         chatOnly: project.chatOnly,
-        ...(snapshot !== undefined ? { snapshot: redactValue(statusWire(snapshot), redactorOf(project)) } : {}),
+        ...(snapshot !== undefined ? { snapshot: redactValue(statusWire(snapshot, project.session.noModelToRun()), redactorOf(project)) } : {}),
         session: { ...(sessionId !== undefined ? { id: sessionId } : {}), resumed: project.session.resumed() },
         transcript: first.items,
         ...(first.before !== undefined ? { transcriptBefore: first.before } : {}),
@@ -67,11 +80,23 @@ export function projectState(project) {
         lastSeq: position.lastSeq,
     };
 }
+/**
+ * "Your model team stays on" is owed once (FR-i, as the TUI's welcome): the welcome that carries it clears
+ * app.json's flag, and every live project re-reads app.json, so whichever client shows it first is the only one.
+ */
+async function teamNoticeSent(context, project) {
+    await project.session.saveState((saved) => ({ ...saved, modelTeamNotice: undefined }));
+    await Promise.all(context.services.hub.liveProjects().filter((other) => other !== project).map((other) => other.session.reloadState()));
+}
 async function state(context) {
     requireValid(stateQuerySchema, Object.fromEntries(context.url.searchParams));
     const project = await visitProject(context);
     project.touch();
-    sendOk(context.res, projectState(project));
+    const sent = projectState(project);
+    // An app.json that cannot be written must not fail the page: the flag then stays, so the line is said again later (FFW-RR-3).
+    if (sent.welcome?.teamKept === true)
+        await teamNoticeSent(context, project).catch(() => undefined);
+    sendOk(context.res, sent);
 }
 async function events(context) {
     const after = lastEventOf(context);

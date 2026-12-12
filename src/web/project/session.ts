@@ -27,8 +27,10 @@ import type { ChangeTrackerOptions } from "../../agent/permissions/changes.js";
 import { createAgentService, type AgentService } from "../../agent/service/agent-service.js";
 import { collectAttachments } from "../../agent/service/attachments.js";
 import { EMPTY_HANDOFF, handoffOf, noteFiles, noteObjective, type HandoffState } from "../../agent/service/handoff.js";
+import { probedLocalChoice } from "../../agent/service/local-models.js";
 import type { ClientRef, PromptScope } from "../../agent/service/prompt-broker.js";
 import { openAgentSession, openingModeFor, sessionModelFor } from "../../agent/service/session-factory.js";
+import { MODEL_TEAM_COPY, teamOn } from "../../agent/orchestrator/model-team.js";
 import type { ResumeOutcome, SessionPort } from "../../agent/service/session-lifecycle.js";
 import type { ActionResult } from "../../agent/service/action-result.js";
 import type { ModeChange } from "../../agent/service/mode-control.js";
@@ -140,6 +142,12 @@ export interface ProjectSession {
   start(how?: { readonly unpark?: { readonly sessionId?: string }; readonly continueLast?: boolean }): Promise<boolean>;
   /** The welcome card's facts (P14); `folder` is the project's display path. */
   welcome(folder: string): WelcomeWire | undefined;
+  /**
+   * R2: the team is off and the session holds a route it may not run (no free model was ready at open). A
+   * typed message is refused (its tab opens the picker), the welcome and the status say «Sin modelo», and no
+   * helper sends anything; picking any model ends it.
+   */
+  noModelToRun(): boolean;
   /** The sandbox switch and panel (§7): over the service's SandboxControl. */
   readonly sandbox: SandboxDesk;
   /** Flushes and releases the writer and closes the session; the service is closed first. */
@@ -227,6 +235,8 @@ export async function createProjectSession(deps: ProjectSessionDeps): Promise<Pr
   const maxStepUsd = (): number => state.maxStepUsd ?? DEFAULT_MAX_STEP_USD;
   const window = (model: string): number | undefined => gatewayModelProfile(gateway, { model }, liveModels, maxStepUsd()).window;
   const roles = projectRoles({ gateway, state: () => state, liveModels: () => liveModels, sessionModel });
+  /** R2 (ProjectSession.noModelToRun): team off and the session's model may not run without the team. */
+  const noModelToRun = (): boolean => session !== undefined && !teamOn(state) && roles.single() === undefined;
   const billing = (): Billing => ({ meter: spend, ...gatewayFreeCheck(gateway, () => liveModels) });
   const redactor = () => session?.redactor ?? secrets;
 
@@ -260,14 +270,30 @@ export async function createProjectSession(deps: ProjectSessionDeps): Promise<Pr
   };
 
   const quotaFacts = (question: Extract<LoopQuestion, { readonly kind: "quota" }>, now: number) => {
-    const localModel = question.localAvailable ? gateway.runtime().config.localModel : undefined;
+    const single = question.single === true;
+    // Single mode: the concrete local ref the loop offered (use-local pins it); the team: the local route's model.
+    const localModel = single ? question.localModel : question.localAvailable ? gateway.runtime().config.localModel : undefined;
     return {
       model: sessionModel(),
       waitUntil: { at: question.resetsAt ?? now + QUOTA_RETRY_MS, basis: question.resetsAt === undefined ? "freevibe" as const : "provider" as const },
       ...(localModel !== undefined ? { localModel } : {}),
       // Which providers lack a key is the Proveedores page's (S8); the card offers "add a key" without names meanwhile.
       addKeySuggestions: [],
+      ...(single ? { single } : {}),
     };
+  };
+
+  /**
+   * The local model a failure or quota card offers with the team off, as a concrete ref: config.localModel
+   * under the first enabled Ollama-API provider when the gateway's own probe says it can use tools (the TUI's
+   * #probedLocalChoice). The web session lists nothing itself: the listing (and its fetch seam) is the plane's.
+   */
+  const localChoice = (): string | undefined => (chatOnly ? undefined : probedLocalChoice(gateway.runtime(), gateway.localInfo()));
+
+  /** A live-ranked start model becomes the project's model; a catalog fallback is chosen again next time (the TUI's #pinStart). */
+  const pinStart = async (start: { readonly ref: string; readonly live: boolean }): Promise<void> => {
+    if (!start.live || chatOnly) return;
+    await save((current) => ({ ...current, projectModels: { ...current.projectModels, [root]: start.ref } }));
   };
 
   const openSession = async (entries: readonly HistoryEntry[], given: SessionWriter | undefined, preserveGrants: boolean): Promise<void> => {
@@ -279,41 +305,53 @@ export async function createProjectSession(deps: ProjectSessionDeps): Promise<Pr
     await gateway.recheckLocalOwners();
     liveModels = await discover(gateway).catch(() => liveModels);
     const mode = openingModeFor({ ...(previous ? { previous: previous.mode() } : {}), preserveGrants, sandbox: sandboxed !== undefined, saved: state.mode });
-    const model = sessionModelFor({ ...(previous ? { previous: previous.model() } : {}), ...(state.projectModels[root] !== undefined ? { projectModel: state.projectModels[root] } : {}), ...(roles.startCoder() !== undefined ? { coder: roles.startCoder() } : {}) });
+    // The same rules as the TUI (AppController.#openSession): with the team off one concrete model, no fallback
+    // chain, no escalation, no helpers and no loop advisor; a failing model asks instead (model-failed card).
+    const team = teamOn(state);
+    const projectModel = state.projectModels[root];
+    const start = team ? undefined : roles.singleStart([previous?.model(), projectModel]);
+    const coder = team ? roles.startCoder() : start?.ref;
+    const model = sessionModelFor({ ...(previous ? { previous: previous.model() } : {}), ...(projectModel !== undefined ? { projectModel } : {}), ...(coder !== undefined ? { coder } : {}), team });
     spend.setLimit(savedCeiling(state.budgetUsd));
     const grants = preserveGrants ? previous?.grants : undefined;
+    // Team off: neither helper tool is offered; the saved switches stay for when the team is on.
+    const toolState = team ? state : { ...state, autoAdvisor: false, autoSubtasks: false };
     const opened = await openAgentSession({
       executor, chatOnly,
       startWriter: () => store.start(root),
       setup: {
         gateway, windowModels: () => liveModels, spend, chatOnly, maxStepUsd,
-        fallback: { liveModels: () => liveModels, prefs: roles.prefs, architect: () => roles.resolve("architect") },
+        ...(team ? { fallback: { liveModels: () => liveModels, prefs: roles.prefs, architect: () => roles.resolve("architect") } } : {}),
       },
       options: {
         host: service.host, lang: deps.lang(), mode, model, changes: service.changes,
         stepCap: state.stepCap, shell: resolveShell({ override: state.shell }), grants, effort: state.effort,
         ...(sandboxed !== undefined ? { autoApproval: createSandboxCommandAutoApproval({ isMintedExecutor, isMintedLease }) } : {}),
         extraTools: buildExtraTools({
-          chatOnly, gateway, state, lang: deps.lang(), host: service.host, roles, billing: billing(), spend, spendCheckpoint,
+          chatOnly, gateway, state: toolState, lang: deps.lang(), host: service.host, roles, billing: billing(), spend, spendCheckpoint,
           changes: service.changes, stats, grants, sessionModel, allowsWebHost: (name) => service.allowsWebHost(name),
           online: () => service.sandbox.network() !== "offline",
           abort: () => service.abort(), window, freeModel: (target) => gatewayModelProfile(gateway, { model: target }, liveModels, maxStepUsd()).free,
         }, executor),
-        advisorModel: state.autoAdvisor ? roles.helpers().advisor : undefined,
+        advisorModel: team && state.autoAdvisor ? roles.helpers().advisor : undefined,
         // The advisor the loop asks by itself gets its stats row, like an ask_advisor consult.
         onAdvisorRequest: (event) => stats.recordRequestDone(event, "advisor"),
         premiumNotice: { shown: () => premiumNoticeShown, markShown: () => { premiumNoticeShown = true; } },
         spendCheckpoint, chatOnly,
+        // Team off: a failing model asks (retry, another model, the local one) instead of falling back.
+        ...(team ? {} : { singleModel: true, localModel: localChoice }),
       },
-      late: (created) => ({ advisorModels: state.autoAdvisor ? () => roles.loopAdvisors(created().model()) : undefined }),
+      // Team off: no loop advisor consult either.
+      late: (created) => ({ advisorModels: !team ? () => [] : state.autoAdvisor ? () => roles.loopAdvisors(created().model()) : undefined }),
     }, { history: entries, ...(given !== undefined ? { writer: given } : {}) });
-    stats.setBaselineModel(roles.resolve("architect") ?? roles.resolve("coder"));
     previous?.close();
     session = opened.session;
+    stats.setBaselineModel(team ? roles.resolve("architect") ?? roles.resolve("coder") : model);
     journal = opened.journal;
     if (entries.length === 0) handoff = EMPTY_HANDOFF;
     writer = opened.writer;
     if (priorWriter !== writer) await priorWriter?.release();
+    if (start !== undefined && model === start.ref) await pinStart(start);
   };
 
   const restart = async (): Promise<void> => {
@@ -329,6 +367,12 @@ export async function createProjectSession(deps: ProjectSessionDeps): Promise<Pr
   const turn = async (text: string, by: ClientRef, clientMsgId?: string): Promise<void> => {
     const current = session;
     if (current === undefined) throw new Error("The project has no open session.");
+    if (noModelToRun()) {
+      // Team off and no free model ready: the turn is not sent; the line says how to pick or connect one. A typed
+      // message never gets here (the input route refuses it and its tab opens the picker): a queued one or a command's turn.
+      service.publish({ type: "info", tone: "warn", text: MODEL_TEAM_COPY.noFreeModel });
+      return;
+    }
     const attached = chatOnly ? { blocks: [], failed: [] } : await collectAttachments(text, { root, redactor: current.redactor });
     const prompt = [text, ...attached.blocks, ...(pendingNote !== undefined ? [pendingNote] : [])].join("\n\n");
     pendingNote = undefined;
@@ -386,6 +430,8 @@ export async function createProjectSession(deps: ProjectSessionDeps): Promise<Pr
       return { kind: "sandbox", tier: lease?.tier ?? "unknown", grade: lease?.grade ?? "attended", network: open.networkMode() };
     },
     loops: () => {
+      // Team off: no loop advisor (the loop asks no other model).
+      if (!teamOn(state)) return { autoAdvisor: false };
       const advisor = roles.helpers().advisor();
       return { autoAdvisor: state.autoAdvisor, ...(advisor !== undefined ? { advisorModel: advisor } : {}) };
     },
@@ -424,6 +470,7 @@ export async function createProjectSession(deps: ProjectSessionDeps): Promise<Pr
   const portSources: PortSources = {
     gateway, root, chatOnly, session: () => session, state: () => state, save, liveModels: () => liveModels, roles, spend, stats, billing,
     lang: deps.lang, clock, reopen: () => service.openSession(session?.history() ?? [], writer, true),
+    publish: (event) => service.publish(event),
   };
   const modelPort = webModelPort(portSources);
 
@@ -537,14 +584,19 @@ export async function createProjectSession(deps: ProjectSessionDeps): Promise<Pr
       await refreshFolderFacts();
       return resumedSession;
     },
+    noModelToRun,
     welcome(folder) {
       if (session === undefined) return undefined;
+      // Team off: one model, no team row (the TUI's welcome team is undefined then).
+      const team = teamOn(state);
       const helpers = roles.helpers();
-      const architect = roles.resolve("architect");
-      const advisor = state.autoAdvisor ? helpers.advisor() : undefined;
+      const architect = team ? roles.resolve("architect") : undefined;
+      const advisor = team && state.autoAdvisor ? helpers.advisor() : undefined;
       return welcomeWire(folderFacts, {
         folder, session, gateway, state, snapshot: snapshot(),
         roles: { ...(advisor !== undefined ? { advisor } : {}), ...(architect !== undefined ? { architect } : {}) },
+        noModel: noModelToRun(),
+        teamKept: state.modelTeamNotice === true,
       });
     },
     appState: () => state,

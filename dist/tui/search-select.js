@@ -106,7 +106,8 @@ export function renderSearchSelect(prompt, state, options) {
             const mark = selected ? theme.style.accent(theme.glyph.prompt) : spaces(1);
             return row(mark, selected ? theme.style.bold(item.label) : item.label, item.right ?? EMPTY_SAFE);
         })
-        : [joinSafe([spaces(2), theme.style.dim(ui({ en: "No matching models. Try: free, deepseek, qwen, claude, kimi...", es: "Sin resultados. Prueba: gratis, deepseek, qwen, claude, kimi, barato..." }))])];
+        : [joinSafe([spaces(2), theme.style.dim(prompt.emptyText?.(state.query)
+                    ?? ui({ en: "No matching models. Try: free, deepseek, qwen, claude, kimi...", es: "Sin resultados. Prueba: gratis, deepseek, qwen, claude, kimi, barato..." }))])];
     const rangeText = matches.length === 0
         ? uiFormat({ en: "0 of {t}", es: "0 de {t}" }, { t: prompt.items.length })
         : matches.length <= maxVisible

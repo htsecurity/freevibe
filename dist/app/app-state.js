@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isAgentRoute } from "../agent/gateway/agent-routes.js";
 import { ensureDir, readTextIfExists, writeFileAtomic } from "../lib/fsx.js";
 import { tr } from "../lib/lang.js";
 import { freevibePaths } from "../lib/paths.js";
@@ -9,6 +10,8 @@ export const MIN_STEP_USD = 0.05;
 export const MAX_STEP_USD = 20;
 /** Web spec §6.1: at most 20 recent projects. */
 export const RECENT_PROJECTS_MAX = 20;
+/** /modelo page 1 (spec 2026-12-11): the last models the user picked, at most this many. */
+export const RECENT_MODELS_MAX = 3;
 const roleAssignmentsSchema = z.object({
     architect: z.string().optional(),
     coder: z.string().optional(),
@@ -46,8 +49,14 @@ const appSchema = z.object({
     webShell: z.boolean().optional(),
     /** The web onboarding (§5.7) was finished or skipped once. */
     webOnboarded: z.boolean().optional(),
+    /** "Equipo de modelos" (/ajustes → Avanzado): roles, routes, fallbacks and helpers. Off: one model for everything. */
+    modelTeam: z.boolean().default(false),
+    /** An upgrade kept a customised team on and "your team stays on" was not shown yet (cleared once shown). */
+    modelTeamNotice: z.literal(true).optional(),
+    /** /modelo's recent models: newest first, no routes, read as `?? []` (withRecentModel keeps it short). */
+    recentModels: z.array(z.string()).readonly().optional(),
 });
-export { hostModeAfterSandbox, modeFor, nextMode, PERMISSION_MODES } from "./modes.js";
+export { CYCLE_MODES, hostModeAfterSandbox, modeFor, nextMode, PERMISSION_MODES } from "./modes.js";
 /** app.json could not be used. The message is in the user's language, names the file and says what to do. */
 export class AppStateFileError extends Error {
     text;
@@ -67,8 +76,15 @@ export class AppStateFileError extends Error {
  */
 const SOFT_KEYS = new Set([
     "effort", "ui", "thinking", "stepCap", "localNumCtx", "shell", "goal", "mode", "trustedFolders", "privacyAck",
-    "spanishOffered", "recentProjects", "webOnboarded",
+    "spanishOffered", "recentProjects", "webOnboarded", "modelTeam", "modelTeamNotice", "recentModels",
 ]);
+/** The recent list after picking `ref`: it moves to the front once, at most RECENT_MODELS_MAX; a route is never recorded. */
+export function withRecentModel(recent, ref) {
+    const list = recent ?? [];
+    if (isAgentRoute(ref))
+        return list.slice(0, RECENT_MODELS_MAX);
+    return [ref, ...list.filter((item) => item !== ref)].slice(0, RECENT_MODELS_MAX);
+}
 const STATE_COPY = {
     dropped: {
         en: "{file} has a setting freevibe does not understand ({key}: {value}). Using the default for now. Fix it with /settings.",
@@ -99,6 +115,24 @@ function shownValue(value) {
     return plain.length > SHOWN_VALUE_MAX ? `${plain.slice(0, SHOWN_VALUE_MAX)}…` : plain;
 }
 const shownKey = (key) => key.replace(/[^\p{L}\p{N}_.\-$ ]/gu, "?").slice(0, SHOWN_VALUE_MAX);
+/** A 0.5 app.json (no modelTeam key) whose team the user had customised: its roles, strategy, helpers or a route. */
+function customisedTeam(saved, state) {
+    return Object.values(state.roleModels).some((ref) => ref !== undefined)
+        || state.tierPreference !== "balanced"
+        || saved.autoAdvisor === false || saved.autoSubtasks === false
+        || Object.values(state.projectModels).some((ref) => isAgentRoute(ref));
+}
+/**
+ * The upgrade to one model for everything (spec 2026-12-11). A file with a modelTeam key is never migrated
+ * again (every save writes it). Without the key, a customised 0.5 setup keeps the team on and owes one
+ * notice, as a saved flag: another process (the trust card, the web, -p) may write app.json first.
+ */
+export function migrateModelTeam(raw, state) {
+    const saved = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
+    if ("modelTeam" in saved || !customisedTeam(saved, state))
+        return { state, kept: false };
+    return { state: { ...state, modelTeam: true, modelTeamNotice: true }, kept: true };
+}
 /**
  * Reads app.json and says what it could not use. Broken JSON stops with an AppStateFileError that names
  * the file. One value freevibe does not understand: its default, with a notice, when that is safe
@@ -108,7 +142,7 @@ export async function readAppStateReport() {
     const file = freevibePaths().appState;
     const text = await readTextIfExists(file);
     if (text === undefined)
-        return { state: appSchema.parse({}), notices: [] };
+        return { state: migrateModelTeam({}, appSchema.parse({})).state, notices: [] };
     let raw;
     try {
         raw = JSON.parse(text);
@@ -119,7 +153,7 @@ export async function readAppStateReport() {
     }
     const whole = appSchema.safeParse(raw);
     if (whole.success)
-        return { state: whole.data, notices: [] };
+        return { state: migrateModelTeam(raw, whole.data).state, notices: [] };
     if (typeof raw !== "object" || raw === null || Array.isArray(raw))
         throw new AppStateFileError(fill(STATE_COPY.notObject, { file }), file);
     const saved = raw;
@@ -129,7 +163,8 @@ export async function readAppStateReport() {
     if (blocking !== undefined)
         throw new AppStateFileError(fill(STATE_COPY.blocked, describe(blocking)), file);
     const kept = Object.fromEntries(Object.entries(saved).filter(([key]) => !bad.includes(key)));
-    return { state: appSchema.parse(kept), notices: bad.map((key) => fill(STATE_COPY.dropped, describe(key))) };
+    // A garbled modelTeam is dropped like any soft key; the migration then decides from the rest.
+    return { state: migrateModelTeam(kept, appSchema.parse(kept)).state, notices: bad.map((key) => fill(STATE_COPY.dropped, describe(key))) };
 }
 export async function readAppState() {
     return (await readAppStateReport()).state;

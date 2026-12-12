@@ -228,13 +228,15 @@ describe("line mode: the theme is plain", () => {
     expect(lines.join("\n")).toContain("~/proyectos/app");
   });
 
-  it("names the /mode command instead of Shift+Tab, in both languages", () => {
+  it("the status line is the same in line mode and with the rich screen: mode · model · /help, no key list", () => {
     const model = { model: "kilo/kilo-auto/free", context: { estimate: 0 }, turnRequests: 0, meters: [], mode: "ask" as const, chatOnly: false, running: false };
     setLang("en");
-    expect(footerLines(model, context(true)).join("\n")).toContain("change mode: /mode");
-    expect(footerLines(model, context(true)).join("\n")).not.toContain("Tab");
-    expect(footerLines(model, context(false)).join("\n")).toContain("⇧Tab mode");
+    const shown = (plainMode: boolean): string => footerLines(model, context(plainMode)).join("\n");
+    expect(shown(true)).toContain("/help");
+    expect(shown(true)).not.toMatch(/Tab|change mode/u);
+    expect(shown(false)).not.toMatch(/Tab/u);
     setLang("es");
-    expect(footerLines(model, context(true)).join("\n")).toContain("cambiar modo: /modo");
+    expect(shown(true)).toContain("/ayuda");
+    expect(shown(true)).not.toContain("cambiar modo");
   });
 });

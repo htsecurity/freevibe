@@ -26,7 +26,7 @@
 </p>
 <p align="center"><sub>The waits for the model are sped up. The real session took about 3 minutes.</sub></p>
 
-<p align="center"><a href="#install">Install</a> | <a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v05">What's new</a> | <a href="#see-it">Screenshots</a>&nbsp;|&#8288;&nbsp;<a href="#faq">FAQ</a></p>
+<p align="center"><a href="#install">Install</a> | <a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v06">What's new</a> | <a href="#see-it">Screenshots</a>&nbsp;|&#8288;&nbsp;<a href="#faq">FAQ</a></p>
 
 ## Install
 
@@ -68,13 +68,28 @@ If you start it with `npx freevibe` instead, npm may ask `Ok to proceed? (y)` th
 
 <p align="center">
   <a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/demo-en.svg"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/demo-en.svg" width="100%" alt="Terminal recording: freevibe opens with its pixel capybara, is asked to fix a wrong invoice total, reads the code, runs the failing tests, asks before changing one line, and the tests pass, all on a free model"></a>
-  <br><sub>A real session on a free Kilo model, with no account. Pauses shortened ×4. Tap to open full size.</sub>
+  <br><sub>A real session on a free Kilo model, with no account. Pauses shortened ×8. Tap to open full size.</sub>
 </p>
 
 > [!NOTE]
-> **v0.5 preview.** Commands you approve run on your computer unless you use the sandbox (Apple silicon Mac with Colima).
+> **v0.6 preview.** Commands you approve run on your computer unless you use the sandbox (Apple silicon Mac with Colima).
 
-## What's new in v0.5
+## What's new in v0.6
+
+- **One model for everything, by default.** The first time you open a folder, freevibe takes the best free model that is ready, uses it for all the work and says which on the welcome screen. `/model` changes it, and the one you pick stays as that project's model.
+- **A new `/model`.** One screen, one plain line per model: your current one, recent ones, *Free and ready* and *On your computer*, then *More models…* (every model, with live prices), *Connect another provider…* and *Advanced…*. Each model says "free", "paid" or "local", once.
+- **Your local models, and why one cannot be used.** `/model` lists every Ollama model by its full name, and the ones that cannot use tools or do not fit in memory say why. LM Studio, llama-server or any OpenAI-compatible local server shows up in the same list.
+- **It asks before it changes the model.** When the model is still busy or failing after its retries, a card lets you retry, pick another model or use one on your computer. It never switches by itself. With `-p` it names the model, says how to change it and exits 1.
+- **Three basic modes.** `/mode` shows *Ask*, *Edit without asking* and *Plan only*, and Shift+Tab cycles those three. *Auto*, *Full permissions* and the new *Accept all* are under *More modes…*; the last two ask you to confirm first.
+- **New *Accept all* mode.** On your computer and for this session only, the AI runs any command that is not red (installs, network, `git commit`, scripts) without asking. It still asks for red ones such as `rm -rf`, `git push` or `sudo`, and paid models still ask first. Turn it on with `/mode accept-all` or `freevibe --accept-all`, always after a red warning card. It is a speed bump, not a barrier: to really isolate the AI, use the sandbox.
+- **Twelve basic commands and a calmer screen.** The `/` palette and `/help` show twelve; every other command still works when typed and is listed in `/help all`. `/settings` opens on five basics, and the status line always reads `mode · model · /help`.
+- **Model team, if you want it.** Roles, the automatic routes and switching to the next model when one runs out are still there: turn on **Model team** in `/settings` → Advanced. If you had customised your team, it stays on after the update and freevibe says so once.
+- **The web app keeps up**, with the same one-model default, the same Model team setting and the same list of local models.
+
+<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Release notes for every version</a></p>
+
+<details>
+<summary>New in v0.5</summary>
 
 - **The same task, several models.** `freevibe arena "task"` gives one task to up to 6 models at once. Each one works in its own copy of your folder in `~/freevibe-arena`, so your project never changes. Without `--models` it picks up to 3 from different providers, free ones first, and at least 2 when 2 free ones can race.
 - **Each model's cost, live.** A board shows what each one spends, its tokens and what it is doing. Paid models ask before they start, and `--max-cost` (default $1) caps the whole race.
@@ -83,7 +98,7 @@ If you start it with `npx freevibe` instead, npm may ask `Ok to proceed? (y)` th
 - **Your vote and your history.** `freevibe arena vote <run> <lane>` picks the winner, and `freevibe arena history` shows past races and your leaderboard per model. The judge's pick is kept apart from your votes.
 - **An Arena page in the web app**, with the same live race, the results, a preview of each site, the judge and the history.
 
-<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Release notes for every version</a></p>
+</details>
 
 <details>
 <summary>New in v0.4</summary>
@@ -94,7 +109,7 @@ If you start it with `npx freevibe` instead, npm may ask `Ok to proceed? (y)` th
 - **Your own commands and rules.** A Markdown file in `~/.freevibe/commands/` becomes a slash command of yours, and `~/.freevibe/AGENTS.md` holds your rules for every project. See [Make freevibe yours](https://github.com/htsecurity/freevibe/blob/main/docs/customization.md).
 - **`/settings` shows what is set.** Every preference comes with its current value.
 - **Menus that fit small terminals.** A menu taller than your window scrolls and tells you how many rows are hidden.
-- **Helpers in `-p` too.** With `/advisor` and `/subtasks` switched on, a `-p` run can use them (not with `--max-requests`, so that cap counts every request). A session that only used free models shows $0.00 in `/stats`.
+- **Helpers in `-p` too.** With Model team and `/advisor` and `/subtasks` switched on, a `-p` run can use them (not with `--max-requests`, so that cap counts every request). A session that only used free models shows $0.00 in `/stats`.
 - **One language per screen.** English screens show English command names and Spanish screens show Spanish ones. The old names still work. `freevibe help <command>` explains each option with examples.
 - **A more accessible web app.** Screen readers hear "Working" and "Finished" once instead of a timer, boxes and buttons have borders you can see, and Settings fits a 320 px phone.
 - **A notice when a new version is out.** freevibe tells you and shows the command to update. For this it asks `registry.npmjs.org` which version is the latest, at most once a day, and sends nothing about you. Turn it off with `FREEVIBE_NO_UPDATE_CHECK=1`.
@@ -122,8 +137,8 @@ If you start it with `npx freevibe` instead, npm may ask `Ok to proceed? (y)` th
 
 <table>
 <tr>
-<td valign="top" width="50%"><b>A real coding agent</b><br>It reads your project, edits files and runs commands, each behind an approval card. Five modes, from <i>plan only</i> to <i>full permissions</i>.</td>
-<td valign="top" width="50%"><b>Every model, with today's prices</b><br><code>/model</code> lists free, cheap and premium models with live prices. <code>/plan</code> picks one per role within your budget.</td>
+<td valign="top" width="50%"><b>A real coding agent</b><br>It reads your project, edits files and runs commands, each behind an approval card. Permission modes, from <i>plan only</i> to <i>full permissions</i>.</td>
+<td valign="top" width="50%"><b>Every model, with today's prices</b><br><code>/model</code> shows your model first, then the free ones that already work and the ones on your computer; <i>More models…</i> has them all, with live prices. <code>/plan</code> picks one per role within your budget and turns on Model team.</td>
 </tr>
 <tr>
 <td valign="top"><b>Premium models for less</b><br>Prompt caching, a context window sized by cost, and a pause every $5 unless you set <code>/maxcost</code>.</td>
@@ -140,7 +155,7 @@ If you start it with `npx freevibe` instead, npm may ask `Ok to proceed? (y)` th
 <table>
 <tr>
 <td valign="top" width="50%"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/free.svg" width="48" height="48" alt=""><br><b>Free from the first minute</b><br>Kilo's free models answer with no account and no key.</td>
-<td valign="top" width="50%"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/fallback.svg" width="48" height="48" alt=""><br><b>Never stuck on a limit</b><br>When one free AI runs out, the next one answers, and you see which.</td>
+<td valign="top" width="50%"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/fallback.svg" width="48" height="48" alt=""><br><b>One model, and you decide</b><br>One model does everything. If it runs out, freevibe tells you and you choose: wait, another model or one on your computer.</td>
 </tr>
 <tr>
 <td valign="top"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/asks.svg" width="48" height="48" alt=""><br><b>Asks before it acts</b><br>File edits and commands wait for your OK unless you choose a faster mode.</td>
@@ -157,7 +172,7 @@ If you start it with `npx freevibe` instead, npm may ask `Ok to proceed? (y)` th
 | | On your own | With freevibe |
 | --- | --- | --- |
 | Accounts | A website and an app per provider | One program. `/connect` gives you the link to each key page and checks the key |
-| A free limit runs out | You switch by hand | The next AI answers |
+| A free limit runs out | You switch by hand | It tells you and you pick another model; with Model team the next one answers |
 | Which AI answered | Depends on the app | Shown on every answer |
 | Spending | One dashboard per provider | `/maxcost` cap and `/stats` per model |
 | Private code | Up to you | `/local` with Ollama |
@@ -219,7 +234,9 @@ Free models can answer in a few seconds or take a minute or two when they are bu
 <details>
 <summary>Keep model calls on your computer (Ollama)</summary>
 
-Install [Ollama](https://ollama.com), type `/local` to pick a model, then `/privacy` → **Use Ollama only**. Web search and web pages still use the internet.
+Install [Ollama](https://ollama.com) and open `/model`: **On your computer** lists all your models, and the ones freevibe cannot use say why (for example "cannot use tools" or "does not fit in memory"). `/local` goes straight to that list. Pick one, then `/privacy` → **Use Ollama only**. Web search and web pages still use the internet.
+
+LM Studio, llama-server or any OpenAI-compatible local server connects with `/connect` → See all… → Custom API → Local server, and its models show up in the same list.
 
 </details>
 
@@ -236,17 +253,19 @@ npx freevibe web
 ## See it
 
 <table>
-<tr><th width="50%">Start</th><th width="50%">Pick any model, with today's prices</th></tr>
-<tr><td width="50%"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/welcome-en.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/welcome-en.svg" alt="The welcome card with the pixel capybara, the folder, the free model and the mode"></a></td><td width="50%"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/models-en.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/models-en.svg" alt="The /model picker with free, cheap and premium models, their prices and scores"></a></td></tr>
+<tr><th width="50%">Start</th><th width="50%">Pick your model on one screen</th></tr>
+<tr><td width="50%"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/welcome-en.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/welcome-en.svg" alt="The welcome card with the pixel capybara, the folder, the free model and the mode"></a></td><td width="50%"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/models-en.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/models-en.svg" alt="The /model picker: the current model, the free models that are ready, More models… and Connect another provider…"></a></td></tr>
 <tr><th>Is this session isolated? <code>/security</code></th><th>The web app</th></tr>
 <tr><td><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/security-en.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/security-en.svg" alt="The /security card: host mode, what can leave the computer, and how to use the sandbox"></a></td><td><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png" alt="The freevibe web app with a project open"></a></td></tr>
 </table>
 
 ## Free models, and what happens when one runs out
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/fallback-dark.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/fallback-light.png" width="640" alt="A staircase of free models: the first one is resting after a rate limit, so the next one answers and the reply says which provider it was"></picture></p>
+freevibe starts on the best free model that is ready and uses it for everything: the welcome says which, and `/model` changes it. If it hits its limit or fails, freevibe retries and, if it still gets no answer, tells you on a card: retry, pick another model or use one on your computer. It never switches models without asking. The one you pick stays as this project's model.
 
-freevibe starts on free models and stays there unless you choose otherwise. When one hits its limit, it rests and the next one in line answers; freevibe asks before it switches to a paid model.
+If you would rather it switched by itself, turn on **Model team** in `/settings` → Advanced (or `/settings team on`). Then each role can use another model, and when one rests after its limit, the next one in line answers; freevibe asks before it switches to a paid model.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/fallback-dark.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/fallback-light.png" width="640" alt="With Model team, a staircase of free models: the first one is resting after a rate limit, so the next one answers and the reply says which provider it was"></picture></p>
 
 10 free sources, checked against each provider's official pages (verified 2026-12-04):
 
@@ -329,7 +348,7 @@ freevibe -p "Fix the build error and verify the result" --sandbox
 
 <p align="center"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/cost-en.svg"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/cost-en.svg" width="100%" alt="The usage plan card with one model per role and its expected cost, above the /stats budget bar and per-model breakdown"></a></p>
 
-`/plan all afternoon, best results, under $20` picks a model for each role and sets the cap when you apply it. `/maxcost 20` is a hard cap. `/stats` shows cost, tokens and speed per model.
+`/plan all afternoon, best results, under $20` picks a model for each role and, when you apply it, sets the cap and turns on Model team. `/maxcost 20` is a hard cap. `/stats` shows cost, tokens and speed per model.
 
 ## Commands
 
@@ -337,14 +356,14 @@ freevibe -p "Fix the build error and verify the result" --sandbox
 
 | English | Spanish | What it does |
 | --- | --- | --- |
-| `/connect` | `/conectar` | Connect any AI API (Anthropic, OpenAI, Gemini, Groq, custom...) |
-| `/model` | `/modelo` | Choose which AI answers (or let freevibe choose) |
+| `/connect` | `/conectar` | Connect an AI provider: free, paid or your own server |
+| `/model` | `/modelo` | Choose which AI answers: free, paid or on your computer |
 | `/plan` | `/plan-uso` | Custom AI plan for your style & budget (e.g. /plan best quality < $20) |
 | `/roles` | `/roles` | Assign models by role (architect, coder, advisor, subtasks) |
 | `/maxcost` | `/presupuesto` | Spending limit in dollars: paid AI stops when it is reached |
 | `/stats` | `/estadisticas` | What this session has used: cost, tokens, speed and savings |
 | `/usage` | `/uso` | Quotas, limits & reset times per provider |
-| `/mode` | `/modo` | Permission mode: Ask, Auto-edit, Auto, Plan or Full permissions (⇧Tab) |
+| `/mode` | `/modo` | Permission mode: Ask, Edit without asking or Plan only (Shift+Tab); the rest under More modes… |
 | `/continue` | `/continuar` | Continue the last session of this project |
 | `/undo` | `/deshacer` | Restore files edited in the last turn |
 | `/security` | `/seguridad` | Is this session isolated? What can leave the computer |
@@ -352,10 +371,10 @@ freevibe -p "Fix the build error and verify the result" --sandbox
 | `/local` | `/local` | Use a private Ollama model on your computer |
 | `/sandbox` | `/sandbox` | Run the AI in a safe box: it works on a copy, away from your files |
 | `/theme` | `/tema` | Colours: dark, light, high contrast or none |
-| `/settings` | `/ajustes` | Default mode, step cap, premium request cost, UI & language |
+| `/settings` | `/ajustes` | Model, mode, language, colours, spend cap and Advanced |
 | `/help` | `/ayuda` | Show commands (/help <cmd> for details) |
 
-Type `/` to see them all, and `/help all` for the full list. Press Enter to queue a message while the AI answers, Esc to interrupt.
+Type `/` to see the basic ones, and `/help all` for the full list. Press Enter to queue a message while the AI answers, Esc to interrupt.
 
 </details>
 

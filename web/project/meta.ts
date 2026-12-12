@@ -27,7 +27,7 @@ function timesOf(data: Readonly<Record<string, unknown>>): GuardTimes | undefine
   return { keyGuardMs, typingPauseMs, typingKeyGuardMs };
 }
 
-const MODES: readonly PermissionModeWire[] = ["ask", "auto-edit", "auto", "plan", "full"];
+const MODES: readonly PermissionModeWire[] = ["ask", "auto-edit", "auto", "plan", "full", "accept-all"];
 
 export function modeDetailsOf(value: unknown): ModeDetails | undefined {
   if (!isRecord(value)) return undefined;

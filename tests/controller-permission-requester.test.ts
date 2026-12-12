@@ -36,7 +36,7 @@ afterEach(async () => {
 
 const STATE: AppState = {
   trustedFolders: {}, privacyAck: true, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-  effort: "medium", autoAdvisor: false, autoSubtasks: false, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
+  effort: "medium", autoAdvisor: false, autoSubtasks: false, modelTeam: true, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
 };
 
 const LIVE: LiveModelInfo = {
@@ -67,7 +67,8 @@ describe("the permission card's «lo pide:» line", () => {
     const text = stripTerminal(written);
     // The glyph the controller picks here: `›`, or `>` in line mode on win32 (CI).
     const prompt = escapeGlyph(lineGlyphs().prompt);
-    expect(text).toMatch(new RegExp(`lo pide: alpha ${prompt} Coder Supreme`, "u"));
-    expect(text).not.toMatch(new RegExp(`lo pide: alpha ${prompt} alpha-coder`, "u"));
+    // v0.6.0: the provider by its catalog name (ALPHA here, Kilo for kilo), never its id.
+    expect(text).toMatch(new RegExp(`lo pide: ALPHA ${prompt} Coder Supreme`, "u"));
+    expect(text).not.toMatch(new RegExp(`lo pide: alpha ${prompt}`, "u"));
   });
 });

@@ -109,20 +109,23 @@ describe("setMode full needs consent on the host and not in the sandbox", () => 
 });
 
 describe("cycleMode (Shift+Tab) never reaches Full", () => {
-  it("walks ask → auto-edit → auto → plan → ask, and from Full goes to ask", () => {
+  it("walks ask → auto-edit → plan → ask, and from Auto or Full goes to ask", () => {
     const { service, mode } = rig();
     const seen: PermissionMode[] = [];
     for (let i = 0; i < 5; i += 1) { service.cycleMode(); seen.push(mode()); }
-    expect(seen).toEqual(["auto-edit", "auto", "plan", "ask", "auto-edit"]);
+    expect(seen).toEqual(["auto-edit", "plan", "ask", "auto-edit", "plan"]);
     const full = rig({ start: "full" });
     full.service.cycleMode();
     expect(full.mode()).toBe("ask");
+    const auto = rig({ start: "auto" });
+    auto.service.cycleMode();
+    expect(auto.mode()).toBe("ask");
   });
 });
 
 describe("Auto outside the sandbox emits notice auto-host", () => {
-  it("from setMode, cycleMode and announceMode (startup, leaving the sandbox), once per turn-on", () => {
-    const { service, notices } = rig();
+  it("from setMode and announceMode (startup, leaving the sandbox), once per turn-on; cycleMode never turns Auto on", () => {
+    const { service, notices, mode } = rig();
     void service.setMode("auto", TUI_CLIENT);
     expect(notices()).toBe(1);
     void service.setMode("auto", TUI_CLIENT);
@@ -132,6 +135,9 @@ describe("Auto outside the sandbox emits notice auto-host", () => {
     expect(notices()).toBe(1);
     void service.setMode("auto-edit", WEB);
     service.cycleMode();
+    expect(mode()).toBe("plan");
+    expect(notices()).toBe(1);
+    void service.setMode("auto", WEB);
     expect(notices()).toBe(2);
     service.announceMode();
     expect(notices()).toBe(3);

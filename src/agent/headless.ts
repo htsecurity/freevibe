@@ -18,7 +18,7 @@ import { createSpendMeter, savedCeiling, type Billing, type SpendMeter } from ".
 import type { WebHostPolicy } from "./tools/web.js";
 import { DOCS_HOSTS, isDocsHost, normalizeHost } from "./tools/web-hosts.js";
 import type { LiveModelInfo } from "../providers/live-catalog.js";
-import type { AgentEvent, AgentHost, EscalationSignal, HistoryEntry, PermissionMode, PermissionRequest, Tool, TurnSummary } from "./types.js";
+import type { AgentEvent, AgentHost, EscalationSignal, HistoryEntry, LoopError, PermissionMode, PermissionRequest, Tool, TurnSummary } from "./types.js";
 import type { Lang } from "../lib/lang.js";
 
 export interface HeadlessOptions {
@@ -82,6 +82,11 @@ export interface HeadlessOptions {
   readonly maxRequests?: number;
   /** --max-time: wall-clock ms for the run; past it the run is aborted and exits 6. */
   readonly deadlineMs?: number;
+  /**
+   * One model for everything (the model team off): a long 429 ends the run in error (exit 1) instead of
+   * as quota (exit 4), and nothing falls back to another model. Nobody is asked either way.
+   */
+  readonly singleModel?: boolean;
 }
 
 export interface HeadlessTeam {
@@ -103,6 +108,8 @@ export interface HeadlessResult {
    * path, a web host. Untrusted text (the model's): the caller redacts and sanitizes it before printing.
    */
   readonly refusedActions: readonly string[];
+  /** Why the turn ended in error, when it did (the loop's last `error` event). */
+  readonly error?: LoopError;
 }
 
 /** For the model: why web_fetch did not reach a host (a -p run has nobody to approve it). */
@@ -251,6 +258,7 @@ export async function runHeadless(options: HeadlessOptions): Promise<HeadlessRes
   const refusedActions = new Set<string>();
   let refusedProjectTask = false;
   let windowRequested = false;
+  let failure: LoopError | undefined;
   const executor: Executor = options.executor.kind === "sandbox"
     ? options.executor
     : wrapHostExecutor(options.executor, (command) => approvedCommands.has(command), (command) => { refused = true; refusedActions.add(command); });
@@ -261,6 +269,7 @@ export async function runHeadless(options: HeadlessOptions): Promise<HeadlessRes
     },
     emit(event) {
       if (event.type === "tool-end" && event.declined) refused = true;
+      if (event.type === "error") failure = event.error;
       if (event.type === "answer" && event.privacy === "local" && !windowRequested) {
         windowRequested = true;
         void gateway.refreshLocalWindow();
@@ -328,13 +337,15 @@ export async function runHeadless(options: HeadlessOptions): Promise<HeadlessRes
       writer: options.writer,
       ...(options.changes ? { changes: options.changes } : {}),
       extraTools: [...web(), ...helpers],
+      ...(options.singleModel === true ? { singleModel: true } : {}),
     },
   });
   live.session = session;
   const deadline = withDeadline(options.signal, options.deadlineMs);
   try {
     const summary = await session.runTurn(options.prompt, deadline.signal);
-    return { code: exitCode(summary, refused, options, deadline), summary, refusedProjectTask, refusedActions: [...refusedActions] };
+    const ended = summary.stoppedBy === "error" && failure !== undefined ? { error: failure } : {};
+    return { code: exitCode(summary, refused, options, deadline), summary, refusedProjectTask, refusedActions: [...refusedActions], ...ended };
   } finally {
     deadline.clear();
     session.close();

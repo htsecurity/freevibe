@@ -40,8 +40,8 @@ export const MAX_SELECTION = 2_000;
 
 export type PromptKind =
   | "permission/file" | "permission/command" | "permission/web"
-  | "question/repeating" | "question/markup-leak" | "question/quota" | "question/spend-checkpoint"
-  | "consent/full-mode" | "consent/paid-model" | "consent/unknown-price" | "consent/trust-folder" | "consent/home-folder" | "consent/refused-folder"
+  | "question/repeating" | "question/markup-leak" | "question/quota" | "question/spend-checkpoint" | "question/model-failed"
+  | "consent/full-mode" | "consent/accept-all" | "consent/paid-model" | "consent/unknown-price" | "consent/trust-folder" | "consent/home-folder" | "consent/refused-folder"
   | "confirm/undo" | "confirm/undo-overwrite" | "confirm/sandbox-resume" | "confirm/sandbox-apply" | "confirm/sandbox-reset" | "confirm/vm-stop"
   | "confirm/provider-test" | "confirm/local-setup" | "confirm/catalog-update" | "confirm/configure-apply" | "confirm/ide-apply"
   | "confirm/plan-apply" | "confirm/key-remove" | "confirm/shutdown" | "confirm/token-rotate";
@@ -341,12 +341,17 @@ export interface DecodedQuestion {
   readonly answer: LoopAnswer;
   /** `question/quota` add-key: stop, and the clients open the keys screen (`action open-keys`). */
   readonly openKeys?: true;
+  /** pick-model (model-failed, single-model quota or markup-leak): stop, and the clients open /modelo (`action open-models`). */
+  readonly openModels?: true;
 }
 
 /** `question/*` maps 1:1 to LoopAnswer; `wait-until` takes the server-computed time; unknown values stop. */
 export function decodeQuestionAnswer(answer: Pick<PromptAnswer, "value" | "note">, facts: { readonly waitUntil?: number }): DecodedQuestion {
   switch (answer.value) {
     case "continue": return { answer: { kind: "continue" } };
+    // model-failed: the same model again.
+    case "retry": return { answer: { kind: "continue" } };
+    case "pick-model": return { answer: { kind: "stop" }, openModels: true };
     // An empty note stops, as the TUI always did.
     case "tell": return { answer: answer.note !== undefined && answer.note !== "" ? { kind: "tell", note: answer.note } : { kind: "stop" } };
     case "retry-other-model": return { answer: { kind: "retry-other-model" } };

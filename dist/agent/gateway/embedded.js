@@ -9,7 +9,9 @@ import { freevibePaths } from "../../lib/paths.js";
 import { listenerOwner } from "../../lib/loopback-owner.js";
 import { loadRuntime } from "../../lib/runtime.js";
 import { otherUserLocalProviders } from "../../providers/local-owner.js";
-import { stripTerminal } from "../../lib/sanitize.js";
+import { safeLabel, stripTerminal } from "../../lib/sanitize.js";
+import { uiFormat } from "../../lib/safe-text.js";
+import { enabledOllamaProvider, localApi } from "../../providers/local-api.js";
 import { VERSION } from "../../version.js";
 import { LoopbackTransport } from "../client/loopback.js";
 import { SingleFlight } from "../client/transport.js";
@@ -19,6 +21,13 @@ import { createUpstreamInterceptor } from "./interceptor.js";
 import { ollamaLoopbackOrigin, ollamaRunningWindow, showOllamaModel } from "./ollama-live.js";
 import { resolveNumCtx } from "./ollama-native.js";
 const LONG_BENCH = 10 * 60_000;
+/** The longest model name the local-tools error repeats. */
+const MODEL_NAME_MAX = 120;
+/** A direct local Ollama model without the tools capability: the turn ends with this, in the user's language. */
+const LOCAL_NO_TOOLS = {
+    en: "The local model {m} cannot use tools: pick another with /model",
+    es: "El modelo local {m} no sabe usar herramientas: elige otro con /modelo",
+};
 const sameMembers = (a, b) => a.size === b.size && [...a].every((id) => b.has(id));
 /** The runtime with `otherUserLocal` replaced (absent when empty, as loadRuntime builds it). */
 function withOtherUserLocal(runtime, otherUserLocal) {
@@ -57,7 +66,8 @@ export async function startEmbeddedGateway(options = {}) {
     let window;
     let sessionRoutes = {};
     const start = async (runtime, localSettings, carried) => {
-        const provider = runtime.catalog.providers.find(({ kind, id }) => kind === "local" && !runtime.config.disabledProviders.includes(id) && !runtime.otherUserLocal?.has(id));
+        // The Ollama-API provider (a custom OpenAI-compatible local server has no /api/show to probe).
+        const provider = enabledOllamaProvider(runtime);
         const localBase = provider && ollamaLoopbackOrigin(provider.baseUrl) ? provider.baseUrl : undefined;
         const localModel = runtime.config.localModel;
         const show = localBase && localModel ? await showOllamaModel(localBase, localModel, upstreamFetch) : undefined;
@@ -125,15 +135,16 @@ export async function startEmbeddedGateway(options = {}) {
                         yield { type: "error", error: { kind: "network", message: "The embedded gateway is closed." } };
                         return;
                     }
+                    // Only an Ollama-API model is probed (/api/show); a custom local server's model goes as it is (/v1/chat/completions).
                     const directLocal = state.context.aliasesOnly ? undefined
-                        : state.context.catalog.providers.find(({ id, kind }) => kind === "local" && request.model.startsWith(`${id}/`));
+                        : state.context.catalog.providers.find((item) => item.kind === "local" && request.model.startsWith(`${item.id}/`) && localApi(item, state.context) === "ollama");
                     if (directLocal) {
                         const model = request.model.slice(directLocal.id.length + 1);
                         const local = isLocalOllamaModel(model)
                             ? await showOllamaModel(directLocal.baseUrl, model, upstreamFetch)
                             : undefined;
                         if (!local?.capabilities.includes("tools")) {
-                            yield { type: "error", error: { kind: "network", message: "Choose a local Ollama model with tool support." } };
+                            yield { type: "error", error: { kind: "network", message: uiFormat(LOCAL_NO_TOOLS, { m: safeLabel(model, MODEL_NAME_MAX) }) } };
                             return;
                         }
                         interceptor.setLocalSettings({ ...state.settings, show: local });

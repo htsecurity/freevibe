@@ -2,12 +2,11 @@ import { CONFIRM_COPY } from "../../agent/service/copy.js";
 import { TOOLS_COPY } from "../../agent/service/copy-tools.js";
 import { INIT_PROMPT } from "../../agent/service/session-tools.js";
 import { parseEffort } from "../../agent/service/slash-dispatch.js";
-import { totalmem } from "node:os";
 import { entryChars, estimateTokens } from "../../agent/context.js";
-import { showOllamaModel } from "../../agent/gateway/ollama-live.js";
-import { deriveAgentRoutes, isLocalOllamaModel } from "../../agent/gateway/agent-routes.js";
+import { AGENT_LOCAL_ROUTE, deriveAgentRoutes } from "../../agent/gateway/agent-routes.js";
 import { formatUsd, formatUsdPrecise } from "../../agent/orchestrator/pricing.js";
 import type { AgentRole } from "../../agent/orchestrator/roles.js";
+import { MODEL_TEAM_COPY, teamOn } from "../../agent/orchestrator/model-team.js";
 import type { EffortLevel } from "../../agent/types.js";
 import type { GoalResult } from "../../agent/service/spending-control.js";
 import { configureCommand } from "../../commands/configure.js";
@@ -26,33 +25,32 @@ import { isGoalClear, parseMaxcostArg, parseObjective } from "../../lib/objectiv
 import { stripTerminal } from "../../lib/sanitize.js";
 import { EMPTY_SAFE, joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
 import { openUrl } from "../../lib/term.js";
-import { listOllamaModels, OLLAMA_ORIGIN, recommendLocalModel, sameModel } from "../../providers/ollama.js";
+import { ollamaModelOf } from "../../providers/local-api.js";
 import type { ChoiceOption } from "../../tui/screen.js";
 import { securityPanelLines } from "../views/security-panel.js";
 import { keyInfoReading, OpenRouterKeyPoller } from "../../usage/openrouter-key.js";
-import { modeFor, PERMISSION_MODES, updateAppState, type AppState } from "../app-state.js";
+import { modeFor, updateAppState, type AppState } from "../app-state.js";
 import type { AppController } from "../controller.js";
 import { appUsageRows } from "../usage.js";
 import { label as safeLabel, shortModel, type ViewContext } from "../views/format.js";
-import { modeLabel } from "../views/footer.js";
 import { helpFor } from "../views/help.js";
 import { connectApi } from "./connect.js";
 import { confirm, prose, select } from "./dialogs.js";
 import { chooseModel } from "./model-select.js";
-import { sessionModeCommand } from "./mode.js";
+import { pickSavedMode, sessionModeCommand } from "./mode.js";
 import { usagePlanCommand } from "./plan-usage.js";
 import { privacyCommand } from "./privacy.js";
 import { rolesCommand } from "./roles.js";
 import { sandboxCommand } from "./sandbox.js";
 import { stepCostSetting } from "./step-cost.js";
-import { settingsRows, settingsSavedLine } from "./settings-rows.js";
+import { ADVANCED_SETTINGS, modelDetail, settingsRows, type SettingKey } from "./settings-rows.js";
 import { themeCommand } from "./theme.js";
 import { keyDetailPrompt, keysPanelPrompt } from "../views/keys-panel.js";
 import { fullDiffLines } from "../views/permission-prompt.js";
 import { statsPanelLines, styledEffort } from "../views/stats-panel.js";
 import { statusPanelLines } from "../views/status-panel.js";
 import { toolGroupsPrompt, toolsPrompt, type ToolItem } from "../views/tools-panel.js";
-import { usageDetailLines, usagePanelLines, usagePanelPrompt } from "../views/usage-panel.js";
+import { readyUsageRows, usageDetailLines, usagePanelLines, usagePanelPrompt } from "../views/usage-panel.js";
 
 
 async function save(app: AppController, change: Partial<AppState>): Promise<void> {
@@ -91,21 +89,40 @@ async function local(app: AppController, arg: string): Promise<void> {
     if (length < 4_096 || length > 1_048_576) { app.commit(ui({ en: "Choose a context between 4096 and 1048576 tokens.", es: "Elige un contexto entre 4096 y 1048576 tokens." })); return; }
     await save(app, { localNumCtx: length });
     await app.restartGateway();
-  } else {
-    const status = await listOllamaModels({ timeoutMs: 1_500 });
-    if (!status.running) { app.commit(ui({ en: "Open Ollama, then try /local again.", es: "Abre Ollama y vuelve a probar /local." })); return; }
-    const infos = await Promise.all(status.models.slice(0, 40).map(async (model) => ({ model, info: await showOllamaModel(`${OLLAMA_ORIGIN}/v1`, model.name) })));
-    const eligible = infos.filter(({ model, info }) => isLocalOllamaModel(model.name) && (model.sizeBytes ?? Infinity) <= totalmem() && info?.capabilities.includes("tools"));
-    const recommendation = recommendLocalModel(app.gateway.runtime().catalog.localModels, totalmem())?.id;
-    if (!eligible.length) { app.commit(ui({ en: "No installed local model with tool support fits your memory.", es: "Ningún modelo local instalado con herramientas cabe en tu memoria." })); return; }
-    const model = await select(app, ui({ en: "Choose an Ollama model", es: "Elige un modelo de Ollama" }), eligible.map(({ model }) => ({ label: safeLabel(model.name), value: model.name, detail: recommendation !== undefined && sameModel(model.name, recommendation) ? ui({ en: "recommended", es: "recomendado" }) : undefined })));
-    if (!model) return;
-    await updateConfig({ localModel: model });
-    await app.restartGateway();
-    await app.chooseModel("freevibe/agent-local");
+    sayLocalWindow(app);
+    return;
   }
+  if (await localRoute(app)) return;
+  // A concrete model on this computer; the service saves an Ollama pick as config.localModel and restarts the gateway.
+  await chooseModel(app, "", { runCommand: (id) => runSlash(app, id, "") }, { only: "local" });
+}
+
+/** The local model's context window, once the gateway restarted with it. */
+function sayLocalWindow(app: AppController): void {
   const window = app.gateway.localWindow();
   if (window !== undefined) app.commit(uiFormat({ en: "Local context: {n} tokens.", es: "Contexto local: {n} tokens." }, { n: window }));
+}
+
+/**
+ * /local with the model team on and a local model it can use (localChoice): pick a usable Ollama model, save it as
+ * config.localModel, restart, then the Solo local route. True when it ran (a cancel included); false when it does not
+ * apply (team off, nothing usable).
+ */
+async function localRoute(app: AppController): Promise<boolean> {
+  if (!teamOn(app.state)) return false;
+  // The listing is refreshed when /local opens (localChoice reads it).
+  const listed = await app.localModels().catch(() => undefined);
+  if (app.localChoice() === undefined) return false;
+  const runtime = app.gateway.runtime();
+  const usable = (listed?.models ?? []).filter((row) => row.unusable === undefined && row.toolsUnknown !== true && ollamaModelOf(row.ref, runtime) !== undefined);
+  if (usable.length === 0) return false;
+  const model = await select(app, ui({ en: "Choose an Ollama model", es: "Elige un modelo de Ollama" }), usable.map((row) => ({ label: safeLabel(row.id), value: row.id, detail: row.recommended ? ui({ en: "recommended", es: "recomendado" }) : undefined })));
+  if (!model) return true;
+  await updateConfig({ localModel: model });
+  await app.restartGateway();
+  await app.chooseModel(AGENT_LOCAL_ROUTE);
+  sayLocalWindow(app);
+  return true;
 }
 
 async function usage(app: AppController): Promise<void> {
@@ -124,6 +141,8 @@ async function usage(app: AppController): Promise<void> {
   // The table is printed once, like /stats; only the short "which provider?" menu is a card.
   let rows = appUsageRows(app.gateway);
   app.commit(...usagePanelLines(rows, app.view()));
+  // Nothing set up yet: the panel says to connect a provider, and there is no provider to detail.
+  if (readyUsageRows(rows).length === 0) return;
   for (;;) {
     const selection = await app.screen.choose(usagePanelPrompt(rows));
     if (selection.kind === "close") return;
@@ -214,7 +233,7 @@ async function permissions(app: AppController): Promise<void> {
 }
 
 async function pickMode(app: AppController, arg: string) {
-  const mode = arg ? modeFor(arg) : await select(app, ui({ en: "Permission mode", es: "Modo de permisos" }), PERMISSION_MODES.map((value) => ({ label: modeLabel(value), value })));
+  const mode = arg ? modeFor(arg) : await pickSavedMode(app);
   if (arg && !mode) app.commit(ui({ en: "Use ask, edit, auto, or plan.", es: "Usa preguntar, editar, auto o plan." }));
   return mode;
 }
@@ -232,13 +251,34 @@ function theme(app: AppController, arg: string): Promise<void> {
   return themeCommand({ screen: app.screen, state: app.state, commit: (...lines) => app.commit(...lines), saveTheme: (choice) => save(app, { theme: choice }) }, arg);
 }
 
+/** A page of /ajustes; the Modelo row names the session's model, which only the controller knows. */
+function settingsPage(app: AppController, page: "basic" | "advanced"): readonly ChoiceOption<SettingKey | typeof ADVANCED_SETTINGS>[] {
+  return settingsRows(app.state, page).map((row) => (row.value === "model" ? { ...row, detail: modelDetail(app.session.model(), teamOn(app.state), app.modelFacts(app.session.model())) } : row));
+}
+
+/** A page of /ajustes. No Cancelar row: Esc closes it, as on /modelo and /modo. */
+function settingsPicker<T>(app: AppController, title: SafeText, options: readonly ChoiceOption<T>[]): Promise<T | undefined> {
+  return app.screen.choose<T | undefined>({ title, body: [], bodyWrap: "words", options, initialIndex: 0, cancelValue: undefined, tone: "normal", hint: ui(CONFIRM_COPY.pickerHint) });
+}
+
+/**
+ * /ajustes: the five basics, then "Avanzado…" (page 2, also typed as avanzado/advanced); a typed key goes straight to its setting.
+ * Words after a typed avanzado/advanced name the setting (`/ajustes avanzado equipo on`), so they never reach a row picked on page 2.
+ */
 async function settings(app: AppController, argument: string): Promise<void> {
-  const [field, ...args] = argument.split(/\s+/u);
-  const key = field || await select(app, ui({ en: "Settings", es: "Ajustes" }), settingsRows(app.state), [settingsSavedLine()]);
+  const [field, ...args] = argument.trim().split(/\s+/u);
+  if ((field === ADVANCED_SETTINGS || field === "avanzado") && args.length > 0) { await settings(app, args.join(" ")); return; }
+  const picked = field || await settingsPicker(app, ui({ en: "Settings", es: "Ajustes" }), settingsPage(app, "basic"));
+  const key = picked === ADVANCED_SETTINGS || picked === "avanzado"
+    ? await settingsPicker(app, ui({ en: "Settings · Advanced", es: "Ajustes · Avanzado" }), settingsPage(app, "advanced"))
+    : picked;
+  // Empty whenever a page was shown: only a typed key carries a value.
   const arg = args.join(" ");
-  if (key === "mode") {
+  if (key === "model" || key === "modelo") await chooseModel(app, arg, { runCommand: (id) => runSlash(app, id, "") });
+  else if (key === "team" || key === "equipo") await modelTeamSetting(app, arg);
+  else if (key === "mode") {
     const mode = await pickMode(app, arg);
-    if (mode) { await save(app, { mode }); app.setSessionMode(mode); }
+    if (mode) { await save(app, { mode }); await app.setSessionMode(mode); }
   } else if (key === "steps" || key === "context") {
     const value = Number(arg || await app.screen.readLine(ui({ en: "Enter a number:", es: "Introduce un número:" })));
     const range = key === "steps" ? [1, 200] as const : [4_096, 1_048_576] as const;
@@ -276,6 +316,14 @@ async function settings(app: AppController, argument: string): Promise<void> {
     ]);
     if (mode) { await save(app, { ui: mode }); app.commit(ui({ en: "The new screen mode applies the next time you open freevibe.", es: "El nuevo modo de pantalla se aplica la próxima vez que abras freevibe." })); }
   }
+}
+
+/** Equipo de modelos: on or off (setModelTeam saves it, reopens the session and says so in one line). */
+async function modelTeamSetting(app: AppController, arg: string): Promise<void> {
+  const picked = arg.trim() || await pickOnOff(app, ui({ en: "Model team", es: "Equipo de modelos" }));
+  if (!picked) return;
+  if (picked !== "on" && picked !== "off") { app.commit(ui({ en: "Use: /settings team on|off", es: "Usa: /ajustes equipo on|off" })); return; }
+  await app.setModelTeam(picked === "on");
 }
 
 function pickOnOff(app: AppController, title: SafeText): Promise<"on" | "off" | undefined> {
@@ -328,25 +376,30 @@ function advisorFailure(failure: string | undefined): SafeText {
   return uiFormat({ en: "unavailable ({r}).", es: "no disponible ({r})." }, { r: safeLabel(failure ?? "error", 24) });
 }
 
+/** A team setting saved with the team off: one line saying when it applies. */
+function teamLater(app: Pick<AppController, "state">): SafeText[] {
+  return teamOn(app.state) ? [] : [ui(MODEL_TEAM_COPY.appliesWithTeam)];
+}
+
 async function advisorCmd(app: AppController, arg: string): Promise<void> {
   const trimmed = arg.trim();
   if (trimmed === "on" || trimmed === "off") {
     const enabled = trimmed === "on";
     await save(app, { autoAdvisor: enabled });
     await app.open(app.session.history(), app.writer, true);
-    app.commit(enabled ? ui({ en: "Advisor enabled.", es: "Asesor activado." }) : ui({ en: "Advisor disabled.", es: "Asesor desactivado." }));
+    app.commit(enabled ? ui({ en: "Advisor enabled.", es: "Asesor activado." }) : ui({ en: "Advisor disabled.", es: "Asesor desactivado." }), ...teamLater(app));
     return;
   }
   if (trimmed === "auto") {
     await save(app, { autoAdvisor: true, roleModels: { ...app.state.roleModels, advisor: undefined } });
     await app.open(app.session.history(), app.writer, true);
-    app.commit(uiFormat({ en: "Advisor set to auto ({m}).", es: "Asesor en automático ({m})." }, { m: safeLabel(app.resolveRole("advisor") ?? "none", 50) }));
+    app.commit(uiFormat({ en: "Advisor set to auto ({m}).", es: "Asesor en automático ({m})." }, { m: safeLabel(app.resolveRole("advisor") ?? "none", 50) }), ...teamLater(app));
     return;
   }
   if (trimmed && !trimmed.includes(" ") && trimmed.includes("/")) {
     await save(app, { autoAdvisor: true, roleModels: { ...app.state.roleModels, advisor: trimmed } });
     await app.open(app.session.history(), app.writer, true);
-    app.commit(uiFormat({ en: "Advisor model set to {m}.", es: "Modelo del asesor cambiado a {m}." }, { m: safeLabel(trimmed, 60) }));
+    app.commit(uiFormat({ en: "Advisor model set to {m}.", es: "Modelo del asesor cambiado a {m}." }, { m: safeLabel(trimmed, 60) }), ...teamLater(app));
     return;
   }
   if (trimmed) {
@@ -534,7 +587,7 @@ async function subtasksCmd(app: AppController, arg: string): Promise<void> {
     const enabled = trimmed === "on";
     await save(app, { autoSubtasks: enabled });
     await app.open(app.session.history(), app.writer, true);
-    app.commit(enabled ? ui({ en: "Subtask delegation enabled.", es: "Delegación de subtareas activada." }) : ui({ en: "Subtask delegation disabled.", es: "Delegación de subtareas desactivada." }));
+    app.commit(enabled ? ui({ en: "Subtask delegation enabled.", es: "Delegación de subtareas activada." }) : ui({ en: "Subtask delegation disabled.", es: "Delegación de subtareas desactivada." }), ...teamLater(app));
     return;
   }
   const worker = app.resolveRole("worker") ?? "none";
@@ -581,10 +634,14 @@ export async function runSlash(app: AppController, name: string, arg: string): P
     case "/sandbox": await sandboxCommand(app, arg, { saveNetwork: (sandboxNetwork) => save(app, { sandboxNetwork }) }); break;
     case "/loops": await loopsCmd(app); break;
     case "/claves": await launchKeys(app, arg); break;
-    case "/modelo": await chooseModel(app, arg); break;
+    // Conectar and Avanzado's rows run their command through this switch (model-select.ts cannot import it).
+    case "/modelo": await chooseModel(app, arg, { runCommand: (id) => runSlash(app, id, "") }); break;
     case "/privado":
       await app.setPrivate();
-      app.commit(ui({ en: "Private mode: your local model and providers that don't train on your data (such as Cloudflare, by its free-tier policy). It may answer in chat-only mode if there is no local model.", es: "Modo privado: tu modelo local y proveedores que no entrenan con tus datos (como Cloudflare, según la política de su plan gratis). Puede responder en modo solo chat cuando no tienes modelo local." }));
+      app.commit(
+        ui({ en: "Private: your local model and providers that don't train on your data (such as Cloudflare).", es: "Privado: tu modelo local y proveedores que no entrenan con tus datos (como Cloudflare)." }),
+        ui({ en: "It may answer in chat-only mode if you have no local model.", es: "Puede responder en modo solo chat si no tienes modelo local." }),
+      );
       if (!app.gateway.localInfo()?.capabilities.includes("tools") && await confirm(app, ui(CONFIRM_COPY.localSetupTitle))) await local(app, "");
       break;
     case "/local": await local(app, arg); break;

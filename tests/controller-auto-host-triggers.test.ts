@@ -1,8 +1,9 @@
 /**
  * The Auto notice from all five triggers, each through its real entry point (web spec §0.2, P55, §3.4
  * T-PEND-3 for the TUI; S3 unit "Auto outside the sandbox emits the notice from all five triggers"):
- * /modo, /ajustes mode, Shift+Tab in the input box, a saved default or `--mode auto` at startup, and leaving
- * the sandbox into Auto. Inside the sandbox none of them prints it. And the Full consent (S3 unit
+ * /modo, /ajustes mode, a saved default or `--mode auto` at startup, and leaving the sandbox into Auto;
+ * Shift+Tab in the input box cycles only the three basic modes, so it never reaches Auto (2026-12-11 simple
+ * models UI). Inside the sandbox none of them prints it. And the Full consent (S3 unit
  * "setMode full needs consent on the host and not in the sandbox"): /modo completo asks on the host and
  * not in the sandbox, and no other entry point (/ajustes, Shift+Tab, a saved mode, leaving the sandbox)
  * reaches Full at all. These rules still live in AppController and commands/mode.ts (S3 part 3
@@ -57,7 +58,7 @@ const FULL_TITLE = "¿Activar permisos completos durante esta sesión?";
 function appState(mode: AppState["mode"]): AppState {
   return {
     trustedFolders: {}, privacyAck: true, projectModels: {}, mode, ui: "plain", thinking: false, tierPreference: "balanced",
-    effort: "medium", autoAdvisor: false, autoSubtasks: false, sandboxNetwork: "offline", roleModels: {}, spanishOffered: false,
+    effort: "medium", autoAdvisor: false, autoSubtasks: false, modelTeam: true, sandboxNetwork: "offline", roleModels: {}, spanishOffered: false,
   };
 }
 
@@ -127,11 +128,13 @@ describe("the Auto notice outside the sandbox, from each of the five triggers", 
     expect(t.notices()).toBe(1);
   });
 
-  it("3. Shift+Tab in the input box (ask → editar → auto)", async () => {
+  it("3. Shift+Tab in the input box no longer reaches Auto (ask → editar sin preguntar → solo planear → preguntar), so it never prints it", async () => {
     const t = await tui();
     await t.run([{ shiftTab: 1 }, { shiftTab: 1 }]);
-    expect(t.app.session.mode()).toBe("auto");
-    expect(t.notices()).toBe(1);
+    expect(t.app.session.mode()).toBe("plan");
+    await t.run([{ shiftTab: 1 }]);
+    expect(t.app.session.mode()).toBe("ask");
+    expect(t.notices()).toBe(0);
   });
 
   it.each([
@@ -146,7 +149,7 @@ describe("the Auto notice outside the sandbox, from each of the five triggers", 
 
   it("5. leaving the sandbox into Auto (and none of the triggers prints it inside the sandbox)", async () => {
     const t = await tui({ sandbox: true });
-    await t.run([{ submit: "/modo auto" }, { submit: "/ajustes mode auto" }, { shiftTab: 4 }]);
+    await t.run([{ shiftTab: 3 }, { submit: "/modo auto" }, { submit: "/ajustes mode auto" }]);
     expect(t.app.sandboxSession).toBeDefined();
     expect(t.app.session.mode()).toBe("auto");
     expect(t.notices()).toBe(0);
@@ -174,7 +177,7 @@ describe("Full needs its consent on the host, not in the sandbox, and only /modo
 
   it("/ajustes mode completo, Shift+Tab and leaving the sandbox never reach Full", async () => {
     const t = await tui();
-    await t.run([{ submit: "/ajustes mode completo" }, { shiftTab: 1 }, { shiftTab: 1 }, { shiftTab: 1 }, { shiftTab: 1 }]);
+    await t.run([{ submit: "/ajustes mode completo" }, { shiftTab: 1 }, { shiftTab: 1 }, { shiftTab: 1 }]);
     expect(t.app.session.mode()).toBe("ask");
     expect(await t.app.enterSandbox()).toBe(true);
     await runSlash(t.app, "/modo", "completo");

@@ -3,8 +3,8 @@ import { coerceToolName } from "../../agent/tools/coerce.js";
 import type { AgentEvent, AnswerOrigin, AttemptSummary, LoopError, LoopQuestion, Notice, ToolProgressEvent, TurnSummary } from "../../agent/types.js";
 import type { ChoicePrompt } from "../../tui/screen.js";
 import { formatUsd } from "../../agent/orchestrator/pricing.js";
-import { questionCard } from "../../agent/service/cards.js";
-import { NOTICE_COPY, NOTICE_ESCALATION_REASONS, NOTICE_FORK_COPY, NOTICE_LOST_REASONS, NOTICE_RETRY_COPY, NOTICE_WAITING_COPY, PRIVACY_NOTICE_COPY, QUESTION_COPY } from "../../agent/service/copy.js";
+import { modelFailedReason, questionCard } from "../../agent/service/cards.js";
+import { HOST_COMMANDS_NOTICE, MODEL_FAILED_COPY, NOTICE_COPY, NOTICE_ESCALATION_REASONS, NOTICE_FORK_COPY, NOTICE_LOST_REASONS, NOTICE_RETRY_COPY, NOTICE_WAITING_COPY, PRIVACY_NOTICE_COPY, QUESTION_COPY } from "../../agent/service/copy.js";
 import { joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
 import { stripTerminal } from "../../lib/sanitize.js";
 import type { PrivacyClass } from "../../usage/types.js";
@@ -39,14 +39,15 @@ export function userLines(text: string, ctx: ViewContext): SafeText[] {
  * The served model is named (rule 8); `(pedido)` marks an alias route whose real model is unknown.
  * Privacy is not repeated here: privacyNoticeLines says it once per provider.
  */
-export function answerTag(origin: AnswerOrigin, _privacy: PrivacyClass, ctx: ViewContext, facts?: ModelFacts): SafeText[] {
+export function answerTag(origin: AnswerOrigin, _privacy: PrivacyClass, ctx: ViewContext, facts?: ModelFacts, providerName?: string): SafeText[] {
   const { style } = ctx.theme;
   const raw = origin.served ?? origin.model;
   const requested = origin.served === undefined && isAliasModel(origin.model);
   const name = requested
     ? joinSafe([modelName(raw, facts), SPACE(), ui({ en: "(requested)", es: "(pedido)" })])
     : modelName(raw, facts);
-  const text = dotted([name, label(origin.provider), facts ? priceBadge(facts, ctx.theme) : undefined]);
+  // The provider's catalog name (Kilo), not its id (kilo), when the caller knows it.
+  const text = dotted([name, label(providerName ?? origin.provider, 40), facts ? priceBadge(facts, ctx.theme) : undefined]);
   return wrapText(style.textMuted(text), answerWidth(ctx)).map((row) => joinSafe([spaces(ANSWER_INDENT), row]));
 }
 
@@ -54,15 +55,18 @@ export function answerTag(origin: AnswerOrigin, _privacy: PrivacyClass, ctx: Vie
  * The privacy notice unless this provider already gave it for this class in the session. Keyed by
  * provider and class, so Ollama going from a local model to a `:cloud` one still warns.
  */
-export function privacyNoticeOnce(seen: ReadonlySet<string>, provider: string, privacy: PrivacyClass, ctx: ViewContext): { readonly lines: SafeText[]; readonly seen: ReadonlySet<string> } {
+export function privacyNoticeOnce(seen: ReadonlySet<string>, provider: string, privacy: PrivacyClass, ctx: ViewContext, providerName?: string): { readonly lines: SafeText[]; readonly seen: ReadonlySet<string> } {
   const key = `${provider}\u0000${privacy}`;
   if (seen.has(key)) return { lines: [], seen };
-  return { lines: privacyNoticeLines(provider, privacy, ctx), seen: new Set([...seen, key]) };
+  return { lines: privacyNoticeLines(provider, privacy, ctx, providerName), seen: new Set([...seen, key]) };
 }
 
-/** What a provider's privacy class means for the user's prompts (said once, see privacyNoticeOnce). */
-export function privacyNoticeLines(provider: string, privacy: PrivacyClass, ctx: ViewContext): SafeText[] {
-  const p = label(provider);
+/**
+ * What a provider's privacy class means for what the user sends (said once, see privacyNoticeOnce). The
+ * provider is named by its catalog name (Kilo) when the caller knows it, else by its id.
+ */
+export function privacyNoticeLines(provider: string, privacy: PrivacyClass, ctx: ViewContext, providerName?: string): SafeText[] {
+  const p = label(providerName ?? provider, 40);
   const text = ((): SafeText | undefined => {
     switch (privacy) {
       case "yes":
@@ -83,6 +87,14 @@ export function privacyNoticeLines(provider: string, privacy: PrivacyClass, ctx:
   if (text === undefined) return [];
   const { style, glyph } = ctx.theme;
   return marked(style.warning(glyph.warn), wrapText(style.warning(text), answerWidth(ctx)));
+}
+
+/**
+ * «Los comandos se ejecutan en tu ordenador. Para aislarlos, usa /sandbox.»: printed once per session, before
+ * the first command approval on the host (controller.ts #choosePermission).
+ */
+export function hostCommandsNoticeLines(ctx: ViewContext): SafeText[] {
+  return indented(ctx.theme.style.warning(ui(HOST_COMMANDS_NOTICE)), ctx);
 }
 
 /** True when the tag must be printed: the provider or served model changed (§7.5). */
@@ -390,13 +402,22 @@ function teamRequestsText(coder: number, helpers: NonNullable<TurnSummary["helpe
   return joinSafe([total, ui({ en: " (", es: " (" }), roles, ui({ en: ")", es: ")" })]);
 }
 
-function requestsText(summary: TurnSummary): SafeText {
+/** How the controller words the summary: providers by their catalog name, and whether the model team is on. */
+export interface SummaryOptions {
+  /** A provider's catalog name (Kilo) for its id (kilo); without it the id is shown. */
+  readonly providerName?: (id: string) => string;
+  /** False: one model for everything, so a turn on one provider needs no breakdown. Unset keeps it. */
+  readonly team?: boolean;
+}
+
+function requestsText(summary: TurnSummary, options: SummaryOptions): SafeText {
   const helpers = summary.helperRequests;
   if (helpers !== undefined && helpers.subtasks + helpers.advisor > 0) return teamRequestsText(summary.requests, helpers);
   const providers = Object.entries(summary.byProvider).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   const total = summary.requests === 1 ? ui({ en: "1 request", es: "1 petición" }) : uiFormat({ en: "{n} requests", es: "{n} peticiones" }, { n: count(summary.requests) });
-  if (providers.length === 0) return total;
-  const parts = joinSafe(providers.map(([name, n]) => uiFormat({ en: "{p} ×{n}", es: "{p} ×{n}" }, { p: label(name), n: count(n) })), ui({ en: ", ", es: ", " }));
+  if (providers.length === 0 || (options.team === false && providers.length === 1)) return total;
+  const name = options.providerName ?? ((id: string): string => id);
+  const parts = joinSafe(providers.map(([id, n]) => uiFormat({ en: "{p} ×{n}", es: "{p} ×{n}" }, { p: label(name(id)), n: count(n) })), ui({ en: ", ", es: ", " }));
   return joinSafe([total, ui({ en: " (", es: " (" }), parts, ui({ en: ")", es: ")" })]);
 }
 
@@ -409,12 +430,12 @@ function filesText(summary: TurnSummary): SafeText | undefined {
   return uiFormat({ en: "{f} (+{a} −{r})", es: "{f} (+{a} −{r})" }, { f: noun, a: count(added), r: count(removed) });
 }
 
-/** `✓ Hecho · 5 peticiones (kilo ×5) · 2 archivos (+31 −1) · 9,8 s` (A13.11: every stoppedBy). */
-export function turnSummaryLines(summary: TurnSummary, ctx: ViewContext): SafeText[] {
+/** `✓ Hecho · 5 peticiones (Kilo ×4, Groq ×1) · 2 archivos (+31 −1) · 9,8 s` (A13.11: every stoppedBy). */
+export function turnSummaryLines(summary: TurnSummary, ctx: ViewContext, options: SummaryOptions = {}): SafeText[] {
   const { theme } = ctx;
   const stop = stopText(summary);
   const commands = summary.commandsRun > 0 ? (summary.commandsRun === 1 ? ui({ en: "1 command", es: "1 comando" }) : uiFormat({ en: "{n} commands", es: "{n} comandos" }, { n: count(summary.commandsRun) })) : undefined;
-  const stats = dotted([requestsText(summary), filesText(summary), commands, elapsed(summary.ms)]);
+  const stats = dotted([requestsText(summary, options), filesText(summary), commands, elapsed(summary.ms)]);
   if (stop.ok) return line(theme.style.success(theme.glyph.ok), dotted([theme.style.bold(stop.text), stats]), ctx);
   const glyph = summary.stoppedBy === "error" || summary.stoppedBy === "sandbox-lost" ? theme.style.danger(theme.glyph.fail) : theme.style.warning(theme.glyph.warn);
   return [...line(glyph, stop.text, ctx), ...indented(theme.style.textMuted(stats), ctx)];
@@ -504,16 +525,21 @@ export function eventLines(event: AgentEvent, ctx: ViewContext, previous?: Answe
 /* ───────────────────────── Questions (§6.4) ───────────────────────── */
 
 /** What the user picked; S15 maps it to a LoopAnswer ("tell" opens the note input). */
-export type QuestionChoice = "continue" | "stop" | "tell" | "retry-other-model";
+export type QuestionChoice = "continue" | "stop" | "tell" | "retry-other-model" | "retry" | "pick-model" | "use-local";
 
 /**
- * `repeating`, `markup-leak` and `spend-checkpoint` (the quota question is quota-card.ts). The options,
+ * `repeating`, `markup-leak`, `spend-checkpoint` and `model-failed` (the quota question is quota-card.ts). The options,
  * default and cancel come from the shared CardSpec (agent/service/cards.ts, web spec D7); the words from
  * agent/service/copy.ts.
  */
-export function questionPrompt(question: Exclude<LoopQuestion, { kind: "quota" }>, ctx: ViewContext): ChoicePrompt<QuestionChoice> {
+export function questionPrompt(question: Exclude<LoopQuestion, { kind: "quota" }>, ctx: ViewContext, modelLabel?: SafeText): ChoicePrompt<QuestionChoice> {
   const card = questionCard(question);
-  const options = card.options.map((option) => ({ label: cardText(option.label), value: option.value as QuestionChoice }));
+  // model-failed: the caller names the model as the footer does (its live name); the card's own words carry the ref.
+  const named = question.kind === "model-failed" && modelLabel !== undefined;
+  const options = card.options.map((option) => ({
+    label: named && option.value === "retry" ? uiFormat(MODEL_FAILED_COPY.retry, { m: modelLabel }) : cardText(option.label),
+    value: option.value as QuestionChoice,
+  }));
   const shape = {
     options,
     initialIndex: Math.max(0, card.options.findIndex((option) => option.value === card.defaultValue)),
@@ -538,6 +564,13 @@ export function questionPrompt(question: Exclude<LoopQuestion, { kind: "quota" }
         ...shape,
         title: uiFormat(QUESTION_COPY.spendTitle, { s: label(formatUsd(question.spentUsd), 16) }),
         body: [uiFormat(QUESTION_COPY.spendEvery, { e: label(formatUsd(question.everyUsd), 16) }), ui(QUESTION_COPY.spendCap)],
+      };
+    case "model-failed":
+      // The option labels name the model and the local model: they come from the card (cardText sanitizes them).
+      return {
+        ...shape,
+        title: uiFormat(MODEL_FAILED_COPY.title, { m: modelLabel ?? label(question.model, MAX_TEXT) }),
+        body: [cardText(modelFailedReason(question.error))],
       };
     default:
       return unreachable(question);

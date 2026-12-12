@@ -4,7 +4,7 @@
  */
 import { planeGet } from "../api.js";
 import { commandsOf } from "./command-match.js";
-export { paletteMatches } from "./command-match.js";
+export { paletteMatches, PALETTE_MAX_ROWS } from "./command-match.js";
 let loading;
 /** The commands, loaded once; an empty list while the server cannot be reached (retried on the next call). */
 export function loadCommands() {

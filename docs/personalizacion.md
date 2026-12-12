@@ -56,6 +56,7 @@ Se guardan en `~/.freevibe/app.json`. Cámbialas con el comando; la clave es lo 
 | Qué | Comando | Clave en app.json | Valores |
 | --- | --- | --- | --- |
 | Modo de permisos al empezar | `/ajustes mode`, `--mode` | `mode` | `ask`, `auto-edit`, `auto`, `plan` |
+| Equipo de modelos | `/ajustes equipo on`, `/ajustes equipo off` | `modelTeam` | `false` (por defecto), `true` |
 | Esfuerzo de razonamiento | `/esfuerzo` | `effort` | `low`, `medium`, `high`, `max` |
 | Pasos que la IA puede dar por tarea | `/ajustes steps` | `stepCap` | de 1 a 200 |
 | Tope de gasto | `/maxcost 5` | `budgetUsd` | dólares |
@@ -70,7 +71,9 @@ Se guardan en `~/.freevibe/app.json`. Cámbialas con el comando; la clave es lo 
 | Contexto del modelo local | `/ajustes context` | `localNumCtx` | tokens |
 | Shell para los comandos | `/ajustes shell` | `shell` | una ruta completa |
 
-Permisos completos no se guarda nunca: lo activas para una sesión con `/modo`.
+Con Equipo de modelos desactivado (lo normal), un solo modelo hace todo: el que eliges en `/modelo`. Si falla, freevibe te pregunta qué hacer en vez de cambiar de modelo. El asesor, las subtareas, los modelos por rol y la estrategia de primero gratis o máxima calidad se guardan, pero solo se aplican con Equipo de modelos activado (`/ajustes` → Avanzado o `/modelo` → Avanzado). Si antes de esta versión habías cambiado alguno de ellos, o guardado una ruta automática, Equipo de modelos empieza activado para ti y freevibe te lo dice una vez.
+
+Permisos completos y Aceptar todo no se guardan nunca: los activas para una sesión con `/modo` → Más modos… (`/modo aceptar-todo`, o arrancando con `freevibe --accept-all`). Aceptar todo ejecuta cualquier comando sin preguntar salvo los rojos (rm -rf, git push, publicar, sudo, archivos protegidos…), y solo en tu ordenador.
 
 Si editas `app.json` a mano y freevibe no entiende un valor, te dice el archivo, el ajuste y el valor. En los ajustes inofensivos usa el valor por defecto y sigue. En los que tocan dinero o seguridad (topes de gasto, red del sandbox, qué modelos se usan) se detiene y te pide corregir la línea, para no adivinar.
 

@@ -6,7 +6,7 @@
  * gateways on one scripted mock upstream; HOME and FREEVIBE_HOME are a fresh temp folder.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { readAppState } from "../src/app/app-state.js";
+import { readAppState, updateAppState } from "../src/app/app-state.js";
 import { jsonOf } from "./helpers/raw-http.js";
 import { apiRig, type ApiRig } from "./helpers/web-api.js";
 import { scripted, until } from "./helpers/web-hub.js";
@@ -43,6 +43,19 @@ describe("PUT /settings: the S7 fields", () => {
     expect(await readAppState()).toEqual(before);
     // The S4 language answer is unchanged.
     expect(dataOf(await made.send("PUT", "/app/api/settings", { lang: "en" }))).toEqual({ lang: "en", restart: "none" });
+  });
+
+  it("PUT agent settings { modelTeam: true } saves it; an unknown key is still refused", async () => {
+    const made = await rig();
+    await updateAppState((state) => ({ ...state, modelTeamNotice: true }));
+    expect(dataOf(await made.send("PUT", "/app/api/settings", { modelTeam: true }))).toEqual({ modelTeam: true, restart: "none" });
+    expect((await readAppState()).modelTeam).toBe(true);
+    // Choosing the setting answers the once-only "your team stays on" line.
+    expect((await readAppState()).modelTeamNotice).toBeUndefined();
+    const bad = await made.send("PUT", "/app/api/settings", { modelTeam: true, team: true });
+    expect(bad.status).toBe(400);
+    expect((await made.send("PUT", "/app/api/settings", { modelTeam: "yes" })).status).toBe(400);
+    expect(dataOf<{ modelTeam: boolean }>(await made.get("/app/api/roles")).modelTeam).toBe(true);
   });
 
   it("an idle project restarts now; a busy one after its turn (D21)", async () => {

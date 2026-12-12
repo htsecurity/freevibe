@@ -86,6 +86,8 @@ export interface CommandMeta {
   readonly names: { readonly es: readonly string[]; readonly en: readonly string[] };
   readonly group: string;
   readonly risky: boolean;
+  /** One of the basic commands: the only ones a bare "/" offers (the TUI's BASIC_COMMANDS). */
+  readonly basic: boolean;
   readonly summary: WireLocalized;
   /** Position in the palette's priority list; null when the command has none. */
   readonly paletteRank: number | null;
@@ -119,7 +121,7 @@ export interface MetaResponse {
     readonly groups: readonly { readonly id: string; readonly title: WireLocalized }[];
   };
   readonly commands: readonly CommandMeta[];
-  /** The order Shift+Tab cycles through (Full never). */
+  /** The order Shift+Tab cycles through: the three basic modes (never Auto, Full or Accept all). */
   readonly modeCycle: readonly string[];
   readonly shortcuts: readonly ShortcutMeta[];
   readonly promptGuard: { readonly keyGuardMs: number; readonly typingPauseMs: number; readonly typingKeyGuardMs: number };
@@ -304,6 +306,10 @@ export interface WelcomeWire {
   readonly goal?: string;
   /** The project's previous session, updated less than 24 h ago; its first prompt is redacted. */
   readonly lastSession?: { readonly ageMs: number; readonly firstPrompt: string };
+  /** R2: the team is off and no free model was ready: the card says so, and its model row says «Sin modelo». */
+  readonly noModel?: true;
+  /** Once, after an upgrade kept a customised model team on (app.json modelTeamNotice): the card says so. */
+  readonly teamKept?: true;
 }
 
 export interface ProjectState {
@@ -360,7 +366,7 @@ export type HostEventWire =
  * wire type, so a core change that breaks the client fails the typecheck.
  */
 
-export type PermissionModeWire = "ask" | "auto-edit" | "auto" | "full" | "plan";
+export type PermissionModeWire = "ask" | "auto-edit" | "auto" | "full" | "accept-all" | "plan";
 export type EffortWire = "low" | "medium" | "high" | "max";
 
 export interface AnswerOriginWire {
@@ -386,6 +392,8 @@ export interface StatusWire {
   readonly facts?: { readonly name?: string; readonly isFree: boolean };
   /** P76: each ready provider's first usage meter; the page shows those near their limit, as the TUI footer does. */
   readonly meters?: readonly StatusMeterWire[];
+  /** R2: the team is off and no free model was ready: the Modelo control says «Sin modelo», whatever `model` holds. */
+  readonly noModel?: true;
 }
 
 export interface UsageMeterWire {

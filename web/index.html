@@ -311,9 +311,9 @@
               <p class="group-note" data-i18n="modeNote">Cómo trabaja el agente en un proyecto nuevo.</p>
               <div class="seg" role="group" aria-labelledby="mode-title">
                 <button type="button" data-mode="ask" aria-pressed="false" data-i18n="defaultModeAsk">Preguntar</button>
-                <button type="button" data-mode="auto-edit" aria-pressed="false" data-i18n="defaultModeAutoEdit">Editar solo</button>
+                <button type="button" data-mode="auto-edit" aria-pressed="false" data-i18n="defaultModeAutoEdit">Editar sin preguntar</button>
                 <button type="button" data-mode="auto" aria-pressed="false" data-i18n="defaultModeAuto">Automático</button>
-                <button type="button" data-mode="plan" aria-pressed="false" data-i18n="defaultModePlan">Planificar</button>
+                <button type="button" data-mode="plan" aria-pressed="false" data-i18n="defaultModePlan">Solo planear</button>
               </div>
               <p class="group-note" id="mode-note" role="status" hidden></p>
             </section>
@@ -361,6 +361,12 @@
           <div class="settings-col" data-settings="modelos" hidden>
             <h2 class="set-h2" tabindex="-1" data-i18n="setModels">Modelos</h2>
             <p class="lede" id="ms-target" role="status"></p>
+            <section class="group" id="ms-team-group" aria-labelledby="ms-team-title">
+              <h3 class="group-title" id="ms-team-title" data-i18n="teamName">Equipo de modelos</h3>
+              <label class="check-row"><input type="checkbox" class="ms-agent-switch" id="ms-team"> <span data-i18n="teamName">Equipo de modelos</span></label>
+              <p class="group-note" data-i18n="teamNote">Apagado, un solo modelo hace todo el trabajo y, si falla, te preguntamos. Encendido, cada rol puede usar otro modelo y, si uno falla, responde otro.</p>
+              <p class="group-note" id="ms-team-note" role="status"></p>
+            </section>
             <section class="group" id="roles-group" aria-labelledby="roles-title">
               <h3 class="group-title" id="roles-title" data-i18n="rolesTitle">Roles</h3>
               <p class="group-note" data-i18n="rolesNote">Cada parte del trabajo usa su propio modelo. «Automático» deja que freevibe elija el mejor disponible.</p>

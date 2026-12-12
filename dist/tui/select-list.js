@@ -135,6 +135,12 @@ function optionRows(label, detail, number, selected, inner, theme, labelWrap) {
     const detailRows = detail === undefined ? [] : wrapText(theme.style.textMuted(detail), Math.max(1, inner - textWidth(indent))).map((row) => joinSafe([indent, row]));
     return [...labelRows, ...detailRows];
 }
+/** The dim heading over the first option of a group (`section` differs from the option before it); none otherwise. */
+function sectionRows(section, previous, inner, theme) {
+    if (section === undefined || section === previous)
+        return [];
+    return [joinSafe([spaces(2), theme.style.textFaint(truncateCells(section, Math.max(1, inner - 2), theme))])];
+}
 const BLANK = ui({ en: "", es: "" });
 /** With fewer options than this in view, only the highlighted option keeps its detail line. */
 const MIN_WINDOW_OPTIONS = 3;
@@ -175,7 +181,12 @@ export function renderSelectView(prompt, state, options) {
     const inner = Math.max(1, Math.floor(options.width) - 4);
     // A guarded prompt (permission prompts) may quote a command in a label: those wrap losslessly.
     const labelWrap = prompt.keyGuardMs === undefined ? "words" : "exact";
-    const blocks = (details) => prompt.options.map((option, index) => optionRows(option.label, details || index === state.index ? option.detail : undefined, index + 1, index === state.index, inner, theme, labelWrap));
+    // A section line belongs to the block of the option it heads, so the window counts it in that option's height.
+    // With very little room (details off) section lines go too, like the detail lines.
+    const blocks = (details) => prompt.options.map((option, index) => [
+        ...(details ? sectionRows(option.section, prompt.options[index - 1]?.section, inner, theme) : []),
+        ...optionRows(option.label, details || index === state.index ? option.detail : undefined, index + 1, index === state.index, inner, theme, labelWrap),
+    ]);
     const hint = prompt.hint === undefined ? [] : wrapText(theme.style.textMuted(prompt.hint), inner);
     const body = prompt.body.flatMap((line) => prompt.bodyWrap === "words" ? wrapText(line, inner) : wrapExact(line, inner, theme.style.textFaint(theme.glyph.gap)));
     const box = (rows) => drawBox({

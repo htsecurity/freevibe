@@ -8,6 +8,7 @@
  * to it unless it runs a private or local model (keepsSessionModel). Every live project reads the saved
  * roles at once.
  */
+import { teamOn } from "../../agent/orchestrator/model-team.js";
 import { checkRoleModel } from "../../agent/orchestrator/role-model-check.js";
 import { AGENT_ROLES } from "../../agent/orchestrator/roles.js";
 import { DEFAULT_MODEL } from "../../agent/loop.js";
@@ -41,16 +42,17 @@ async function projectFor(context, pid) {
         return viaHub(() => context.services.hub.project(pid));
     return context.services.hub.liveProjects()[0];
 }
-function factsOf(project, now) {
+/** `team`: app.json's switch as saved (a setting saved by PUT /settings shows before the restart rereads it). */
+function factsOf(project, now, team) {
     if (project === undefined)
-        return { live: [], offers: [], now, localReady: false };
+        return { live: [], offers: [], now, localReady: false, team };
     const { gateway } = project;
     const { privacyOf } = gatewayPrivacyInput(gateway);
     const model = sessionModel(project);
     return {
         live: project.session.liveModels(), offers: keyOffersFor(gateway.runtime(), now), now,
         localReady: gateway.localInfo()?.capabilities.includes("tools") ?? false,
-        privacyOf: (ref) => privacyOf(ref).privacy,
+        privacyOf: (ref) => privacyOf(ref).privacy, team,
         ...(model !== undefined ? { current: model } : {}),
     };
 }
@@ -62,14 +64,34 @@ async function list(context) {
     const project = await projectFor(context, query.pid);
     if (query.refresh !== undefined)
         await project?.session.refreshModels();
-    sendOk(context.res, modelListWire(factsOf(project, Date.now())));
+    sendOk(context.res, modelListWire(factsOf(project, Date.now(), teamOn(await readAppState()))));
 }
 async function search(context) {
     const body = requireValid(modelSearchBodySchema, context.body);
     const project = await projectFor(context, body.pid);
-    sendOk(context.res, searchModelList(factsOf(project, Date.now()), body.q));
+    sendOk(context.res, searchModelList(factsOf(project, Date.now(), teamOn(await readAppState())), body.q));
+}
+/**
+ * Team off: a saved role names its saved model (manual: kept, and used once the team is on, which the page
+ * says); every other role names the session's one model, or none when there is no model to run (R2).
+ */
+function singleRows(project, state) {
+    const one = project?.session.roles().single();
+    const live = project?.session.liveModels() ?? [];
+    return AGENT_ROLES.map((role) => {
+        const saved = state.roleModels[role];
+        const model = saved ?? one;
+        const info = live.find((item) => item.ref === model);
+        return {
+            role, manual: saved !== undefined, ...(model !== undefined ? { model } : {}),
+            ...(info ? { free: info.isFree, inPer1M: info.inputPer1M, outPer1M: info.outputPer1M } : {}),
+        };
+    });
 }
 function rolesWire(project, state) {
+    const switches = { strategy: state.tierPreference, autoAdvisor: state.autoAdvisor, autoSubtasks: state.autoSubtasks, modelTeam: teamOn(state) };
+    if (!teamOn(state))
+        return { roles: singleRows(project, state), ...switches };
     const live = project?.session.liveModels() ?? [];
     const rows = AGENT_ROLES.map((role) => {
         // The coder row names the model sessions start on (never an automatic paid one without a cap, S7-R2-04);
@@ -85,7 +107,7 @@ function rolesWire(project, state) {
             ...(start !== undefined && start !== auto ? { freeStart: true } : {}),
         };
     });
-    return { roles: rows, strategy: state.tierPreference, autoAdvisor: state.autoAdvisor, autoSubtasks: state.autoSubtasks };
+    return { roles: rows, ...switches };
 }
 /** Saves app.json and lets every live project read it (roles and strategy apply from their next request). */
 async function saveAll(context, change) {
@@ -122,7 +144,8 @@ function pricedBy(project) {
  * running turn keeps its model and the switch waits until it has ended (as the TUI's /roles).
  */
 async function syncCoder(project) {
-    if (project === undefined)
+    // Team off: a saved coder role is a team setting, kept for later; the session's one model stays (no silent switch).
+    if (project === undefined || !teamOn(await readAppState()))
         return;
     if (project.session.service.activity() !== undefined) {
         void project.session.service.idle().then(() => syncCoder(project)).catch(() => undefined);

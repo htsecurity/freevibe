@@ -12,6 +12,7 @@ import type { Runtime } from "../../src/lib/runtime.js";
 import type { KeyStore } from "../../src/web/admin.js";
 import { mint } from "../helpers/app-plane.js";
 import { chatJson, testCatalog, testConfig } from "../helpers/fixtures.js";
+import { liveModel } from "../helpers/s7-api.js";
 import { apiRig, type ApiRig } from "../helpers/web-api.js";
 
 const KEYLESS = "Kilo de prueba";
@@ -44,7 +45,11 @@ test("onboarding with no keys: Empezar ya with the keyless provider, Tu carpeta,
   made = await apiRig({
     reply: () => chatJson(ANSWER),
     gateway: { dashboardHtml: undefined },
-    hub: { gatewayFactory: () => startEmbeddedGateway({ load: runtime, usagePath: false }) },
+    // The keyless provider's model is live and free: the one-model default starts on it (it is on no fixed price list).
+    hub: {
+      gatewayFactory: () => startEmbeddedGateway({ load: runtime, usagePath: false }),
+      discover: async () => [liveModel("kilo/alpha-coder", { isFree: true, inputPer1M: 0, outputPer1M: 0, keyState: "keyless" })],
+    },
     plane: { admin: { runtime, keyStore: noKeys, shells: () => Promise.resolve([]), ollama: () => Promise.resolve({ running: false, error: "off" }) } },
   });
   holder.upstream = made.agent.url;

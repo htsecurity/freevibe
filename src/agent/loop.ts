@@ -60,7 +60,7 @@ import {
 import { outBudgetChars } from "./tools/truncate.js";
 import type { UndoRecorder } from "./tools/write-file.js";
 import type {
-  AgentEvent, AgentHost, AnswerOrigin, ChatEvent, ChatRequest, EffortLevel, Executor, HistoryEntry, LoopError, Notice, PermissionMode, PermissionRequest,
+  AgentEvent, AgentHost, AnswerOrigin, AttemptSummary, ChatEvent, ChatRequest, EffortLevel, Executor, HistoryEntry, LoopError, Notice, PermissionMode, PermissionRequest,
   Tool, ToolCall, ToolContext, ToolDef, Transport, TransportError, TurnSummary, UpstreamEvent,
 } from "./types.js";
 import { orchestrationNote as orchestrationNoteFor } from "./orchestrator/orchestration-note.js";
@@ -141,6 +141,14 @@ export interface AgentSessionOptions {
   readonly privacyOf?: (provider: string, model?: string) => PrivacyClass;
   /** A tools-capable local model is ready (the quota card's third option). */
   readonly localAvailable?: () => boolean;
+  /**
+   * One model for everything (the model team off, spec 2026-12-11): a model failure the user can answer
+   * opens the `model-failed` question instead of ending the turn, a retry always goes to the same model,
+   * and nothing in the loop moves the session to another model. Absent: the team's behaviour.
+   */
+  readonly singleModel?: boolean;
+  /** Single mode: a concrete local ref (`provider/model`) that can use tools, offered by the failure and quota cards. */
+  readonly localModel?: () => string | undefined;
   /** W in tokens when known (§6.3), for the session's current model (see session-window.ts). */
   readonly window?: (target: SessionTarget) => number | undefined;
   /** Whether the session's current model is free; undefined when unknown. Paid models never hear about free limits. */
@@ -346,6 +354,9 @@ function sleepUntil(core: Core, until: number): Promise<boolean> {
 }
 
 function benchTarget(core: Core, target: BenchTarget | undefined, ms: number, reason: FailureKind): void {
+  // One concrete model and no route: a bench has nothing to send the retry to, and would only keep it from that
+  // model. A route the team-off session may hold (Privado, the local route) keeps it: it moves to the next candidate.
+  if (core.options.singleModel === true && (core.options.routeCandidates?.(core.state.get().model) ?? []).length <= 1) return;
   if (target !== undefined) core.options.bench?.({ provider: target.provider, model: target.model }, ms, reason);
 }
 
@@ -825,10 +836,78 @@ interface StepAnswer {
   readonly compact: boolean;
 }
 
-type Retry = { readonly kind: "retry"; readonly used?: RetryKind };
+/** `reset`: the user answered retry on the model-failed card, so every kind gets its one retry again. */
+type Retry = { readonly kind: "retry"; readonly used?: RetryKind; readonly reset?: true };
 type Next = StepAnswer | End | Retry;
 
 const RETRY: Retry = { kind: "retry" };
+const RETRY_FRESH: Retry = { kind: "retry", reset: true };
+
+/** Attempt kinds that mean the setup is wrong (key rejected or missing, model withdrawn, request refused), not that the model failed. */
+const SETUP_ATTEMPTS: ReadonlySet<AttemptSummary["kind"]> = new Set(["auth", "not_found", "bad_request", "no_key"]);
+
+/**
+ * Every attempt the gateway made failed on the setup (a benched `cooldown` attempt says nothing either way).
+ * A retry would fail the same way and then meet the gateway's own long cooldown (15 min for auth, 1 h for not found).
+ */
+function setupFailed(attempts: readonly AttemptSummary[]): boolean {
+  const told = attempts.filter((attempt) => attempt.kind !== "cooldown");
+  return told.length > 0 && told.every((attempt) => SETUP_ATTEMPTS.has(attempt.kind));
+}
+
+/**
+ * The model itself failed (spec 2026-12-11): the gateway's failures (all_failed, no_providers), a stall, a
+ * broken stream, an empty or malformed answer, or a 5xx. Not `network` (freevibe's own gateway, or the local
+ * "cannot use tools" refusal: another try fails the same way), a 4xx or a context overflow (the loop shrinks
+ * the request), nor a 429 (onRateLimited has its own card). An all_failed whose attempts all failed on the
+ * setup (an upstream 401/403/404/400) is not one either: the turn ends naming the key or the missing model.
+ */
+export function isModelFailure(error: LoopError): boolean {
+  switch (error.kind) {
+    case "all_failed":
+      return !setupFailed(error.attempts);
+    case "no_providers":
+    case "stall":
+    case "stream_broken":
+    case "empty":
+    case "malformed":
+      return true;
+    case "http":
+      return error.status >= 500 && !isContextOverflow(error);
+    default:
+      return false;
+  }
+}
+
+/**
+ * no_providers with nothing set up for the session's model (an alias whose candidates are all unavailable, e.g.
+ * Ollama off on Privado): a setup problem the turn's message names (/setup, /local), not a busy model.
+ */
+function nothingSetUp(core: Core, error: LoopError): boolean {
+  const candidates = core.options.routeCandidates;
+  return error.kind === "no_providers" && candidates !== undefined && candidates(core.state.get().model).length === 0;
+}
+
+/** Single mode on a host someone answers: a model failure asks instead of ending the turn. */
+function asksOnFailure(core: Core, error: LoopError | undefined): error is LoopError {
+  return core.options.singleModel === true && !isAutonomous(core) && error !== undefined && isModelFailure(error) && !nothingSetUp(core, error);
+}
+
+/** The single model's local alternative, if any and not the failing model itself (never offered on the team's cards). */
+function singleLocal(core: Core): { readonly localModel?: string } {
+  const localModel = core.options.localModel?.();
+  return localModel === undefined || localModel === "" || localModel === core.state.get().model ? {} : { localModel };
+}
+
+/**
+ * `model-failed`: retry (the same model, with a fresh retry budget), or end with the error. use-local was
+ * applied by the service through its model port before it answered; the loop never changes the model.
+ */
+async function askModelFailed(core: Core, error: LoopError): Promise<Retry | End> {
+  const answer = await core.host.ask({ kind: "model-failed", model: core.state.get().model, error, ...singleLocal(core) });
+  if (signalOf(core).aborted) return end("user");
+  return answer.kind === "continue" || answer.kind === "use-local" ? RETRY_FRESH : end("error", error);
+}
 
 /** §6.4: one retry per kind per step; the second failure ends the turn with `error`. */
 function retryOnce(core: Core, used: ReadonlySet<RetryKind>, kind: RetryKind, error: LoopError, before: () => void): Next {
@@ -849,20 +928,40 @@ async function countdown(core: Core, ms: number): Promise<boolean> {
   return true;
 }
 
+/**
+ * A 429 made only of targets the gateway benched after a setup failure (a rejected key, a withdrawn model): no
+ * provider limit stands behind it, so it is that setup error again, each attempt named by the failure that
+ * benched it. Undefined when any attempt is a real limit or a bench for another reason.
+ */
+function benchedSetup(error: Extract<TransportError, { kind: "rate_limited" }>): LoopError | undefined {
+  const { attempts } = error;
+  const setup = attempts.length > 0 && attempts.every((attempt) => attempt.kind === "cooldown" && attempt.reason !== undefined && SETUP_ATTEMPTS.has(attempt.reason));
+  if (!setup) return undefined;
+  return { kind: "all_failed", attempts: attempts.map((attempt) => (attempt.reason === undefined ? attempt : { ...attempt, kind: attempt.reason })) };
+}
+
 /** §6.7: ≤ 120 s counts down and resends; longer (or unknown) opens the quota card. */
 async function onRateLimited(core: Core, turn: Turn, error: Extract<TransportError, { kind: "rate_limited" }>): Promise<Next> {
+  const single = core.options.singleModel === true;
+  // One model benched for its setup (FR-b): the turn ends naming /claves or /modelo, never a wait for a quota.
+  const setup = single ? benchedSetup(error) : undefined;
+  if (setup !== undefined) return end("error", setup);
   const wait = error.retryAfterMs;
   if (wait !== undefined && wait <= COUNTDOWN_MAX_MS) return (await countdown(core, wait)) ? RETRY : end("user");
+  // One model and nobody to ask: the run ends naming the model (headless exits 1), it never waits for a quota.
+  if (single && isAutonomous(core)) return end("error", error);
   const localAvailable = core.options.localAvailable?.() ?? false;
   const resetsAt = wait === undefined ? {} : { resetsAt: core.clock.now() + wait };
-  const answer = await core.host.ask({ kind: "quota", ...resetsAt, attempts: error.attempts, localAvailable });
+  const singleFacts = single ? { single: true as const, ...singleLocal(core) } : {};
+  const answer = await core.host.ask({ kind: "quota", ...resetsAt, attempts: error.attempts, localAvailable, ...singleFacts });
   if (signalOf(core).aborted) return end("user");
   switch (answer.kind) {
     case "wait-until":
       notice(core, { kind: "waiting", until: answer.at, reason: "quota" });
       return (await sleepUntil(core, answer.at)) ? RETRY : end("user");
     case "use-local":
-      core.state.update({ model: LOCAL_MODEL });
+      // Single mode: the service already switched to the concrete local model; the loop only resends.
+      if (!single) core.state.update({ model: LOCAL_MODEL });
       return RETRY;
     case "stop":
     case "tell":
@@ -935,7 +1034,7 @@ async function judge(core: Core, turn: Turn, sent: Sent, built: Built, used: Rea
   const answer: StepAnswer = { kind: "answer", finish, origin, finishKind, toolsOffered: built.toolsOffered, compact: built.compact };
   if (finishKind === "empty") return onEmpty(core, turn, origin, used);
   if (finishKind !== "markup-leak") return answer;
-  const reply = await core.host.ask({ kind: "markup-leak", origin });
+  const reply = await core.host.ask({ kind: "markup-leak", origin, ...(core.options.singleModel === true ? { single: true as const } : {}) });
   if (reply.kind === "retry-other-model") {
     benchTarget(core, origin, SHORT_BENCH_MS, "upstream");
     skipPast(core, turn, origin);
@@ -949,9 +1048,12 @@ async function answerStep(core: Core, turn: Turn): Promise<StepAnswer | End> {
   for (;;) {
     const built = await buildRequest(core, turn);
     if (built.kind === "end") return built;
-    const next = await judge(core, turn, await send(core, turn, built.request), built, used);
+    const judged = await judge(core, turn, await send(core, turn, built.request), built, used);
+    // The one place a failed model asks (single mode): every path that ends the step in a model failure.
+    const next = judged.kind === "end" && judged.stoppedBy === "error" && asksOnFailure(core, judged.error) ? await askModelFailed(core, judged.error) : judged;
     if (next.kind !== "retry") return next;
-    if (next.used !== undefined) used = new Set([...used, next.used]);
+    if (next.reset === true) used = new Set();
+    else if (next.used !== undefined) used = new Set([...used, next.used]);
   }
 }
 
@@ -1032,6 +1134,12 @@ async function processAnswer(core: Core, turn: Turn, answer: StepAnswer, observe
   const struck = strikeMalformed(turn.get().tally, answer.origin);
   // The 3rd malformed answer in a row: a stronger model gets the rest of the turn before giving up.
   if (struck.stop !== undefined && escalate(core, turn, "malformed")) return settle(core, turn, { tally: { ...struck.tally, malformed: 0 } });
+  // Single mode: the 3rd malformed answer asks too; a retry gives the same model three more tries.
+  if (struck.stop !== undefined && asksOnFailure(core, struck.stop.error)) {
+    const next = await askModelFailed(core, struck.stop.error);
+    if (next.kind === "retry") return settle(core, turn, { tally: { ...struck.tally, malformed: 0 } });
+    return settle(core, turn, next.stoppedBy === "user" ? { ...struck, stop: { ...struck.stop, stoppedBy: "user" } } : struck);
+  }
   return settle(core, turn, struck);
 }
 

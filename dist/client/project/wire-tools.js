@@ -1,5 +1,5 @@
 import { isRecord, localizedOf, num, str } from "./wire-check.js";
-const MODES = new Set(["ask", "auto-edit", "auto", "full", "plan"]);
+const MODES = new Set(["ask", "auto-edit", "auto", "full", "accept-all", "plan"]);
 const FILE_STATES = new Set(["unchanged", "changed", "missing", "blocked"]);
 /** Every element checked; one bad element drops the whole list. */
 function listOf(value, check) {

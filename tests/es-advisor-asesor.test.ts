@@ -46,7 +46,7 @@ const ENGLISH_ADVISOR = /(?<!\/)\badvisor\b/iu;
 
 const STATE: AppState = {
   trustedFolders: {}, privacyAck: true, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-  effort: "medium", autoAdvisor: true, autoSubtasks: false, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
+  effort: "medium", autoAdvisor: true, autoSubtasks: false, modelTeam: true, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
 };
 
 async function controller(reply: MockHandler = (_request, res) => { replyJson(res, 200, chatJson("hola")); }): Promise<{ readonly app: AppController; readonly output: () => string }> {

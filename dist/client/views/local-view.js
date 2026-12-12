@@ -11,6 +11,7 @@ import { byId, el } from "../dom.js";
 import { checks } from "../envelope.js";
 import { lang, localized, t } from "../i18n.js";
 import { initDownloads, renderDownloads } from "./local-download.js";
+import { localRowNote } from "./local-reason.js";
 import { downloadsOf } from "./local-data.js";
 import { localOf, localUseOf } from "./settings-data.js";
 import { targetProject } from "./target-project.js";
@@ -28,23 +29,28 @@ function say(id, text, tone) {
         node.dataset.tone = tone;
 }
 const count = (value) => value.toLocaleString(lang() === "es" ? "es-ES" : "en");
+/** Size, context, recommended, and the reason it cannot be used (or a custom server's note), as the terminal says them. */
 function facts(row) {
     const size = row.sizeBytes !== undefined ? [t("localSize", { n: (Math.round((row.sizeBytes / GB) * 10) / 10).toLocaleString(lang() === "es" ? "es-ES" : "en") })] : [];
     const context = row.contextLength !== undefined ? [t("localContextOf", { n: count(row.contextLength) })] : [];
-    const flags = [...(row.recommended ? ["localRecommended"] : []), ...(!row.tools ? ["localNoTools"] : []), ...(!row.fits ? ["localTooBig"] : [])];
-    return [...size, ...context, ...flags.map((key) => t(key))].join(" · ");
+    const flags = row.recommended ? ["localRecommended"] : [];
+    const note = localRowNote(row);
+    return [...size, ...context, ...flags.map((key) => t(key)), ...(note !== undefined ? [note] : [])].join(" · ");
 }
 function modelRow(row, current) {
     const inUse = row.id === current;
+    // A custom server's model is not an Ollama model: it is picked in the model picker, never saved here.
     const action = inUse
         ? el("span", { className: "status", dataset: { state: "ready" }, text: t("localInUse") })
-        : el("button", { type: "button", className: "btn", dataset: { use: row.id }, text: t("localUse"), ...(row.eligible ? {} : { disabled: true }) });
+        : row.toolsUnknown === true
+            ? null
+            : el("button", { type: "button", className: "btn", dataset: { use: row.id }, text: t("localUse"), ...(row.eligible ? {} : { disabled: true }) });
     if (action instanceof HTMLButtonElement)
         action.addEventListener("click", () => void useModel(row.id, action));
     return el("li", { className: "row local-row", dataset: { model: row.id, eligible: String(row.eligible) } }, [
         el("span", { className: "row-value", text: row.id }),
         el("span", { className: "row-desc", text: facts(row) }),
-        el("span", { className: "row-actions" }, [action]),
+        el("span", { className: "row-actions" }, action === null ? [] : [action]),
     ]);
 }
 function stateText(view) {
@@ -52,7 +58,7 @@ function stateText(view) {
         return t("localOtherUser");
     if (!view.running)
         return t("localNotRunning");
-    return view.models.some((row) => row.eligible) ? "" : t("localEmpty");
+    return view.models.some((row) => row.eligible && row.toolsUnknown !== true) ? "" : t("localEmpty");
 }
 function render(view) {
     byId("local-state", HTMLElement).textContent = stateText(view);

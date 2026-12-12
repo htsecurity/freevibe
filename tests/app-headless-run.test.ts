@@ -13,7 +13,7 @@ import type * as Embedded from "../src/agent/gateway/embedded.js";
 import type * as LiveCatalog from "../src/providers/live-catalog.js";
 import type * as Term from "../src/lib/term.js";
 
-const io = vi.hoisted(() => ({ stdout: [] as string[], stderr: [] as string[], clientsDuringRun: [] as string[][], upstream: "", writeFirst: false }));
+const io = vi.hoisted(() => ({ stdout: [] as string[], stderr: [] as string[], clientsDuringRun: [] as string[][], upstream: "", writeFirst: false, fail: undefined as 502 | 429 | 401 | undefined }));
 
 vi.mock("../src/lib/term.js", async (original) => {
   const real = await original<typeof Term>();
@@ -36,7 +36,7 @@ vi.mock("../src/agent/gateway/embedded.js", async (original) => {
 vi.mock("../src/providers/live-catalog.js", async (original) => ({ ...await original<typeof LiveCatalog>(), discoverAllReadyModels: async () => [] }));
 
 const { runApp } = await import("../src/app/main.js");
-const { trustProject } = await import("../src/app/app-state.js");
+const { trustProject, updateAppState } = await import("../src/app/app-state.js");
 const { sandboxOpenLockFile } = await import("../src/agent/sandbox/manager.js");
 const { createSessionStore } = await import("../src/agent/session-store.js");
 const { setLang } = await import("../src/lib/lang.js");
@@ -47,6 +47,8 @@ const { chatJson, replyJson, startMockUpstream } = await import("./helpers/fixtu
 const { createTempProject } = await import("./helpers/temp-project.js");
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "headless-json-run.jsonl");
+const FAILED_FIXTURE = join(import.meta.dirname, "fixtures", "headless-json-model-failed.jsonl");
+const BUSY_FIXTURE = join(import.meta.dirname, "fixtures", "headless-json-model-busy.jsonl");
 const cleanup: Array<() => Promise<void>> = [];
 let root: string;
 let sleeper: ChildProcess | undefined;
@@ -56,6 +58,7 @@ beforeEach(async () => {
   io.stderr = [];
   io.clientsDuringRun = [];
   io.writeFirst = false;
+  io.fail = undefined;
   setLang("es");
   const project = await createTempProject({ "package.json": "{}" });
   cleanup.push(project.cleanup);
@@ -63,6 +66,9 @@ beforeEach(async () => {
   vi.spyOn(process, "cwd").mockReturnValue(root);
   const upstream = await startMockUpstream(async ({ body }, res) => {
     io.clientsDuringRun.push((await liveMarkers()).map((marker) => marker.client));
+    if (io.fail === 502 || io.fail === 401) { replyJson(res, io.fail, { error: { message: "upstream down" } }); return; }
+    // Past the loop's 120 s countdown, so the run never sits in a live wait.
+    if (io.fail === 429) { replyJson(res, 429, { error: { message: "rate limited" } }, { "retry-after": "3600" }); return; }
     const answered = (body.messages as Array<{ role: string }>).some(({ role }) => role === "tool");
     if (io.writeFirst && !answered) {
       replyJson(res, 200, { ...chatJson(""), choices: [{ index: 0, message: { role: "assistant", tool_calls: [{ id: "w", type: "function", function: { name: "write_file", arguments: JSON.stringify({ path: "nota.txt", content: "hola\n" }) } }] }, finish_reason: "tool_calls" }] });
@@ -159,5 +165,104 @@ describe("-p and the cross-process write epoch (F4)", () => {
     const canonical = await realpath(root);
     const record: unknown = JSON.parse(await readFile(join(freevibePaths().locks, rootKey(canonical), "writes.json"), "utf8"));
     expect(record).toMatchObject({ root: canonical, epoch: 1, client: "headless" });
+  });
+});
+
+describe("-p with one model for everything (the team off, spec 2026-12-11)", () => {
+  it("-p --model freevibe/agent with the team off exits 2 and names Equipo de modelos; with the team on it runs as today", async () => {
+    const refused = { code: await run({ model: "freevibe/agent" }), stderr: io.stderr.join("\n") };
+    expect(refused.code).toBe(2);
+    expect(refused.stderr).toMatch(/Equipo de modelos/u);
+    expect(refused.stderr).toMatch(/\/ajustes → Avanzado/u);
+    expect(io.clientsDuringRun).toEqual([]);
+    await updateAppState((state) => ({ ...state, modelTeam: true }));
+    io.stderr = [];
+    const teamOn = { code: await run({ model: "freevibe/agent" }) };
+    expect(teamOn.code).toBe(0);
+    expect(io.stdout).toContain("hola desde el mock");
+  });
+
+  it("-p --model freevibe/agent-private (Privado) is allowed with the team off", async () => {
+    // Exit 2 is both the refusal and an unknown model: Privado passes both checks and the run starts
+    // (the test catalog has no local model, so its turn then fails with 1).
+    const code = await run({ model: "freevibe/agent-private" });
+    expect(code).not.toBe(2);
+    expect(io.stderr.join("\n")).not.toMatch(/Equipo de modelos/u);
+  });
+
+  it("-p with the team off keeps a project pinned to the local-only route: it runs there, never on a cloud model", async () => {
+    await updateAppState((state) => ({ ...state, projectModels: { ...state.projectModels, [root]: "freevibe/agent-local" } }));
+    const code = await runApp({ args: [], flags: { prompt: "hola" } });
+    // The test catalog has no local model, so the turn fails (1), but it was not refused (2) nor sent to the cloud mock.
+    expect(code).toBe(1);
+    expect(io.stderr.join("\n")).not.toMatch(/No hay ningún modelo gratis listo/u);
+    expect(io.clientsDuringRun).toEqual([]);
+  });
+
+  it("-p with the team off and no free model anywhere exits 2 and names --model and /conectar instead of running a route", async () => {
+    const code = await runApp({ args: [], flags: { prompt: "hola" } });
+    expect(code).toBe(2);
+    expect(io.stderr.join("\n")).toMatch(/--model/u);
+    expect(io.stderr.join("\n")).toMatch(/\/conectar/u);
+    expect(io.clientsDuringRun).toEqual([]);
+  });
+});
+
+describe("-p when the one model fails (the team off, spec 2026-12-11 Task 2)", () => {
+  const stderr = (): string => io.stderr.join("\n");
+
+  it("a failed single-model run names the model and how to change it, and exits 1", async () => {
+    io.fail = 502;
+    const code = await run({});
+    expect(code).toBe(1);
+    expect(stderr()).toMatch(/alpha\/alpha-coder/u);
+    expect(stderr()).toMatch(/--model/u);
+    expect(stderr()).toMatch(/\/modelo/u);
+  });
+
+  it("a rejected key (an upstream 401) is not the model failing: exit 1 without «no responde»", async () => {
+    io.fail = 401;
+    const code = await run({});
+    expect(code).toBe(1);
+    expect(stderr()).not.toMatch(/no responde/u);
+  });
+
+  it("a long 429 on the one model also names it and exits 1, not 4", async () => {
+    io.fail = 429;
+    const code = await run({});
+    expect(code).toBe(1);
+    expect(stderr()).toMatch(/alpha\/alpha-coder no responde/u);
+  });
+
+  it("with the team on a long 429 still exits 4 and names no model change", async () => {
+    await updateAppState((state) => ({ ...state, modelTeam: true }));
+    io.fail = 429;
+    const code = await run({});
+    expect(code).toBe(4);
+    expect(stderr()).not.toMatch(/no responde/u);
+  });
+
+  it("--json: a failed single-model run matches tests/fixtures/headless-json-model-failed.jsonl", async () => {
+    io.fail = 502;
+    expect(await run({ json: true })).toBe(1);
+    if (process.env.FREEVIBE_RECORD_FIXTURES === "1") await writeFile(FAILED_FIXTURE, `${io.stdout.join("\n")}\n`);
+    expect(normalised(io.stdout)).toBe(normalised((await readFile(FAILED_FIXTURE, "utf8")).trim().split("\n")));
+    expect(io.stdout.map((line) => JSON.parse(line) as { type: string }).at(-1)).toMatchObject({ type: "model-failed", model: "alpha/alpha-coder" });
+  });
+
+  it("--json: a long 429 on the one model matches tests/fixtures/headless-json-model-busy.jsonl", async () => {
+    io.fail = 429;
+    expect(await run({ json: true })).toBe(1);
+    if (process.env.FREEVIBE_RECORD_FIXTURES === "1") await writeFile(BUSY_FIXTURE, `${io.stdout.join("\n")}\n`);
+    expect(normalised(io.stdout)).toBe(normalised((await readFile(BUSY_FIXTURE, "utf8")).trim().split("\n")));
+  });
+
+  it("--help says a failing model ends the run with exit 1 unless the model team is on", async () => {
+    const { main } = await import("../src/cli.js");
+    io.stdout = [];
+    expect(await main(["app", "--help", "--lang", "es"])).toBe(0);
+    const helpText = io.stdout.join("\n");
+    expect(helpText).toMatch(/Equipo de modelos|model team/u);
+    expect(helpText).toMatch(/código 1/u);
   });
 });

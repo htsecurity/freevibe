@@ -78,6 +78,8 @@ export interface Completion {
   readonly candidates: readonly CompletionCandidate[];
   /** Slash palette: Enter runs what was typed unless the user moved the highlight (or `autoPick` applies). */
   readonly kind?: "slash";
+  /** A bare "/": only the basic commands are offered, and the palette says how to find the rest. */
+  readonly basicOnly?: true;
 }
 
 export interface CompletionCandidate {
@@ -114,6 +116,8 @@ export interface ChoiceOption<T> {
   readonly value: T;
   /** A dim second line under the label. */
   readonly detail?: SafeText;
+  /** The group this option belongs to: a dim, unnumbered line is drawn above the first option of each group. */
+  readonly section?: SafeText;
 }
 
 export interface ChoicePrompt<T> {

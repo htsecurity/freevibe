@@ -1,6 +1,7 @@
 /**
  * S7's settings (web spec §2.6, §8.3, P25, P27, P32, P33, P34): the local context (`/local contexto N`),
- * "Pensar más" (`/pensar`), the automatic advisor (`/advisor on|off`) and subtasks (`/subtareas on|off`)
+ * "Pensar más" (`/pensar`), the automatic advisor (`/advisor on|off`), subtasks (`/subtareas on|off`) and
+ * "Equipo de modelos" (`modelTeam`, spec 2026-12-11)
  * through `PUT /app/api/settings` (settings.ts hands a body without `lang` here), and the /loops card as
  * `GET /projects/:pid/loops`. Each field is saved to app.json under its lock, audited by name, and every
  * live project restarts so the next request uses it (D21: now when idle, after the running turn otherwise;
@@ -27,6 +28,8 @@ export const agentSettingsBodySchema = z
     thinking: z.boolean().optional(),
     autoAdvisor: z.boolean().optional(),
     autoSubtasks: z.boolean().optional(),
+    /** "Equipo de modelos" (spec 2026-12-11), as /ajustes → Avanzado. */
+    modelTeam: z.boolean().optional(),
   })
   .strict()
   .refine((body) => Object.keys(body).length > 0, { message: "nothing to change" });
@@ -54,7 +57,8 @@ function restartAfterSave(context: RouteContext): SettingsRestart {
 
 export async function saveAgentSettings(context: RouteContext): Promise<void> {
   const body = requireValid(agentSettingsBodySchema, context.body);
-  await updateAppState((state): AppState => ({ ...state, ...body }));
+  // Choosing the team setting answers the once-only "your team stays on" line (the TUI's setModelTeam).
+  await updateAppState((state): AppState => ({ ...state, ...body, ...(body.modelTeam !== undefined ? { modelTeamNotice: undefined } : {}) }));
   await context.services.audit.write("settings.change", { fields: Object.keys(body).sort().join(",") });
   sendOk(context.res, { ...body, restart: restartAfterSave(context) });
 }

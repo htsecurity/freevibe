@@ -51,7 +51,8 @@ const runtime: Runtime = { catalog, config: testConfig(), keys: {} };
 async function fakeApp(script: readonly unknown[], search?: string | undefined, sessionModel = "openrouter/orbit/lumen-4-flash:free"): Promise<{ app: RolesApp; log: Log }> {
   const log: Log = { committed: [], calls: [], prompts: [], pins: [] };
   const answers = [...script];
-  const state = await updateAppState((current) => current);
+  // These cases drive the team's /roles: the model team is on.
+  const state = await updateAppState((current) => ({ ...current, modelTeam: true }));
   let current = sessionModel;
   const app: RolesApp = {
     state,
@@ -69,6 +70,8 @@ async function fakeApp(script: readonly unknown[], search?: string | undefined, 
     resolveRole: (role: AgentRole) => app.state.roleModels[role] ?? AUTO[role],
     startCoder: () => app.state.roleModels.coder ?? AUTO.coder,
     open: async () => { log.calls.push("open"); },
+    setModelTeam: async () => undefined,
+    modelFacts: () => undefined,
     session: { history: () => [], model: () => current },
     screen: {
       choose: async <T>(prompt: ChoicePrompt<T>): Promise<T> => {
@@ -349,8 +352,9 @@ describe("/roles says what the architect really does (v0.4 orch a5#2)", () => {
 
 describe("/roles says when the team is one model (v0.4 orch a5#5)", () => {
   const ONE = "openrouter/orbit/lumen-4-flash:free";
-  const NOTE_ES = "Equipo: 1 solo modelo para todos los roles. Añade una API gratis (/conectar) para tener un equipo de verdad.";
-  const NOTE_EN = "Team: 1 model for every role. Add a free API (/connect) to get a real team.";
+  // Spec 2026-12-11: one model ready is no defect; the note says how each role could use another.
+  const NOTE_ES = "Solo hay un modelo listo; con más proveedores (/conectar) cada rol puede usar otro.";
+  const NOTE_EN = "Only one model is ready; with more providers (/connect) each role can use another.";
 
   it("one model in all five roles: the picker says so, in Spanish and English", async () => {
     const { app, log } = await fakeApp([]);
@@ -367,5 +371,30 @@ describe("/roles says when the team is one model (v0.4 orch a5#5)", () => {
     const { app, log } = await fakeApp([]);
     await rolesCommand(app, "");
     expect(log.prompts[0]?.body ?? []).toEqual([]);
+  });
+});
+
+describe("/roles with the model team off (v0.6.0 polish)", () => {
+  const MUSE = "kilo/meta/muse-ember-1.1:free";
+
+  async function singleApp(): Promise<{ app: RolesApp; log: Log }> {
+    const made = await fakeApp([], undefined, MUSE);
+    made.app.state = await updateAppState((s) => ({ ...s, modelTeam: false }));
+    // The live display name, as the footer and the welcome box get it (controller.modelFacts).
+    made.app.modelFacts = (ref: string) => (ref === MUSE ? { name: "Meta: Muse Ember 1.1 (free)", isFree: true, inputPer1M: 0, outputPer1M: 0 } : undefined);
+    return made;
+  }
+
+  it("names the one model as the footer does: the live name, dots kept, no «(free)»", async () => {
+    const { app, log } = await singleApp();
+    await rolesCommand(app, "");
+    expect(plain(log.prompts[0]?.body ?? [])).toEqual(["Un solo modelo para todo: Muse Ember 1.1"]);
+  });
+
+  it("has no Cancelar row: Esc closes it, as on /modelo, /modo and /ajustes", async () => {
+    const { app, log } = await singleApp();
+    await rolesCommand(app, "");
+    expect(log.prompts[0]?.options.map((option) => option.value)).toEqual(["team-on", "keep"]);
+    expect(log.prompts[0]?.cancelValue).toBeUndefined();
   });
 });

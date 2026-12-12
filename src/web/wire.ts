@@ -7,6 +7,7 @@
  */
 import { redactValue, type TextRedactor } from "../agent/service/event-redact.js";
 import { noticeText } from "../agent/service/copy-notices.js";
+import { shownFacts } from "../agent/service/model-search.js";
 import { revealDetail } from "../agent/service/detail-reveal.js";
 import type { PendingPrompt } from "../agent/service/prompt-broker.js";
 import type { SeqEvent } from "../agent/service/service-event.js";
@@ -69,9 +70,18 @@ export function withNoticeText(frame: SeqEvent, timeZone: string = SERVER_TIME_Z
   return { ...frame, e: { ...frame.e, text: noticeText(frame.e.event.notice, timeZone) } } as SeqEvent;
 }
 
-/** The status snapshot as it leaves the process: each meter in the Uso page's wire shape, with its quota's scope and reset rule (P76). */
-export function statusWire(snapshot: StatusSnapshot): StatusWire {
-  return { ...snapshot, meters: snapshot.meters.map((item) => ({ provider: item.provider, meter: meterWire(item.meter, item.quota) })) };
+/**
+ * The status snapshot as it leaves the process: each meter in the Uso page's wire shape, with its quota's scope
+ * and reset rule (P76); `noModel` is the project's R2 state (ProjectSession.noModelToRun). A free model's name
+ * drops the provider's «(free)», since the page adds «gratis» itself (welcome-live.ts, welcome-view.ts).
+ */
+export function statusWire(snapshot: StatusSnapshot, noModel = false): StatusWire {
+  return {
+    ...snapshot,
+    ...(snapshot.facts !== undefined ? { facts: shownFacts(snapshot.facts) } : {}),
+    meters: snapshot.meters.map((item) => ({ provider: item.provider, meter: meterWire(item.meter, item.quota) })),
+    ...(noModel ? { noModel: true as const } : {}),
+  };
 }
 
 /** Transcript items as they leave the process: a stored loop notice gets the same words as a live one. */

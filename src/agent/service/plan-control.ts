@@ -42,6 +42,8 @@ export interface PlanChange {
   readonly tierPreference?: TierPreference;
   readonly autoAdvisor: true;
   readonly autoSubtasks: true;
+  /** A plan is one model per role: applying it turns the model team on (spec 2026-12-11). */
+  readonly modelTeam: true;
   /** Only when the plan has one: a cap is a safety limit, never cleared as a side effect. */
   readonly budgetUsd?: number;
 }
@@ -54,6 +56,7 @@ export function planChange(plan: CustomPlanResult, quick: boolean): PlanChange {
     ...(quick ? {} : { tierPreference: plan.preference }),
     autoAdvisor: true,
     autoSubtasks: true,
+    modelTeam: true,
     ...(plan.budgetUsd !== undefined ? { budgetUsd: plan.budgetUsd } : {}),
   };
 }

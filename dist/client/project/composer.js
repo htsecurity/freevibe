@@ -53,6 +53,8 @@ function renderControls(status, mode) {
     const label = (key) => (key === undefined ? t("ctlNone") : t(key));
     setControl("ctl-model", "ctlModel", modelText(controls.model), true);
     setControl("ctl-mode", "ctlMode", label(controls.mode));
+    // The mode the control shows, for its colour (Accept all in red, spec 2026-12-11).
+    byId("ctl-mode", HTMLElement).dataset.mode = status?.mode ?? "";
     mode.render(status, status?.chatOnly === true);
     setControl("ctl-effort", "ctlEffort", label(controls.effort), true);
     renderCostChip(status);
@@ -196,6 +198,8 @@ export function initProjectComposer(deps) {
             input.value = typed === "" ? text : `${text}\n${typed}`;
             boxChanged();
             deps.notify(result.message !== undefined ? localized(result.message) : t("sendFailed"), "error");
+            if (result.detail?.openModels === true)
+                deps.openModels();
             return;
         }
         deps.notify(undefined);

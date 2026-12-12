@@ -34,7 +34,7 @@ const PLAN_JSON = JSON.stringify({ title: "t", summary: "s", assignments: {}, ro
 function appState(budgetUsd: number | undefined): AppState {
   return {
     trustedFolders: {}, privacyAck: true, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-    effort: "medium", autoAdvisor: false, autoSubtasks: false, sandboxNetwork: "online", roleModels: { advisor: "beta/beta-coder" }, spanishOffered: false,
+    effort: "medium", autoAdvisor: false, autoSubtasks: false, modelTeam: true, sandboxNetwork: "online", roleModels: { advisor: "beta/beta-coder" }, spanishOffered: false,
     ...(budgetUsd === undefined ? {} : { budgetUsd }),
   };
 }

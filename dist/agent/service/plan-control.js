@@ -31,6 +31,7 @@ export function planChange(plan, quick) {
         ...(quick ? {} : { tierPreference: plan.preference }),
         autoAdvisor: true,
         autoSubtasks: true,
+        modelTeam: true,
         ...(plan.budgetUsd !== undefined ? { budgetUsd: plan.budgetUsd } : {}),
     };
 }

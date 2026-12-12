@@ -14,7 +14,7 @@ import { AGENT_ROUTES, modelPickerPrompt } from "../src/app/views/model-picker.j
 import { statusPanelLines } from "../src/app/views/status-panel.js";
 import { MAX_CARD_DIFF_ROWS, MAX_OUTPUT_TAIL, toolCardLines, type ToolCard } from "../src/app/views/tool-card.js";
 import { toolGroupsPrompt, toolsPrompt } from "../src/app/views/tools-panel.js";
-import { usageDetailLines, usagePanelPrompt } from "../src/app/views/usage-panel.js";
+import { readyUsageRows, usageDetailLines, usagePanelPrompt } from "../src/app/views/usage-panel.js";
 import { welcomeLines } from "../src/app/views/welcome.js";
 import { LANGS, NOW, overflowing, plain, provider, renderPrompt, usageRows, viewContext, WIDTHS } from "./app-views-fixtures.js";
 
@@ -298,7 +298,9 @@ describe("panels and cards", () => {
         const rows = usageRows();
         const prompt = usagePanelPrompt(rows);
         expect(prompt.body).toEqual([]);
-        expect(prompt.options).toHaveLength(rows.length);
+        // Only the providers that are set up (readyUsageRows): no «sin clave» rows (Task 9).
+        expect(prompt.options).toHaveLength(readyUsageRows(rows).length);
+        expect(prompt.options.map((option) => option.value)).not.toContainEqual({ kind: "detail", provider: "openrouter" });
         expect(prompt.extraKeys).toEqual({ r: { kind: "refresh" } });
         expect(prompt.cancelValue).toEqual({ kind: "close" });
         expect(overflowing(renderPrompt(prompt, ctx), ctx.width)).toEqual([]);

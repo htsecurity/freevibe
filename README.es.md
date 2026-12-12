@@ -26,7 +26,7 @@
 </p>
 <p align="center"><sub>Las esperas al modelo están aceleradas. La sesión real duró unos 3 minutos.</sub></p>
 
-<p align="center"><a href="#instalar">Instalar</a> | <a href="#empieza">Empieza</a> | <a href="#mira-el-tutorial">Vídeo</a> | <a href="#novedades-de-la-v05">Novedades</a> | <a href="#así-se-ve">Capturas</a> | <a href="#preguntas-frecuentes">Preguntas frecuentes</a></p>
+<p align="center"><a href="#instalar">Instalar</a> | <a href="#empieza">Empieza</a> | <a href="#mira-el-tutorial">Vídeo</a> | <a href="#novedades-de-la-v06">Novedades</a> | <a href="#así-se-ve">Capturas</a> | <a href="#preguntas-frecuentes">Preguntas frecuentes</a></p>
 
 ## Instalar
 
@@ -68,13 +68,28 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 
 <p align="center">
   <a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/demo-es.svg"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/demo-es.svg" width="100%" alt="Grabación de terminal: freevibe se abre con su capibara pixelada, le pides arreglar el total de una factura, lee el código, ejecuta los tests que fallan, pide permiso antes de cambiar una línea y los tests pasan, todo con un modelo gratis"></a>
-  <br><sub>Una sesión real con un modelo gratis de Kilo, sin cuenta. Pausas acortadas ×3. Tócala para verla en grande.</sub>
+  <br><sub>Una sesión real con un modelo gratis de Kilo, sin cuenta. Pausas acortadas ×7. Tócala para verla en grande.</sub>
 </p>
 
 > [!NOTE]
-> **Vista previa v0.5.** Los comandos que apruebas se ejecutan en tu ordenador, salvo que uses el sandbox (Mac con Apple silicon y Colima).
+> **Vista previa v0.6.** Los comandos que apruebas se ejecutan en tu ordenador, salvo que uses el sandbox (Mac con Apple silicon y Colima).
 
-## Novedades de la v0.5
+## Novedades de la v0.6
+
+- **Un solo modelo para todo, por defecto.** La primera vez que abres una carpeta, freevibe elige el mejor modelo gratis que esté listo, lo usa para todo el trabajo y te dice cuál en la bienvenida. `/modelo` lo cambia, y el que elijas se queda como modelo de ese proyecto.
+- **Un `/modelo` nuevo.** Una sola pantalla, una línea clara por modelo: el actual, los recientes, *Gratis y listos* y *En tu ordenador*, y luego *Más modelos…* (todos, con precios en vivo), *Conectar otro proveedor…* y *Avanzado…*. Cada modelo dice «gratis», «de pago» o «local», una sola vez.
+- **Tus modelos locales, y por qué no se puede usar uno.** `/modelo` lista todos tus modelos de Ollama con su nombre completo, y los que no saben usar herramientas o no caben en la memoria dicen por qué. LM Studio, llama-server o cualquier servidor local compatible con OpenAI salen en la misma lista.
+- **Pregunta antes de cambiar de modelo.** Si el modelo sigue ocupado o fallando después de sus reintentos, una tarjeta te deja reintentar, elegir otro modelo o usar uno de tu ordenador. Nunca cambia solo. Con `-p` nombra el modelo, explica cómo cambiarlo y sale con 1.
+- **Tres modos básicos.** `/modo` enseña *Preguntar*, *Editar sin preguntar* y *Solo planear*, y Mayús+Tab pasa solo por esos tres. *Auto*, *Permisos completos* y el nuevo *Aceptar todo* están en *Más modos…*; los dos últimos te piden confirmación antes.
+- **Nuevo modo *Aceptar todo*.** Solo en tu ordenador y solo para esta sesión, la IA ejecuta sin preguntar cualquier comando que no sea rojo (instalaciones, red, `git commit`, scripts). Sigue preguntando por los rojos, como `rm -rf`, `git push` o `sudo`, y los modelos de pago siguen pidiendo permiso. Se activa con `/modo aceptar-todo` o `freevibe --accept-all`, siempre tras una tarjeta de aviso en rojo. Es un freno, no una barrera: para aislar de verdad a la IA, usa el sandbox.
+- **Doce comandos básicos y una pantalla más tranquila.** La paleta `/` y `/ayuda` enseñan doce; los demás siguen funcionando si los escribes y están en `/ayuda todo`. `/ajustes` abre con cinco ajustes básicos, y la barra de estado siempre dice `modo · modelo · /ayuda`.
+- **Equipo de modelos, si lo quieres.** Los roles, las rutas automáticas y pasar al siguiente modelo cuando uno se agota siguen ahí: activa **Equipo de modelos** en `/ajustes` → Avanzado. Si ya tenías un equipo a medida, se queda activado al actualizar y freevibe te lo dice una vez.
+- **La app web va a la par**, con el mismo modelo único por defecto, el mismo ajuste Equipo de modelos y la misma lista de modelos locales.
+
+<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Notas de cada versión</a></p>
+
+<details>
+<summary>Novedades de la v0.5</summary>
 
 - **La misma tarea, varios modelos.** `freevibe arena "tarea"` da una tarea a hasta 6 modelos a la vez. Cada uno trabaja en su propia copia de tu carpeta, en `~/freevibe-arena`, así que tu proyecto no cambia. Sin `--models` elige hasta 3 de proveedores distintos, los gratis primero, y al menos 2 si pueden competir 2 gratis.
 - **El coste de cada modelo, en directo.** Un panel muestra lo que gasta cada uno, sus tokens y lo que está haciendo. Los modelos de pago preguntan antes de empezar y `--max-cost` (1 $ por defecto) limita toda la carrera.
@@ -83,7 +98,7 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 - **Tu voto y tu historial.** `freevibe arena vote <carrera> <carril>` elige el ganador, y `freevibe arena history` muestra las carreras anteriores y tu clasificación por modelo. La elección del juez se guarda aparte de tus votos.
 - **Página Arena en la app web**, con la misma carrera en directo, los resultados, la vista previa de cada web, el juez y el historial.
 
-<p align="center"><a href="https://github.com/htsecurity/freevibe/releases">Notas de cada versión</a></p>
+</details>
 
 <details>
 <summary>Novedades de la v0.4</summary>
@@ -94,7 +109,7 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 - **Tus propios comandos y reglas.** Un archivo Markdown en `~/.freevibe/commands/` se convierte en un comando tuyo, y `~/.freevibe/AGENTS.md` guarda tus reglas para todos los proyectos. Mira [Haz freevibe a tu medida](https://github.com/htsecurity/freevibe/blob/main/docs/personalizacion.md).
 - **`/ajustes` enseña lo que hay puesto.** Cada preferencia aparece con su valor actual.
 - **Menús que caben en terminales pequeñas.** Un menú más alto que tu ventana se desplaza y te dice cuántas filas quedan ocultas.
-- **Ayudantes también con `-p`.** Con `/advisor` y `/subtareas` activados, una ejecución con `-p` puede usarlos (no con `--max-requests`, para que ese tope cuente todas las peticiones). Una sesión que solo ha usado modelos gratis marca 0,00 $ en `/estadisticas`.
+- **Ayudantes también con `-p`.** Con Equipo de modelos y con `/advisor` y `/subtareas` activados, una ejecución con `-p` puede usarlos (no con `--max-requests`, para que ese tope cuente todas las peticiones). Una sesión que solo ha usado modelos gratis marca 0,00 $ en `/estadisticas`.
 - **Un idioma por pantalla.** En español ves los comandos en español y en inglés los ves en inglés. Los nombres antiguos siguen funcionando. `freevibe help <comando>` explica cada opción con ejemplos.
 - **Una app web más accesible.** Los lectores de pantalla oyen «Trabajando» y «Terminado» una sola vez en lugar de un contador, los campos y botones tienen un borde que se ve, y los Ajustes caben en un móvil de 320 px.
 - **Aviso cuando hay una versión nueva.** freevibe te lo dice y te enseña el comando para actualizar. Para saberlo pregunta a `registry.npmjs.org` cuál es la última versión, como mucho una vez al día, y no envía nada sobre ti. Se desactiva con `FREEVIBE_NO_UPDATE_CHECK=1`.
@@ -122,8 +137,8 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 
 <table>
 <tr>
-<td valign="top" width="50%"><b>Un agente de código de verdad</b><br>Lee tu proyecto, edita archivos y ejecuta comandos, cada uno con su tarjeta de permiso. Cinco modos, de <i>solo planificar</i> a <i>permisos completos</i>.</td>
-<td valign="top" width="50%"><b>Todos los modelos, con el precio de hoy</b><br><code>/modelo</code> muestra modelos gratis, baratos y premium con precios en vivo. <code>/plan-uso</code> elige uno por rol dentro de tu presupuesto.</td>
+<td valign="top" width="50%"><b>Un agente de código de verdad</b><br>Lee tu proyecto, edita archivos y ejecuta comandos, cada uno con su tarjeta de permiso. Modos de permiso, de <i>solo planificar</i> a <i>permisos completos</i>.</td>
+<td valign="top" width="50%"><b>Todos los modelos, con el precio de hoy</b><br><code>/modelo</code> enseña primero tu modelo, los gratis que ya funcionan y los de tu ordenador; en <i>Más modelos…</i> están todos, con precios en vivo. <code>/plan-uso</code> elige uno por rol dentro de tu presupuesto y activa Equipo de modelos.</td>
 </tr>
 <tr>
 <td valign="top"><b>Modelos premium por menos</b><br>Caché de prompts, una ventana de contexto según el coste y una pausa cada 5 $ si no pones <code>/presupuesto</code>.</td>
@@ -140,7 +155,7 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 <table>
 <tr>
 <td valign="top" width="50%"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/free.svg" width="48" height="48" alt=""><br><b>Gratis desde el primer minuto</b><br>Los modelos gratis de Kilo responden sin cuenta y sin clave.</td>
-<td valign="top" width="50%"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/fallback.svg" width="48" height="48" alt=""><br><b>Nunca te quedas sin IA</b><br>Si una IA gratis se agota, responde la siguiente, y ves cuál.</td>
+<td valign="top" width="50%"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/fallback.svg" width="48" height="48" alt=""><br><b>Un modelo, y tú decides</b><br>Un solo modelo hace todo. Si se agota, freevibe te lo dice y eliges: esperar, otro modelo o uno de tu ordenador.</td>
 </tr>
 <tr>
 <td valign="top"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/icons/asks.svg" width="48" height="48" alt=""><br><b>Pregunta antes de actuar</b><br>Editar archivos y ejecutar comandos espera tu permiso, salvo que elijas un modo más rápido.</td>
@@ -157,7 +172,7 @@ Si lo abres con `npx freevibe`, puede que npm pregunte `Ok to proceed? (y)` la p
 | | Por tu cuenta | Con freevibe |
 | --- | --- | --- |
 | Cuentas | Una web y una app por proveedor | Un programa: `/conectar` te da el enlace a cada página de claves y comprueba la clave |
-| Se agota un límite gratis | Cambias a mano | Responde la siguiente IA |
+| Se agota un límite gratis | Cambias a mano | Te avisa y eliges otro modelo; con Equipo de modelos responde el siguiente |
 | Qué IA respondió | Depende de la app | Lo ves en cada respuesta |
 | Gasto | Un panel por proveedor | Tope con `/presupuesto` y `/estadisticas` por modelo |
 | Código privado | Cosa tuya | `/local` con Ollama |
@@ -219,7 +234,9 @@ Los modelos gratis pueden responder en unos segundos o tardar uno o dos minutos 
 <details>
 <summary>Que las peticiones a la IA no salgan de tu ordenador (Ollama)</summary>
 
-Instala [Ollama](https://ollama.com), escribe `/local` para elegir un modelo y luego `/privacidad` → **Usar solo Ollama**. La búsqueda web y las páginas web siguen usando internet.
+Instala [Ollama](https://ollama.com) y abre `/modelo`: en **En tu ordenador** salen todos tus modelos, y los que freevibe no puede usar dicen por qué (por ejemplo, «no sabe usar herramientas» o «no cabe en la memoria»). `/local` va directo a esa lista. Elige uno y luego `/privacidad` → **Usar solo Ollama**. La búsqueda web y las páginas web siguen usando internet.
+
+LM Studio, llama-server o cualquier servidor local compatible con OpenAI se conecta con `/conectar` → Ver todos… → API personalizada → Servidor local, y sus modelos salen en la misma lista.
 
 </details>
 
@@ -236,17 +253,19 @@ npx freevibe web
 ## Así se ve
 
 <table>
-<tr><th width="50%">Al empezar</th><th width="50%">Cualquier modelo, con los precios de hoy</th></tr>
-<tr><td width="50%"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/welcome-es.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/welcome-es.svg" alt="La tarjeta de bienvenida con la capibara pixelada, la carpeta, el modelo gratis y el modo"></a></td><td width="50%"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/models-es.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/models-es.svg" alt="El selector /modelo con modelos gratis, baratos y premium, su precio y su nota"></a></td></tr>
+<tr><th width="50%">Al empezar</th><th width="50%">Elige el modelo en una sola pantalla</th></tr>
+<tr><td width="50%"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/welcome-es.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/welcome-es.svg" alt="La tarjeta de bienvenida con la capibara pixelada, la carpeta, el modelo gratis y el modo"></a></td><td width="50%"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/models-es.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/models-es.svg" alt="El selector /modelo: el modelo actual, los modelos gratis y listos, Más modelos… y Conectar otro proveedor…"></a></td></tr>
 <tr><th>¿Está aislada la sesión? <code>/seguridad</code></th><th>La app web</th></tr>
 <tr><td><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/security-es.svg"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/term/security-es.svg" alt="La tarjeta /seguridad: modo host, qué puede salir del ordenador y cómo usar el sandbox"></a></td><td><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png"><img width="100%" src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png" alt="La app web de freevibe con un proyecto abierto"></a></td></tr>
 </table>
 
 ## Modelos gratis y qué pasa cuando uno se agota
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/fallback-dark.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/fallback-light.png" width="640" alt="Una escalera de modelos gratis: el primero descansa tras un límite, así que responde el siguiente y la respuesta dice qué proveedor fue"></picture></p>
+freevibe empieza con el mejor modelo gratis que esté listo y lo usa para todo: la bienvenida te dice cuál y lo cambias con `/modelo`. Si llega a su límite o falla, freevibe reintenta y, si sigue sin contestar, te lo dice en una tarjeta: reintentar, elegir otro modelo o usar uno de tu ordenador. Nunca cambia de modelo sin preguntarte. El que elijas se queda como modelo de este proyecto.
 
-freevibe empieza con modelos gratis y se queda en ellos salvo que tú elijas otra cosa. Cuando uno llega a su límite, descansa y responde el siguiente de la fila; freevibe pregunta antes de pasar a un modelo de pago.
+Si prefieres que cambie solo, activa **Equipo de modelos** en `/ajustes` → Avanzado (o `/ajustes equipo on`). Entonces cada rol puede usar otro modelo y, cuando uno descansa tras su límite, responde el siguiente de la fila; freevibe pregunta antes de pasar a un modelo de pago.
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/fallback-dark.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/diagram/fallback-light.png" width="640" alt="Con Equipo de modelos, una escalera de modelos gratis: el primero descansa tras un límite, así que responde el siguiente y la respuesta dice qué proveedor fue"></picture></p>
 
 10 fuentes gratis, comprobadas en las páginas oficiales de cada proveedor (verificado el 2026-12-04):
 
@@ -329,7 +348,7 @@ freevibe -p "Arregla el error de compilación y comprueba el resultado" --sandbo
 
 <p align="center"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/cost-es.svg"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/cost-es.svg" width="100%" alt="La tarjeta del plan de uso con un modelo por rol y su coste previsto, encima de la barra de presupuesto y el desglose por modelo de /estadisticas"></a></p>
 
-`/plan-uso toda la tarde, los mejores resultados, menos de 20$` elige un modelo por rol y pone el tope al aplicarlo. `/presupuesto 20` es un tope duro. `/estadisticas` enseña coste, tokens y velocidad por modelo.
+`/plan-uso toda la tarde, los mejores resultados, menos de 20$` elige un modelo por rol y, al aplicarlo, pone el tope y activa Equipo de modelos. `/presupuesto 20` es un tope duro. `/estadisticas` enseña coste, tokens y velocidad por modelo.
 
 ## Comandos
 
@@ -337,14 +356,14 @@ freevibe -p "Arregla el error de compilación y comprueba el resultado" --sandbo
 
 | Español | Inglés | Qué hace |
 | --- | --- | --- |
-| `/conectar` | `/connect` | Conectar cualquier API (Anthropic, OpenAI, Gemini, Groq, custom...) |
-| `/modelo` | `/model` | Elige qué IA responde (o deja que freevibe elija) |
+| `/conectar` | `/connect` | Conectar un proveedor de IA: gratis, de pago o tu servidor |
+| `/modelo` | `/model` | Elige qué IA responde: gratis, de pago o en tu ordenador |
 | `/plan-uso` | `/plan` | Plan IA a medida según tu estilo y presupuesto (ej. /plan-uso toda la tarde < 20$) |
 | `/roles` | `/roles` | Asignar modelos por rol (arquitecto, programador, asesor, subtareas) |
 | `/presupuesto` | `/maxcost` | Límite de gasto en dólares: la IA de pago para al alcanzarlo |
 | `/estadisticas` | `/stats` | Lo que ha usado esta sesión: coste, tokens, velocidad y ahorro |
 | `/uso` | `/usage` | Consumo, límites y reinicios por proveedor |
-| `/modo` | `/mode` | Modo de permisos: Preguntar, Auto-editar, Auto, Solo plan o Permisos completos (⇧Tab) |
+| `/modo` | `/mode` | Modo de permisos: Preguntar, Editar sin preguntar o Solo planear (Mayús+Tab); el resto en Más modos… |
 | `/continuar` | `/continue` | Continuar la última sesión de este proyecto |
 | `/deshacer` | `/undo` | Restaurar archivos editados en el último turno |
 | `/seguridad` | `/security` | ¿Está aislada la sesión? Qué puede salir del ordenador |
@@ -352,10 +371,10 @@ freevibe -p "Arregla el error de compilación y comprueba el resultado" --sandbo
 | `/local` | `/local` | Usar un modelo privado de Ollama en tu equipo |
 | `/sandbox` | `/sandbox` | Ejecuta la IA en una caja segura: trabaja en una copia, lejos de tus archivos |
 | `/tema` | `/theme` | Colores: oscuro, claro, alto contraste o ninguno |
-| `/ajustes` | `/settings` | Modo por defecto, pasos, coste por petición premium, interfaz e idioma |
+| `/ajustes` | `/settings` | Modelo, modo, idioma, colores, tope de gasto y Avanzado |
 | `/ayuda` | `/help` | Mostrar comandos (/ayuda <cmd> para detalle) |
 
-Escribe `/` para verlos y `/ayuda todo` para la lista completa. Pulsa Enter para dejar un mensaje en cola mientras la IA responde, y Esc para interrumpir.
+Escribe `/` para ver los básicos y `/ayuda todo` para la lista completa. Pulsa Enter para dejar un mensaje en cola mientras la IA responde, y Esc para interrumpir.
 
 </details>
 

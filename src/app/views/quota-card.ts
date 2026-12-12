@@ -1,6 +1,6 @@
 import type { Provider } from "../../catalog/schema.js";
-import { quotaCard } from "../../agent/service/cards.js";
-import { PERMISSION_COPY, QUOTA_COPY } from "../../agent/service/copy.js";
+import { localModelName, quotaCard } from "../../agent/service/cards.js";
+import { MODEL_FAILED_COPY, PERMISSION_COPY, QUOTA_COPY } from "../../agent/service/copy.js";
 import type { LoopAnswer } from "../../agent/types.js";
 import { joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
 import type { ChoiceOption, ChoicePrompt } from "../../tui/screen.js";
@@ -36,7 +36,12 @@ export interface QuotaCardModel {
   readonly localModel?: string;
   /** Providers with no key yet, suggested by option 2 (Groq, Gemini). */
   readonly addKeySuggestions: readonly string[];
+  /** One model for everything: «Elegir otro modelo…» too, and `localModel` is a concrete ref. */
+  readonly single?: boolean;
 }
+
+/** What the user picked: a loop answer, or «Elegir otro modelo…» (the service stops the turn and opens /modelo). */
+export type QuotaChoice = LoopAnswer | { readonly kind: "pick-model" };
 
 const NAME_WIDTH = 10;
 
@@ -71,22 +76,27 @@ function optionLabel(value: string, model: QuotaCardModel, ctx: ViewContext): Sa
     case "add-key":
       return proseLabel(names.length > 0 ? uiFormat(QUOTA_COPY.addKeyNamed, { n: joinSafe(names, ui(QUOTA_COPY.or)) }) : ui(QUOTA_COPY.addKey), ctx);
     case "use-local":
-      return proseLabel(uiFormat(QUOTA_COPY.useLocal, { m: label(model.localModel ?? "") }), ctx);
+      return model.single === true
+        ? proseLabel(uiFormat(MODEL_FAILED_COPY.useLocal, { local: label(localModelName(model.localModel ?? "")) }), ctx)
+        : proseLabel(uiFormat(QUOTA_COPY.useLocal, { m: label(model.localModel ?? "") }), ctx);
+    case "pick-model":
+      return ui(MODEL_FAILED_COPY.pickModel);
     default:
       return ui(QUOTA_COPY.stopHere);
   }
 }
 
-function answerFor(value: string, model: QuotaCardModel): LoopAnswer {
+function answerFor(value: string, model: QuotaCardModel): QuotaChoice {
   switch (value) {
     case "wait-until": return { kind: "wait-until", at: model.waitUntil.at };
     case "add-key": return { kind: "add-key" };
     case "use-local": return { kind: "use-local" };
+    case "pick-model": return { kind: "pick-model" };
     default: return { kind: "stop" };
   }
 }
 
-function options(model: QuotaCardModel, ctx: ViewContext): { readonly options: ChoiceOption<LoopAnswer>[]; readonly initialIndex: number; readonly cancelValue: LoopAnswer } {
+function options(model: QuotaCardModel, ctx: ViewContext): { readonly options: ChoiceOption<QuotaChoice>[]; readonly initialIndex: number; readonly cancelValue: QuotaChoice } {
   const card = quotaCard(model, ctx.timeZone);
   return {
     options: card.options.map((option) => ({ label: optionLabel(option.value, model, ctx), value: answerFor(option.value, model) })),
@@ -95,7 +105,7 @@ function options(model: QuotaCardModel, ctx: ViewContext): { readonly options: C
   };
 }
 
-export function quotaCardPrompt(model: QuotaCardModel, ctx: ViewContext): ChoicePrompt<LoopAnswer> {
+export function quotaCardPrompt(model: QuotaCardModel, ctx: ViewContext): ChoicePrompt<QuotaChoice> {
   const inner = Math.max(1, ctx.width - 4);
   const rows = model.rows.flatMap((row) => rowLines(row, ctx, inner));
   return {

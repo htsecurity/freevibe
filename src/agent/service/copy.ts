@@ -7,6 +7,8 @@
  * Sandbox failure texts live in copy-sandbox.ts, folder and yes/cancel confirm texts in copy-confirm.ts,
  * notice texts and `noticeText(notice)` in copy-notices.ts; all are re-exported here.
  */
+import { fill, type Localized } from "./card-spec.js";
+
 export type { Localized } from "./card-spec.js";
 export * from "./copy-confirm.js";
 export * from "./copy-notices.js";
@@ -129,6 +131,33 @@ export const QUOTA_COPY = {
   stopHere: { en: "Stop here", es: "Parar aquí" },
 } as const;
 
+/**
+ * One model for everything (spec 2026-12-11): its card when it fails after its retries (`question/model-failed`),
+ * the single-model quota and markup-leak cards' "another model", the line a kept local pick prints, and
+ * the `-p` line. `{m}` the model's ref, `{local}` the local model's own name.
+ */
+export const MODEL_FAILED_COPY = {
+  title: { en: "{m} is not answering", es: "{m} no responde" },
+  busy: { en: "It is busy right now.", es: "Ahora mismo está ocupado." },
+  failed: { en: "It failed to answer.", es: "Falló al contestar." },
+  slow: { en: "It took too long to answer.", es: "Tardó demasiado en contestar." },
+  empty: { en: "It answered with nothing.", es: "Contestó vacío." },
+  retry: { en: "Retry with {m}", es: "Reintentar con {m}" },
+  pickModel: { en: "Pick another model…", es: "Elegir otro modelo…" },
+  useLocal: { en: "Use {local} (on your computer)", es: "Usar {local} (en tu ordenador)" },
+  stop: QUOTA_COPY.stopHere,
+  kept: { en: "It stays as this project's model; switch back with /model", es: "Se queda como modelo de este proyecto; vuelve con /modelo" },
+  headless: {
+    en: "{m} is not answering. Try another with --model <provider/model> or pick one with /model in the app.",
+    es: "{m} no responde. Prueba otro con --model <proveedor/modelo> o elige uno con /modelo en la app.",
+  },
+} as const;
+
+/** `-p` with one model for everything, when it failed: the model and how to change it (stderr and --json). */
+export function headlessModelFailedMessage(model: string): Localized {
+  return fill(MODEL_FAILED_COPY.headless, { m: model });
+}
+
 /* ───────────────────────── Modes (§0.2-1) ───────────────────────── */
 
 /** The Auto line of the mode picker and /ayuda (views/help.ts re-exports it). */
@@ -172,6 +201,10 @@ export const CONSENT_APPLY_FAILED_COPY = {
     en: "Could not turn on full permissions: {r}. The status bar shows the mode in use.",
     es: "No se pudieron activar los permisos completos: {r}. La barra de estado muestra el modo en uso.",
   },
+  acceptAll: {
+    en: "Could not turn on Accept all: {r}. The status bar shows the mode in use.",
+    es: "No se pudo activar Aceptar todo: {r}. La barra de estado muestra el modo en uso.",
+  },
   plan: {
     en: "Could not apply the plan: {r}. Settings › Models shows the roles in use.",
     es: "No se pudo aplicar el plan: {r}. Ajustes › Modelos muestra los roles en uso.",
@@ -198,6 +231,35 @@ export const FULL_MODE_COPY = {
     },
     { en: "Switch back at any time with /mode manual or Shift+Tab.", es: "Vuelve al modo manual cuando quieras con /modo manual o Shift+Tab." },
   ],
+} as const;
+
+/**
+ * `consent/accept-all` (spec 2026-12-11): Accept all on the host runs every command but the red ones
+ * unasked, with the user's own access. Danger tone, Cancel preselected, asked every time (from Full too).
+ */
+export const ACCEPT_ALL_COPY = {
+  title: { en: "Accept everything without asking for this session?", es: "¿Aceptar todo sin preguntar durante esta sesión?" },
+  body: [
+    {
+      en: "Without asking, the agent runs any command on this computer (installs, network, git commit, scripts, also outside the project folder), reads any public web page and changes files inside the project.",
+      es: "Sin preguntar, el agente ejecuta cualquier comando en este ordenador (instalar, red, git commit, scripts, también fuera de la carpeta del proyecto), lee cualquier web pública y cambia archivos dentro del proyecto.",
+    },
+    {
+      en: "Still asks: commands freevibe marks in red, such as rm -rf, git push, publish, sudo, downloading and running code, protected files (.env, keys, ~/.ssh, ~/.freevibe) and wildcards, and commands whose text freevibe cannot read (text fed to a shell such as echo … | bash, or a computed command name or computed argument such as rm $FLAGS, $HOME/x or $(…), except for tools that only take files such as cp or ls). In PowerShell, or with a shell other than bash or /bin/sh in /settings (zsh, fish…), everything asks except look-ups such as ls or pwd. Never: the AI's file tools cannot reach files outside the project or secrets, and paid models still ask.",
+      es: "Sigue preguntando: los comandos que freevibe marca en rojo, como rm -rf, git push, publicar, sudo, descargar y ejecutar código, archivos protegidos (.env, claves, ~/.ssh, ~/.freevibe) y comodines, y los comandos cuyo texto freevibe no puede leer (texto pasado a una shell como echo … | bash, o un nombre de comando o un argumento calculado como rm $FLAGS, $HOME/x o $(…), salvo en herramientas que solo reciben archivos como cp o ls). En PowerShell, o con un shell que no sea bash ni /bin/sh en /ajustes (zsh, fish…), pregunta todo salvo consultas como ls o pwd. Nunca: las herramientas de archivos de la IA no llegan a archivos fuera del proyecto ni a secretos, y los modelos de pago siguen preguntando.",
+    },
+    {
+      en: "This is not a security barrier: a script the AI writes and runs, a git alias it sets up, or a download it runs in a later step can do anything your account can. To really isolate it, use the sandbox (/sandbox).",
+      es: "Esto no es una barrera de seguridad: un script que la IA escriba y ejecute, un alias de git que configure o una descarga que ejecute en otro paso pueden hacer cualquier cosa que pueda tu cuenta. Para aislarlo de verdad, usa el sandbox (/sandbox).",
+    },
+    { en: "Switch back at any time with Shift+Tab or /mode manual.", es: "Vuelve cuando quieras con Shift+Tab o /modo manual." },
+  ],
+} as const;
+
+/** Accept all asked for in a sandbox session (spec 2026-12-11): it is for the host only. */
+export const ACCEPT_ALL_SANDBOX_REFUSAL = {
+  en: "Accept all is only for your computer. In the sandbox, an auto-grade sandbox already runs everything unasked; a supervised one asks before commands because its VM may see your home folder.",
+  es: "Aceptar todo es solo para tu ordenador. En el sandbox, si es de grado auto ya se ejecuta todo sin preguntar; si es supervisado, los comandos preguntan porque su VM puede ver tu carpeta personal.",
 } as const;
 
 /* ───────────────────────── Paid model consent (§8.4) ───────────────────────── */

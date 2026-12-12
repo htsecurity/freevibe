@@ -24,7 +24,7 @@ vi.mock("../src/app/app-state.js", async (original) => {
     ...real,
     readAppState: async () => ({
       trustedFolders: { [ROOT]: true }, privacyAck: true, projectModels: {}, mode: "ask", ui: "plain", thinking: false, tierPreference: "balanced",
-      effort: "medium", autoAdvisor: false, autoSubtasks: false, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
+      effort: "medium", autoAdvisor: false, autoSubtasks: false, modelTeam: true, sandboxNetwork: "online", roleModels: {}, spanishOffered: false,
     }),
   };
 });

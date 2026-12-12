@@ -6,16 +6,12 @@ import { joinSafe, ui, uiFormat, type SafeText } from "../../lib/safe-text.js";
 import { repeatGlyph } from "../../tui/theme.js";
 import { textWidth } from "../../tui/width.js";
 import { truncateCells } from "../../tui/wrap.js";
-import type { PrivacyClass } from "../../usage/types.js";
-import { clock, compact, count, isAliasModel, label, meterText, modelBadge, SEP, SPACE, unreachable, type ViewContext } from "./format.js";
+import { clock, label, modelName, SEP, SPACE, unreachable, type ModelFacts, type ViewContext } from "./format.js";
 import { isAgentRoute, routeName } from "./model-picker.js";
-import { styledEffort } from "./stats-panel.js";
 
 /** The footer renders the shared status snapshot (agent/service/status.ts), the same data the web gets. */
 export type FooterMeter = StatusMeter;
 export type FooterModel = StatusSnapshot;
-
-const MAX_METERS = 2;
 
 interface Segment {
   readonly text: SafeText;
@@ -30,13 +26,15 @@ export function modeLabel(mode: PermissionMode): SafeText {
     case "ask":
       return ui({ en: "Ask", es: "Preguntar" });
     case "auto-edit":
-      return ui({ en: "Auto-edit", es: "Auto-editar" });
+      return ui({ en: "Edit without asking", es: "Editar sin preguntar" });
     case "auto":
       return ui({ en: "Auto", es: "Auto" });
     case "full":
       return ui({ en: "Full permissions", es: "Permisos completos" });
+    case "accept-all":
+      return ui({ en: "Accept all", es: "Aceptar todo" });
     case "plan":
-      return ui({ en: "Plan", es: "Solo plan" });
+      return ui({ en: "Plan only", es: "Solo planear" });
     default:
       return unreachable(mode);
   }
@@ -90,7 +88,7 @@ export function footerStop(stoppedBy: TurnSummary["stoppedBy"], ctx: ViewContext
     case "quota":
       return style.warning(ui({ en: "quota reached", es: "sin cupo" }));
     case "requests":
-      return style.warning(ui({ en: "request limit", es: "límite de pet." }));
+      return style.warning(ui({ en: "request limit", es: "límite de peticiones" }));
     case "deadline":
       return style.warning(ui({ en: "time limit", es: "hora límite" }));
     case "stuck":
@@ -104,39 +102,23 @@ export function footerStop(stoppedBy: TurnSummary["stoppedBy"], ctx: ViewContext
   }
 }
 
-function contextText(context: NonNullable<FooterModel["context"]>): SafeText {
-  // "Memory" is how much of the conversation the model can still hold (its context window); /contexto has the detail.
-  if (context.limit === undefined || context.limit <= 0) return uiFormat({ en: "memory ~{e}", es: "memoria ~{e}" }, { e: compact(context.estimate) });
-  const percent = Math.min(999, Math.round((context.estimate / context.limit) * 100));
-  return uiFormat({ en: "memory {p}% of {l}", es: "memoria {p}% de {l}" }, { p: percent, l: compact(context.limit) });
-}
+/** The footer names how full the conversation memory is only from this share of the model's window on (spec: "memory in words only when it runs low"). */
+export const LOW_MEMORY_PCT = 80;
 
-/** The status line's privacy token: short, shown while the model that answered may keep prompts. */
-export function privacyToken(privacy: PrivacyClass, ctx: ViewContext): SafeText | undefined {
-  const { style, glyph } = ctx.theme;
-  const short = ((): SafeText | undefined => {
-    switch (privacy) {
-      case "yes":
-      case "opt-out":
-        return ui({ en: "may train on what you send", es: "puede entrenar con lo que envías" });
-      case "unknown":
-        return ui({ en: "privacy unclear", es: "privacidad dudosa" });
-      case "leaves-machine":
-        return ui({ en: "Ollama Cloud: leaves your computer", es: "Ollama Cloud: sale de tu ordenador" });
-      case "no":
-      case "local":
-        return undefined;
-      default:
-        return unreachable(privacy);
-    }
-  })();
-  return short === undefined ? undefined : style.warning(joinSafe([glyph.warn, SPACE(), short]));
+/** "memoria casi llena · /compactar" once the conversation fills LOW_MEMORY_PCT of the window; nothing before, or with no known window. */
+function lowMemoryText(context: NonNullable<FooterModel["context"]>): SafeText | undefined {
+  if (context.limit === undefined || context.limit <= 0) return undefined;
+  if ((context.estimate / context.limit) * 100 < LOW_MEMORY_PCT) return undefined;
+  return ui({ en: "memory almost full · /compact", es: "memoria casi llena · /compactar" });
 }
 
 function modeSegment(mode: PermissionMode, ctx: ViewContext): SafeText {
   const { style, glyph } = ctx.theme;
   const text = modeLabel(mode);
-  const shown = mode === "full"
+  // Accept all is the danger colour (spec 2026-12-11): it runs every command but the red ones unasked.
+  const shown = mode === "accept-all"
+    ? style.danger(text)
+    : mode === "full"
     ? style.warning(text)
     : mode === "auto-edit" || mode === "auto"
       ? style.success(text)
@@ -144,19 +126,23 @@ function modeSegment(mode: PermissionMode, ctx: ViewContext): SafeText {
   return joinSafe([style.accent(glyph.mode), SPACE(), shown]);
 }
 
-/** The model the status line names: the one that answered last, else the session's choice. */
-function modelSegment(model: FooterModel, ctx: ViewContext): SafeText {
-  const { theme } = ctx;
+/** True when the last answer came from the session's own model, so its facts (display name) are that model's. */
+function answeredByChosen(model: FooterModel): boolean {
   const origin = model.last?.origin;
-  if (!origin) {
-    if (isAgentRoute(model.model)) return theme.style.bold(routeName(model.model));
-    return modelBadge(model.model, model.facts, theme, 28);
-  }
-  const raw = origin.served ?? origin.model;
-  const badge = modelBadge(raw, model.facts, theme, 28);
-  return origin.served === undefined && isAliasModel(origin.model)
-    ? joinSafe([badge, SPACE(), theme.style.textMuted(ui({ en: "(requested)", es: "(pedido)" }))])
-    : badge;
+  if (!origin) return true;
+  return `${origin.provider}/${origin.model}` === model.model && (origin.served === undefined || origin.served === origin.model);
+}
+
+/**
+ * The model the status line names: always the session's choice (/modelo), never the model that answered
+ * last. A route says its name (Privado); a model its display name from `sessionFacts` (the session model's
+ * own live facts, as /modelo and /ajustes name it), else from the snapshot's facts when they are its own,
+ * else its tidy id.
+ */
+function modelSegment(model: FooterModel, ctx: ViewContext, sessionFacts: ModelFacts | undefined): SafeText {
+  const { theme } = ctx;
+  if (isAgentRoute(model.model)) return theme.style.bold(routeName(model.model));
+  return theme.style.bold(modelName(model.model, sessionFacts ?? (answeredByChosen(model) ? model.facts : undefined), 28));
 }
 
 const BUDGET_BAR = 4;
@@ -183,34 +169,14 @@ function costSegment(model: FooterModel, ctx: ViewContext): Segment | undefined 
   return spent >= 0.005 ? { text: style.textMuted(label(`~${formatUsd(spent)}`, 14)), drop: 5 } : undefined;
 }
 
-/** A provider meter earns a place only near its limit (≥ 70 %); the rest live in /uso. */
-const METER_SHOWN_AT = 0.7;
-
-function meterSegments(model: FooterModel, ctx: ViewContext): Segment[] {
-  const { style } = ctx.theme;
-  return model.meters
-    .filter((item) => item.meter.limit !== undefined && item.meter.limit > 0 && item.meter.used / item.meter.limit >= METER_SHOWN_AT)
-    .slice(0, MAX_METERS)
-    .map((item, index) => ({ text: style.warning(joinSafe([label(item.provider), SPACE(), meterText(item.meter, ctx, item.quota, false)])), drop: 7 + index }));
-}
-
 /**
- * The key hints that end the line. While a turn runs: Esc, the one hint on screen (F5), so it outlasts
- * the other facts on a narrow line. Idle: how to change mode, then, when the line has room, where the
- * commands are and how to quit; those two are the first segments to go on a narrow terminal.
+ * The key hints that end the line: /ayuda always, and while a turn runs Esc as well; Esc outlasts /ayuda
+ * on a narrow line (F5). Shortcuts (Mayús+Tab, Ctrl+C twice) are in /modo and /ayuda todo.
  */
 function hintSegments(model: FooterModel, ctx: ViewContext): Segment[] {
-  const { style, glyph } = ctx.theme;
-  if (model.running) return [{ text: style.textMuted(ui({ en: "Esc stop", es: "Esc parar" })), drop: 2 }];
-  // Line mode has no Shift+Tab: it names the command instead.
-  const modeHint = ctx.theme.options.plain
-    ? ui({ en: "change mode: /mode", es: "cambiar modo: /modo" })
-    : joinSafe([glyph.shift, ui({ en: "Tab mode", es: "Tab modo" })]);
-  return [
-    { text: style.textMuted(modeHint), drop: 9 },
-    { text: style.textMuted(ui({ en: "/help", es: "/ayuda" })), drop: 10 },
-    { text: style.textMuted(ui({ en: "Ctrl+C twice: quit", es: "Ctrl+C dos veces: salir" })), drop: 11 },
-  ];
+  const { style } = ctx.theme;
+  const help: Segment = { text: style.textMuted(ui({ en: "/help", es: "/ayuda" })), drop: 10 };
+  return model.running ? [help, { text: style.textMuted(ui({ en: "Esc stop", es: "Esc parar" })), drop: 2 }] : [help];
 }
 
 function sandboxSegment(sandbox: NonNullable<FooterModel["sandbox"]>, ctx: ViewContext): Segment {
@@ -218,22 +184,22 @@ function sandboxSegment(sandbox: NonNullable<FooterModel["sandbox"]>, ctx: ViewC
   return { text: ctx.theme.style.info(text), drop: 4 };
 }
 
-function statusSegments(model: FooterModel, ctx: ViewContext): Segment[] {
+/**
+ * `modo · modelo · /ayuda` (spec 2026-12-11 Goal 5): effort, requests, the privacy token and provider meters
+ * live in /estado, /uso and /privacidad. Only a state the user chose (chat only, a spending cap, the sandbox)
+ * or a memory that runs low adds a word.
+ */
+function statusSegments(model: FooterModel, ctx: ViewContext, sessionFacts: ModelFacts | undefined): Segment[] {
   const { style } = ctx.theme;
-  const showCtx = model.context !== undefined && model.context.estimate > 0;
-  const privacy = model.last ? privacyToken(model.last.privacy, ctx) : undefined;
+  const memory = model.context ? lowMemoryText(model.context) : undefined;
   const cost = costSegment(model, ctx);
   return [
     { text: modeSegment(model.mode, ctx), drop: 0 },
-    { text: modelSegment(model, ctx), drop: 1 },
-    ...(privacy ? [{ text: privacy, drop: 6, spill: true }] : []),
+    { text: modelSegment(model, ctx, sessionFacts), drop: 1 },
     ...(model.chatOnly ? [{ text: style.warning(ui({ en: "chat only", es: "solo chat" })), drop: 3, spill: true }] : []),
-    ...(model.effort ? [{ text: joinSafe([style.textMuted(ui({ en: "effort ", es: "esf. " })), styledEffort(model.effort, ctx)]), drop: 4 }] : []),
-    ...(showCtx && model.context ? [{ text: style.textMuted(contextText(model.context)), drop: 5 }] : []),
+    ...(memory ? [{ text: style.warning(memory), drop: 5 }] : []),
     ...(cost ? [cost] : []),
     ...(model.sandbox ? [sandboxSegment(model.sandbox, ctx)] : []),
-    ...(model.running && model.turnRequests > 0 ? [{ text: style.textMuted(uiFormat({ en: "{n} req.", es: "{n} pet." }, { n: count(model.turnRequests) })), drop: 8 }] : []),
-    ...meterSegments(model, ctx),
     ...hintSegments(model, ctx),
   ];
 }
@@ -259,16 +225,15 @@ function joinLine(segments: readonly Segment[], ctx: ViewContext): SafeText {
 }
 
 /**
- * The status line (spec §6): `⏵ Preguntar · Nemotron 3 Ultra gratis · esf. medio · memoria 1% de 1M ·
- * $0.00/$20 ████ · ⇧Tab modo · /ayuda · Ctrl+C dos veces: salir`. A second line appears only for a notice, a stop reason, or a privacy
- * warning that did not fit.
+ * The status line: `⏵ Preguntar · Nemotron 3 Ultra · /ayuda` (+ `Esc parar` while a turn runs). A second
+ * line appears only for a notice, a stop reason, or a chosen state that did not fit.
  */
-export function footerLines(model: FooterModel, ctx: ViewContext): SafeText[] {
+export function footerLines(model: FooterModel, ctx: ViewContext, sessionFacts?: ModelFacts): SafeText[] {
   const width = ctx.width - 1;
-  const { kept, spilled } = fitSegments(statusSegments(model, ctx), width);
+  const { kept, spilled } = fitSegments(statusSegments(model, ctx, sessionFacts), width);
   const status = model.notice ? footerNotice(model.notice, ctx) : undefined;
   const stop = footerStop(model.stoppedBy, ctx);
-  // On the second line the privacy warning (spilled last on line one) is the one kept longest.
+  // On the second line a spilled segment (spilled last on line one) is the one kept longest.
   const second: Segment[] = [
     ...spilled.map((item) => ({ ...item, drop: SPILL_RANK - item.drop })),
     ...(status ? [{ text: status, drop: 1 }] : []),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { oneLine } from "../../lib/sanitize.js";
+import type { FailureKind } from "../../gateway/retry.js";
 import type { AttemptSummary, TransportError } from "../types.js";
 
 /**
@@ -171,12 +172,16 @@ const ATTEMPT_KINDS = [
   "no_key",
 ] as const satisfies readonly AttemptSummary["kind"][];
 
+/** The gateway's own failure kinds: what a `cooldown` attempt's `reason` may be. */
+const FAILURE_KINDS = ["rate_limited", "auth", "not_found", "bad_request", "upstream", "network", "timeout", "empty"] as const satisfies readonly FailureKind[];
+
 const attemptSchema = z.looseObject({
   provider: z.string(),
   model: z.string(),
   outcome: z.string(),
   status: z.number().int().optional().catch(undefined),
   message: z.string().optional().catch(undefined),
+  reason: z.enum(FAILURE_KINDS).optional().catch(undefined),
 });
 
 const errorBodySchema = z.looseObject({
@@ -200,10 +205,13 @@ function attemptsOf(body: ErrorBody | undefined): readonly AttemptSummary[] {
   return raw.slice(0, MAX_ATTEMPTS_KEPT).flatMap((item) => {
     const parsed = attemptSchema.safeParse(item);
     if (!parsed.success) return [];
-    const { provider, model, outcome, status, message } = parsed.data;
+    const { provider, model, outcome, status, message, reason } = parsed.data;
     const kind = ATTEMPT_KINDS.find((known) => known === outcome) ?? "upstream";
     const said = message === undefined ? "" : attemptMessage(message);
-    return [{ provider: oneLine(provider, LABEL_CHARS), model: oneLine(model, LABEL_CHARS), kind, ...(status === undefined ? {} : { status }), ...(said === "" ? {} : { message: said }) }];
+    return [{
+      provider: oneLine(provider, LABEL_CHARS), model: oneLine(model, LABEL_CHARS), kind, ...(status === undefined ? {} : { status }), ...(said === "" ? {} : { message: said }),
+      ...(kind === "cooldown" && reason !== undefined ? { reason } : {}),
+    }];
   });
 }
 
