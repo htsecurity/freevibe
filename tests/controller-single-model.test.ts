@@ -17,6 +17,7 @@ import type { LiveModelInfo } from "../src/providers/live-catalog.js";
 import type { ChoiceOption } from "../src/tui/screen.js";
 import { createLineScreen } from "../src/tui/line-screen.js";
 import { chatJson, keysFor, replyJson, startMockUpstream, testCatalog, testConfig, type MockUpstream } from "./helpers/fixtures.js";
+import { escapeGlyph, lineGlyphs } from "./helpers/line-glyphs.js";
 import { createTempProject } from "./helpers/temp-project.js";
 
 const cleanup: Array<() => Promise<void>> = [];
@@ -189,7 +190,8 @@ describe("with the team off (one model for everything)", () => {
   it("the turn summary says «1 petición» with no per-provider breakdown (v0.6.0)", async () => {
     const { run } = await rig({ model: "alpha/alpha-coder", firstPrompt: "hola" });
     const text = flat(await run());
-    expect(text).toMatch(/✓ Hecho · 1 petición · /u);
+    // The line screen's own mark: ASCII `+` in line mode on win32 (CI), `✓` elsewhere.
+    expect(text).toMatch(new RegExp(`${escapeGlyph(lineGlyphs().ok)} Hecho · 1 petición · `, "u"));
     expect(text).not.toMatch(/alpha ×1|ALPHA ×1/u);
   });
 

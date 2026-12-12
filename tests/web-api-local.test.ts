@@ -131,7 +131,9 @@ describe("the local listing and the team off (Task 10)", () => {
     expect(used.status).toBe(200);
     expect((await loadConfig()).localModel).toBe("fake-coder:7b");
     await until(async () => ((await sessionModel(made, pid)) === "ollama/fake-coder:7b" ? true : undefined));
-    expect((await readAppState()).projectModels[root]).toBe("ollama/fake-coder:7b");
+    // The switch runs after the gateway restart (the route answers first) and sets the session's model before
+    // app.json is written (webModelPort.apply): the pin lands a moment later, slower on Windows CI disks.
+    await until(async () => ((await readAppState()).projectModels[root] === "ollama/fake-coder:7b" ? true : undefined));
   });
 
   it("an unusable model is refused and nothing is saved", async () => {
