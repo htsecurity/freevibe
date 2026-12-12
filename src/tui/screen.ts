@@ -40,7 +40,7 @@ export interface Screen {
    */
   cancelPrompt?(): void;
   /** One line of text (a note, a folder name). `undefined` when the user cancels with Esc. */
-  readLine(prompt: SafeText, options?: { readonly secret?: boolean }): Promise<string | undefined>;
+  readLine(prompt: SafeText, options?: { readonly secret?: boolean; readonly allowEmpty?: boolean }): Promise<string | undefined>;
   /** Hands the terminal to a classic CLI flow (wizards): live region cleared, listeners off, paste off, raw off. */
   suspend(): Promise<void>;
   /** Takes the terminal back after `suspend()` and redraws the live region. */

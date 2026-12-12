@@ -5,6 +5,7 @@ import { discoverAllReadyModels, lastMarketIndex, unconnectedFreeOptions } from 
 import { readyProviders } from "../../providers/readiness.js";
 import { AGENT_ROLES, autoAssignRoles } from "./roles.js";
 import { optimizeLiveTeam, planModeOf } from "./live-scoring.js";
+import { shownModelName, withoutFreeSuffix } from "../service/model-search.js";
 import { formatModelPrice, projectSessionBudget } from "./pricing.js";
 const EFFORT_ES = { low: "bajo", medium: "medio", high: "alto", max: "máx" };
 const roleText = z.string().max(200).optional();
@@ -145,7 +146,7 @@ function detailOf(m, projectedUsd, lang) {
         return undefined;
     return {
         ref: m.ref,
-        name: m.displayName,
+        name: shownModelName(m),
         general: Math.round(m.general),
         coding: Math.round(m.coding),
         source: m.capabilitySource,
@@ -204,8 +205,8 @@ function connectTipFor(option, role, current, es) {
         ? (es ? `ahorras ~$${saves.toFixed(2)}` : `saves ~$${saves.toFixed(2)}`)
         : (es ? `mejor que el actual (★${now})` : `better than the current one (★${now})`);
     const text = es
-        ? `Conecta ${option.providerName} gratis (/apis ${option.providerId}): ${option.displayName} (★${score}) haría ${roleName} a $0; ${why}.`
-        : `Connect free ${option.providerName} (/apis ${option.providerId}): ${option.displayName} (★${score}) could run ${roleName} at $0; ${why}.`;
+        ? `Conecta ${option.providerName} gratis (/apis ${option.providerId}): ${withoutFreeSuffix(option.displayName)} (★${score}) haría ${roleName} a $0; ${why}.`
+        : `Connect free ${option.providerName} (/apis ${option.providerId}): ${withoutFreeSuffix(option.displayName)} (★${score}) could run ${roleName} at $0; ${why}.`;
     return { gain: sameAndCheaper ? saves * 10 : score - now, text };
 }
 /**

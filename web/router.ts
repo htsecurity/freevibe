@@ -89,6 +89,7 @@ function show(route: Route, moveFocus: boolean): void {
   if (page === "arena" && route.name === "arena") showArena(route.runId !== undefined ? { view: "run", runId: route.runId } : route.history === true ? { view: "history" } : { view: "new" });
   else leaveArena();
   for (const node of document.querySelectorAll<HTMLElement>("[data-page]")) node.hidden = node.dataset.page !== page;
+  if (page === "arena" || page === "comparar" || page === "proveedores") byId("nav-more", HTMLDetailsElement).open = true;
   for (const link of document.querySelectorAll<HTMLElement>(".nav a[data-route]")) {
     if (link.dataset.route === page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");

@@ -105,7 +105,14 @@ function renderEmpty(): void {
   byId("proj-empty-title", HTMLElement).textContent = t("projEmptyTitle", { name: revealText(current.name) });
   // Chat-only has no files to explain, search or write (S5-R4-04, §6.3).
   byId("proj-sugs", HTMLElement).hidden = current.chatOnly;
-  if (empty && current.welcome !== undefined) host.replaceChildren(welcomeNode(liveWelcome(current.welcome, current.model.status), () => void continueLast(current.pid)));
+  if (empty && current.welcome !== undefined) {
+    const expanded = host.dataset.project === current.pid && host.querySelector("details")?.open === true;
+    const node = welcomeNode(liveWelcome(current.welcome, current.model.status), () => void continueLast(current.pid));
+    const details = node.querySelector("details");
+    if (details) details.open = expanded;
+    host.dataset.project = current.pid;
+    host.replaceChildren(node);
+  }
 }
 
 function render(): void {
@@ -381,7 +388,8 @@ function initChips(): void {
     const chip = closestFrom(event.target, "[data-sug]");
     if (chip === null) return;
     const box = composer.element();
-    box.value = t(chip.dataset.sug as MessageKey);
+    const example = t(chip.dataset.sug as MessageKey);
+    if (!box.value.endsWith(example)) box.value = box.value.trim() ? box.value + "\n" + example : example;
     box.dispatchEvent(new Event("input"));
     box.focus();
   });

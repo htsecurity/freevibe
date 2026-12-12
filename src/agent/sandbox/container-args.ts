@@ -3,7 +3,7 @@ import { IMAGE_PIN } from "./gate.js";
 import type { ContainerInspect, ImageInspect } from "./engine/inspect-schema.js";
 
 const MEMORY_BYTES = 2 * 1024 ** 3;
-const TMPFS_OPTIONS = "rw,nosuid,nodev,noexec,size=256m";
+const TMPFS_OPTIONS = "rw,nosuid,nodev,noexec,size=768m";
 const SHELL_ENTRY = 'mkdir -p "$HOME" && exec /bin/bash -c "$FREEVIBE_CMD"';
 const BASE_ENV = Object.freeze({
   HOME: "/tmp/home",

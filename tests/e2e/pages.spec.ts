@@ -164,6 +164,7 @@ test("small screens open the sidebar as a drawer and Esc closes it", async ({ pa
   await page.keyboard.press("Escape");
   await expect(page.locator("#app")).not.toHaveAttribute("data-drawer", "open");
   await page.locator("#menu").click();
+  await page.locator("#nav-more summary").click();
   await page.locator('.nav a[data-route="proveedores"]').click();
   await expect(page).toHaveURL(`${rig.origin}/#/proveedores`);
   await expect(page.locator("#app")).not.toHaveAttribute("data-drawer", "open");

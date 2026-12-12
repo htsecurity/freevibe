@@ -72,7 +72,7 @@ try {
       if (step === 0 && visible.includes("Yes, trust this folder and start")) {
         step += 1;
         child.stdin.write(plain ? "1\r" : "1");
-      } else if (step === 1 && readyAfter("/model changes the AI")) {
+      } else if (step === 1 && readyAfter("Enter to send · /help shows the commands")) {
         step += 1;
         from = visible.length;
         child.stdin.write("/help\r");

@@ -355,3 +355,7 @@
   background: linear-gradient(to bottom, transparent, var(--surface) 12px);
 }
 .page-project:has(#proj-cards:not([hidden])) #proj-sugs { visibility: hidden; }
+.welcome-details { border-top: 1px solid var(--line); }
+.welcome-details summary { color: var(--accent-strong); min-height: 44px; padding: 12px 0; cursor: pointer; font-size: 14px; }
+.welcome-details .welcome-version { margin-top: 10px; }
+#proj-sugs .chip { min-height: 44px; white-space: normal; }

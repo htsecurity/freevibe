@@ -198,8 +198,8 @@ function startLines(ctx) {
         es: "Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas",
     });
     const commands = ui({
-        en: "/help shows the commands · /model changes the AI",
-        es: "/ayuda muestra los comandos · /modelo cambia la IA",
+        en: "Enter to send · /help shows the commands",
+        es: "Intro para enviar · /ayuda muestra los comandos",
     });
     return [...indented(style.text(task), ctx, SPACE()), ...indented(style.textMuted(commands), ctx, SPACE())];
 }

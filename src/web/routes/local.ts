@@ -29,6 +29,10 @@ import { viaHub, webClient } from "./project-access.js";
 import type { RouteContext, RouteSpec } from "./types.js";
 
 const COPY = {
+  switchFailed: {
+    es: "No se pudo cambiar el modelo de este proyecto. Vuelve a elegirlo.",
+    en: "Could not switch this project’s model. Select it again.",
+  },
   notEligible: {
     es: "Ese modelo no está instalado en tu ordenador, no usa herramientas o no cabe en tu memoria.",
     en: "That model is not installed on your computer, has no tool support or does not fit in your memory.",
@@ -114,14 +118,19 @@ async function use(context: RouteContext): Promise<void> {
  */
 async function switchToLocal(project: LiveProject, target: string, by: ClientRef): Promise<void> {
   const service = project.session.service;
-  const switchModel = (): Promise<unknown> => service.setModel(target, by, { pin: true });
+  const switchModel = async (): Promise<void> => {
+    const outcome = await service.setModel(target, by, { pin: true });
+    if (outcome.status === "refused" || outcome.status === "needs-key") throw new PlaneError(409, "refused", COPY.switchFailed);
+  };
   if (service.activity() === undefined) {
     if (target !== AGENT_LOCAL_ROUTE) await service.restarted().catch(() => undefined);
     await switchModel();
     return;
   }
   // A project closed before its turn ended has no session left to switch: nothing to do then.
-  void service.restarted().catch(() => undefined).then(switchModel).catch(() => undefined);
+  void service.restarted().catch(() => undefined).then(switchModel).catch(() => {
+    service.publish({ type: "info", tone: "warn", text: COPY.switchFailed });
+  });
 }
 
 export const LOCAL_ROUTES: readonly RouteSpec[] = [

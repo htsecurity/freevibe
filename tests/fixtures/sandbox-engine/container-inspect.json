@@ -85,7 +85,7 @@
         }
       ],
       "Tmpfs": {
-        "/tmp": "rw,nosuid,nodev,noexec,size=256m"
+        "/tmp": "rw,nosuid,nodev,noexec,size=768m"
       },
       "Devices": [],
       "ExtraHosts": null,

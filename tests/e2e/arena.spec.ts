@@ -133,6 +133,7 @@ test("arena: pick models, confirm the paid run, watch it live, then results, vot
   test.setTimeout(120_000);
   await target.setViewportSize({ width: 1440, height: 960 });
   await signIn(target);
+  await target.locator("#nav-more summary").click();
   await expect(target.locator('.nav a[data-route="arena"]')).toBeVisible();
   await target.locator('.nav a[data-route="arena"]').click();
 

@@ -113,3 +113,13 @@
 .menu-item[aria-checked="true"] .ic { visibility: visible; }
 
 
+
+#nav-more summary {
+  display: list-item; padding: 11px 12px; min-height: 44px;
+  cursor: pointer; color: var(--text); border-radius: 10px;
+}
+#nav-more summary:hover { background: var(--raised); }
+#nav-more .nav { margin: 0 0 6px 12px; }
+#app:has(.page-home:not([hidden]) #picker:not([hidden])) #open-folder,
+#app:has(.page-home:not([hidden]) #picker:not([hidden])) .side-group:has(#projects:empty),
+.picker:has(#pick-recents:empty) :is(.picker-sub, #pick-recents, #pick-recents-empty) { display: none; }

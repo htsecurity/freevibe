@@ -187,8 +187,8 @@ export async function createSandboxExecutor(options: SandboxExecutorOptions): Pr
     lease,
     shellLabel: options.network === "bridge" ? "/bin/bash (sandbox online)" : "/bin/bash (isolated copy)",
     promptNote: options.network === "bridge"
-      ? "Commands run in a persistent isolated Linux sandbox (/work) with internet access enabled. You may install packages (npm, pip) and fetch docs automatically. .env and host credentials stay isolated."
-      : "Files and commands are confined to an isolated copy. The copy has no internet, credentials, or installed dependencies. Do not fetch or install packages. Review is required before changes reach the original project.",
+      ? "Commands run in a persistent isolated Linux sandbox (/work) with internet access enabled. You may install packages (npm, pip) and fetch docs automatically. .env and host credentials stay isolated. Work only in /work. Report relative paths and remind the user to apply changes. Never look for files on the host."
+      : "Files and commands are confined to an isolated copy. The copy has no internet, credentials, or installed dependencies. Do not fetch or install packages. Review is required before changes reach the original project. Report paths relative to /work. Never look for files on the host.",
     quiescent: () => idle && !disposed && lease.status() === "active",
     whileQuiescent: <T>(work: () => Promise<T>) => holdQuiet({
       lock,

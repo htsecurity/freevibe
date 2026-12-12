@@ -141,3 +141,40 @@ test("Cancelar during the start leaves the project folder untouched and closes t
   await expect.poll(() => sandbox.closes()).toBe(1);
   expect(await treeOf(root)).toEqual(before);
 });
+
+test("leaving a changed copy requires a decision and Escape keeps working inside", async ({ page }) => {
+  const { sandbox, root } = await sandboxRig(page);
+  await choose(page, "offline");
+  await expect(whereValue(page)).toHaveText(OFFLINE_LABEL);
+  const copy = sandbox.copy();
+  if (copy === undefined) throw new Error("no copy");
+  await writeFile(join(copy, "pendiente.md"), "pending");
+  await choose(page, "host");
+  await expect(page.locator("#copy-exit")).toBeVisible();
+  await expect(page.locator("#copy-note")).toContainText("1 cambio");
+  await page.keyboard.press("Escape");
+  await expect(whereValue(page)).toHaveText(OFFLINE_LABEL);
+  await expect(page.locator("#copy-note")).toContainText("1 cambio");
+  await choose(page, "host");
+  await page.locator("#copy-keep").click();
+  await expect(whereValue(page)).toHaveText(HOST_LABEL);
+  await expect(readFile(join(root, "pendiente.md"))).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await readFile(join(copy, "pendiente.md"), "utf8")).toBe("pending");
+});
+
+test("the project shows a PNG from the copy with its relative path", async ({ page }) => {
+  const { sandbox } = await sandboxRig(page);
+  await choose(page, "offline");
+  await expect(whereValue(page)).toHaveText(OFFLINE_LABEL);
+  const copy = sandbox.copy();
+  if (copy === undefined) throw new Error("no copy");
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  await writeFile(join(copy, "screen.png"), Buffer.from(png, "base64"));
+  await page.reload();
+  const thumb = page.locator('#copy-summary img[alt="screen.png"]');
+  await expect(thumb).toBeVisible();
+  await thumb.click();
+  await expect(page.locator("dialog[open]")).toContainText("screen.png");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+});

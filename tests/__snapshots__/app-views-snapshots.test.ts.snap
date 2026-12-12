@@ -858,8 +858,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 40 1`] =
 ╰─────────────────────────────────────╯
  Type what you want, for example: make
  a to-do list page
- /help shows the commands · /model
- changes the AI"
+ Enter to send · /help shows the
+ commands"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 80 1`] = `
@@ -872,7 +872,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 80 1`] =
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Type what you want, for example: make a to-do list page
- /help shows the commands · /model changes the AI"
+ Enter to send · /help shows the commands"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 120 1`] = `
@@ -885,7 +885,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 120 1`] 
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Type what you want, for example: make a to-do list page
- /help shows the commands · /model changes the AI"
+ Enter to send · /help shows the commands"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 40 1`] = `
@@ -897,8 +897,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 40 1`] =
 ╰─────────────────────────────────────╯
  Escribe lo que quieres, por ejemplo:
  haz una página con una lista de tareas
- /ayuda muestra los comandos · /modelo
- cambia la IA"
+ Intro para enviar · /ayuda muestra los
+ comandos"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 80 1`] = `
@@ -911,7 +911,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 80 1`] =
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
- /ayuda muestra los comandos · /modelo cambia la IA"
+ Intro para enviar · /ayuda muestra los comandos"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 120 1`] = `
@@ -924,7 +924,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 120 1`] 
 │  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
- /ayuda muestra los comandos · /modelo cambia la IA"
+ Intro para enviar · /ayuda muestra los comandos"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · en · 40 1`] = `
@@ -936,8 +936,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
  Last session 55 min ago · /continue
  Type what you want, for example: make
  a to-do list page
- /help shows the commands · /model
- changes the AI"
+ Enter to send · /help shows the
+ commands"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · en · 80 1`] = `
@@ -951,7 +951,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
 ╰──────────────────────────────────────────────────────────────────────────╯
  Last session 55 min ago: “Haz un video de 30 segundos con el log…” · /continue
  Type what you want, for example: make a to-do list page
- /help shows the commands · /model changes the AI"
+ Enter to send · /help shows the commands"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · en · 120 1`] = `
@@ -965,7 +965,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
 ╰──────────────────────────────────────────────────────────────────────────╯
  Last session 55 min ago: “Haz un video de 30 segundos con el logo de la panadería y música suave” · /continue
  Type what you want, for example: make a to-do list page
- /help shows the commands · /model changes the AI"
+ Enter to send · /help shows the commands"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · es · 40 1`] = `
@@ -977,8 +977,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
  Última sesión hace 55 min · /continuar
  Escribe lo que quieres, por ejemplo:
  haz una página con una lista de tareas
- /ayuda muestra los comandos · /modelo
- cambia la IA"
+ Intro para enviar · /ayuda muestra los
+ comandos"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · es · 80 1`] = `
@@ -992,7 +992,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
 ╰──────────────────────────────────────────────────────────────────────────╯
  Última sesión hace 55 min: «Haz un video de 30 segundos con el …» · /continuar
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
- /ayuda muestra los comandos · /modelo cambia la IA"
+ Intro para enviar · /ayuda muestra los comandos"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · es · 120 1`] = `
@@ -1006,7 +1006,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
 ╰──────────────────────────────────────────────────────────────────────────╯
  Última sesión hace 55 min: «Haz un video de 30 segundos con el logo de la panadería y música suave» · /continuar
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
- /ayuda muestra los comandos · /modelo cambia la IA"
+ Intro para enviar · /ayuda muestra los comandos"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 40 1`] = `
@@ -1023,8 +1023,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 40 
    /maxcost 20
  Type what you want, for example: make
  a to-do list page
- /help shows the commands · /model
- changes the AI"
+ Enter to send · /help shows the
+ commands"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 80 1`] = `
@@ -1038,7 +1038,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 80 
 ╰──────────────────────────────────────────────────────────────────────────╯
  ! You use paid models with no cap: /maxcost 20
  Type what you want, for example: make a to-do list page
- /help shows the commands · /model changes the AI"
+ Enter to send · /help shows the commands"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 120 1`] = `
@@ -1052,7 +1052,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 120
 ╰──────────────────────────────────────────────────────────────────────────╯
  ! You use paid models with no cap: /maxcost 20
  Type what you want, for example: make a to-do list page
- /help shows the commands · /model changes the AI"
+ Enter to send · /help shows the commands"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 40 1`] = `
@@ -1070,8 +1070,8 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 40 
    /presupuesto 20
  Escribe lo que quieres, por ejemplo:
  haz una página con una lista de tareas
- /ayuda muestra los comandos · /modelo
- cambia la IA"
+ Intro para enviar · /ayuda muestra los
+ comandos"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 80 1`] = `
@@ -1085,7 +1085,7 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 80 
 ╰──────────────────────────────────────────────────────────────────────────╯
  ! Usas modelos de pago sin tope: /presupuesto 20
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
- /ayuda muestra los comandos · /modelo cambia la IA"
+ Intro para enviar · /ayuda muestra los comandos"
 `;
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 120 1`] = `
@@ -1099,5 +1099,5 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 120
 ╰──────────────────────────────────────────────────────────────────────────╯
  ! Usas modelos de pago sin tope: /presupuesto 20
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
- /ayuda muestra los comandos · /modelo cambia la IA"
+ Intro para enviar · /ayuda muestra los comandos"
 `;

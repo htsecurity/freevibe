@@ -56,6 +56,13 @@ export function createSandboxCopyActions(deps) {
     const findCopy = deps.existingCopy ?? existingSandboxCopy;
     const diffOf = (copy) => (deps.diff ?? diffSandboxWorkspace)(deps.root, copy);
     const refusal = () => (deps.closed() ? "closed" : deps.busy() ? "busy" : undefined);
+    const unreadable = () => {
+        deps.info("warn", {
+            es: "No se pudieron comprobar los cambios. La copia sigue guardada. Vuelve a intentarlo.",
+            en: "Could not check the changes. Your copy has been kept. Try again.",
+        });
+        return { status: "refused", reason: "busy" };
+    };
     let asking = false;
     /** Runs one question at a time: a second click while a card is open is refused as busy. */
     const guarded = (work) => {
@@ -92,7 +99,10 @@ export function createSandboxCopyActions(deps) {
             const copy = await findCopy(deps.root).catch(() => undefined);
             if (copy === undefined)
                 return { status: "none" };
-            const changes = (await diffOf(copy).catch(() => [])).length;
+            const entries = await diffOf(copy).catch(() => undefined);
+            if (entries === undefined)
+                return unreadable();
+            const changes = entries.length;
             const opened = deps.open({ kind: "confirm/sandbox-resume", scope: deps.scope, lifetime: "ui", card: sandboxResumeCard(changes) });
             const done = guarded(opened.resolution.then((resolution) => {
                 if (resolution.by !== "client" || resolution.value === RESUME_VALUES.cancel)
@@ -109,7 +119,9 @@ export function createSandboxCopyActions(deps) {
             const copy = deps.openCopy() ?? await findCopy(deps.root).catch(() => undefined);
             if (copy === undefined)
                 return { status: "none" };
-            const entries = await diffOf(copy).catch(() => []);
+            const entries = await diffOf(copy).catch(() => undefined);
+            if (entries === undefined)
+                return unreadable();
             if (entries.length === 0)
                 return { status: "started", done: deleteCopy() };
             const preview = resetPreview(entries);

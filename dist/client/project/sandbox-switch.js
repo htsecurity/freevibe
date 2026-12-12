@@ -16,7 +16,7 @@ import { byId, closestFrom, el, iconSpan } from "../dom.js";
 import { checks } from "../envelope.js";
 import { localized, t } from "../i18n.js";
 import { controlsOf } from "./labels.js";
-import { createSandboxPanel } from "./sandbox-panel.js";
+import { createSandboxPanel, diffOf } from "./sandbox-panel.js";
 import { applyStartOf, availabilityOf, enterAcceptedOf, exitOf, failureActions, moveOf, networkOf, progressKey, resetOf, sandboxStateOf, whereOf, } from "./sandbox-model.js";
 import { isRecord } from "./wire-check.js";
 /** Where the §7.3 failure cards' docs link points (the README's sandbox section). */
@@ -42,6 +42,41 @@ const PLACES = [
 const button = () => byId("ctl-where", HTMLButtonElement);
 export function initSandboxSwitch(deps) {
     let state;
+    let revision = 0;
+    let total;
+    let checking = false;
+    let reviewing = false;
+    let exitDialog;
+    const resume = el("button", { type: "button", className: "btn", id: "copy-resume", hidden: true });
+    resume.addEventListener("click", () => void choose("offline"));
+    const summary = byId("copy-summary", HTMLElement);
+    const previews = el("div", { className: "copy-images" });
+    summary.append(resume, previews);
+    const viewer = el("dialog", { className: "copy-viewer" });
+    document.body.append(viewer);
+    function thumbnail(path, src) {
+        const trigger = el("button", { type: "button", title: path }, [el("img", { alt: path, src })]);
+        trigger.addEventListener("click", () => {
+            const close = el("button", { type: "button", className: "btn", text: t("browseClose") });
+            close.addEventListener("click", () => viewer.close());
+            viewer.setAttribute("aria-label", path);
+            viewer.replaceChildren(el("img", { alt: path, src }), el("p", { text: path }), close);
+            viewer.showModal();
+        });
+        return trigger;
+    }
+    const review = byId("copy-review", HTMLButtonElement);
+    async function countChanges(ticket, pid) {
+        const result = await planeGet(`/app/api/projects/${pid}/sandbox/diff`, diffOf);
+        if (ticket !== revision || pid !== deps.pid())
+            return;
+        checking = false;
+        if (result.ok)
+            previews.replaceChildren(...result.data.entries.flatMap((entry) => entry.preview ? [thumbnail(entry.path, entry.preview)] : []));
+        total = result.ok && Number.isSafeInteger(result.data.total) && result.data.total >= 0
+            ? result.data.total : undefined;
+        render();
+    }
     let progress;
     let dismissed;
     let lastNetwork = "offline";
@@ -78,10 +113,22 @@ export function initSandboxSwitch(deps) {
         const pid = deps.pid();
         if (pid === undefined)
             return;
+        const ticket = ++revision;
         const result = await planeGet(`/app/api/projects/${pid}/sandbox`, sandboxStateOf);
-        if (pid !== deps.pid() || !result.ok)
+        if (ticket !== revision || pid !== deps.pid())
             return;
+        previews.replaceChildren();
+        total = undefined;
+        checking = false;
+        if (!result.ok) {
+            render();
+            return;
+        }
         state = result.data;
+        if (state.on && !state.opening && !lost) {
+            checking = true;
+            void countChanges(ticket, pid);
+        }
         if (!state.opening)
             progress = undefined;
         if (!state.on)
@@ -143,6 +190,35 @@ export function initSandboxSwitch(deps) {
         state = { ...(state ?? { on: false, existingCopy: false, chatOnly: false }), opening: result.data.accepted === "started" };
         render();
     }
+    function exitChoice(known) {
+        const dialog = el("dialog", { className: "copy-exit", id: "copy-exit", "aria-labelledby": "copy-title" }, [
+            el("h2", { id: "copy-title", text: t("copyExit") }),
+            el("p", { text: t(known ? "copyBefore" : "copyCheckFailed") }),
+        ]);
+        exitDialog = dialog;
+        const add = (value, key, primary = false) => {
+            const option = el("button", { type: "button", id: "copy-" + value, className: primary ? "btn btn-primary" : "btn", text: t(key) });
+            option.addEventListener("click", () => dialog.close(value));
+            dialog.append(option);
+        };
+        add("apply", "copyReview", true);
+        add("keep", "copyKeep");
+        if (known)
+            add("reset", "copyDrop");
+        add("stay", "copyStay");
+        document.body.append(dialog);
+        return new Promise((resolve) => {
+            dialog.addEventListener("close", () => {
+                dialog.remove();
+                if (exitDialog === dialog) {
+                    exitDialog = undefined;
+                    button().focus();
+                }
+                resolve(dialog.returnValue);
+            }, { once: true });
+            dialog.showModal();
+        });
+    }
     async function choose(place) {
         const move = moveOf(where(), place);
         if (move === undefined || busy)
@@ -158,6 +234,24 @@ export function initSandboxSwitch(deps) {
             if (move.kind === "enter")
                 return await enter(move.network);
             if (move.kind === "exit") {
+                const pid = deps.pid();
+                const resultDiff = await planeGet(base() + "/diff", diffOf);
+                if (!pid || pid !== deps.pid() || !state?.on)
+                    return;
+                // The copy may have changed since the last turn. Keep the dialog and its background in sync.
+                revision++;
+                checking = false;
+                total = resultDiff.ok ? resultDiff.data.total : undefined;
+                render();
+                if (!resultDiff.ok || resultDiff.data.total !== 0) {
+                    const choice = await exitChoice(resultDiff.ok);
+                    if (pid !== deps.pid() || !state?.on)
+                        return;
+                    if (choice === "apply" || choice === "reset")
+                        return await act(choice);
+                    if (choice !== "keep")
+                        return;
+                }
                 // The server tells every open tab where the session went (an info line, P58).
                 const result = await planePost(`${base()}/exit`, {}, exitOf);
                 if (!result.ok)
@@ -285,6 +379,19 @@ export function initSandboxSwitch(deps) {
             control.dataset.where = now === "unknown" ? "" : isLost ? "lost" : now === "host" ? "host" : "sandbox";
         if (isLost)
             control.dataset.state = "lost";
+        const saved = now === "host" && state?.existingCopy === true && !state.on;
+        resume.hidden = !saved;
+        resume.textContent = t("copyResume");
+        summary.hidden = !saved && (isLost || (now !== "online" && now !== "offline"));
+        if (!summary.hidden) {
+            const note = byId("copy-note", HTMLElement);
+            const label = saved ? t("copySaved") : checking ? t("copyChecking") : total === undefined ? t("copyCheckFailed")
+                : total === 0 ? t("copyEmpty") : total === 1 ? t("copyOne") : t("copyPending", { n: total });
+            if (note.textContent !== label)
+                note.textContent = label;
+            review.hidden = saved || total === 0;
+            review.disabled = checking || reviewing;
+        }
         // §7.1: Unknown while availability loads, a warning dot when there is no engine.
         control.dataset.avail = availability === undefined ? "loading" : availability.engine === "none" ? "none" : "ok";
         const value = byId("ctl-where-value", HTMLElement).textContent ?? "";
@@ -300,6 +407,24 @@ export function initSandboxSwitch(deps) {
         panel.open(view);
     }
     function control() {
+        async function startReview() {
+            if (summary.hidden || review.disabled || state?.on !== true)
+                return;
+            const pid = deps.pid();
+            reviewing = true;
+            review.disabled = true;
+            try {
+                await act("apply");
+            }
+            finally {
+                reviewing = false;
+                if (pid === deps.pid()) {
+                    review.disabled = false;
+                    void refresh();
+                }
+            }
+        }
+        review.addEventListener("click", () => void startReview());
         // P67: the location chip opens the security panel.
         byId("proj-loc", HTMLElement).addEventListener("click", () => openPanel("security"));
         button().addEventListener("click", () => {
@@ -359,6 +484,8 @@ export function initSandboxSwitch(deps) {
         },
         onFrame(frame) {
             const e = frame.e;
+            if (e.type === "info" && state?.on)
+                void refresh();
             if (e.type === "sandbox-progress") {
                 progress = progressKey(e["event"]) ?? progress;
                 render();
@@ -367,7 +494,7 @@ export function initSandboxSwitch(deps) {
                 lost = true;
                 render();
             }
-            else if (e.type === "activity" && e["state"] === "end" && (e["kind"] === "shell" || e["kind"] === "turn" || e["kind"] === "sandbox-exit" || e["kind"] === "sandbox-network")) {
+            else if (e.type === "activity" && e["state"] === "end" && (e["kind"] === "shell" || e["kind"] === "turn" || e["kind"] === "sandbox-exit" || e["kind"] === "sandbox-network" || e["kind"] === "sandbox-apply" || e["kind"] === "sandbox-reset")) {
                 void refresh();
             }
             else if (e.type === "activity" && e["kind"] === "sandbox-open") {
@@ -380,6 +507,15 @@ export function initSandboxSwitch(deps) {
         },
         render,
         close() {
+            viewer.close();
+            viewer.replaceChildren();
+            previews.replaceChildren();
+            exitDialog?.close();
+            exitDialog = undefined;
+            revision++;
+            checking = false;
+            total = undefined;
+            summary.hidden = true;
             closeMenu(false);
             panel.close();
             card.hidden = true;

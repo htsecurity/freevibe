@@ -45,9 +45,14 @@
             <ul class="recents" id="recents" aria-label="Chats recientes" data-i18n-aria="recents"></ul>
             <p class="recents-empty" id="recents-empty" data-i18n="noRecents" hidden>Tus chats se guardan aquí, solo en este navegador.</p>
           </li>
+          <li><details id="nav-more">
+            <summary data-i18n="navMore">Más</summary>
+            <ul class="nav">
           <li><a href="#/comparar" data-route="comparar"><span class="ic" data-icon="compare"></span><span data-i18n="navCompareModels">Comparar modelos</span></a></li>
           <li><a href="#/arena" data-route="arena"><span class="ic" data-icon="arena"></span><span data-i18n="navArena">Arena</span></a></li>
           <li><a href="#/proveedores" data-route="proveedores"><span class="ic" data-icon="providers"></span><span data-i18n="navProviders">Proveedores</span><span class="nav-count" id="nav-prov-count"></span></a></li>
+            </ul>
+          </details></li>
           <li><a href="#/ajustes/general" data-route="ajustes"><span class="ic" data-icon="settings"></span><span data-i18n="navSettings">Ajustes</span></a></li>
         </ul>
       </section>
@@ -138,12 +143,15 @@
           <ul class="rows pick-recents" id="pick-recents"></ul>
           <p class="group-note" id="pick-recents-empty" data-i18n="pickerNoRecents">Aún no has abierto ninguna carpeta.</p>
         </section>
+        <details class="home-more">
+          <summary data-i18n="homeMore">Más herramientas</summary>
         <ul class="home-cards">
           <li><a class="home-card" href="#/chat"><span class="ic" data-icon="chat"></span><span class="home-card-title" data-i18n="navQuickChat">Chat rápido</span><span class="home-card-text" data-i18n="homeChat">Pregunta lo que quieras a un modelo gratis.</span></a></li>
           <li><a class="home-card" href="#/comparar"><span class="ic" data-icon="compare"></span><span class="home-card-title" data-i18n="navCompareModels">Comparar modelos</span><span class="home-card-text" data-i18n="homeCompare">La misma pregunta a dos o tres modelos a la vez.</span></a></li>
           <li><a class="home-card" href="#/proveedores"><span class="ic" data-icon="providers"></span><span class="home-card-title" data-i18n="navProviders">Proveedores</span><span class="home-card-text" data-i18n="homeProviders">Qué servicios de IA están listos.</span></a></li>
           <li><a class="home-card" href="#/ajustes/herramientas"><span class="ic" data-icon="connect"></span><span class="home-card-title" data-i18n="connectTitle">Conecta tus herramientas</span><span class="home-card-text" data-i18n="homeConnect">Usa los modelos gratis en tu editor.</span></a></li>
         </ul>
+        </details>
       </div>
     </section>
 
@@ -276,12 +284,17 @@
           <ul class="set-links">
             <li><a href="#/ajustes/general" data-settings-link="general" data-i18n="setGeneral">General</a></li>
             <li><a href="#/ajustes/modelos" data-settings-link="modelos" data-i18n="setModels">Modelos</a></li>
+          </ul>
+          <details class="settings-more" id="settings-more">
+            <summary data-i18n="settingsMore">Avanzado</summary>
+            <ul class="set-links">
             <li><a href="#/ajustes/privacidad" data-settings-link="privacidad" data-i18n="setPrivacy">Privacidad</a></li>
             <li><a href="#/ajustes/agente" data-settings-link="agente" data-i18n="setAgent">Agente</a></li>
             <li><a href="#/ajustes/ia-local" data-settings-link="ia-local" data-i18n="setLocal">IA local</a></li>
             <li><a href="#/ajustes/herramientas" data-settings-link="herramientas" data-i18n="setTools">Herramientas</a></li>
             <li><a href="#/ajustes/sistema" data-settings-link="sistema" data-i18n="setSystem">Sistema</a></li>
           </ul>
+          </details>
           <button type="button" class="btn btn-ghost set-help" id="help-open"><span data-i18n="helpTitle">Ayuda</span> <kbd>?</kbd></button>
         </nav>
         <div class="settings set-body">
@@ -622,6 +635,10 @@
         </div>
         <button type="button" class="btn btn-ghost" id="proj-close" data-i18n="closeProject">Cerrar proyecto</button>
       </header>
+      <div class="copy-summary" id="copy-summary" hidden>
+        <span role="status" id="copy-note"></span>
+        <button type="button" class="btn btn-primary" id="copy-review" data-i18n="copyReview">Revisar y aplicar a mi carpeta</button>
+      </div>
       <p class="banner proj-banner" id="proj-banner" hidden></p>
       <div class="proj-state" id="proj-state" hidden></div>
       <div class="log" id="proj-log" role="log" tabindex="0" aria-label="Conversación del proyecto" data-i18n-aria="projTranscript">
@@ -631,9 +648,9 @@
           <p class="greeting" id="proj-empty-title"></p>
           <div class="welcome" id="proj-welcome" hidden></div>
           <div class="chips" id="proj-sugs">
-            <button type="button" class="chip" data-sug="sugExplain" data-i18n="sugExplain">Explícame este proyecto</button>
-            <button type="button" class="chip" data-sug="sugBugs" data-i18n="sugBugs">Busca errores</button>
-            <button type="button" class="chip" data-sug="sugAgents" data-i18n="sugAgents">Crea AGENTS.md</button>
+            <button type="button" class="chip" data-sug="sugExplainDraft" data-i18n="sugExplain">Explícame este proyecto</button>
+            <button type="button" class="chip" data-sug="sugBugsDraft" data-i18n="sugBugs">Busca errores</button>
+            <button type="button" class="chip" data-sug="sugAgentsDraft" data-i18n="sugAgents">Crea AGENTS.md</button>
           </div>
         </div>
       </div>

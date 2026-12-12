@@ -84,7 +84,7 @@ describe("the waiting line", () => {
     vi.advanceTimersByTime(WAITING_LINE_DELAY_MS - 1);
     expect(lines).toEqual([]);
     vi.advanceTimersByTime(1);
-    expect(lines).toEqual(["Waiting for kilo/meta/slow:free… (Ctrl+C to stop)"]);
+    expect(lines).toEqual(["Waiting for Slow… (Ctrl+C to stop)"]);
     vi.advanceTimersByTime(60_000);
     expect(lines).toHaveLength(1);
 
@@ -93,7 +93,7 @@ describe("the waiting line", () => {
     const espera = line();
     espera.observe(attempt("meta/slow:free"));
     vi.advanceTimersByTime(WAITING_LINE_DELAY_MS);
-    expect(lines).toEqual(["Esperando a kilo/meta/slow:free… (Ctrl+C para parar)"]);
+    expect(lines).toEqual(["Esperando a Slow… (Ctrl+C para parar)"]);
   });
 
   it("prints nothing when the answer starts in time, or after stop", () => {
@@ -117,7 +117,7 @@ describe("the waiting line", () => {
     waiting.observe({ type: "upstream", provider: "kilo", model: "gone/model:free", status: 404 });
     waiting.observe(attempt("other/model:free"));
     waiting.observe(attempt("other/model:free"));
-    expect(lines).toEqual(["Now asking kilo/other/model:free (before: kilo/gone/model:free)"]);
+    expect(lines).toEqual(["Now asking Other / Model (before: Gone / Model)"]);
   });
 
   it("a model name cannot smuggle terminal sequences or line breaks", () => {

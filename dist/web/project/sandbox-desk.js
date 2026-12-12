@@ -16,6 +16,7 @@
  *    (P61, P62); the panel lists the copy's changes with their review group (P63) and the isolation facts.
  * Nothing here invents a value: every field comes from the open sandbox, the copy on disk or the outcome.
  */
+import { readTreeFileNoFollow } from "../../agent/sandbox/copy-read.js";
 import { diffSandboxWorkspace, existingSandboxCopy } from "../../agent/sandbox/manager.js";
 import { reviewSandboxChanges } from "../../agent/sandbox/review/apply-review.js";
 import { fill } from "../../agent/service/card-spec.js";
@@ -214,9 +215,29 @@ export function createSandboxDesk(deps) {
                 const shown = entries.slice(0, PANEL_DIFF_MAX);
                 const reviewed = await (deps.review ?? reviewSandboxChanges)(deps.root, copy.root, { only: new Set(shown.map((entry) => entry.path)) }).catch(() => []);
                 const groups = new Map(reviewed.map((entry) => [entry.path, entry.group]));
+                // Only reviewed raster changes, while the copy is quiescent. Never accept a browser-supplied path.
+                const previews = new Map();
+                let remaining = 1_500_000;
+                for (const entry of shown) {
+                    if (previews.size >= 3 || remaining <= 0)
+                        break;
+                    if (groups.get(entry.path) !== "media" || !/\.(png|jpe?g|webp)$/iu.test(entry.path))
+                        continue;
+                    const bytes = await readTreeFileNoFollow(copy.root, entry.path, { maxBytes: remaining }).catch(() => undefined);
+                    if (!bytes)
+                        continue;
+                    const mime = bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" ? "png"
+                        : bytes.subarray(0, 3).toString("hex") === "ffd8ff" ? "jpeg"
+                            : bytes.subarray(0, 4).toString() === "RIFF" && bytes.subarray(8, 12).toString() === "WEBP" ? "webp" : undefined;
+                    if (mime === undefined)
+                        continue;
+                    remaining -= bytes.length;
+                    previews.set(entry.path, "data:image/" + mime + ";base64," + bytes.toString("base64"));
+                }
                 return { total: entries.length, entries: shown.map((entry) => {
                         const group = groups.get(entry.path) ?? (entry.kind === "deleted" ? "deleted" : undefined);
-                        return group === undefined ? entry : { ...entry, group };
+                        const preview = previews.get(entry.path);
+                        return group === undefined ? entry : { ...entry, group, ...(preview ? { preview } : {}) };
                     }) };
             });
             if (!held.ok)

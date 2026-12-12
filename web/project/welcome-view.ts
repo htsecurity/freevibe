@@ -68,8 +68,12 @@ function continueNode(onContinue: () => void): HTMLElement {
 export function welcomeNode(w: WelcomeWire, onContinue: () => void): HTMLElement {
   const rows = rowsOf(w).map(([key, value]) => el("div", { className: "welcome-row" }, [el("dt", { text: t(key) }), el("dd", { text: revealText(value) })]));
   return el("div", { className: "welcome-card" }, [
-    el("p", { className: "welcome-version", text: `freevibe ${w.version}` }),
-    el("dl", { className: "welcome-facts" }, rows),
+    el("dl", { className: "welcome-facts" }, rows.slice(0, 4)),
+    el("details", { className: "welcome-details" }, [
+      el("summary", { text: t("welcomeDetails") }),
+      el("dl", { className: "welcome-facts" }, rows.slice(4)),
+      el("p", { className: "welcome-version", text: `freevibe ${w.version}` }),
+    ]),
     // R2: no free model was ready with the team off; a typed message opens the picker instead of being sent.
     w.noModel === true ? el("p", { className: "welcome-last", id: "welcome-no-model", text: t("noFreeModel") }) : null,
     // Once, after an upgrade kept a customised model team on (the server clears the flag once it sent this).

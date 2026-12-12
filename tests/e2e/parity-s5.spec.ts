@@ -176,6 +176,14 @@ test("an empty project shows the welcome card with the terminal's facts and the 
   await expect(welcome).toContainText("alpha");
   await expect(welcome).toContainText("Tu ordenador");
   await expect(page.locator("#proj-sugs [data-sug]")).toHaveCount(3);
+  const input = page.locator("#proj-prompt");
+  await input.fill("Mantén mi borrador");
+  await page.locator('[data-sug="sugExplainDraft"]').click();
+  await expect(input).toHaveValue(/^Mantén mi borrador\n.*sin modificar/u);
+  await expect(input).toBeFocused();
+  await expect(page.locator("#proj-welcome details")).not.toHaveAttribute("open");
+  await page.locator("#proj-welcome summary").click();
+  await expect(page.locator("#proj-welcome details")).toHaveAttribute("open");
 });
 
 test("the same call over and over opens the repeating question; an arrow arms it on Parar and Enter answers", { tag: ["@P48", "@P108"] }, async ({ page }) => {

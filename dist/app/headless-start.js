@@ -10,6 +10,7 @@ import { FOLDER_COPY } from "../agent/service/copy.js";
 import { knownAliases, resolveModel } from "../gateway/targets.js";
 import { joinSafe, ui, uiFormat } from "../lib/safe-text.js";
 import { safeLabel } from "../lib/sanitize.js";
+import { shortModel } from "./views/format.js";
 import { editDistance } from "../lib/edit-distance.js";
 const MAX_NAME = 80;
 /* ───────────────────────── The folder gate ───────────────────────── */
@@ -108,10 +109,21 @@ export function createWaitingLine(options) {
             clear();
             if (event.type !== "attempt")
                 return;
-            const model = safeLabel(`${event.provider}/${event.model}`, MAX_NAME);
-            if (asked !== undefined && asked !== model)
-                options.write(uiFormat(NOW_ASKING, { to: model, from: asked }));
-            asked = model;
+            const ref = `${event.provider}/${event.model}`;
+            const model = shortModel(ref, MAX_NAME);
+            if (asked !== undefined && asked.ref !== ref) {
+                const sameName = asked.label === model;
+                const distinguish = (provider, id) => {
+                    const parts = id.replace(/:free$/iu, "").split("/").slice(-2);
+                    const name = parts.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" / ");
+                    return safeLabel(asked?.provider === event.provider ? name : name + " · " + provider, MAX_NAME);
+                };
+                options.write(uiFormat(NOW_ASKING, {
+                    to: sameName ? distinguish(event.provider, event.model) : model,
+                    from: sameName ? distinguish(asked.provider, asked.id) : asked.label,
+                }));
+            }
+            asked = { ref, label: model, provider: event.provider, id: event.model };
             timer = setTimeout(() => { options.write(uiFormat(WAITING, { m: model })); }, delayMs);
             timer.unref();
         },

@@ -472,6 +472,8 @@ export function createRichScreen(terminal) {
                             editor = step.state;
                             if (step.effect?.kind === "escape" || step.effect?.kind === "exit" || (event.type === "key" && event.ctrl && event.name === "c"))
                                 return finish();
+                            if (options?.allowEmpty && editor.text === "" && event.type === "key" && event.name === "enter" && !event.ctrl && !event.alt && !event.shift)
+                                return finish("");
                             if (step.effect?.kind === "submit")
                                 return finish(step.effect.text.split("\n", 1)[0]);
                             if (event.type === "paste")

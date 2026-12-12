@@ -14,6 +14,7 @@ export type SandboxFailureKindWire =
 
 /** One change of the copy (manager.ts SandboxDiffEntry). */
 export interface SandboxDiffEntryWire {
+  readonly preview?: string;
   readonly path: string;
   readonly kind: "added" | "modified" | "deleted";
   readonly bytes: number;

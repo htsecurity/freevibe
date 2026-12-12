@@ -74,3 +74,46 @@
 .btn-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { border-color: var(--accent-strong); background: var(--accent-strong); color: var(--on-accent); }
 .btn:disabled { opacity: 0.6; cursor: default; }
+
+/* The signed-in home leads with the project. Keep the standalone chat entry intact. */
+.home-col { justify-items: stretch; text-align: start; max-width: 760px; }
+.home-col > .mascot-hero { justify-self: end; grid-column: 2; grid-row: 1 / 3; width: 64px; height: auto; }
+.home-col > .greeting, .home-col > .lede { grid-column: 1; align-self: end; }
+.home-col > .lede { align-self: start; }
+.home-col > .picker, .home-more { grid-column: 1 / -1; }
+.home-col:has(.picker:not([hidden])) > .lede { display: none; }
+.home-col:has(.picker:not([hidden])) .greeting { grid-row: 1 / 3; align-self: center; }
+.home-col .picker { padding: 0; border: 0; background: transparent; }
+.home-col .picker-title { font-family: var(--font-brand); }
+.home-col .picker-actions .btn, .home-more summary, .copy-summary .btn { min-height: 44px; }
+.home-col .picker-sub { margin-top: 24px; }
+.home-more { border-top: 1px solid var(--line); margin-top: 12px; }
+.home-more summary { padding: 12px 0; color: var(--accent-strong); cursor: pointer; }
+.home-more .home-cards { margin-top: 0; }
+.copy-summary {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px; width: calc(100% - 32px); max-width: var(--col); margin: 4px auto;
+  padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); overflow-wrap: anywhere;
+}
+.copy-summary .btn { white-space: normal; }
+@media (max-width: 600px) {
+  .home-col > .mascot-hero { width: 46px; }
+  .copy-summary { padding: 8px; font-size: 14px; }
+  .copy-summary .btn { width: 100%; }
+}
+.page-project:has(#proj-cards:not([hidden])) .copy-summary { display: none; }
+.copy-exit {
+  width: min(440px, 92vw); max-height: 88dvh; padding: 22px;
+  color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.copy-exit::backdrop { background: var(--text); opacity: .35; }
+.copy-exit h2 { margin: 0; font-size: 1.2rem; }
+.copy-exit button { width: 100%; margin-top: 8px; min-height: 44px; white-space: normal; }
+.settings-more summary { padding: 12px; cursor: pointer; color: var(--text); min-height: 44px; }
+.copy-images { display: flex; gap: 6px; flex-wrap: wrap; }
+.copy-images:empty { display: none; }
+.copy-images button { background: var(--raised); border: 1px solid var(--line); padding: 2px; border-radius: 6px; cursor: zoom-in; }
+.copy-images img { display: block; width: 64px; height: 44px; object-fit: contain; }
+.copy-viewer { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); max-width: 94vw; overflow-wrap: anywhere; }
+.copy-viewer img { display: block; max-width: 82vw; max-height: 65dvh; object-fit: contain; }

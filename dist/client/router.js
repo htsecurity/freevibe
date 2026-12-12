@@ -87,6 +87,8 @@ function show(route, moveFocus) {
         leaveArena();
     for (const node of document.querySelectorAll("[data-page]"))
         node.hidden = node.dataset.page !== page;
+    if (page === "arena" || page === "comparar" || page === "proveedores")
+        byId("nav-more", HTMLDetailsElement).open = true;
     for (const link of document.querySelectorAll(".nav a[data-route]")) {
         if (link.dataset.route === page)
             link.setAttribute("aria-current", "page");

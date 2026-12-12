@@ -13,6 +13,15 @@ const WEB = join(import.meta.dirname, "..", "web");
 const STYLE_ORDER = ["tokens", "shell", "chat", "pages", "app", "project", "admin", "tools", "settings-models", "sandbox", "responsive"];
 
 const html = readFileSync(join(WEB, "index.html"), "utf8");
+
+it("keeps the home picker primary and offers a review path for isolated edits", () => {
+  expect(html).toContain('id="pick-choose"');
+  expect(html).toMatch(/<details class="home-more">[\s\S]*?class="home-cards"[\s\S]*?<\/details>/);
+  expect(html).toContain('id="copy-summary" hidden');
+  expect(html).toContain('id="copy-review"');
+  expect(ES.copyPending).toContain("{n}");
+  expect(ES.copyReview).toContain("carpeta");
+});
 const css = STYLE_ORDER.map((name) => readFileSync(join(WEB, "styles", `${name}.css`), "utf8")).join("\n");
 
 function sourceFiles(dir: string): string[] {

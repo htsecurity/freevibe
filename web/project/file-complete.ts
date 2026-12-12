@@ -57,7 +57,7 @@ export function initFileComplete(deps: FileCompleteDeps): FileComplete {
     shown = undefined;
     list.hidden = true;
     list.replaceChildren();
-    box.removeAttribute("aria-activedescendant");
+    if (box.getAttribute("aria-activedescendant")?.startsWith("proj-file-")) box.removeAttribute("aria-activedescendant");
   }
 
   function pick(item: FileCompleteResponse["items"][number], replace: FileCompleteResponse["replace"]): void {

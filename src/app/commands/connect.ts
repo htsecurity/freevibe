@@ -238,7 +238,8 @@ export async function connectCustomApi(app: ConnectApp): Promise<void> {
     app.commit(baseUrlProblemText(problem));
     return;
   }
-  const key = (await app.screen.readLine(ui({ en: "API key (leave empty if none needed):", es: "API key (deja vacío si no necesita):" }), { secret: true }))?.trim();
+  const key = (await app.screen.readLine(ui({ en: "API key (press Enter if not required):", es: "Clave de API (pulsa Intro si no hace falta):" }), { secret: true, allowEmpty: true }))?.trim();
+  if (key === undefined) return;
   const rawModels = (await app.screen.readLine(ui({ en: "Model IDs (comma-separated):", es: "IDs de modelos (separados por coma):" })))?.trim();
   const modelIds = (rawModels ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (modelIds.length === 0) {

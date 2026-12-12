@@ -40,8 +40,8 @@ const LANGUAGE_LINE = {
     en: "Reply in the language of the user's latest message; when unclear, in English.",
 };
 const BEGINNER = "The user may be a beginner: explain what you did in 1–3 plain sentences, without jargon.";
-const HOST_COMMANDS_RULE = "Commands run on the user's real computer and may need approval. Use non-interactive flags. Never start servers or watchers: tell the user the exact command to run instead.";
-const HOST_COMMANDS_RULE_COMPACT = "Commands run on the user's real computer and may need approval; use non-interactive flags; never start servers.";
+const HOST_COMMANDS_RULE = "Commands run on the user's real computer and may need approval. Use non-interactive flags. Stay in the project. Ask about missing sandbox files instead of searching the disk. Never start servers or watchers: tell the user the exact command to run instead.";
+const HOST_COMMANDS_RULE_COMPACT = "Commands run on the user's real computer and may need approval. Stay in the project. Ask about missing sandbox files. Use non-interactive flags; never start servers.";
 const FINAL_ANSWER_RULE = "When done, reply without tools: what changed (file paths) and how to try it, at most 6 lines. If you need information only the user has, ask one short question and stop.";
 /** §6.1 rules; `null` marks where the commands rule goes. */
 const FULL_RULES = [

@@ -29,7 +29,7 @@ export function initSlashPalette(box: HTMLTextAreaElement, changed: () => void):
     if (list.hidden) return;
     list.hidden = true;
     matches = [];
-    box.removeAttribute("aria-activedescendant");
+    if (box.getAttribute("aria-activedescendant")?.startsWith("proj-slash-")) box.removeAttribute("aria-activedescendant");
     box.setAttribute("aria-controls", "proj-files");
   }
 

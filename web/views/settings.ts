@@ -35,6 +35,7 @@ function renderSystem(): void {
 
 /** Shows `page` and returns its heading, for focus. */
 export function showSettings(page: SettingsPage): HTMLElement | null {
+  if (page !== "general" && page !== "modelos") byId("settings-more", HTMLDetailsElement).open = true;
   for (const link of document.querySelectorAll<HTMLElement>("[data-settings-link]")) {
     if (link.dataset.settingsLink === page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");

@@ -21,8 +21,8 @@ import { isRecord } from "./wire-check.js";
 const GROUP_KEYS = { blocked: "sbxGroupBlocked", flagged: "sbxGroupFlagged", code: "sbxGroupCode", media: "sbxGroupMedia", deleted: "sbxGroupDeleted" };
 const KIND_KEYS = { added: "sbxKindAdded", modified: "sbxKindModified", deleted: "sbxKindDeleted" };
 const VM_KEYS = { running: "sbxVmRunning", stopped: "sbxVmStopped", "not-initialized": "sbxVmNotInit", unavailable: "sbxVmUnavailable" };
-function diffOf(value) {
-    if (!isRecord(value) || typeof value.total !== "number" || !Array.isArray(value.entries))
+export function diffOf(value) {
+    if (!isRecord(value) || typeof value.total !== "number" || !Number.isSafeInteger(value.total) || value.total < 0 || !Array.isArray(value.entries))
         return undefined;
     const entries = value.entries.flatMap((raw) => {
         if (!isRecord(raw) || typeof raw.path !== "string" || typeof raw.bytes !== "number")
@@ -30,7 +30,8 @@ function diffOf(value) {
         if (raw.kind !== "added" && raw.kind !== "modified" && raw.kind !== "deleted")
             return [];
         const group = raw.group === "blocked" || raw.group === "flagged" || raw.group === "code" || raw.group === "media" || raw.group === "deleted" ? raw.group : undefined;
-        return [{ path: raw.path, kind: raw.kind, bytes: raw.bytes, ...(group !== undefined ? { group } : {}) }];
+        const preview = group === "media" && typeof raw.preview === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/u.test(raw.preview) ? raw.preview : undefined;
+        return [{ ...(preview ? { preview } : {}), path: raw.path, kind: raw.kind, bytes: raw.bytes, ...(group !== undefined ? { group } : {}) }];
     });
     return { entries, total: value.total };
 }

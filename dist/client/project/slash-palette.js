@@ -20,7 +20,8 @@ export function initSlashPalette(box, changed) {
             return;
         list.hidden = true;
         matches = [];
-        box.removeAttribute("aria-activedescendant");
+        if (box.getAttribute("aria-activedescendant")?.startsWith("proj-slash-"))
+            box.removeAttribute("aria-activedescendant");
         box.setAttribute("aria-controls", "proj-files");
     }
     /** The closing line of a bare "/": a disabled option outside `matches`, so ↑/↓ never land on it. */

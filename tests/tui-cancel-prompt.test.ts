@@ -70,3 +70,14 @@ describe.each(screens())("%s screen", (_name, make) => {
     screen.stop();
   });
 });
+
+it("accepts a blank optional key on Enter, independently of cancellation", async () => {
+  const input = new FakeInput();
+  const screen = createRichScreen(createTerminal({ input, output: new FakeOutput(), env: {}, platform: process.platform }));
+  screen.start();
+  try {
+    const value = screen.readLine(ui({ en: "Optional key", es: "Clave opcional" }), { secret: true, allowEmpty: true });
+    input.emit("data", Buffer.from("\r"));
+    await expect(pending(value)).resolves.toBe("");
+  } finally { screen.stop(); }
+});

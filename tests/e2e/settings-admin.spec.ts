@@ -333,6 +333,7 @@ test("switching language on Sistema re-renders the status, usage and diagnostics
 
 test("the sidebar, Proveedores, Bienvenida and Sistema give the same ready count (S8-R1-12)", { tag: ["@P37", "@P105"] }, async ({ page }) => {
   const target = await boot(page, "#/bienvenida", { keys: ["ALPHA_API_KEY"] });
+  await page.locator("#nav-more summary").click();
   const sidebar = page.locator("#nav-prov-count [aria-hidden=true]");
   await expect(sidebar).toHaveText(/^\d+\/\d+$/u);
   const [ready, total] = (await sidebar.innerText()).split("/");

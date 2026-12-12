@@ -12,6 +12,7 @@ import type { Localized } from "../catalog/schema.js";
 import { knownAliases, resolveModel, type TargetContext } from "../gateway/targets.js";
 import { joinSafe, ui, uiFormat, type SafeText } from "../lib/safe-text.js";
 import { safeLabel } from "../lib/sanitize.js";
+import { shortModel } from "./views/format.js";
 import { editDistance } from "../lib/edit-distance.js";
 
 const MAX_NAME = 80;
@@ -122,7 +123,7 @@ export interface WaitingLine {
 export function createWaitingLine(options: { readonly write: (line: string) => void; readonly delayMs?: number }): WaitingLine {
   const delayMs = options.delayMs ?? WAITING_LINE_DELAY_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let asked: SafeText | undefined;
+  let asked: { ref: string; label: SafeText; provider: string; id: string } | undefined;
   let stopped = false;
   const clear = (): void => {
     if (timer !== undefined) clearTimeout(timer);
@@ -133,9 +134,21 @@ export function createWaitingLine(options: { readonly write: (line: string) => v
       if (stopped || STILL_WAITING.has(event.type)) return;
       clear();
       if (event.type !== "attempt") return;
-      const model = safeLabel(`${event.provider}/${event.model}`, MAX_NAME);
-      if (asked !== undefined && asked !== model) options.write(uiFormat(NOW_ASKING, { to: model, from: asked }));
-      asked = model;
+      const ref = `${event.provider}/${event.model}`;
+      const model = shortModel(ref, MAX_NAME);
+      if (asked !== undefined && asked.ref !== ref) {
+        const sameName = asked.label === model;
+        const distinguish = (provider: string, id: string): SafeText => {
+          const parts = id.replace(/:free$/iu, "").split("/").slice(-2);
+          const name = parts.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" / ");
+          return safeLabel(asked?.provider === event.provider ? name : name + " · " + provider, MAX_NAME);
+        };
+        options.write(uiFormat(NOW_ASKING, {
+          to: sameName ? distinguish(event.provider, event.model) : model,
+          from: sameName ? distinguish(asked.provider, asked.id) : asked.label,
+        }));
+      }
+      asked = { ref, label: model, provider: event.provider, id: event.model };
       timer = setTimeout(() => { options.write(uiFormat(WAITING, { m: model })); }, delayMs);
       timer.unref();
     },

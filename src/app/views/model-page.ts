@@ -96,7 +96,7 @@ const COPY = {
     es: "Aún no hay modelo: elige uno de la lista o conecta otro proveedor (/conectar).",
   },
   title: { en: "Model", es: "Modelo" },
-  hint: { en: "↑↓ Enter · Esc close", es: "↑↓ Enter · Esc cerrar" },
+  hint: { en: "↑↓ move · Enter select · Esc back", es: "↑↓ mover · Intro elegir · Esc volver" },
   localTitle: { en: "Models on your computer", es: "Modelos en tu ordenador" },
   advancedTitle: { en: "Model · Advanced", es: "Modelo · Avanzado" },
   teamOn: { en: "Model team: On", es: "Equipo de modelos: Activado" },
@@ -140,13 +140,17 @@ function row(name: string, words: readonly SafeText[], ctx: ViewContext): SafeTe
 
 const dimWord = (text: SafeText, ctx: ViewContext): SafeText => ctx.theme.style.dim(text);
 
+function localLabel(id: string): string {
+  return id.replace(/:latest$/u, "").replace(/^hf[.]co\//iu, "");
+}
+
 function localWords(item: LocalModelRow, ctx: ViewContext): SafeText[] {
   return [dimWord(ui(COPY.local), ctx), ...(item.unusable ? [dimWord(shortReason(item.unusable), ctx)] : [])];
 }
 
 /** A local row: usable ones pick the model; an unusable one is dim and only says why. */
 export function localOption(item: LocalModelRow, ctx: ViewContext): ChoiceOption<string | undefined> {
-  const label = row(item.id, localWords(item, ctx), ctx);
+  const label = row(localLabel(item.id), localWords(item, ctx), ctx);
   if (item.unusable) return { label: ctx.theme.style.dim(label), value: `${UNUSABLE_PREFIX}${item.ref}` };
   return { label, value: item.ref, ...(item.toolsUnknown ? { detail: localToolsUnknownText() } : {}) };
 }
@@ -194,7 +198,7 @@ function currentOption(input: SimplePageInput, localRows: readonly LocalModelRow
   if (isAgentRoute(current) && !input.team && !allowedWithoutTeam(current)) return { label: ctx.theme.style.dim(ui(COPY.noModel)), value: NO_MODEL };
   if (isAgentRoute(current)) return { label: row(capitalized(routeName(current)), [mark], ctx), value: current };
   const localRow = localRows.find((item) => item.ref === current);
-  if (localRow) return { label: row(localRow.id, [dimWord(ui(COPY.local), ctx), mark], ctx), value: current };
+  if (localRow) return { label: row(localLabel(localRow.id), [dimWord(ui(COPY.local), ctx), mark], ctx), value: current };
   const live = input.live.find((model) => model.ref === current);
   const provider = current.slice(0, Math.max(0, current.indexOf("/")));
   const needsKey = live?.keyState !== "local" && provider !== "" && !input.ready(provider);
@@ -213,7 +217,7 @@ function modelOption(model: LiveModelInfo, ctx: ViewContext, section?: SafeText)
 /** A recent ref that can be used now: a ready live model or a usable local model; never a router with the team off. */
 function recentOption(ref: string, input: SimplePageInput, localRows: readonly LocalModelRow[]): ChoiceOption<string | undefined> | undefined {
   const local = localRows.find((item) => item.ref === ref);
-  if (local) return local.unusable === undefined ? { label: row(local.id, [dimWord(ui(COPY.local), input.ctx)], input.ctx), value: ref } : undefined;
+  if (local) return local.unusable === undefined ? { label: row(localLabel(local.id), [dimWord(ui(COPY.local), input.ctx)], input.ctx), value: ref } : undefined;
   const live = input.live.find((model) => model.ref === ref);
   if (!live || live.keyState === "local" || !input.ready(live.providerId)) return undefined;
   return input.team || !isRouterId(live.modelId) ? modelOption(live, input.ctx) : undefined;
@@ -250,9 +254,11 @@ export function simpleModelOptions(input: SimplePageInput): readonly ChoiceOptio
   };
   const routes = take(input.routes.map(routeOption), input.routes.length);
   const recent = take(input.recent.map((ref) => recentOption(ref, input, localRows)), RECENT_ROWS);
-  const freeSection = ui(COPY.freeSection);
-  const free = take(input.live.filter((model) => readyFree(model, input.ready)).sort(byScore).map((model) => modelOption(model, input.ctx, freeSection)), FREE_ROWS);
+  // Reserve room for local models and the three actions, even on a short terminal.
   const local = localSectionOptions(input, seen);
+  const freeSlots = Math.max(1, Math.min(FREE_ROWS, 6 - routes.length - recent.length - local.length));
+  const freeSection = ui(COPY.freeSection);
+  const free = take(input.live.filter((model) => readyFree(model, input.ready)).sort(byScore).map((model) => modelOption(model, input.ctx, freeSection)), freeSlots);
   return [
     currentOption(input, localRows), ...routes, ...recent, ...free, ...local,
     { label: ui(COPY.more), value: MORE },
@@ -282,7 +288,7 @@ export function localModelsPrompt(rows: readonly LocalModelRow[], ctx: ViewConte
   const options = usableFirst(rows).map((item) => {
     const option = localOption(item, ctx);
     // Here every unusable row says why in full: this list has the room.
-    return item.unusable ? { ...option, label: ctx.theme.style.dim(row(item.id, [ui(COPY.local), localUnusableText(item.unusable)].map((word) => dimWord(word, ctx)), ctx)) } : option;
+    return item.unusable ? { ...option, label: ctx.theme.style.dim(row(localLabel(item.id), [ui(COPY.local), localUnusableText(item.unusable)].map((word) => dimWord(word, ctx)), ctx)) } : option;
   });
   return { title: ui(COPY.localTitle), body: [], options, initialIndex: 0, cancelValue: undefined, tone: "normal", hint: ui(COPY.hint) };
 }

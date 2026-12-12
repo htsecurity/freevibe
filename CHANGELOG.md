@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.6.1 — Web y terminal más sencillas / Simpler web and terminal (2026-12-12)
+
+### Español
+
+- En el proyecto, los ejemplos se añaden al borrador sin enviarlo. Los detalles técnicos se pueden desplegar.
+- En la terminal, Intro permite omitir una clave opcional. El selector reserva espacio a los modelos locales y la espera muestra nombres legibles.
+
+- Abre una carpeta desde Inicio. Más reúne los accesos a Comparar modelos, Arena y Proveedores. Ajustes conserva General y Modelos en primer plano.
+- El chat muestra cuántos cambios quedan en la copia y permite revisarlos antes de aplicarlos. Al volver al ordenador puedes revisar, guardar aparte, pedir que se descarte la copia o seguir en ella. Si falla la comprobación, se conserva la copia.
+- El chat muestra hasta tres imágenes de los primeros 40 cambios revisados, con un máximo conjunto de 1,5 MB. Se admiten PNG, JPEG y WebP.
+- El espacio temporal de cada comando aislado pasa de 256 a 768 MiB. Si no se puede activar el modelo local seleccionado, se muestra un aviso.
+
+### English
+
+- Project examples extend your draft without sending it. Expand the details when you need them.
+- In the terminal, press Enter to skip optional keys. The picker reserves space for local models and the waiting line uses readable names.
+
+- Open a folder from Home. More groups Compare models, Arena and Providers. Settings keeps General and Models in front.
+- Project chat shows pending changes in the copy and lets you review them before applying. When leaving, review, keep separately, request discard or stay. Failed checks preserve the copy.
+- Preview up to three PNG, JPEG or WebP images from the first 40 reviewed changes, up to 1.5 MB combined.
+- Isolated commands have 768 MiB of temporary space, up from 256 MiB. A failed local model switch now reports an error.
+
+
 ## v0.6.0 — Un solo modelo para todo y una terminal más sencilla / One model for everything and a simpler terminal (2026-12-12)
 
 ### Español

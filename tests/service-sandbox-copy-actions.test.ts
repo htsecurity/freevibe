@@ -21,6 +21,7 @@ interface RigOptions {
   readonly open?: string;
   readonly changes?: number;
   readonly inUse?: boolean;
+  readonly diffFails?: boolean;
 }
 
 function rig(options: RigOptions = {}) {
@@ -44,7 +45,7 @@ function rig(options: RigOptions = {}) {
       return { status: "left", mode: "ask" };
     },
     existingCopy: async () => options.copy,
-    diff: async () => Array.from({ length: options.changes ?? 0 }, (_unused, index) => entry(index)),
+    diff: async () => options.diffFails ? Promise.reject(new Error("unreadable")) : Array.from({ length: options.changes ?? 0 }, (_unused, index) => entry(index)),
     reset: async (root) => {
       resets.push(root);
       return options.inUse === true ? { ok: false, inUse: { pid: 1, since: 0 } } : { ok: true };
@@ -148,4 +149,12 @@ describe("confirm/sandbox-reset (§7.2 Empezar de cero)", () => {
     expect(busy.resets).toEqual([]);
     expect(await busy.actions.reset()).toEqual({ status: "refused", reason: "busy" });
   });
+});
+
+it("preserves the copy when changes cannot be checked", async () => {
+  const { actions, exits, resets } = rig({ copy: "/copy", diffFails: true });
+  expect(await actions.reset()).toMatchObject({ status: "refused" });
+  expect(await actions.askResume()).toMatchObject({ status: "refused" });
+  expect(exits()).toBe(0);
+  expect(resets).toHaveLength(0);
 });

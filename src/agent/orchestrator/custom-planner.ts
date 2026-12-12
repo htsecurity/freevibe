@@ -10,6 +10,7 @@ import type { OllamaModelInfo } from "../gateway/ollama-native.js";
 import type { ChatRequest, EffortLevel, Transport } from "../types.js";
 import { AGENT_ROLES, autoAssignRoles, type AgentRole, type RoleAssignments, type TierPreference } from "./roles.js";
 import { optimizeLiveTeam, planModeOf, type LiveRolePreferences } from "./live-scoring.js";
+import { shownModelName, withoutFreeSuffix } from "../service/model-search.js";
 import { formatModelPrice, projectSessionBudget, type BudgetProjection } from "./pricing.js";
 
 const EFFORT_ES: Readonly<Record<EffortLevel, string>> = { low: "bajo", medium: "medio", high: "alto", max: "máx" };
@@ -218,7 +219,7 @@ function detailOf(m: LiveModelInfo | undefined, projectedUsd: number, lang: Lang
   if (!m) return undefined;
   return {
     ref: m.ref,
-    name: m.displayName,
+    name: shownModelName(m),
     general: Math.round(m.general),
     coding: Math.round(m.coding),
     source: m.capabilitySource,
@@ -286,8 +287,8 @@ function connectTipFor(option: UnconnectedFreeOption, role: TipRole, current: Ro
     ? (es ? `ahorras ~$${saves.toFixed(2)}` : `saves ~$${saves.toFixed(2)}`)
     : (es ? `mejor que el actual (★${now})` : `better than the current one (★${now})`);
   const text = es
-    ? `Conecta ${option.providerName} gratis (/apis ${option.providerId}): ${option.displayName} (★${score}) haría ${roleName} a $0; ${why}.`
-    : `Connect free ${option.providerName} (/apis ${option.providerId}): ${option.displayName} (★${score}) could run ${roleName} at $0; ${why}.`;
+    ? `Conecta ${option.providerName} gratis (/apis ${option.providerId}): ${withoutFreeSuffix(option.displayName)} (★${score}) haría ${roleName} a $0; ${why}.`
+    : `Connect free ${option.providerName} (/apis ${option.providerId}): ${withoutFreeSuffix(option.displayName)} (★${score}) could run ${roleName} at $0; ${why}.`;
   return { gain: sameAndCheaper ? saves * 10 : score - now, text };
 }
 

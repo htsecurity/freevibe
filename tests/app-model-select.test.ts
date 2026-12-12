@@ -291,6 +291,14 @@ beforeEach(async () => { ({ cleanup } = await useTempHome()); });
 afterEach(async () => { vi.restoreAllMocks(); await cleanup(); });
 
 describe("/modelo page 1", () => {
+  it("keeps local refs intact but drops registry prefixes and default tags from labels", async () => {
+    const id = "hf.co/Example/Qwen:latest";
+    const { page } = await firstPage({ local: { running: true, models: [localRow(id)] } });
+    expect(values(page)).toContain("ollama/" + id);
+    expect(pageText(page)).toContain("Example/Qwen");
+    expect(pageText(page)).not.toContain(":latest");
+  });
+
   it("page 1 with the team off: current, recent, Gratis y listos, En tu ordenador, then more, connect, advanced", async () => {
     const { page } = await firstPage();
     expect(plain(page ? [page.title] : [])[0]).toMatch(/^Modelos?\b/u);

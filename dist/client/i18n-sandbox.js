@@ -5,8 +5,8 @@
 export const SANDBOX_ES = {
     whereMenu: "Dónde trabaja la IA",
     whereHostNote: "Trabaja en tu carpeta real",
-    whereOfflineNote: "En una copia aislada, sin red",
-    whereOnlineNote: "En una copia aislada, solo web (HTTPS)",
+    whereOfflineNote: "Sin red. Aplica los cambios para verlos en tu carpeta.",
+    whereOnlineNote: "Con acceso web. Aplica los cambios para verlos en tu carpeta.",
     whereApply: "Revisar y aplicar los cambios de la copia",
     whereCancel: "Cancelar el arranque",
     whereReset: "Empezar de cero (borrar la copia)",
@@ -57,8 +57,8 @@ export const SANDBOX_ES = {
 export const SANDBOX_EN = {
     whereMenu: "Where the AI works",
     whereHostNote: "Works in your real folder",
-    whereOfflineNote: "In an isolated copy, no network",
-    whereOnlineNote: "In an isolated copy, web only (HTTPS)",
+    whereOfflineNote: "Offline. Apply changes to see them in your folder.",
+    whereOnlineNote: "With web access. Apply changes to see them in your folder.",
     whereApply: "Review and apply the copy's changes",
     whereCancel: "Cancel the start",
     whereReset: "Start from scratch (delete the copy)",

@@ -130,7 +130,7 @@ describe("zod schemas parse the recorded engine output", () => {
     expect(container?.HostConfig.NetworkMode).toBe("none");
     expect(container?.HostConfig.CapDrop).toEqual(["ALL"]);
     expect(container?.HostConfig.Mounts?.map((mount) => mount.Target)).toEqual(["/work", "/run/fv"]);
-    expect(container?.HostConfig.Tmpfs).toEqual({ "/tmp": "rw,nosuid,nodev,noexec,size=256m" });
+    expect(container?.HostConfig.Tmpfs).toEqual({ "/tmp": "rw,nosuid,nodev,noexec,size=768m" });
     expect(container?.Config.Cmd?.slice(0, 3)).toEqual(["/usr/bin/timeout", "-s", "KILL"]);
     expect(container?.Image).toBe(IMAGE_PIN.indexDigest);
     const raw = JSON.parse(await fixture("container-inspect.json")) as unknown[];
