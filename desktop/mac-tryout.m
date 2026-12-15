@@ -63,18 +63,21 @@ static NSURL *chooseProfile(NSURL *support,BOOL olderOpen,BOOL silent) {
     NSURL *standard=directory(support,@"Freevibe");
     NSURL *previous=directory(standard,@"Escritorio 0.6.2");
     NSURL *older=directory(standard,@"Escritorio 0.7");
+    NSURL *last=directory(standard,@"Escritorio 0.7.1");
     NSURL *separate=directory(standard,@"Escritorio 0.7.2");
     if (!exists(directory(previous,@"Workspace")) && exists(directory(standard,@"Workspace"))) previous=standard;
-    if (!safe(previous) || !safe(older) || !safe(separate)) {
+    if (!safe(previous) || !safe(older) || !safe(last) || !safe(separate)) {
         if (!silent) problem(@"Comprueba la ubicación de los datos de FreeVibe.");
         return nil;
     }
     BOOL hasPrevious=exists(directory(previous,@"Workspace"));
     BOOL hasOlder=exists(directory(older,@"Workspace"));
     BOOL hasSeparate=exists(directory(separate,@"Workspace"));
-    BOOL busy=olderOpen || busyProfile(previous) || busyProfile(older);
-    if (!busy && !hasPrevious && hasOlder && !hasSeparate) return older;
-    Route next=route(hasPrevious || hasOlder,busy,hasSeparate || (hasOlder && hasPrevious));
+    BOOL hasLast=exists(directory(last,@"Workspace"));
+    BOOL busy=olderOpen || busyProfile(previous) || busyProfile(older) || busyProfile(last);
+    NSInteger legacyCount=hasPrevious+hasOlder+hasLast;
+    if (!busy && legacyCount==1 && !hasSeparate) return hasLast ? last : hasOlder ? older : previous;
+    Route next=route(legacyCount>0,busy,hasSeparate || legacyCount>1);
     if (next==UsePrevious) return previous;
     if (next==UseSeparate) return separate;
     if (silent) return nil;
@@ -87,10 +90,11 @@ static NSURL *chooseProfile(NSURL *support,BOOL olderOpen,BOOL silent) {
         return [prompt runModal]==NSAlertFirstButtonReturn ? separate : nil;
     }
     prompt.messageText=@"¿Dónde quieres continuar en FreeVibe 0.7.2?";
-    prompt.informativeText=@"Cada perfil conserva sus chats y ajustes. Si usabas la 0.7 con tus chats habituales, elige el perfil habitual. Si la abriste por separado, elige su perfil de 0.7.";
+    prompt.informativeText=@"Cada perfil conserva sus chats y ajustes. Si abriste una versión por separado, elige el perfil de esa versión para continuar donde lo dejaste.";
     NSMutableArray<NSURL *> *profiles=[NSMutableArray array];
     if (hasPrevious) { [prompt addButtonWithTitle:@"Perfil habitual"]; [profiles addObject:previous]; }
     if (hasOlder) { [prompt addButtonWithTitle:@"Perfil separado de 0.7"]; [profiles addObject:older]; }
+    if (hasLast) { [prompt addButtonWithTitle:@"Perfil separado de 0.7.1"]; [profiles addObject:last]; }
     if (hasSeparate) { [prompt addButtonWithTitle:@"Perfil separado de 0.7.2"]; [profiles addObject:separate]; }
     [prompt addButtonWithTitle:@"Cancelar"];
     NSInteger choice=[prompt runModal]-NSAlertFirstButtonReturn;
