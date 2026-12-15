@@ -354,3 +354,13 @@ img[data-src]{visibility:hidden}
 .chat071 figcaption{font-size:14px;color:var(--gray);margin-top:16px;text-align:center;line-height:1.5}
 @media(max-width:870px){.chat071{grid-template-columns:1fr}.chat071 p{max-width:60ch}}
 @media(max-width:392px){.platforms .build071{display:block;padding:4px}.platforms span:first-of-type{display:none}}
+/* Pulso · enlace a la misma caja de ritmos que aparece en el tráiler */
+.pulso-links{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;margin:0 0 22px}
+.pulso-links .sceneJump{margin:0}
+.pulso-links .jam{display:inline-flex;align-items:center;gap:10px;justify-content:center;min-height:48px;padding:12px 19px;font-weight:650;letter-spacing:-.02em;color:#101013;background:#d9fb5a;border-radius:32px}
+.pulso-links .jam:hover{background:#eaff9b;transform:translateY(-1px)}
+.pulso-links .jam svg{width:20px;height:20px;stroke-width:2.5}
+.story :focus-visible,#player :focus-visible{outline-color:#ddd1ff}
+@media (min-width:373px) and (max-width:690px){.hero .button.light[data-play]{padding:0 12px;gap:6px}.hero .light[data-play] span{display:inline}}
+@media (max-width:760px){.story .split{gap:26px}.story .poster{grid-row:1}.pulso-links{gap:8px 18px;margin-bottom:15px}.pulso-links .jam{font-size:15px}}
+@media (prefers-reduced-motion:reduce){.pulso-links .jam:hover{transform:none}}
