@@ -1,0 +1,146 @@
+1
+00:00:00,417 --> 00:00:03,097
+Vamos a crear una lista
+para hacer la mochila.
+
+2
+00:00:03,097 --> 00:00:06,500
+Verás Freevibe en acción,
+con un agente simulado.
+
+3
+00:00:07,208 --> 00:00:09,143
+Pulsa Crear proyecto.
+
+4
+00:00:09,143 --> 00:00:13,008
+Escribe Mi mochila y pulsa Crear y abrir.
+
+5
+00:00:13,008 --> 00:00:16,250
+Comprueba el nombre de la carpeta
+antes de confiar en ella.
+
+6
+00:00:17,167 --> 00:00:21,917
+En el chat, pulsa Elegir mi IA
+y después Elegir modelo.
+
+7
+00:00:21,917 --> 00:00:24,167
+Selecciona un modelo disponible.
+
+8
+00:00:24,167 --> 00:00:26,458
+Aquí usamos uno local de práctica.
+
+9
+00:00:26,917 --> 00:00:30,857
+Si usas una cuenta, comprueba
+que tu plan incluya ese modelo.
+
+10
+00:00:30,857 --> 00:00:33,250
+Nunca pegues claves en el chat.
+
+11
+00:00:33,958 --> 00:00:36,408
+Escribe lo que quieres. Por ejemplo,
+
+12
+00:00:36,408 --> 00:00:40,542
+crea una lista para la mochila
+con agua, abrigo y una linterna.
+
+13
+00:00:41,000 --> 00:00:45,120
+Quiero añadir cosas,
+marcarlas y ver cuántas faltan.
+
+14
+00:00:45,120 --> 00:00:49,458
+Guárdalo todo en un archivo
+HTML que funcione sin internet.
+
+15
+00:00:50,167 --> 00:00:53,992
+Antes de enviar,
+pulsa Preguntar y elige Auto.
+
+16
+00:00:53,992 --> 00:00:56,997
+El esfuerzo ajusta
+cuánto razona el modelo.
+
+17
+00:00:56,997 --> 00:00:59,625
+Los permisos deciden qué puede hacer.
+
+18
+00:01:00,292 --> 00:01:02,582
+Auto permite editar archivos.
+
+19
+00:01:02,582 --> 00:01:06,122
+Si la IA ya ha escrito código
+fuera del entorno aislado,
+
+20
+00:01:06,122 --> 00:01:09,250
+te pedirá permiso antes
+de ejecutar las pruebas.
+
+21
+00:01:09,958 --> 00:01:11,598
+Envía la petición.
+
+22
+00:01:11,598 --> 00:01:15,168
+Sigue el trabajo en pantalla y,
+si aparece un aviso,
+
+23
+00:01:15,168 --> 00:01:17,625
+revisa qué te pide antes de aceptar.
+
+24
+00:01:18,292 --> 00:01:22,132
+Cuando termine,
+vuelve al mismo menú y elige Preguntar.
+
+25
+00:01:22,132 --> 00:01:25,042
+Así podrás revisar los próximos cambios.
+
+26
+00:01:25,750 --> 00:01:30,285
+Pulsa Cambios y selecciona mochila.html.
+
+27
+00:01:30,285 --> 00:01:34,583
+Para usar la lista, abre ese archivo
+desde tu carpeta con un doble clic.
+
+28
+00:01:35,042 --> 00:01:37,512
+Marca el agua. Quedan dos cosas.
+
+29
+00:01:37,512 --> 00:01:41,042
+Añade un mapa y comprueba
+que vuelven a faltar tres.
+
+30
+00:01:41,958 --> 00:01:46,918
+Para retomar el chat, pulsa
+Continuar la última y luego Ver archivo.
+
+31
+00:01:46,918 --> 00:01:49,323
+Ver diseño muestra una imagen.
+
+32
+00:01:49,323 --> 00:01:52,917
+Al abrir de nuevo la lista
+en el navegador, empieza de cero.
+

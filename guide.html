@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freevibe — Desktop guide</title>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="site.css">
+<link rel="alternate" hreflang="es" href="guia.html">
+</head>
+<body>
+<header class="wide"><a href="en.html"><img src="freevibe.svg" alt="Freevibe" width="143" height="37"></a>
+<div class="languages" role="group" aria-label="Language"><a lang="es" hreflang="es" href="guia.html">ES</a><span lang="en">EN</span></div></header>
+<main class="guide">
+<a href="en.html#inicio">← Back to the site</a>
+<h1>Your first Freevibe project.</h1>
+<p>To start without an account, open the example or use a template. For a custom idea, try working with an agent. You’ll need the desktop app and access to your chosen model.</p>
+<a href="learn.html">Practise step by step in your browser →</a>
+<h2>Install the app</h2>
+<p>See <a href="en.html#descarga">downloads</a> for requirements, signing status and installation steps. If your system blocks installation, keep protections on. You can still try the <a href="en.html#demo">browser demo</a>.</p>
+<h2>Organise bookings without AI</h2>
+<p>In “Templates · no account”, select “Bookings”. Name it Pista Norte. Enter one time per line from 17:00 to 20:00. Mark 18:00 as taken and choose Mint.</p>
+<img src="plantilla.png" width="1380" height="878" alt="Bookings template with four slots and the 18:00 slot taken.">
+<p>Try 19:00 in the preview and confirm the booking. Save the app and double-click the HTML file. It’s a local page. To keep your bookings, choose “Save a copy” on the page and open that copy next time.</p>
+<p><a href="Pista-Norte-en.html" download="Pista Norte.html">Download the Pista Norte example</a></p>
+<h2>Build a custom version</h2>
+<h3>1. Give it a folder</h3>
+<p>Choose “New project”, enter “My court” and click “Create and open”. Check the folder before trusting it. Use “Open folder” for an existing empty one. You can see which files appear and avoid sharing personal documents with the agent.</p>
+<h3>2. Connect an agent</h3>
+<a class="link" href="learn.html#cuenta">How to use your ChatGPT or Claude account →</a>
+<p>In chat, click “Choose my AI” or the active agent’s name. If your plan includes Codex or Claude Code, sign in with your provider account without an API key. In your project, choose an agent and a model available on your plan. For local work, you can select a model you already have in Ollama.</p>
+<p>If you already use Claude or Codex, open “Skills · MCP” in chat and select “Import from Claude and Codex”. Review each skill’s instructions and each server’s settings before use. Importing does not run tools or add duplicates.</p>
+<h3>3. Request the first version</h3>
+<blockquote>Make a court booking app for this device. Use a single offline file named court.html. Offer one-hour slots from 17:00 to 20:00. The 18:00 slot is taken. Let me book 19:00 and cancel it. Check both cases and tell me what you tested.</blockquote>
+<p>Set permissions to “Ask” and review the agent’s requests. If it asks to access another folder or proposes something you don’t understand, decline and ask for an explanation.</p>
+<p>To use the Freevibe agent, click “Choose my AI → Choose model” in project chat. If a model is already selected, click its name to change it. Click the current permission mode, such as “Ask”, and choose “Auto”. It allows file edits and certain tests and builds. Outside the sandbox, those tests and builds require approval once the AI has written something. Other commands need permission. “Automatic” in the model picker chooses the model. Switch back with “Auto → Ask”. Claude Code and Codex have their own permissions.</p>
+<h3>4. Test the result</h3>
+<p>In “Changes”, open the HTML file and select “View design” for a static preview. If you worked in a test copy, review and apply the changes you want to keep in your folder. Open the HTML file in your browser to test the interactions.</p>
+<ul>
+<li>18:00 must remain unavailable.</li>
+<li>Book 19:00 and check that it cannot be booked twice.</li>
+<li>Cancel and check that 19:00 is available again.</li>
+</ul>
+<p>If something fails, describe the action, the result and what you expected. For example, “After I cancel, 19:00 is still taken. Fix that and keep the colours and the other slots as they are.”</p>
+<h3>5. Reopen the project</h3>
+<p>To continue working, reopen the folder in Freevibe. To use the page on its own, double-click court.html. “Open my HTML” edits compatible files from the template builder.</p>
+<section id="chat">
+<h2>Follow the conversation.</h2>
+<p>In <b>Step by step</b>, your agent’s updates appear alongside file reads, edits and tests. Expand a group to see the files. To read the answer in one piece, use <b>Settings → General → Chat view → Simple</b>.</p>
+<img width="1280" height="800" loading="lazy" src="chat-071.png" alt="Send now next to the editor and in the queue, in a sample project.">
+<h3>Change the brief mid-task</h3>
+<p>While a task runs, press <b>Enter</b> to queue a message. In a supported Grok Build session, you can select <b>Send now</b> from the editor or queue for plain text. Grok decides when to use it. Messages for Codex and Claude Code wait for the next turn.</p>
+<p>If the connection drops, check the last changes before retrying. You can prepare a follow-up and edit it before sending.</p>
+<h3>Add a screenshot or a file</h3>
+<p>Paste or drop an image and check the thumbnail before sending to a supported model. Type <b>@</b> to find project files. Leave out personal data and keys. Context and weekly usage depend on the data your account provides.</p>
+</section>
+<section id="paralelo"><h2>Compare two or three proposals in parallel</h2>
+<p>In your project chat, click “In parallel”. Pick Claude Code, Codex or Freevibe agent models with controlled editing. Ask for the same design or give each AI a separate task. For example, ask one to block booked slots and another to adapt the schedule for phones.</p>
+<p>Check which text files will be copied. Each proposal uses allowance or credit and works on its own copy without commands or MCP. Use “Review changes” to decide what to keep. When available, “Save as copy” keeps another version under a different name.</p>
+<p>Grok Build, Gemini via Google Antigravity, OpenCode and Muse are available only in regular chat because they can write directly to your folder. Check each client’s permissions and your plan limits.</p>
+<h3 id="borradores">Do you see two drafts?</h3>
+<p>If sending fails while you’re writing another note, open the copy and switch between <strong>Unsent task</strong> and <strong>My note</strong>. Switching drafts sends nothing. Sending the visible text keeps the other draft. If you see “Unconfirmed task”, check the history before trying again.</p>
+</section>
+<h2>Before you share it</h2>
+<p>Sending copies of the HTML file creates independent schedules. Real bookings from different devices need a shared calendar that validates bookings and protects personal data.</p>
+<a href="en.html#descarga">See downloads</a>
+</main></body></html>

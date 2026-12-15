@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FreeVibe 0.7.1 · De una frase a tu primera app</title>
+<meta name="description" content="Prueba una app de reservas sin instalar nada. Descarga Freevibe para macOS y Windows y crea tu propio proyecto con la IA que elijas.">
+<link rel="canonical" href="https://htsecurity.github.io/freevibe/">
+<link rel="alternate" hreflang="x-default" href="https://htsecurity.github.io/freevibe/">
+<meta property="og:url" content="https://htsecurity.github.io/freevibe/">
+<meta property="og:site_name" content="FreeVibe">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FreeVibe 0.7.1 · De una frase a tu primera app">
+<meta property="og:description" content="Prueba una app de reservas sin instalar nada. Descarga Freevibe para macOS y Windows y crea tu propio proyecto con la IA que elijas.">
+<meta property="og:image" content="https://htsecurity.github.io/freevibe/chat-071.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="800">
+<meta property="og:image:alt" content="FreeVibe con el chat paso a paso.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<link rel="alternate" hreflang="en" href="https://htsecurity.github.io/freevibe/en.html">
+<link rel="alternate" hreflang="es" href="https://htsecurity.github.io/freevibe/">
+<link rel="preload" href="brand.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body id="top">
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="icons">
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1Z"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4Q15 2 13 2H5Q2 2 2 5v8q0 2 2 2h1"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Zm-4 9 3 3 5-5"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M3 7h18M3 16h18"/></symbol>
+</svg>
+<a class="skip" href="#main">Ir al contenido</a>
+<header class="wide">
+<a href="#top"><svg class="brand emblem" role="img" aria-label="Freevibe" xmlns="http://www.w3.org/2000/svg" width="146" height="37" viewBox="0 0 821 210" fill="#000">
+  <title>freevibe</title>
+  <path d="M0 195v-59c0-12.8 2.7-25 7.7-37.1L30 45.7C42 17.4 65.5 0 95.1 0h132.1l-22.9 34.8C197.1 45.6 186.7 51 173 51H94.4c-6.8 0-11.9 3.2-15 9L71 75h78l-16.7 25.3C125.9 110 116.8 115 104.7 115H48.4Z"/>
+  <path d="M52 132.4h30.8c10.8 0 19.5 4.7 25.5 13.8l13.4 19.9 51.6-77.4C181.2 77 191.8 71 206 71h40l-78.8 120.5C159 204 148 210 133.6 210h-15.7c-13.6 0-24.8-6.4-31.4-18Z"/>
+  <g transform="translate(274 40)"><path d="M10 110V49H0V32h10v-4C10 10 20.5 0 39.5 0H53v16.5h-9.3C34 16.5 30 20.1 30 29v3h19v17H30v61Z"/>
+  <path d="M58 110V32h19v10.3C81.7 34.2 89.2 30 99 30q3.5 0 7 1.1v18.6c-2.8-.9-5.7-1.6-9.5-1.6C84.7 48.1 78 55.8 78 70v40Z"/>
+  <path transform="translate(106)" fill-rule="evenodd" d="M40.8 112C17.3 112 0 94.2 0 71s17.8-41 40.2-41C64 30 80 48 80 71q0 3.4-.5 6.4H19.6C22 88 30.1 94.8 41 94.8c7.5 0 13.1-2.8 16.7-8.1h20.1C72.4 102.2 58.2 112 40.8 112ZM19.7 63.5h40.1C57.4 53.8 50.1 47 40.1 47c-10.4 0-17.8 6.8-20.4 16.5Z"/>
+  <path transform="translate(189)" fill-rule="evenodd" d="M40.8 112C17.3 112 0 94.2 0 71s17.8-41 40.2-41C64 30 80 48 80 71q0 3.4-.5 6.4H19.6C22 88 30.1 94.8 41 94.8c7.5 0 13.1-2.8 16.7-8.1h20.1C72.4 102.2 58.2 112 40.8 112ZM19.7 63.5h40.1C57.4 53.8 50.1 47 40.1 47c-10.4 0-17.8 6.8-20.4 16.5Z"/>
+  <path d="M265 32h22.2L306 84.9 325.2 32H347l-31.2 78h-20.6Z"/>
+  <circle cx="361.4" cy="12.4" r="11.5"/>
+  <path d="M351.4 32h20v78h-20Z"/>
+  <path fill-rule="evenodd" d="M382 110V0h20v40c6-6.5 14-10 23.8-10 21.8 0 38.2 17.7 38.2 41s-16.3 41-38.2 41c-10.3 0-18.7-3.8-24.5-10.6v8.6ZM401 71c0 12.8 9.4 22.8 21.8 22.8 12.7 0 21.9-10 21.9-22.8s-9.2-22.8-21.9-22.8C410.4 48.2 401 58.2 401 71Z"/>
+  <path transform="translate(467)" fill-rule="evenodd" d="M40.8 112C17.3 112 0 94.2 0 71s17.8-41 40.2-41C64 30 80 48 80 71q0 3.4-.5 6.4H19.6C22 88 30.1 94.8 41 94.8c7.5 0 13.1-2.8 16.7-8.1h20.1C72.4 102.2 58.2 112 40.8 112ZM19.7 63.5h40.1C57.4 53.8 50.1 47 40.1 47c-10.4 0-17.8 6.8-20.4 16.5Z"/></g>
+</svg>
+</a>
+<nav id="nav" aria-label="Principal">
+<a href="#demo">Probar demo</a>
+<a href="aprende.html">Aprende haciendo</a>
+<a href="#faq">Preguntas</a>
+</nav>
+<div class="tools">
+<div class="languages" role="group" aria-label="Idioma"><span lang="es">ES</span><a lang="en" hreflang="en" href="en.html">EN</a></div>
+<a class="button small" href="#descarga">Descargar <svg aria-hidden="true"><use href="#down"/></svg></a>
+<button id="toggle" aria-expanded="false" aria-label="Menú" aria-controls="nav"><svg aria-hidden="true"><use href="#menu"/></svg></button>
+</div>
+</header>
+<main id="main">
+<div class="intro">
+<canvas id="wave" aria-hidden="true"></canvas>
+<section class="hero">
+<h1>De una frase a tu primera app.</h1>
+<p>Usa tu cuenta de IA compatible sin clave API. Pide varias versiones en paralelo y elige qué cambios guardar.</p>
+<div class="actions">
+<a href="#descarga" class="button"><svg aria-hidden="true"><use href="#down"/></svg> Descargar Freevibe</a>
+<button class="button light" data-play aria-haspopup="dialog" aria-controls="player"><svg aria-hidden="true"><use href="#play"/></svg> Ver tráiler <span>1:43</span></button>
+</div>
+<div class="platforms"><a class="build071" href="#chat">FreeVibe 0.7.1</a> <span>·</span> macOS Apple Silicon <span>·</span> Windows x64</div>
+</section>
+<section class="window" id="demo" aria-label="Demostración interactiva de Freevibe">
+<div class="bar"><span class="lights" aria-hidden="true"></span>
+<span><img src="mark.svg" width="20" height="18" alt=""> Reservas de pádel</span>
+<button id="zoom" aria-label="Ampliar demo" title="Ampliar demo"><svg aria-hidden="true"><use href="#expand"/></svg></button>
+</div>
+<div class="workspace">
+<div class="chat">
+<div class="prompt"><p id="prompt">Quiero una app para reservar pista sin que se solapen las horas.</p>
+<button data-copy="prompt" aria-label="Copiar petición" title="Copiar petición"><svg aria-hidden="true"><use href="#copy"/></svg></button></div>
+<div class="reply">
+<h2><img src="mark.svg" width="23" height="20" alt=""> Freevibe</h2>
+<p>Las 18:00 ya están ocupadas. Prueba a reservar las 19:00 y luego deshaz la reserva.</p>
+</div>
+<a class="file" href="Pista-Norte.html" download="Pista Norte.html"><span class="html-icon" aria-hidden="true">&lt;/&gt;</span><span>Pista Norte.html<small>Descargar ejemplo</small></span><svg aria-hidden="true"><use href="#down"/></svg></a>
+<p class="note">Ejemplo de la plantilla Reservas. Funciona en este dispositivo, sin IA ni sincronización.</p>
+</div>
+<div class="preview">
+<div class="label"><i></i>Demo interactiva</div>
+<div class="court">
+<div class="scene" aria-hidden="true"><div class="ball"></div></div>
+<h3>Pista Norte</h3>
+<p>Reservas de 1 hora</p>
+<div class="slots">
+<button aria-pressed="false">17:00<small>Libre</small></button><button disabled class="taken">18:00<small>Ocupada</small></button><button aria-pressed="false">19:00<small>Libre</small></button><button aria-pressed="false">20:00<small>Libre</small></button>
+</div>
+<div class="book">
+<p role="status" id="result">Elige una hora libre</p>
+<button id="confirm" disabled>Reservar</button>
+</div>
+</div></div></div></section>
+<a href="aprende.html" class="practice">Ensaya tu primera app paso a paso <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+</div>
+<section id="historia" class="story">
+<div class="wide split">
+<div>
+<h2>Dos reservas.<br>Una sola pista.</h2>
+<p>Dos personas llegan a las seis con la misma reserva. Para evitarlo, pide a un modelo que bloquee las horas ocupadas y a otro que diseñe el horario para móvil. Cada uno trabaja en su copia. Tú pruebas las dos y decides qué incorporar.</p>
+<button class="sceneJump" data-play="20.55" aria-haspopup="dialog" aria-controls="player"><svg aria-hidden="true"><use href="#play"/></svg> Ver los tres chats en paralelo · 0:20</button>
+<details><summary>Leer transcripción</summary>
+<p>Historia y votación recreadas. Los chats, la actividad de Grok y el consumo usan datos de ejemplo. Guardián se muestra en una prueba controlada. La apertura y las voces se generaron con IA. Pista Norte funciona en un dispositivo, sin sincronización entre personas.</p>
+<h3>0:00 · Dos reservas, una pista</h3><p>¿Cómo que la pista también es tuya? Dos reservas. Una sola pista. ¿Y si hacemos una app para que no vuelva a pasar? Pero si yo no sé programar… Si sabes explicarlo, puedes empezar a programarlo. Esto es FreeVibe.</p><h3>0:17 · Tu cuenta y los chats en paralelo</h3><p>¿Ya pagas por una inteligencia artificial? Conecta tu cuenta compatible y aprovecha la cuota de tu plan. Abre una carpeta y cuéntale lo que necesitas. Quiero ver las horas libres. Y si alguien reserva a las seis, que nadie más pueda elegir esa hora.</p><h3>0:33 · Modelo, esfuerzo y Ultracode</h3><p>Elige el modelo. ¿Quieres que le dé una vuelta más? Sube el esfuerzo. Con Ultracode, Claude puede repartir el trabajo entre varios agentes. Y si necesita una segunda opinión, puede consultar a otro modelo.</p><h3>0:48 · Importar instrucciones y herramientas</h3><p>¿Ya tienes instrucciones y herramientas en Claude o en Codex? Tráetelas con un clic. Tú decides qué accesos permites. Puedes ver cuánta cuota te queda, probar opciones gratuitas o usar un modelo en tu ordenador.</p><h3>1:02 · La prueba que faltaba</h3><p>Parece que está todo listo. Pero… ¿y las seis? Guardián revisa los cambios en paralelo. Fíjate. Falta justo la prueba que detecta dos reservas a la misma hora. Recupera esa prueba, corrige el fallo y vuelve a intentarlo.</p><h3>1:19 · Votar a ciegas en Arena</h3><p>Ahora, el diseño. En Arena comparas dos propuestas. Votas… y solo entonces descubres quién hizo cada una.</p><h3>1:28 · ¿Está libre la pista?</h3><p>Vamos a probar. Las seis… ocupadas. ¿Y a las siete? ¡Reservada! Veníamos a jugar al pádel y nos hemos hecho una aplicación. FreeVibe. ¿Qué vas a crear tú?</p>
+</details>
+</div>
+<button class="poster" data-play aria-haspopup="dialog" aria-controls="player" aria-label="Reproducir el tráiler de Freevibe">
+<img loading="lazy" data-src="a10c5d05b64c61cf/escena.jpg" width="960" height="540" alt="">
+<span><svg aria-hidden="true"><use href="#play"/></svg> Ver tráiler · 1:43</span>
+</button>
+</div>
+</section>
+<section class="wide start" id="inicio">
+<h2>Pruébalo con tu propia idea.</h2>
+<div class="learnLinks"><a href="aprende.html#walkthrough"><svg aria-hidden="true"><use href="#play"/></svg> Tutorial «Mi mochila»</a><a href="aprende.html#agent">Ensayar con un agente <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+<a href="aprende.html#template">Crear con una plantilla sin cuenta <svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
+<div class="split">
+<div>
+<ol>
+<li><h3>Abre una carpeta</h3>
+<p>Pulsa «Crear proyecto» o abre una carpeta vacía de confianza. Ahí verás los archivos que prepare la IA.</p></li>
+<li><h3>Elige quién escribe el código</h3>
+<p>Pulsa «Elegir mi IA» en el chat. Conecta una cuenta compatible o pulsa «Elegir modelo» para usar un modelo local.</p></li>
+<li><h3>Pide algo que puedas comprobar</h3>
+<p id="recipe">Crea una página HTML para reservar pista en este dispositivo. Bloquea las 18:00. Deja reservar las 19:00 y cancelar después. Comprueba los dos casos.</p>
+<button class="link" data-copy="recipe"><svg aria-hidden="true"><use href="#copy"/></svg> Copiar petición</button></li>
+<li><h3>Revisa y prueba</h3>
+<p>Lee cada solicitud de permiso y aprueba solo lo que entiendas. En «Cambios», elige el HTML y pulsa «Ver diseño». Abre el archivo en el navegador para probar los botones.</p></li>
+</ol>
+<a class="button light" href="guia.html">Guía de escritorio <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+</div>
+<figure>
+<a href="plantilla.png" class="screen" aria-label="Ampliar captura de la plantilla Reservas"><img data-src="plantilla.png" alt="Freevibe con las horas de Pista Norte y la vista previa de Reservas" loading="lazy" width="1380" height="878"><svg aria-hidden="true"><use href="#expand"/></svg></a>
+<figcaption><strong>¿Prefieres empezar sin cuenta?</strong> En «Plantillas sin cuenta», elige «Reservas», marca las horas ocupadas y guarda el HTML. Esta plantilla funciona sin conexión.</figcaption>
+</figure>
+</div>
+</section>
+<section class="wide split control">
+<div>
+<h2>Tú decides qué se queda.</h2>
+<p>Si la IA entrega la app sin probar la cancelación, Guardián puede avisarte mientras trabaja. Tú decides si pides otra prueba. Y en Arena puedes comparar dos versiones y votar antes de saber qué modelo hizo cada una.</p>
+</div>
+<figure><img data-src="esfuerzo.png" width="550" height="194" alt="Nuevo selector de esfuerzo de Opus 5.5 en Máximo" loading="lazy">
+<figcaption>Selector de esfuerzo de Claude. En modelos compatibles puedes dedicar más razonamiento a tareas difíciles. Puede consumir más cuota.</figcaption>
+</figure>
+</section>
+<section id="chat" class="wide chat071" aria-labelledby="nuevaVista">
+<div><strong>FreeVibe 0.7.1</strong>
+<h2 id="nuevaVista">Sigue cada cambio en el chat.</h2>
+<p>Lee qué archivo ha abierto tu agente, qué ha editado y qué prueba ha fallado. Si cambias de idea, puedes enviar otra indicación mientras Grok Build trabaja, cuando la sesión lo admita.</p>
+<a class="link" href="guia.html#chat">Cómo usar el chat →</a></div>
+<figure><video controls playsinline muted preload="none" poster="chat-071.png" src="chat-071.mp4" width="1280" height="800" aria-label="Demostración del chat paso a paso"></video>
+<figcaption>17 s · Grabado en la app con un cliente simulado. Sin sonido.</figcaption>
+</figure>
+</section>
+<section id="descarga">
+<div class="wide">
+<h2>Descarga FreeVibe.</h2>
+<p id="platform">Elige tu ordenador. No necesitas usar la terminal.</p>
+<div id="packages"><article id="mac">
+<div><h3>macOS · Apple Silicon</h3>
+<p>Versión 0.7.1 · DMG · 162,1 MB</p>
+<p>macOS 13.0 o posterior. Firma local ad hoc, sin Developer ID ni notarización de Apple. Instalación y arranque comprobados en un perfil limpio.</p>
+</div>
+<div class="install"><p>Abre el DMG, arrastra Freevibe a Aplicaciones y ábrelo desde allí.</p>
+<details><summary>SHA-256</summary><code id="sum-mac">e54777461a0e5e15d91d5293562df2fa30000845b44585eda8aae61929cf9191</code><button class="link" data-copy="sum-mac"><svg aria-hidden="true"><use href="#copy"/></svg> Copiar SHA-256</button></details>
+</div>
+<a download class="button" href="https://github.com/htsecurity/freevibe/releases/download/v0.7.1/Freevibe-0.7.1-macOS-Apple-Silicon.dmg"><svg aria-hidden="true"><use href="#down"/></svg> Descargar DMG</a>
+</article>
+<article id="win">
+<div><h3>Windows · x64</h3>
+<p>Versión 0.7.1 · EXE · 140,6 MB</p>
+<p>Windows 10 o posterior. Sin firma. En CrossOver para Mac comprobamos la actualización a 0.7.1, el arranque y la recuperación del borrador sin reenvíos. Windows nativo sin verificar.</p>
+</div>
+<div class="install"><p>Abre el EXE, sigue el asistente y busca Freevibe en Inicio.</p>
+<details><summary>SHA-256</summary><code id="sum-win">026e0c388b80bf09ce04dd6a88ae896d1949e6625dd410fbe6129509beffd2ee</code><button class="link" data-copy="sum-win"><svg aria-hidden="true"><use href="#copy"/></svg> Copiar SHA-256</button></details>
+</div>
+<a download class="button" href="https://github.com/htsecurity/freevibe/releases/download/v0.7.1/Freevibe-0.7.1-Windows-x64-Setup.exe"><svg aria-hidden="true"><use href="#down"/></svg> Descargar EXE</a>
+</article>
+</div>
+<p class="caution"><svg aria-hidden="true"><use href="#shield"/></svg> Si el sistema bloquea la instalación, mantén las protecciones activadas y espera a una versión firmada.</p>
+<a class="link" href="SHA256SUMS" download><svg aria-hidden="true"><use href="#down"/></svg> Descargar sumas SHA-256</a>
+</div>
+</section>
+<section class="wide split faq" id="faq">
+<h2>Preguntas frecuentes.</h2>
+<div>
+<details><summary>¿Necesito pagar una suscripción?</summary>
+<p>Puedes usar las plantillas sin cuenta. Para generar código hay modelos locales con Ollama, opciones gratuitas con límites y servicios por API como OpenRouter. Cada proveedor fija sus precios y límites.</p></details>
+<details id="suscripcion"><summary>¿Puedo usar mi cuenta de ChatGPT o Claude?</summary>
+<p>Sí, si tu plan incluye Codex o Claude Code. Inicia sesión con tu cuenta, sin clave API. «Consumo» muestra las cuotas que comunica cada proveedor.<br><a class="link" href="aprende.html#cuenta">Cómo conectar mi cuenta <svg aria-hidden="true"><use href="#arrow"/></svg></a></p></details>
+<details id="paralelo"><summary>¿Qué IA puedo usar en paralelo?</summary>
+<p>«En paralelo» admite Claude Code, Codex y modelos del agente Freevibe con edición controlada. Cada propuesta usa cuota o saldo. En el chat normal también puedes usar Grok Build y Gemini mediante Google Antigravity, con una cuenta compatible.<br><a class="link" href="guia.html#paralelo">Cómo comparar y guardar cambios <svg aria-hidden="true"><use href="#arrow"/></svg></a></p></details>
+<details><summary>¿Puedo traer mis skills y conexiones MCP?</summary>
+<p>En el chat, abre «Skills · MCP» y pulsa «Importar desde Claude y Codex». Se añaden las compatibles sin duplicarlas ni ejecutarlas. Revisa cada conexión antes de activarla.</p></details>
+<details><summary>¿Cuándo uso Advisor o Ultracode?</summary>
+<p>Si Claude pide una segunda opinión, Advisor puede dársela. Con modelos compatibles, Ultracode puede repartir tareas entre varios agentes y mostrarte su progreso. Ambos pueden consumir más cuota.</p></details>
+<details><summary>¿Puedo compartir las reservas entre móviles?</summary>
+<p>La demo se reinicia al recargar la página. El HTML descargable permite guardar una copia con tus reservas en un dispositivo. Para compartir disponibilidad en tiempo real necesitarías añadir almacenamiento compartido y controles de acceso.</p></details>
+<details><summary>¿Qué información sale de mi ordenador?</summary>
+<p>Esta demo funciona en el navegador. En la app, un agente en la nube puede enviar a su proveedor la conversación y los archivos que lea. Usa una carpeta de prueba sin datos privados y revisa los permisos.</p></details>
+</div>
+</section>
+<footer class="wide">
+<a href="#top"><img class="brand" src="freevibe.svg" alt="Freevibe" width="135" height="35"></a>
+<a href="guia.html">Guía de escritorio</a>
+<a href="#descarga">Descargar</a>
+<a href="https://github.com/htsecurity/freevibe">GitHub</a>
+<a href="#top">Volver arriba ↑</a>
+</footer>
+<dialog id="player" aria-labelledby="trailerName">
+<div class="filmbar"><span id="trailerName">Tráiler de Freevibe · 1:43</span><button aria-label="Cerrar vídeo" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+<video controls playsinline preload="none" data-vertical="b2eb3d20ccb4c1e0/Freevibe-9x16.mp4" data-horizontal="10d57f6f6a47e8b5/Freevibe-16x9.mp4" aria-label="Dos reservas, una sola pista">
+<track kind="captions" label="Español" srclang="es" src="data:text/vtt;base64,V0VCVlRUCgoxCjAwOjAwOjAwLjEyNSAtLT4gMDA6MDA6MDIuMTY3IGxpbmU6MiUKwr9Dw7NtbyBxdWUgbGEgcGlzdGEgdGFtYmnDqW4gZXMgdHV5YT8KCjIKMDA6MDA6MDIuMTY3IC0tPiAwMDowMDowNC44NzUgbGluZToyJQpEb3MgcmVzZXJ2YXMuIFVuYSBzb2xhIHBpc3RhLgoKMwowMDowMDowNC44NzUgLS0+IDAwOjAwOjA2LjA4MyBsaW5lOjIlCsK/WSBzaSBoYWNlbW9zIHVuYSBhcHAKCjQKMDA6MDA6MDYuMDgzIC0tPiAwMDowMDowNy43NTAgbGluZToyJQpwYXJhIHF1ZSBubyB2dWVsdmEgYSBwYXNhcj8KCjUKMDA6MDA6MDcuNzkyIC0tPiAwMDowMDoxMC4zMzMgbGluZToyJQpQZXJvIHNpIHlvIG5vIHPDqSBwcm9ncmFtYXLigKYKCjYKMDA6MDA6MTAuNzA4IC0tPiAwMDowMDoxMi4xMjUgbGluZToyJQpTaSBzYWJlcyBleHBsaWNhcmxvLAoKNwowMDowMDoxMi4xMjUgLS0+IDAwOjAwOjE0LjA0MiBsaW5lOjIlCnB1ZWRlcyBlbXBlemFyIGEgcHJvZ3JhbWFybG8uCgo4CjAwOjAwOjE0LjA0MiAtLT4gMDA6MDA6MTYuMDgzIGxpbmU6MiUKRXN0byBlcyBGcmVlVmliZS4KCjkKMDA6MDA6MTcuMDgzIC0tPiAwMDowMDoxOS41ODMgbGluZToyJQrCv1lhIHBhZ2FzIHBvciB1bmEKaW50ZWxpZ2VuY2lhIGFydGlmaWNpYWw/CgoxMAowMDowMDoxOS41ODMgLS0+IDAwOjAwOjIxLjEyNSBsaW5lOjIlCkNvbmVjdGEgdHUgY3VlbnRhIGNvbXBhdGlibGUKCjExCjAwOjAwOjIxLjEyNSAtLT4gMDA6MDA6MjMuMjA4IGxpbmU6MiUKeSBhcHJvdmVjaGEgbGEgY3VvdGEgZGUgdHUgcGxhbi4KCjEyCjAwOjAwOjI0LjE2NyAtLT4gMDA6MDA6MjUuNDE3IGxpbmU6MiUKQWJyZSB1bmEgY2FycGV0YQoKMTMKMDA6MDA6MjUuNDE3IC0tPiAwMDowMDoyNy4yMDggbGluZToyJQp5IGN1w6ludGFsZSBsbyBxdWUgbmVjZXNpdGFzLgoKMTQKMDA6MDA6MjcuMjUwIC0tPiAwMDowMDoyOS4wMDAgbGluZToyJQpRdWllcm8gdmVyIGxhcyBob3JhcyBsaWJyZXMuCgoxNQowMDowMDoyOS4wMDAgLS0+IDAwOjAwOjMwLjcwOCBsaW5lOjIlClkgc2kgYWxndWllbiByZXNlcnZhIGEgbGFzIHNlaXMsCgoxNgowMDowMDozMC43MDggLS0+IDAwOjAwOjMzLjA4MyBsaW5lOjIlCnF1ZSBuYWRpZSBtw6FzIHB1ZWRhIGVsZWdpciBlc2EgaG9yYS4KCjE3CjAwOjAwOjMzLjQxNyAtLT4gMDA6MDA6MzQuNzkyIGxpbmU6MiUKRWxpZ2UgZWwgbW9kZWxvLgoKMTgKMDA6MDA6MzQuNzkyIC0tPiAwMDowMDozNi42MjUgbGluZToyJQrCv1F1aWVyZXMgcXVlIGxlIGTDqSB1bmEgdnVlbHRhIG3DoXM/CgoxOQowMDowMDozNi42MjUgLS0+IDAwOjAwOjM4LjE2NyBsaW5lOjIlClN1YmUgZWwgZXNmdWVyem8uCgoyMAowMDowMDozOS44MzMgLS0+IDAwOjAwOjQyLjA0MiBsaW5lOjIlCkNvbiBVbHRyYWNvZGUsIENsYXVkZSBwdWVkZSByZXBhcnRpcgoKMjEKMDA6MDA6NDIuMDQyIC0tPiAwMDowMDo0NC4wNDIgbGluZToyJQplbCB0cmFiYWpvIGVudHJlIHZhcmlvcyBhZ2VudGVzLgoKMjIKMDA6MDA6NDQuMDQyIC0tPiAwMDowMDo0Ni4yMDggbGluZToyJQpZIHNpIG5lY2VzaXRhIHVuYSBzZWd1bmRhIG9waW5pw7NuLAoKMjMKMDA6MDA6NDYuMjA4IC0tPiAwMDowMDo0OC4yOTIgbGluZToyJQpwdWVkZSBjb25zdWx0YXIgYSBvdHJvIG1vZGVsby4KCjI0CjAwOjAwOjQ4LjU0MiAtLT4gMDA6MDA6NTAuNjY3IGxpbmU6MiUKwr9ZYSB0aWVuZXMgaW5zdHJ1Y2Npb25lcyB5IGhlcnJhbWllbnRhcwoKMjUKMDA6MDA6NTAuNjY3IC0tPiAwMDowMDo1Mi4zNzUgbGluZToyJQplbiBDbGF1ZGUgbyBlbiBDb2RleD8KCjI2CjAwOjAwOjUyLjM3NSAtLT4gMDA6MDA6NTQuMDQyIGxpbmU6MiUKVHLDoWV0ZWxhcyBjb24gdW4gY2xpYy4KCjI3CjAwOjAwOjU0LjA0MiAtLT4gMDA6MDA6NTYuNTAwIGxpbmU6MiUKVMO6IGRlY2lkZXMgcXXDqSBhY2Nlc29zIHBlcm1pdGVzLgoKMjgKMDA6MDA6NTYuNTQyIC0tPiAwMDowMDo1OC42MjUgbGluZToyJQpQdWVkZXMgdmVyIGN1w6FudGEgY3VvdGEgdGUgcXVlZGEsCgoyOQowMDowMDo1OC42MjUgLS0+IDAwOjAxOjAwLjE2NyBsaW5lOjIlCnByb2JhciBvcGNpb25lcyBncmF0dWl0YXMKCjMwCjAwOjAxOjAwLjE2NyAtLT4gMDA6MDE6MDIuMzc1IGxpbmU6MiUKbyB1c2FyIHVuIG1vZGVsbyBlbiB0dSBvcmRlbmFkb3IuCgozMQowMDowMTowMi44MzMgLS0+IDAwOjAxOjA0LjcwOCBsaW5lOjIlClBhcmVjZSBxdWUgZXN0w6EgdG9kbyBsaXN0by4KCjMyCjAwOjAxOjA0LjcwOCAtLT4gMDA6MDE6MDYuNjY3IGxpbmU6MiUKUGVyb+KApiDCv3kgbGFzIHNlaXM/CgozMwowMDowMTowNy4xNjcgLS0+IDAwOjAxOjA5LjY2NyBsaW5lOjIlCkd1YXJkacOhbiByZXZpc2EgbG9zIGNhbWJpb3MgZW4gcGFyYWxlbG8uCgozNAowMDowMTowOS42NjcgLS0+IDAwOjAxOjEyLjE2NyBsaW5lOjIlCkbDrWphdGUuIEZhbHRhIGp1c3RvIGxhIHBydWViYQoKMzUKMDA6MDE6MTIuMTY3IC0tPiAwMDowMToxNC43MDggbGluZToyJQpxdWUgZGV0ZWN0YSBkb3MgcmVzZXJ2YXMgYSBsYQptaXNtYSBob3JhLgoKMzYKMDA6MDE6MTQuOTE3IC0tPiAwMDowMToxNi4yNTAgbGluZToyJQpSZWN1cGVyYSBlc2EgcHJ1ZWJhLAoKMzcKMDA6MDE6MTYuMjUwIC0tPiAwMDowMToxOC45MTcgbGluZToyJQpjb3JyaWdlIGVsIGZhbGxvIHkgdnVlbHZlIGEgaW50ZW50YXJsby4KCjM4CjAwOjAxOjE5LjY2NyAtLT4gMDA6MDE6MjEuNDU4IGxpbmU6MiUKQWhvcmEsIGVsIGRpc2XDsW8uCgozOQowMDowMToyMS40NTggLS0+IDAwOjAxOjIzLjkxNyBsaW5lOjIlCkVuIEFyZW5hIGNvbXBhcmFzIGRvcyBwcm9wdWVzdGFzLgoKNDAKMDA6MDE6MjMuOTE3IC0tPiAwMDowMToyNi4yOTIgbGluZToyJQpWb3Rhc+KApiB5IHNvbG8gZW50b25jZXMgZGVzY3VicmVzCgo0MQowMDowMToyNi4yOTIgLS0+IDAwOjAxOjI4LjI1MCBsaW5lOjIlCnF1acOpbiBoaXpvIGNhZGEgdW5hLgoKNDIKMDA6MDE6MjguNDU4IC0tPiAwMDowMToyOS43MDggbGluZToyJQpWYW1vcyBhIHByb2Jhci4KCjQzCjAwOjAxOjI5LjcwOCAtLT4gMDA6MDE6MzEuODMzIGxpbmU6MiUKTGFzIHNlaXPigKYgb2N1cGFkYXMuCgo0NAowMDowMTozMS44MzMgLS0+IDAwOjAxOjM0LjEyNSBsaW5lOjIlCsK/WSBhIGxhcyBzaWV0ZT8gwqFSZXNlcnZhZGEhCgo0NQowMDowMTozNC4zMzMgLS0+IDAwOjAxOjM2LjEyNSBsaW5lOjIlClZlbsOtYW1vcyBhIGp1Z2FyIGFsIHDDoWRlbAoKNDYKMDA6MDE6MzYuMTI1IC0tPiAwMDowMTozOC4yMDggbGluZToyJQp5IG5vcyBoZW1vcyBoZWNobyB1bmEgYXBsaWNhY2nDs24uCgo0NwowMDowMTozOC41ODMgLS0+IDAwOjAxOjQxLjE2NyBsaW5lOjIlCkZyZWVWaWJlLiDCv1F1w6kgdmFzIGEgY3JlYXIgdMO6PwoK" ><track kind="captions" label="English" srclang="en" src="data:text/vtt;base64,V0VCVlRUCgoxCjAwOjAwOjAwLjEyNSAtLT4gMDA6MDA6MDIuMTY3IGxpbmU6MiUKV2hhdCBkbyB5b3UgbWVhbiwgaXQncyB5b3VyIGNvdXJ0IHRvbz8KCjIKMDA6MDA6MDIuMTY3IC0tPiAwMDowMDowNC44NzUgbGluZToyJQpUd28gYm9va2luZ3MuIE9uZSBjb3VydC4KCjMKMDA6MDA6MDQuODc1IC0tPiAwMDowMDowNi4wODMgbGluZToyJQpXaGF0IGlmIHdlIGJ1aWx0IGFuIGFwcAoKNAowMDowMDowNi4wODMgLS0+IDAwOjAwOjA3Ljc1MCBsaW5lOjIlCnRvIHN0b3AgdGhpcyBoYXBwZW5pbmcgYWdhaW4/Cgo1CjAwOjAwOjA3Ljc5MiAtLT4gMDA6MDA6MTAuMzMzIGxpbmU6MiUKQnV0IEkgZG9uJ3Qga25vdyBob3cgdG8gY29kZeKApgoKNgowMDowMDoxMC43MDggLS0+IDAwOjAwOjEyLjEyNSBsaW5lOjIlCklmIHlvdSBjYW4gZXhwbGFpbiBpdCwKCjcKMDA6MDA6MTIuMTI1IC0tPiAwMDowMDoxNC4wNDIgbGluZToyJQp5b3UgY2FuIHN0YXJ0IGNvZGluZyBpdC4KCjgKMDA6MDA6MTQuMDQyIC0tPiAwMDowMDoxNi4wODMgbGluZToyJQpUaGlzIGlzIEZyZWVWaWJlLgoKOQowMDowMDoxNy4wODMgLS0+IDAwOjAwOjE5LjU4MyBsaW5lOjIlCkFscmVhZHkgcGF5aW5nIGZvciBBST8KCjEwCjAwOjAwOjE5LjU4MyAtLT4gMDA6MDA6MjEuMTI1IGxpbmU6MiUKQ29ubmVjdCBhIHN1cHBvcnRlZCBhY2NvdW50CgoxMQowMDowMDoyMS4xMjUgLS0+IDAwOjAwOjIzLjIwOCBsaW5lOjIlCmFuZCB1c2UgeW91ciBwbGFuJ3MgYWxsb3dhbmNlLgoKMTIKMDA6MDA6MjQuMTY3IC0tPiAwMDowMDoyNS40MTcgbGluZToyJQpPcGVuIGEgZm9sZGVyCgoxMwowMDowMDoyNS40MTcgLS0+IDAwOjAwOjI3LjIwOCBsaW5lOjIlCmFuZCBkZXNjcmliZSB3aGF0IHlvdSBuZWVkLgoKMTQKMDA6MDA6MjcuMjUwIC0tPiAwMDowMDoyOS4wMDAgbGluZToyJQpTaG93IG1lIHRoZSBhdmFpbGFibGUgdGltZXMuCgoxNQowMDowMDoyOS4wMDAgLS0+IDAwOjAwOjMwLjcwOCBsaW5lOjIlCklmIHNvbWVvbmUgYm9va3Mgc2l4IG8nY2xvY2ssCgoxNgowMDowMDozMC43MDggLS0+IDAwOjAwOjMzLjA4MyBsaW5lOjIlCmRvbid0IGxldCBhbnlvbmUgZWxzZSBwaWNrIHRoYXQgc2xvdC4KCjE3CjAwOjAwOjMzLjQxNyAtLT4gMDA6MDA6MzQuNzkyIGxpbmU6MiUKUGljayBhIG1vZGVsLgoKMTgKMDA6MDA6MzQuNzkyIC0tPiAwMDowMDozNi42MjUgbGluZToyJQpXYW50IGl0IHRvIHRoaW5rIGEgbGl0dGxlIGhhcmRlcj8KCjE5CjAwOjAwOjM2LjYyNSAtLT4gMDA6MDA6MzguMTY3IGxpbmU6MiUKVHVybiB1cCB0aGUgZWZmb3J0LgoKMjAKMDA6MDA6MzkuODMzIC0tPiAwMDowMDo0Mi4wNDIgbGluZToyJQpXaXRoIFVsdHJhY29kZSwgQ2xhdWRlIGNhbiBzcGxpdAoKMjEKMDA6MDA6NDIuMDQyIC0tPiAwMDowMDo0NC4wNDIgbGluZToyJQp0aGUgd29yayBhY3Jvc3MgbXVsdGlwbGUgYWdlbnRzLgoKMjIKMDA6MDA6NDQuMDQyIC0tPiAwMDowMDo0Ni4yMDggbGluZToyJQpJZiBpdCBuZWVkcyBhIHNlY29uZCBvcGluaW9uLAoKMjMKMDA6MDA6NDYuMjA4IC0tPiAwMDowMDo0OC4yOTIgbGluZToyJQppdCBjYW4gYXNrIGFub3RoZXIgbW9kZWwuCgoyNAowMDowMDo0OC41NDIgLS0+IDAwOjAwOjUwLjY2NyBsaW5lOjIlCkFscmVhZHkgaGF2ZSBpbnN0cnVjdGlvbnMgYW5kIHRvb2xzCgoyNQowMDowMDo1MC42NjcgLS0+IDAwOjAwOjUyLjM3NSBsaW5lOjIlCmluIENsYXVkZSBvciBDb2RleD8KCjI2CjAwOjAwOjUyLjM3NSAtLT4gMDA6MDA6NTQuMDQyIGxpbmU6MiUKQnJpbmcgdGhlbSBvdmVyIGluIG9uZSBjbGljay4KCjI3CjAwOjAwOjU0LjA0MiAtLT4gMDA6MDA6NTYuNTAwIGxpbmU6MiUKWW91IGRlY2lkZSB3aGF0IHRvIGFsbG93LgoKMjgKMDA6MDA6NTYuNTQyIC0tPiAwMDowMDo1OC42MjUgbGluZToyJQpDaGVjayB5b3VyIHJlbWFpbmluZyBhbGxvd2FuY2UsCgoyOQowMDowMDo1OC42MjUgLS0+IDAwOjAxOjAwLjE2NyBsaW5lOjIlCnRyeSBmcmVlIG9wdGlvbnMKCjMwCjAwOjAxOjAwLjE2NyAtLT4gMDA6MDE6MDIuMzc1IGxpbmU6MiUKb3IgcnVuIGEgbW9kZWwgb24geW91ciBjb21wdXRlci4KCjMxCjAwOjAxOjAyLjgzMyAtLT4gMDA6MDE6MDQuNzA4IGxpbmU6MiUKRXZlcnl0aGluZyBsb29rcyByZWFkeS4KCjMyCjAwOjAxOjA0LjcwOCAtLT4gMDA6MDE6MDYuNjY3IGxpbmU6MiUKQnV04oCmIHdoYXQgYWJvdXQgc2l4IG8nY2xvY2s/CgozMwowMDowMTowNy4xNjcgLS0+IDAwOjAxOjA5LjY2NyBsaW5lOjIlCkd1YXJkaWFuIHJldmlld3MgY2hhbmdlcyBpbiBwYXJhbGxlbC4KCjM0CjAwOjAxOjA5LjY2NyAtLT4gMDA6MDE6MTIuMTY3IGxpbmU6MiUKTG9vay4gVGhlIG1pc3NpbmcgdGVzdCBpcyB0aGUgb25lCgozNQowMDowMToxMi4xNjcgLS0+IDAwOjAxOjE0LjcwOCBsaW5lOjIlCnRoYXQgY2F0Y2hlcyBkb3VibGUgYm9va2luZ3MuCgozNgowMDowMToxNC45MTcgLS0+IDAwOjAxOjE2LjI1MCBsaW5lOjIlCkJyaW5nIHRoYXQgdGVzdCBiYWNrLAoKMzcKMDA6MDE6MTYuMjUwIC0tPiAwMDowMToxOC45MTcgbGluZToyJQpmaXggdGhlIGJ1ZyBhbmQgdHJ5IGFnYWluLgoKMzgKMDA6MDE6MTkuNjY3IC0tPiAwMDowMToyMS40NTggbGluZToyJQpOb3cgZm9yIHRoZSBkZXNpZ24uCgozOQowMDowMToyMS40NTggLS0+IDAwOjAxOjIzLjkxNyBsaW5lOjIlCkNvbXBhcmUgdHdvIG9wdGlvbnMgaW4gQXJlbmEuCgo0MAowMDowMToyMy45MTcgLS0+IDAwOjAxOjI2LjI5MiBsaW5lOjIlClZvdGXigKYgYW5kIG9ubHkgdGhlbiBkbyB5b3UgZmluZCBvdXQKCjQxCjAwOjAxOjI2LjI5MiAtLT4gMDA6MDE6MjguMjUwIGxpbmU6MiUKd2hvIG1hZGUgZWFjaCBvbmUuCgo0MgowMDowMToyOC40NTggLS0+IDAwOjAxOjI5LjcwOCBsaW5lOjIlCkxldCdzIHRyeSBpdC4KCjQzCjAwOjAxOjI5LjcwOCAtLT4gMDA6MDE6MzEuODMzIGxpbmU6MiUKU2l4IG8nY2xvY2vigKYgdGFrZW4uCgo0NAowMDowMTozMS44MzMgLS0+IDAwOjAxOjM0LjEyNSBsaW5lOjIlCldoYXQgYWJvdXQgc2V2ZW4/IEJvb2tlZCEKCjQ1CjAwOjAxOjM0LjMzMyAtLT4gMDA6MDE6MzYuMTI1IGxpbmU6MiUKV2UgY2FtZSBoZXJlIHRvIHBsYXkgcGFkZWwKCjQ2CjAwOjAxOjM2LjEyNSAtLT4gMDA6MDE6MzguMjA4IGxpbmU6MiUKYW5kIGVuZGVkIHVwIGJ1aWxkaW5nIG91ciBvd24gYXBwLgoKNDcKMDA6MDE6MzguNTgzIC0tPiAwMDowMTo0MS4xNjcgbGluZToyJQpGcmVlVmliZS4gV2hhdCB3aWxsIHlvdSBjcmVhdGU/Cgo=" >
+</video>
+<div class="filmtools">
+<select aria-label="Ir al capítulo"><option value="0">0:00 · Dos reservas, una pista</option><option value="17083">0:17 · Tu cuenta y los chats en paralelo</option><option value="33417">0:33 · Modelo, esfuerzo y Ultracode</option><option value="48542">0:48 · Importar instrucciones y herramientas</option><option value="62833">1:02 · La prueba que faltaba</option><option value="79667">1:19 · Votar a ciegas en Arena</option><option value="88458">1:28 · ¿Está libre la pista?</option></select>
+<a href="10d57f6f6a47e8b5/Freevibe-16x9.mp4" download>Guardar vídeo</a>
+</div>
+</dialog>
+
+</main>
+<dialog id="focusDemo" aria-label="Demo ampliada"></dialog>
+<div id="toast" role="status"></div>
+</body></html>

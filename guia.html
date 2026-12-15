@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freevibe — Guía de escritorio</title>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="site.css">
+<link rel="alternate" hreflang="en" href="guide.html">
+</head>
+<body>
+<header class="wide"><a href="index.html"><img src="freevibe.svg" alt="Freevibe" width="143" height="37"></a>
+<div class="languages" role="group" aria-label="Idioma"><span lang="es">ES</span><a lang="en" hreflang="en" href="guide.html">EN</a></div></header>
+<main class="guide">
+<a href="index.html#inicio">← Volver a la web</a>
+<h1>Tu primer proyecto en Freevibe.</h1>
+<p>Para empezar sin cuenta, abre el ejemplo o usa una plantilla. Si quieres crear algo distinto, prueba el recorrido con un agente. Solo necesitas la app de escritorio y el acceso al modelo que elijas.</p>
+<a href="aprende.html">Ensaya paso a paso en el navegador →</a>
+<h2>Instala la app</h2>
+<p>Consulta los requisitos, el estado de firma y los pasos de instalación en la <a href="index.html#descarga">página de descarga</a>. Si el sistema bloquea la instalación, mantén sus protecciones activas. Mientras tanto puedes usar la <a href="index.html#demo">demo</a> en el navegador.</p>
+<h2>Organiza los turnos sin IA</h2>
+<p>En «Plantillas sin cuenta», elige «Reservas». Ponle el nombre Pista Norte. Escribe una hora por línea, de las 17:00 a las 20:00. Marca las 18:00 como ocupadas y selecciona el color Menta.</p>
+<img src="plantilla.png" width="1380" height="878" alt="Plantilla Reservas con cuatro turnos y las 18:00 ocupadas.">
+<p>Prueba las 19:00 en la vista previa y confirma la reserva. Guarda la app y abre el HTML con doble clic. Es una página local. Para conservar tus reservas, pulsa «Guardar copia» en la página y usa esa copia la próxima vez.</p>
+<p><a href="Pista-Norte.html" download="Pista Norte.html">Descargar Pista Norte de ejemplo</a></p>
+<h2>Crea una versión a tu medida</h2>
+<h3>1. Dale una carpeta propia</h3>
+<p>Pulsa «Crear proyecto», escribe «Mi pista» y elige «Crear y abrir». Comprueba la carpeta antes de confiar en ella. Si ya tienes una vacía, usa «Abrir carpeta». Así podrás ver qué archivos aparecen y evitarás compartir documentos privados con el agente.</p>
+<h3>2. Conecta un agente</h3>
+<a class="link" href="aprende.html#cuenta">Cómo usar tu cuenta de ChatGPT o Claude →</a>
+<p>En el chat, pulsa «Elegir mi IA» o el nombre del agente activo. Si tu plan incluye Codex o Claude Code, inicia sesión con la cuenta del proveedor sin clave API. En el proyecto, selecciona el agente y el modelo disponibles para tu plan. Para trabajar en local puedes elegir un modelo que ya tengas en Ollama.</p>
+<p>Si ya usabas Claude o Codex, entra en «Skills · MCP» en el chat y pulsa «Importar desde Claude y Codex». Revisa las instrucciones de cada skill y la configuración de cada servidor antes de usarlo. La importación no ejecuta herramientas ni crea duplicados.</p>
+<h3>3. Pide la primera versión</h3>
+<blockquote>Crea una app para reservar una pista en este dispositivo. Usa un único archivo pista.html que funcione sin internet. Ofrece turnos de una hora de 17:00 a 20:00. Las 18:00 están ocupadas. Quiero reservar las 19:00 y poder cancelar. Comprueba los dos casos y dime qué has probado.</blockquote>
+<p>Con los permisos en «Preguntar», revisa qué quiere hacer el agente. Si pide acceso a una carpeta ajena al proyecto o propone algo que no entiendes, rechaza la acción y pídele que te lo explique.</p>
+<p>Para usar el agente Freevibe, pulsa «Elegir mi IA → Elegir modelo» en el chat del proyecto. Si ya hay un modelo elegido, pulsa su nombre para cambiarlo. Pulsa el modo de permisos actual, por ejemplo «Preguntar», y elige «Auto». Permite editar archivos y ejecutar ciertas pruebas y compilaciones. Fuera del entorno aislado pedirá permiso para estas últimas si la IA ya ha escrito algo. Otros comandos requieren permiso. «Automático» en el selector de modelo decide qué modelo usar. Para salir, pulsa «Auto → Preguntar». Claude Code y Codex tienen permisos propios.</p>
+<h3>4. Comprueba la entrega</h3>
+<p>En «Cambios», abre el HTML y pulsa «Ver diseño» para ver una imagen del resultado. Si has trabajado en una copia de prueba, revisa y aplica los cambios que quieras conservar en la carpeta. Abre el HTML en el navegador para probar la interacción.</p>
+<ul>
+<li>Las 18:00 deben seguir bloqueadas.</li>
+<li>Al reservar las 19:00, comprueba que no se puedan reservar dos veces.</li>
+<li>Cancela y comprueba que vuelven a estar libres.</li>
+</ul>
+<p>Si algo falla, describe la acción, lo que viste y lo que esperabas. Por ejemplo, «Tras cancelar, las 19:00 siguen ocupadas. Corrígelo sin cambiar los colores ni las demás horas».</p>
+<h3>5. Vuelve al proyecto</h3>
+<p>Para continuar, abre de nuevo la carpeta en Freevibe. Para usar la página sin la app, abre pista.html con doble clic. «Abrir mi HTML» sirve para editar plantillas compatibles del creador.</p>
+<section id="chat">
+<h2>Sigue la conversación.</h2>
+<p>En <b>Paso a paso</b> verás las explicaciones que envíe el agente entre lecturas, cambios y pruebas. Despliega un grupo para ver los archivos. Si prefieres leer el resultado seguido, ve a <b>Ajustes → General → Vista del chat → Simplificada</b>.</p>
+<img width="1280" height="800" loading="lazy" src="chat-071.png" alt="Enviar ahora junto al editor y en la cola en un proyecto de prueba.">
+<h3>Ajusta el encargo sin perder el turno</h3>
+<p>Con la tarea en marcha, pulsa <b>Intro</b> para dejar un mensaje en cola. Si tienes una sesión compatible de Grok Build, puedes pulsar <b>Enviar ahora</b> con texto sencillo desde el editor o la cola. Grok decide en qué paso puede aplicarlo. En Codex y Claude Code los mensajes esperan al siguiente turno.</p>
+<p>Si se interrumpe la conexión, revisa los últimos cambios antes de repetir la petición. El botón <b>Preparar continuación</b> te deja editar el mensaje antes de enviarlo.</p>
+<h3>Trae una captura o un archivo</h3>
+<p>Pega o arrastra una imagen y comprueba la miniatura antes de enviarla a un modelo compatible. Escribe <b>@</b> para buscar archivos del proyecto. Evita adjuntar datos personales o claves. Los indicadores de contexto y uso semanal dependen de la información disponible en tu cuenta.</p>
+</section>
+<section id="paralelo"><h2>Comparar dos o tres propuestas en paralelo</h2>
+<p>En el chat de tu carpeta, pulsa «En paralelo». Elige Claude Code, Codex o modelos del agente Freevibe con edición controlada. Puedes pedir el mismo diseño a todos o marcar «Dar a cada IA una tarea distinta». Por ejemplo, pide a una que bloquee las horas ocupadas y a otra que adapte el horario al móvil.</p>
+<p>Comprueba qué archivos de texto se copiarán. Cada propuesta usa cuota o saldo y trabaja en una copia separada, sin comandos ni MCP. En «Revisar cambios», decide qué incorporar. Si aparece «Guardar como copia», puedes guardar otra versión con un nombre distinto.</p>
+<p>Grok Build, Gemini mediante Google Antigravity, OpenCode y Muse solo están disponibles en el chat normal porque pueden escribir directamente en la carpeta. Revisa los permisos de cada cliente y los límites de tu plan.</p>
+<h3 id="borradores">¿Ves dos borradores?</h3>
+<p>Si falla el envío mientras escribes otra nota, abre la copia y alterna entre <strong>Encargo sin enviar</strong> y <strong>Mi nota</strong>. Cambiar de borrador no envía nada. Al enviar el texto visible, conservas el otro. Si aparece «Encargo sin confirmar», revisa el historial antes de reintentar.</p>
+</section>
+<h2>Antes de compartirla</h2>
+<p>Enviar copias del HTML a otras personas crea agendas independientes. Para aceptar reservas reales desde varios dispositivos, necesitarás un calendario compartido que valide cada reserva y proteja los datos de las personas.</p>
+<a href="index.html#descarga">Ver las descargas</a>
+</main></body></html>

@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-h1B31j9hoUAO096FA9elfzRvy18oO7wrjDffHY9r08g='; style-src 'sha256-v3tidtT4UnWDq8Di4DNy13tkCljdBQjid6JmHX5mj5o='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="freevibe-app" content="%7B%22v%22%3A1%2C%22kind%22%3A%22booking%22%2C%22skin%22%3A%22mint%22%2C%22lang%22%3A%22en%22%2C%22title%22%3A%22Pista%20Norte%22%2C%22slots%22%3A%5B%2217%3A00%22%2C%2218%3A00%22%2C%2219%3A00%22%2C%2220%3A00%22%5D%2C%22busy%22%3A%5B%2218%3A00%22%5D%7D">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMjAiIGhlaWdodD0iMzIwIiB2aWV3Qm94PSIwIDAgMzIwIDMyMCIgZmlsbD0iI2ZmZiI+CiAgPHRpdGxlPmZyZWV2aWJlPC90aXRsZT4KICA8cmVjdCB3aWR0aD0iMzIwIiBoZWlnaHQ9IjMyMCIgcng9IjcyIiBmaWxsPSIjMDAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzcgNTUpIj48cGF0aCBkPSJNMCAxOTV2LTU5YzAtMTIuOCAyLjctMjUgNy43LTM3LjFMMzAgNDUuN0M0MiAxNy40IDY1LjUgMCA5NS4xIDBoMTMyLjFsLTIyLjkgMzQuOEMxOTcuMSA0NS42IDE4Ni43IDUxIDE3MyA1MUg5NC40Yy02LjggMC0xMS45IDMuMi0xNSA5TDcxIDc1aDc4bC0xNi43IDI1LjNDMTI1LjkgMTEwIDExNi44IDExNSAxMDQuNyAxMTVINDguNFoiLz4KICA8cGF0aCBkPSJNNTIgMTMyLjRoMzAuOGMxMC44IDAgMTkuNSA0LjcgMjUuNSAxMy44bDEzLjQgMTkuOSA1MS42LTc3LjRDMTgxLjIgNzcgMTkxLjggNzEgMjA2IDcxaDQwbC03OC44IDEyMC41QzE1OSAyMDQgMTQ4IDIxMCAxMzMuNiAyMTBoLTE1LjdjLTEzLjYgMC0yNC44LTYuNC0zMS40LTE4WiIvPjwvZz4KPC9zdmc+Cg=="><title>Pista Norte</title>
+<style>/* Same layout for a standalone HTML app and the embedded live preview. */
+.fvm-file {
+  margin:0; color-scheme:dark; background:#100e18;
+  display:flex; flex-direction:column; align-items:center; justify-content:safe center;
+  font-family:ui-rounded,system-ui,-apple-system,sans-serif; min-height:100vh; min-height:100dvh;
+  padding:clamp(10px,4vw,36px); box-sizing:border-box; color:#f8f6ff;
+}
+.fvm-file main { width:min(440px,100%); }
+.fvm-file footer { display:flex; align-items:center; gap:7px; color:#c2b9d1; font-size:14px; margin-top:18px; }
+.fvm, .fvm * { box-sizing:border-box; }
+.fvm {
+  --fvm-bg:#241737; --fvm-paper:#39264f; --fvm-ink:#21122d;
+  --fvm-key:#d8b8ff; --fvm-hot:#d7ff7c; --fvm-third:#ffb6d2; --fvm-cold:#93e5fe;
+  padding:clamp(16px,5%,26px); text-align:center; width:100%; min-width:0; border-radius:28px;
+  color:#fff9ff; background:radial-gradient(ellipse at 86% 0%,var(--fvm-paper),transparent 65%),var(--fvm-bg);
+  font:500 16px/1.35 ui-rounded,system-ui,-apple-system,sans-serif; letter-spacing:-.012em;
+  display:flex; flex-direction:column; align-items:center; gap:14px; color-scheme:dark; overflow-wrap:anywhere;
+}
+.fvm[data-skin="mint"] {
+  --fvm-bg:#092927; --fvm-paper:#124743; --fvm-ink:#031f1a;
+  --fvm-key:#78f3cd; --fvm-hot:#ffee75; --fvm-third:#fff2dc; --fvm-cold:#a5c8ff;
+}
+.fvm[data-skin="sun"] {
+  --fvm-bg:#381c23; --fvm-paper:#60242d; --fvm-ink:#36121d;
+  --fvm-key:#ffb08c; --fvm-hot:#fff27e; --fvm-third:#ffb4df; --fvm-cold:#cfc0ff;
+}
+.fvm [hidden] { display:none !important; }
+.fvm .fvm-name { color:inherit; font:750 clamp(22px,6vw,29px)/1.07 ui-rounded,system-ui,-apple-system,sans-serif; letter-spacing:-.045em; margin:-6px 0 0; max-width:100%; }
+.fvm-strap { font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:.14em; color:var(--fvm-key); }
+.fvm .fvm-result { font-size:16px; margin:0; min-height:24px; color:#fff; font-weight:600; }
+.fvm-actions { width:100%; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; }
+.fvm button, .fvm textarea, .fvm input { min-height:46px; font:650 16px/1.2 system-ui,sans-serif; padding:12px 14px; max-width:100%; border-radius:14px; min-width:0; }
+.fvm button { flex:1 1 124px; cursor:pointer; letter-spacing:-.015em; border:1px solid transparent; }
+.fvm button:disabled { cursor:progress; opacity:.72; }
+.fvm button:hover:not(:disabled) { filter:brightness(1.05); }
+.fvm button:focus-visible, .fvm textarea:focus-visible, .fvm input:focus-visible { outline:3px solid white; outline-offset:3px; }
+.fvm .fvm-main { background:var(--fvm-hot); color:var(--fvm-ink); }
+.fvm .fvm-sub,.fvm .fvm-copy,.fvm .fvm-field input { border:1px solid #ffffff94; background:var(--fvm-paper); color:#fff; }
+.fvm .fvm-copy { width:100%; font-size:15px; }
+.fvm-wheel { position:relative; width:min(100%,264px); aspect-ratio:1; margin:7px 0 0; isolation:isolate; }
+.fvm-wheel::after {
+  content:""; position:absolute; width:30px; height:26px; background:white;
+  top:-9px; left:calc(50% - 15px); clip-path:polygon(5% 0,95% 0,50% 100%); border-radius:5px;
+}
+.fvm-rotor { width:100%; height:100%; border-radius:50%; }
+.fvm-rim { width:100%; height:100%; border-radius:50%; overflow:hidden; box-shadow:0 12px 30px #130a1d66, 0 0 0 3px #ffffff57; }
+.fvm-rotor svg { width:100%; height:100%; display:block; font-size:18px; }
+.fvm-hub { position:absolute; width:22%; height:22%; top:39%; left:39%; display:grid; place-items:center; background:var(--fvm-bg); color:white; border:3px solid white; border-radius:50%; font-size:28px; }
+.fvm-z0, .fvm-z5 { --zone:var(--fvm-key); }
+.fvm-z1,.fvm-z6 { --zone:var(--fvm-hot); }
+.fvm-z2,.fvm-z4 { --zone:var(--fvm-third); }
+.fvm-z3,.fvm-z7 { --zone:var(--fvm-cold); }
+.fvm-zone { fill:var(--zone); stroke:var(--fvm-bg); stroke-width:2.5px; }
+.fvm-word { fill:var(--fvm-ink); font-weight:780; letter-spacing:-.03em; text-anchor:middle; dominant-baseline:central; }
+.fvm .fvm-legend { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; list-style:none; margin:0; padding:0; font-size:13px; max-width:100%; }
+.fvm-legend li { display:flex; align-items:center; gap:5px; text-align:left; background:#ffffff0d; padding:3px 7px 3px 3px; border-radius:10px; min-width:0; }
+.fvm-legend span { display:grid; place-items:center; background:var(--zone); color:var(--fvm-ink); font:750 11px/1 system-ui,sans-serif; min-width:19px; height:19px; border-radius:50%; }
+.fvm-legend [data-state="out"] { text-decoration:line-through; color:#dad9db; }
+.fvm-legend [data-state="win"] { box-shadow:0 0 0 2px var(--fvm-hot); }
+.fvm .fvm-field { width:100%; display:grid; gap:6px; text-align:left; font-size:14px; }
+.fvm .fvm-amount { margin-top:12px; letter-spacing:-.05em; font-weight:760; font-size:clamp(30px,7vw,46px); line-height:1; color:var(--fvm-key); }
+.fvm-dial { display:grid; place-items:center; margin:12px 0; width:min(100%,260px); aspect-ratio:1; border-radius:50%; background:conic-gradient(var(--fvm-key) var(--fvm-progress,360deg),var(--fvm-paper) 0); }
+.fvm-clock { display:grid; place-items:center; border-radius:50%; background:var(--fvm-bg); width:92%; height:92%; font-size:clamp(36px,12vw,60px); font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.055em; }
+
+.fvm[data-kind=booking] { position:relative; isolation:isolate; overflow:hidden; padding:24px; gap:17px; }
+.fvm[data-kind=booking]::after {
+  content:""; position:absolute; z-index:-1; pointer-events:none; top:-48px; right:-74px; width:202px; height:108px; opacity:.23;
+  border:2px solid var(--fvm-key); transform:rotate(32deg);
+  background:linear-gradient(90deg, transparent 49.5%,var(--fvm-key) 49.5% 50.5%,transparent 50.5%),
+     linear-gradient(0deg,transparent 49%,var(--fvm-key) 49% 51%,transparent 51%);
+}
+.fvm[data-kind=booking] .fvm-name,.fvm[data-kind=booking] .fvm-strap { align-self:flex-start; text-align:left; }
+.fvm[data-kind=booking] .fvm-name { font-size:clamp(24px, 7vw, 36px); }
+.fvm-slots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; width:100%; margin-top:4px; }
+.fvm .fvm-slots button { display:flex; flex-direction:column; gap:5px; align-items:flex-start; padding:15px clamp(9px,4%,18px); border:2px solid #ffffff3d; background:#0a0d1354; min-height:84px; border-radius:17px; text-align:left; }
+.fvm .fvm-slots button:disabled { opacity:1; color:#f3f5f7; background:repeating-linear-gradient(130deg,#ffffff06,#ffffff06 4px,#04060625 4px,#04060625 12px); border-color:transparent; }
+.fvm[data-kind=booking] button:disabled { cursor:not-allowed; }
+.fvm .fvm-slot-hour { font:750 clamp(22px,6.7vw,31px)/1.08 system-ui,sans-serif; font-variant-numeric:tabular-nums; letter-spacing:-.05em; }
+.fvm .fvm-slot-state { color:var(--fvm-key); font-size:14px; display:flex; gap:6px; align-items:center; }
+.fvm .fvm-slot-state::before { content:""; flex:none; width:7px; height:7px; background:currentColor; border-radius:100%; }
+.fvm [data-status=busy] .fvm-slot-state { color:#f4ede7; }
+.fvm [data-status=reserved] .fvm-slot-state { color:var(--fvm-ink); }
+.fvm [data-status=reserved] .fvm-slot-state::before { content:"✓"; font-weight:800; width:auto; height:auto; background:none; }
+.fvm .fvm-slots [data-status=reserved] { color:var(--fvm-ink); background:var(--fvm-key); border-color:var(--fvm-key); }
+.fvm .fvm-slots [aria-pressed=true] { border-color:var(--fvm-hot); box-shadow:inset 0 0 0 1px var(--fvm-ink); }
+.fvm [data-cancel=true] { background:var(--fvm-paper); color:white; border:1px solid #ffffff75; }
+.fvm[data-kind=booking] .fvm-main:disabled { background:#ffffff20;color:#fff;opacity:1; }
+.fvm .fvm-book-note { color:#f1f3f5; font:500 13px/1.4 system-ui,sans-serif; margin:0; }
+@media (prefers-reduced-motion:no-preference) {
+ .fvm .fvm-slots button { transition:transform .19s ease,border-color .2s,background-color .22s; }
+ .fvm .fvm-slots button:active:not(:disabled) { transform:scale(.965); }
+ .fvm .fvm-slots [aria-pressed=true] { transform:translateY(-2px); }
+}
+@media (max-width:380px) { .fvm[data-kind=booking] { gap:13px; padding:17px; } }
+</style></head>
+<body class="fvm-file"><main id="app"></main>
+<footer><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMjAiIGhlaWdodD0iMzIwIiB2aWV3Qm94PSIwIDAgMzIwIDMyMCIgZmlsbD0iI2ZmZiI+CiAgPHRpdGxlPmZyZWV2aWJlPC90aXRsZT4KICA8cmVjdCB3aWR0aD0iMzIwIiBoZWlnaHQ9IjMyMCIgcng9IjcyIiBmaWxsPSIjMDAwIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzcgNTUpIj48cGF0aCBkPSJNMCAxOTV2LTU5YzAtMTIuOCAyLjctMjUgNy43LTM3LjFMMzAgNDUuN0M0MiAxNy40IDY1LjUgMCA5NS4xIDBoMTMyLjFsLTIyLjkgMzQuOEMxOTcuMSA0NS42IDE4Ni43IDUxIDE3MyA1MUg5NC40Yy02LjggMC0xMS45IDMuMi0xNSA5TDcxIDc1aDc4bC0xNi43IDI1LjNDMTI1LjkgMTEwIDExNi44IDExNSAxMDQuNyAxMTVINDguNFoiLz4KICA8cGF0aCBkPSJNNTIgMTMyLjRoMzAuOGMxMC44IDAgMTkuNSA0LjcgMjUuNSAxMy44bDEzLjQgMTkuOSA1MS42LTc3LjRDMTgxLjIgNzcgMTkxLjggNzEgMjA2IDcxaDQwbC03OC44IDEyMC41QzE1OSAyMDQgMTQ4IDIxMCAxMzMuNiAyMTBoLTE1LjdjLTEzLjYgMC0yNC44LTYuNC0zMS40LTE4WiIvPjwvZz4KPC9zdmc+Cg==" width="25" height="25">Made with Freevibe</footer>
+<script>function readMoney(value) {
+    const match = /^([0-9]{1,5})(?:[,.]([0-9]{1,2}))?$/u.exec(value.trim());
+    if (!match)
+        return;
+    const amount = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+    return amount > 0 ? amount : undefined;
+}
+function bills(cents, people) {
+    if (!Number.isSafeInteger(cents) || cents < 1 || cents > 9_999_999 ||
+        !Number.isSafeInteger(people) || people < 2 || people > 50)
+        return [];
+    const low = Math.floor(cents / people);
+    return Array.from({ length: people }, (_, i) => low + Number(i < cents % people));
+}
+/** The wheel starts at twelve o'clock. Add four complete revolutions, then land on a sector's center. */
+function turn(angle, index, count) {
+    return 1440 + angle + ((360 - index * (360 / count) - angle % 360 + 360) % 360);
+}
+function mountMini(root, spec) {
+    const en = spec.lang === "en";
+    const languageText = (es, english) => en ? english : es;
+    function make(tag, cls, text) {
+        const node = document.createElement(tag);
+        node.className = cls;
+        if (text !== undefined)
+            node.textContent = text;
+        return node;
+    }
+    function button(text, main = false) {
+        const b = make("button", main ? "fvm-main" : "fvm-sub", text);
+        b.type = "button";
+        return b;
+    }
+    const main = make("section", "fvm");
+    main.dataset.skin = spec.skin;
+    main.dataset.kind = spec.kind;
+    main.setAttribute("aria-label", spec.title);
+    const title = make(root.id === "app" ? "h1" : "h2", "fvm-name", spec.title);
+    const live = make("p", "fvm-result");
+    live.setAttribute("role", "status");
+    const theme = spec.kind === "booking" ? languageText("Reservas · 1 hora", "Bookings · 1 hour") : spec.kind === "plans" ? languageText("Planes", "Plans") : spec.kind === "timer" ? languageText("Concentración", "Focus") : languageText("La cuenta", "The bill");
+    main.append(make("span", "fvm-strap", theme), title);
+    let cleanup = () => { };
+    const actions = make("div", "fvm-actions");
+    const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const share = (get) => {
+        const caption = languageText("Copiar resultado", "Copy result");
+        const b = button(caption);
+        const text = make("textarea", "fvm-copy");
+        text.hidden = true;
+        text.readOnly = true;
+        text.setAttribute("aria-label", languageText("Texto para compartir", "Text to share"));
+        b.addEventListener("click", async () => {
+            const value = get();
+            if (!value)
+                return;
+            try {
+                await navigator.clipboard.writeText(value);
+                if (value === get())
+                    b.textContent = languageText("Copiado", "Copied");
+            }
+            catch {
+                if (value !== get())
+                    return;
+                text.value = value;
+                text.hidden = false;
+                text.select();
+                b.textContent = languageText("Seleccionado para copiar", "Selected for copying");
+            }
+        });
+        actions.append(b);
+        main.append(text);
+        return (enabled) => { b.hidden = !enabled; b.textContent = caption; text.hidden = true; };
+    };
+    if (spec.kind === "plans") {
+        const items = spec.items, count = items.length;
+        const ring = make("div", "fvm-wheel");
+        const cover = make("div", "fvm-rim");
+        const rotor = make("div", "fvm-rotor");
+        const ns = "http://www.w3.org/2000/svg";
+        const face = document.createElementNS(ns, "svg");
+        face.setAttribute("viewBox", "0 0 300 300");
+        face.setAttribute("aria-hidden", "true");
+        const step = 360 / count;
+        const point = (angle, r = 146) => {
+            const rad = angle * Math.PI / 180;
+            return [150 + r * Math.sin(rad), 150 - r * Math.cos(rad)].map(x => x.toFixed(3)).join(" ");
+        };
+        const legend = make("ol", "fvm-legend");
+        items.forEach((value, i) => {
+            const center = step * i;
+            const shape = document.createElementNS(ns, "path");
+            shape.setAttribute("d", "M150 150 L" + point(center - step / 2) + " A146 146 0 0 1 " + point(center + step / 2) + " Z");
+            shape.setAttribute("class", "fvm-zone fvm-z" + i);
+            face.append(shape);
+            const word = document.createElementNS(ns, "text");
+            const inverted = center > 180;
+            word.setAttribute("transform", "translate(" + point(center, 94) + ") rotate(" + (center - 90 + (inverted ? 180 : 0)) + ")");
+            word.setAttribute("class", "fvm-word");
+            const letters = Array.from(value);
+            word.textContent = letters.length > 9 ? String(i + 1) : value;
+            if (letters.length > 5 && letters.length <= 9)
+                word.setAttribute("font-size", "15");
+            face.append(word);
+            const li = make("li", "");
+            const num = make("span", "fvm-z" + i, String(i + 1));
+            num.setAttribute("aria-hidden", "true");
+            li.append(num, document.createTextNode(value));
+            legend.append(li);
+        });
+        rotor.append(face);
+        const hub = make("span", "fvm-hub", "✦");
+        hub.setAttribute("aria-hidden", "true");
+        cover.append(rotor);
+        ring.append(cover, hub);
+        const spin = button(languageText("Girar la ruleta", "Spin the wheel"), true);
+        const again = button(languageText("Empezar otra ronda", "New round"));
+        again.hidden = true;
+        let angle = 0, last = -1;
+        let remaining = items.map((_, i) => i);
+        let motion;
+        let answer = "";
+        live.textContent = languageText("Cada plan sale una vez por ronda.", "Each plan comes up once per round.");
+        actions.append(spin);
+        main.append(ring, live, actions);
+        const showCopy = share(() => answer);
+        showCopy(false);
+        actions.append(again);
+        main.append(legend);
+        const choose = () => {
+            if (motion || !remaining.length)
+                return;
+            const candidates = remaining.length === count ? remaining.filter(i => i !== last) : remaining;
+            const random = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+            const index = candidates[Math.floor(random / 4294967296 * candidates.length)];
+            if (index === undefined)
+                return;
+            remaining = remaining.filter(i => i !== index);
+            const restoreFocus = document.activeElement === spin || document.activeElement === again;
+            const to = turn(angle, index, count);
+            spin.disabled = true;
+            showCopy(false);
+            answer = "";
+            live.textContent = languageText("Eligiendo…", "Picking…");
+            function finish() {
+                angle = to % 360;
+                rotor.style.transform = "rotate(" + angle + "deg)";
+                face.querySelectorAll("text").forEach((word, i) => {
+                    const center = step * i;
+                    const visible = (center + angle) % 360;
+                    const flip = visible > 180 && visible < 359.999;
+                    word.setAttribute("transform", "translate(" + point(center, 94) + ") rotate(" + (center - 90 + (flip ? 180 : 0)) + ")");
+                });
+                motion = undefined;
+                last = index ?? -1;
+                const result = languageText("Hoy toca ", "Today’s pick · ") + items[last];
+                live.textContent = result;
+                answer = spec.title + " · " + result;
+                spin.disabled = false;
+                spin.textContent = languageText("Volver a girar", "Spin again");
+                showCopy(true);
+                again.hidden = remaining.length > 0;
+                spin.hidden = !again.hidden;
+                Array.from(legend.children).forEach((el, i) => {
+                    el.setAttribute("data-state", i === last ? "win" : remaining.includes(i) ? "left" : "out");
+                });
+                if (restoreFocus && (document.activeElement === document.body || document.activeElement === spin || document.activeElement === again)) {
+                    (remaining.length ? spin : again).focus({ preventScroll: true });
+                }
+            }
+            if (reduce() || typeof rotor.animate !== "function") {
+                finish();
+                return;
+            }
+            motion = rotor.animate([{ transform: "rotate(" + angle + "deg)" }, { transform: "rotate(" + to + "deg)" }], { duration: 2550, easing: "cubic-bezier(.15,.55,.09,1)" });
+            motion.onfinish = finish;
+        };
+        spin.addEventListener("click", choose);
+        again.addEventListener("click", () => {
+            remaining = items.map((_, i) => i);
+            spin.hidden = false;
+            again.disabled = true;
+            choose();
+            again.hidden = true;
+            again.disabled = false;
+        });
+        cleanup = () => { if (motion) {
+            motion.onfinish = null;
+            motion.cancel();
+        } };
+    }
+    else if (spec.kind === "booking") {
+        const { slots, busy } = spec;
+        const occupied = new Set(busy);
+        const mine = new Set();
+        const grid = make("div", "fvm-slots");
+        grid.setAttribute("role", "group");
+        grid.setAttribute("aria-label", languageText("Horas disponibles y ocupadas", "Available and taken times"));
+        const action = button(languageText("Elige una hora", "Choose a time"), true);
+        actions.append(action);
+        const info = make("p", "fvm-book-note");
+        // The preview and the standalone app use no storage or network. A user can explicitly
+        // save an updated, independent copy with the new slots already marked as taken.
+        const downloadable = root.id === "app" && location.protocol === "file:" && typeof document.documentElement.getHTML === "function";
+        const code = downloadable ? document.currentScript?.textContent : undefined;
+        const css = downloadable ? document.querySelector("style")?.textContent : undefined;
+        const policy = downloadable ? document.querySelector("meta[http-equiv='Content-Security-Policy']")?.content : undefined;
+        const save = button(languageText("Guardar copia", "Save a copy"));
+        if (code && css && policy)
+            actions.append(save);
+        save.addEventListener("click", () => {
+            if (!code || !css || !policy)
+                return;
+            const snapshot = document.implementation.createHTMLDocument(spec.title);
+            const language = spec.lang === "es" ? "es" : "en";
+            const element = (tag, attrs) => {
+                const node = snapshot.createElement(tag);
+                for (const [k, v] of Object.entries(attrs))
+                    node.setAttribute(k, v);
+                return node;
+            };
+            snapshot.head.prepend(element("meta", { charset: "utf-8" }), element("meta", { "http-equiv": "Content-Security-Policy", content: policy }));
+            const sheet = element("style", {});
+            sheet.textContent = css;
+            const state = encodeURIComponent(JSON.stringify({ ...spec, busy: [...occupied, ...mine] }));
+            snapshot.head.append(element("meta", { name: "viewport", content: "width=device-width,initial-scale=1" }), element("meta", { name: "freevibe-app", content: state }), sheet);
+            snapshot.body.className = "fvm-file";
+            const foot = element("footer", {});
+            foot.textContent = languageText("Creado con Freevibe", "Made with Freevibe");
+            const script = element("script", {});
+            script.textContent = code;
+            snapshot.body.append(element("main", { id: "app" }), foot, script);
+            const file = new Blob(['<!doctype html>\n<html lang="', language, '">', snapshot.documentElement.getHTML(), '</html>'], { type: "text/html;charset=utf-8" });
+            const address = URL.createObjectURL(file);
+            const link = document.createElement("a");
+            link.download = languageText("reservas.html", "bookings.html");
+            link.href = address;
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(address), 12000);
+            live.textContent = languageText("Copia preparada con las horas ocupadas.", "Copy ready with booked times marked as taken.");
+        });
+        let choice = "";
+        const cards = new Map();
+        function paint(message) {
+            for (const [slot, card] of cards) {
+                const taken = occupied.has(slot), reserved = mine.has(slot), picked = choice === slot;
+                card.disabled = taken;
+                card.setAttribute("aria-pressed", String(picked));
+                card.dataset.status = taken ? "busy" : reserved ? "reserved" : "open";
+                const status = taken ? languageText("Ocupada", "Taken") : reserved ? languageText("Reservada", "Booked") : languageText("Libre", "Available");
+                card.replaceChildren(make("strong", "fvm-slot-hour", slot), make("span", "fvm-slot-state", status));
+            }
+            action.disabled = !choice;
+            action.textContent = !choice ? languageText("Elige una hora", "Choose a time") :
+                (mine.has(choice) ? languageText("Cancelar reserva · ", "Cancel booking · ") : languageText("Reservar · ", "Book · ")) + choice;
+            action.dataset.cancel = String(mine.has(choice));
+            const n = slots.length - occupied.size - mine.size;
+            live.textContent = message ?? (n === 0 ? languageText("No hay horas libres", "No times available") :
+                n === 1 ? languageText("Queda una hora libre", "One time available") : languageText("Quedan " + n + " horas libres", n + " times available"));
+            info.textContent = downloadable ? languageText("Guarda una copia para conservar las reservas. Sin sincronización.", "Save a copy to keep bookings. No syncing.") :
+                languageText("Vista previa · Prueba una reserva", "Preview · Try a booking");
+        }
+        for (const slot of slots) {
+            const card = button("");
+            card.dataset.slot = slot;
+            card.addEventListener("click", () => {
+                if (occupied.has(slot))
+                    return;
+                choice = choice === slot ? "" : slot;
+                paint();
+            });
+            cards.set(slot, card);
+            grid.append(card);
+        }
+        action.addEventListener("click", () => {
+            if (!choice || occupied.has(choice))
+                return;
+            const slot = choice, cancel = mine.has(slot);
+            if (cancel)
+                mine.delete(slot);
+            else
+                mine.add(slot);
+            choice = "";
+            paint(slot + (cancel ? languageText(" · Vuelve a estar libre", " · Available again") : languageText(" · Reserva confirmada", " · Booking confirmed")));
+            cards.get(slot)?.focus({ preventScroll: true });
+        });
+        main.append(grid, live, actions, info);
+        paint();
+    }
+    else if (spec.kind === "split") {
+        const format = new Intl.NumberFormat(en ? "en-IE" : "es-ES", { style: "currency", currency: "EUR" });
+        const euro = (n) => format.format(n / 100);
+        const field = (label, value, mode) => {
+            const row = make("label", "fvm-field", label);
+            const input = make("input", "");
+            input.inputMode = mode;
+            input.autocomplete = "off";
+            input.maxLength = mode === "numeric" ? 2 : 8;
+            input.value = value;
+            row.append(input);
+            main.append(row);
+            return input;
+        };
+        const sum = field(languageText("Total en euros", "Total in euros"), (spec.cents / 100).toFixed(2).replace(".", en ? "." : ","), "decimal");
+        const group = field(languageText("Personas", "People"), String(spec.people), "numeric");
+        const large = make("strong", "fvm-amount");
+        main.append(large, live, actions);
+        let result = "";
+        const showCopy = share(() => result);
+        const update = () => {
+            const total = readMoney(sum.value);
+            const n = /^\d{1,2}$/u.test(group.value.trim()) ? Number(group.value) : 0;
+            const parts = bills(total ?? 0, n);
+            const most = parts[0], least = parts[parts.length - 1];
+            showCopy(parts.length > 0);
+            if (most === undefined || least === undefined || !total) {
+                large.textContent = "—";
+                live.textContent = languageText("Usa un importe positivo y de 2 a 50 personas.", "Enter a positive amount and 2–50 people.");
+                result = "";
+                return;
+            }
+            const extra = total % n;
+            large.textContent = euro(least);
+            live.textContent = extra === 0 ? languageText("por persona", "per person") :
+                (n - extra) + " × " + euro(least) + " + " + extra + " × " + euro(most);
+            result = spec.title + " · " + euro(total) + " · " + (extra ? live.textContent : large.textContent + " " + live.textContent);
+        };
+        sum.addEventListener("input", update);
+        group.addEventListener("input", update);
+        update();
+    }
+    else {
+        let timer;
+        const total = spec.minutes * 60_000;
+        let due = 0, left = total;
+        const dial = make("div", "fvm-dial");
+        const clock = make("span", "fvm-clock");
+        clock.setAttribute("role", "timer");
+        dial.append(clock);
+        const toggle = button(languageText("Empezar", "Start"), true);
+        const reset = button(languageText("Reiniciar", "Reset"));
+        const stop = () => { window.clearInterval(timer); timer = undefined; };
+        const pad = (n) => String(n).padStart(2, "0");
+        const draw = () => {
+            const seconds = Math.ceil(left / 1000);
+            clock.textContent = pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60);
+            dial.style.setProperty("--fvm-progress", String(left * 360 / total) + "deg");
+        };
+        const tick = () => {
+            left = Math.max(0, Math.min(total, due - Date.now()));
+            draw();
+            if (!left) {
+                stop();
+                toggle.textContent = languageText("Otra sesión", "New session");
+                live.textContent = languageText("¡Hecho! Toca un descanso.", "Done! Take a break.");
+            }
+        };
+        toggle.addEventListener("click", () => {
+            if (timer !== undefined) {
+                tick();
+                stop();
+                if (left) {
+                    toggle.textContent = languageText("Continuar", "Resume");
+                    live.textContent = languageText("En pausa", "Paused");
+                }
+            }
+            else {
+                if (!left)
+                    left = total;
+                due = Date.now() + left;
+                timer = window.setInterval(tick, 250);
+                toggle.textContent = languageText("Pausar", "Pause");
+                live.textContent = languageText("Sesión en curso", "In progress");
+                draw();
+            }
+        });
+        const restore = () => {
+            stop();
+            left = total;
+            live.textContent = languageText("Una cosa a la vez.", "One thing at a time.");
+            toggle.textContent = languageText("Empezar", "Start");
+            draw();
+        };
+        reset.addEventListener("click", restore);
+        actions.append(toggle, reset);
+        main.append(dial, live, actions);
+        restore();
+        cleanup = stop;
+    }
+    root.replaceChildren(main);
+    return cleanup;
+}
+
+mountMini(document.getElementById("app"),JSON.parse(decodeURIComponent(document.querySelector("meta[name=freevibe-app]").content)));</script></body></html>

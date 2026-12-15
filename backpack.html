@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>My backpack</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px 14px;background:#f2effc;color:#241e37;font:16px/1.45 system-ui,sans-serif}
+main{width:min(420px,100%);margin:auto;padding:clamp(16px,5vw,25px);border-radius:24px;background:white}
+h1{font-size:32px;letter-spacing:-.05em;line-height:1.1;margin:0 0 8px}
+p{margin:0;font-size:15px;color:#514568}
+progress{accent-color:#6339ca;width:100%;margin:12px 0}
+ul{list-style:none;padding:0;margin:0 0 20px}
+li{border-bottom:1px solid #e6e2eb}
+label{display:flex;align-items:center;gap:14px;min-height:50px;overflow-wrap:anywhere;cursor:pointer}
+input{font:inherit;min-width:0;border:1px solid #8e869f;padding:10px;border-radius:10px}
+input[type=checkbox]{accent-color:#6339ca;width:22px;height:22px;flex-shrink:0}
+input:checked+span{color:#665b78;text-decoration:line-through}
+.entry{display:flex;gap:8px;margin-bottom:12px}
+.entry input{flex:1}
+button{color:white;background:#2d1f4a;cursor:pointer;font:inherit;border:0;border-radius:10px;padding:10px 13px}
+small{display:block;color:#554d63}
+:focus-visible{outline:3px solid #6535cf;outline-offset:3px}
+</style></head>
+<body><main><h1>My backpack</h1>
+<p role="status" id="status"></p><progress aria-label="Items packed"></progress>
+<ul></ul>
+<div class="entry"><input maxlength="55" autocomplete="off" aria-label="Another item" placeholder="Another item" required><button>Add</button></div>
+<small>Sample list. Reopening resets the list.</small></main>
+<script>
+const list=document.querySelector('ul'),bar=document.querySelector('progress'),field=document.querySelector('.entry input')
+function update(){
+ bar.max=list.children.length
+ bar.value=list.querySelectorAll(':checked').length
+ document.getElementById('status').textContent=bar.max===bar.value?'All packed!':'Left to pack · '+(bar.max-bar.value)
+}
+function add(text){
+ const item=document.createElement('li'),label=document.createElement('label'),check=document.createElement('input'),span=document.createElement('span')
+ check.type='checkbox'
+ span.textContent=text
+ label.append(check,span)
+ item.append(label)
+ list.append(item)
+ update()
+}
+list.onchange=update
+document.querySelector('button').onclick=()=>{
+ if(field.value.trim())add(field.value.trim())
+ field.value=''
+ field.focus()
+}
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&parent!==window)parent.postMessage("close-preview","*")})
+field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)document.querySelector('button').click()}
+for(const text of ['Water','Coat','Torch'])add(text)
+</script></body></html>

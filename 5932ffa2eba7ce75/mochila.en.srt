@@ -1,0 +1,144 @@
+1
+00:00:00,417 --> 00:00:03,097
+Let’s make a packing list.
+
+2
+00:00:03,097 --> 00:00:06,500
+You’ll see Freevibe in action
+with a simulated agent.
+
+3
+00:00:07,208 --> 00:00:09,143
+Click New project.
+
+4
+00:00:09,143 --> 00:00:13,008
+Type Mi mochila and click
+Create and open.
+
+5
+00:00:13,008 --> 00:00:16,250
+Check the folder name before trusting it.
+
+6
+00:00:17,167 --> 00:00:21,917
+In chat, click Choose my AI,
+then Choose model.
+
+7
+00:00:21,917 --> 00:00:24,167
+Select an available model.
+
+8
+00:00:24,167 --> 00:00:26,458
+We’re using a local practice model.
+
+9
+00:00:26,917 --> 00:00:30,857
+If you use an account,
+check that your plan includes that model.
+
+10
+00:00:30,857 --> 00:00:33,250
+Never paste keys into chat.
+
+11
+00:00:33,958 --> 00:00:36,408
+Describe what you want. For example,
+
+12
+00:00:36,408 --> 00:00:40,542
+make a packing list with water,
+a coat and a torch.
+
+13
+00:00:41,000 --> 00:00:45,120
+Let me add items,
+tick them off and see what’s left.
+
+14
+00:00:45,120 --> 00:00:49,458
+Save everything in one HTML
+file that works offline.
+
+15
+00:00:50,167 --> 00:00:53,992
+Before sending,
+click Ask and select Auto.
+
+16
+00:00:53,992 --> 00:00:56,997
+Effort controls how
+much the model reasons.
+
+17
+00:00:56,997 --> 00:00:59,625
+Permissions control what it can do.
+
+18
+00:01:00,292 --> 00:01:02,582
+Auto allows file edits.
+
+19
+00:01:02,582 --> 00:01:06,122
+Outside the sandbox,
+once the AI has written code,
+
+20
+00:01:06,122 --> 00:01:09,250
+it asks before running tests.
+
+21
+00:01:09,958 --> 00:01:11,598
+Send your prompt.
+
+22
+00:01:11,598 --> 00:01:15,168
+Follow progress on screen.
+If a request appears,
+
+23
+00:01:15,168 --> 00:01:17,625
+review it before approving.
+
+24
+00:01:18,292 --> 00:01:22,132
+When it finishes,
+open the same menu and choose Ask
+
+25
+00:01:22,132 --> 00:01:25,042
+to review future changes.
+
+26
+00:01:25,750 --> 00:01:30,285
+Click Changes and select mochila.html.
+
+27
+00:01:30,285 --> 00:01:34,583
+To use the list, double-click
+that file in your folder.
+
+28
+00:01:35,042 --> 00:01:37,512
+Tick off the water. Two items left.
+
+29
+00:01:37,512 --> 00:01:41,042
+Add a map and check that
+you’re back to three.
+
+30
+00:01:41,958 --> 00:01:46,918
+To resume the chat, click
+Continue the last one, then View file.
+
+31
+00:01:46,918 --> 00:01:49,323
+View design shows a snapshot.
+
+32
+00:01:49,323 --> 00:01:52,917
+When you reopen the list in
+your browser, it starts fresh.
+

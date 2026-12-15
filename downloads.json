@@ -1,0 +1,22 @@
+{
+  "mac": {
+    "url": "https://github.com/htsecurity/freevibe/releases/download/v0.7.1/Freevibe-0.7.1-macOS-Apple-Silicon.dmg",
+    "sha": "e54777461a0e5e15d91d5293562df2fa30000845b44585eda8aae61929cf9191",
+    "version": "0.7.1",
+    "min": "13.0",
+    "signing": "ad-hoc",
+    "size": 162121513,
+    "channel": "release",
+    "arch": "arm64"
+  },
+  "win": {
+    "url": "https://github.com/htsecurity/freevibe/releases/download/v0.7.1/Freevibe-0.7.1-Windows-x64-Setup.exe",
+    "sha": "026e0c388b80bf09ce04dd6a88ae896d1949e6625dd410fbe6129509beffd2ee",
+    "version": "0.7.1",
+    "min": "10",
+    "signing": "unsigned",
+    "size": 140594794,
+    "channel": "release",
+    "arch": "x64"
+  }
+}
