@@ -69,6 +69,28 @@ function box(initial) {
         },
     };
 }
+function forMessage(core, extras) {
+    if (!extras)
+        return core;
+    const { tool } = extras;
+    const previous = core.registry;
+    const registry = !tool ? previous : {
+        tools: [...previous.tools, tool],
+        defs: compact => [...previous.defs(compact), tool.def],
+        find: (name, compact) => name === tool.name || name === "functions." + tool.name ? tool : previous.find(name, compact),
+    };
+    return { ...core, extras, registry };
+}
+/** Plan with the exact bytes that will be sent, without adding them to the transcript or input history. */
+function transientHistory(core, history) {
+    const skill = core.extras?.instruction;
+    if (!skill)
+        return history;
+    const index = history.findLastIndex(entry => entry.role === "user");
+    if (index < 0)
+        return [...history, { role: "user", text: skill }];
+    return history.map((entry, i) => entry.role !== "user" || i !== index ? entry : { role: "user", text: entry.text + "\n\n" + skill });
+}
 const end = (stoppedBy, error) => ({ kind: "end", stoppedBy, ...(error ? { error } : {}) });
 const emit = (core, event) => core.host.emit(event);
 const notice = (core, value) => emit(core, { type: "notice", notice: value });
@@ -190,7 +212,7 @@ async function checkpointStops(core, models) {
     return answer.kind !== "continue";
 }
 /** The only caller of the transport (A13.6). */
-async function send(core, turn, request) {
+async function send(core, turn, request, summary = false) {
     if (turn.get().requests >= turnCap(core) + (turn.get().wrapUp?.extra ?? 0))
         return { kind: "stopped", reason: "step-cap" };
     const models = sendable(core, turn, request.model);
@@ -202,14 +224,37 @@ async function send(core, turn, request) {
     if (gate.kind === "stop")
         return { kind: "stopped", reason: gate.reason };
     const final = gate.landing ? await withLanding(core, request) : request;
+    const extras = core.extras;
+    if (extras) {
+        const { instruction } = extras;
+        const attached = summary || !instruction || final.messages.some(m => m.role === "user" && m.content.includes(instruction));
+        if (!attached || !await extras.ready() || signalOf(core).aborted) {
+            extras.receipt(false);
+            return { kind: "stopped", reason: "user" };
+        }
+        if (!summary)
+            extras.receipt(true);
+    }
     turn.update({ requests: turn.get().requests + 1 });
     const { appRequests, effort } = core.state.get();
     core.state.update({ appRequests: appRequests + 1, served: undefined });
     const startedAt = core.clock.now();
     const routed = { ...final, model: routedModel(core, models, final.model), sessionId: core.sessionId };
     // Every effort is sent, medium included (R5-5): the gateway decides per provider what it becomes.
-    const outbound = { ...routed, effort };
-    return consume(core, turn, core.options.transport.send(outbound, signalOf(core)), startedAt);
+    const vision = extras?.vision;
+    // Never send the screenshot to a summarizer, an automatic fallback or another model.
+    if (vision && routed.model !== vision.target)
+        return { kind: "stopped", reason: "user" };
+    const outbound = { ...routed, effort, ...(vision && !summary ? { images: vision.images } : {}) };
+    const sent = await consume(core, turn, core.options.transport.send(outbound, signalOf(core)), startedAt);
+    if (core.options.nativeProject && core.options.finishSteering) {
+        // Additional messages are history, never new requests. Keep the public
+        // answer intact, including text on both sides of the intervention.
+        const extra = await core.options.finishSteering();
+        if (extra.length)
+            await append(core, extra.map(update => ({ role: "user", ...update })));
+    }
+    return sent;
 }
 /* ───────────────────────── Fallback chain and escalation ───────────────────────── */
 /**
@@ -340,7 +385,7 @@ async function consume(core, turn, events, startedAt) {
         }
         else if (event.type === "text") {
             text += event.text;
-            emit(core, { type: "text", text: event.text });
+            emit(core, event);
         }
         else if (event.type === "reasoning") {
             reasoningChars += event.chars;
@@ -428,7 +473,7 @@ function summaryFailed(core) {
 async function summaryText(core, turn, parts, plan) {
     for (const [index, attempt] of FORK_ATTEMPTS.entries()) {
         const { request, estimates } = summaryRequest(core, parts, plan, attempt);
-        const sent = await send(core, turn, request);
+        const sent = await send(core, turn, request, true);
         // A summary is a paid request like any other, even when it comes back empty.
         billSent(core, sent, estimates);
         if (sent.kind === "stopped")
@@ -495,7 +540,7 @@ async function buildRequest(core, turn) {
     const parts = wrapUp?.tools === false ? { system: offered.system } : offered;
     const state = core.state.get();
     const ratio = calibrationRatio(state.calibration, state.lastOrigin?.provider ?? "");
-    const plan = planRequest({ ...parts, history: state.history, budget, ratio, hard: turn.get().hardNext, stepDrops: paidRequest(core, turn) });
+    const plan = planRequest({ ...parts, history: transientHistory(core, state.history), budget, ratio, hard: turn.get().hardNext, stepDrops: paidRequest(core, turn) });
     turn.update({ hardNext: false });
     if (plan.kind === "too-big") {
         notice(core, { kind: "context-full", estimate: plan.estimate, limit: plan.limit });
@@ -504,7 +549,7 @@ async function buildRequest(core, turn) {
     if (plan.dropped > 0)
         notice(core, { kind: "pruned", messages: plan.dropped });
     const summaryState = { summarizedThisTurn: turn.get().summarized, failuresInRow: state.summaryFailures };
-    if (shouldAutoSummarize(budget, plan.estimate, summaryState)) {
+    if (!core.options.nativeProject && shouldAutoSummarize(budget, plan.estimate, summaryState)) {
         const summary = await summarize(core, turn);
         if (summary.kind === "end")
             return summary;
@@ -617,7 +662,7 @@ function benchedSetup(error) {
         return undefined;
     return { kind: "all_failed", attempts: attempts.map((attempt) => (attempt.reason === undefined ? attempt : { ...attempt, kind: attempt.reason })) };
 }
-/** §6.7: ≤ 120 s counts down and resends; longer (or unknown) opens the quota card. */
+/** A single short countdown can recover from a transient 429. Repeated limits go to the quota card. */
 async function onRateLimited(core, turn, error) {
     const single = core.options.singleModel === true;
     // One model benched for its setup (FR-b): the turn ends naming /claves or /modelo, never a wait for a quota.
@@ -625,8 +670,10 @@ async function onRateLimited(core, turn, error) {
     if (setup !== undefined)
         return end("error", setup);
     const wait = error.retryAfterMs;
-    if (wait !== undefined && wait <= COUNTDOWN_MAX_MS)
-        return (await countdown(core, wait)) ? RETRY : end("user");
+    if (wait !== undefined && wait <= COUNTDOWN_MAX_MS && !turn.get().waitedForLimit) {
+        turn.update({ waitedForLimit: true });
+        return (await countdown(core, Math.max(1000, wait))) ? RETRY : end("user");
+    }
     // One model and nobody to ask: the run ends naming the model (headless exits 1), it never waits for a quota.
     if (single && isAutonomous(core))
         return end("error", error);
@@ -671,8 +718,14 @@ async function onError(core, turn, sent, used) {
         case "stall":
             return retryOnce(core, used, "stall", error, () => benchTarget(core, core.state.get().lastAttempt ?? origin, STALL_BENCH_MS, "timeout"));
         case "http":
-            if (!isContextOverflow(error))
+            if (!isContextOverflow(error)) {
+                // A non-retried native turn can fail after tools and visible output.
+                // Preserve the public text on reopen, with the original error status.
+                if (core.options.nativeProject && sent.text.trim()) {
+                    await append(core, [{ role: "assistant", text: sent.text, toolCalls: [], origin: withServed(core, sent.origin) }]);
+                }
                 return end("error", error);
+            }
             return retryOnce(core, used, "context", error, () => turn.update({ hardNext: true }));
         default:
             return end("error", error);
@@ -1135,7 +1188,33 @@ export async function createAgentSession(options) {
         budget: () => core.billing.meter.limit(),
         setBudget: (usd) => core.billing.meter.setLimit(usd),
         spentUsd: () => core.billing.meter.spent(),
-        runTurn: (text, signal) => runTurnIn(core, text, signal),
+        async runTurn(text, signal, account, extras) {
+            if (!account)
+                return runTurnIn(forMessage(core, extras), text, signal);
+            // A personal account is scoped to one queued turn. Keep the project's executor, transcript
+            // and undo log, but never inherit model routing, helper providers or automatic approvals.
+            if (options.chatOnly || options.host.beforeRequest || (account.nativeProject && executor.kind !== "host"))
+                throw new Error("Project accounts require an interactive project.");
+            const scoped = await buildCore({
+                executor, host: core.host, lang: options.lang, globalSecrets: options.globalSecrets, ...account, changes: core.changes,
+                undo: options.undo, shell: options.shell, writer: options.writer, clock: core.clock,
+                history: core.state.get().history,
+                singleModel: true, stepCap: Math.min(core.stepCap, 24), stepCapHard: true,
+                window: () => 48_000,
+            }, projectRoot, redactor, instructions);
+            try {
+                return await runTurnIn(forMessage(scoped, extras), text, signal);
+            }
+            finally {
+                core.state.update({ history: scoped.state.get().history });
+                // Native tools can write even when a turn is cancelled or its final reply is lost.
+                if (account.nativeProject) {
+                    core.changes.forgetRisk();
+                    core.changes.note();
+                    await core.changes.settled();
+                }
+            }
+        },
         compact: async (signal) => {
             core.state.update({ signal });
             const result = await summarize(core, box(newTurn(core.clock.now())));

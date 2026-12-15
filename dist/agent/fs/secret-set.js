@@ -305,6 +305,19 @@ export function createSecretSet(options) {
             const sorted = byLengthDesc([...global, ...current().secrets]);
             return (text) => redactSorted(text, sorted);
         },
+        canEndLine(text) {
+            // At a tool boundary, either the text already ends in LF or the adapter
+            // inserts one before the next message. Check literals on both sides.
+            for (const secret of [...global, ...current().secrets]) {
+                for (let i = secret.indexOf("\n"); i >= 0; i = secret.indexOf("\n", i + 1)) {
+                    if (i > 0 && text.endsWith(secret.slice(0, i)))
+                        return false;
+                    if (text.endsWith(secret.slice(0, i + 1)))
+                        return false;
+                }
+            }
+            return true;
+        },
         get longestSecret() {
             return Math.max(PATTERN_HOLD_BACK, longest(global), longest(current().secrets));
         },

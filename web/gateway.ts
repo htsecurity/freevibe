@@ -4,6 +4,7 @@
  * stays in memory (never stored); without one, only from the page itself when the owner opted in
  * (`fv-gateway-token`) or no app plane is mounted.
  */
+import type { InputImage } from "./project/image-format.js";
 import { hasAppSession, planePost } from "./api.js";
 import { checks } from "./envelope.js";
 import { GatewayError, readSseBody } from "./sse.js";
@@ -71,6 +72,7 @@ async function toGatewayError(response: Response): Promise<GatewayError> {
 }
 
 export interface StreamChatOptions {
+  readonly images?:readonly InputImage[];
   readonly model: string;
   readonly messages: readonly { readonly role: Role; readonly content: string }[];
   readonly signal: AbortSignal;
@@ -79,10 +81,16 @@ export interface StreamChatOptions {
 }
 
 async function post(token: string, options: StreamChatOptions): Promise<Response> {
+  const {images}=options;
+  const last=options.messages.length-1;
+  if(images?.length&&options.messages[last]?.role!=="user")throw new Error("Missing image recipient");
+  const messages=images?.length?options.messages.map((m,i)=>i===last?{role:m.role,content:[
+    {type:"text",text:m.content},...images.map(({mime,data})=>({type:"image_url",image_url:{url:"data:"+mime+";base64,"+data}})),
+  ]}:m):options.messages;
   return fetch(CHAT_URL, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify({ model: options.model, messages: options.messages, stream: true }),
+    body: JSON.stringify({ model: options.model, messages, stream: true }),
     signal: options.signal,
   });
 }

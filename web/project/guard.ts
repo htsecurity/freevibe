@@ -149,3 +149,12 @@ export function clickCounts(state: GuardState, pointer: PointerFacts | undefined
   if (pointer.downAt < since) return false;
   return pointer.pointerType !== "mouse" || pointer.moved;
 }
+
+/** Fresh pointer intent is independent from unfinished typing. It never arms the keyboard.
+ * A foreign card still requires the separate arming press. Checked for the same option at down and up. */
+export function deliberatePointer(state:GuardState, pointer:PointerFacts | undefined, now:number, guardMs:number, foreign:boolean):boolean {
+  if(!pointer || pointer.downAt > now || now-pointer.downAt > 8000) return false;
+  if(foreign) return clickCounts(state,pointer,now);
+  const since=Math.max(state.openedAt+Math.min(state.guardMs,guardMs),state.armed?state.armedAt:0);
+  return pointer.downAt>=since && (pointer.pointerType==="mouse"?pointer.moved:pointer.pointerType==="touch"||pointer.pointerType==="pen");
+}

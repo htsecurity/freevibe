@@ -32,6 +32,7 @@ export function applySessionAnswer(request: PermissionRequest, deps: SessionAnsw
     return "mode";
   }
   // A web host approved for the session is recorded where the card is answered (the app's HostGrants).
+  if (request.kind === "mcp") return "once";
   if (request.kind === "web") return "web-host";
   if (request.afterChanges === true) {
     // The dirty card's option 3: project tasks run unasked again for the run (changes.ts).

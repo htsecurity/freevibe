@@ -1,3 +1,4 @@
+import { inlinePhotos } from "../../direct/input-images.js";
 import { z } from "zod";
 import type { FetchLike } from "../../gateway/upstream.js";
 import { oneLine } from "../../lib/sanitize.js";
@@ -99,6 +100,10 @@ function nativeMessage(message: WireMessage, toolNames: ReadonlyMap<string, stri
     const id = message.tool_call_id ?? "";
     const name = toolNames.get(id);
     return { role: "tool", content, tool_call_id: id, ...(name !== undefined ? { tool_name: name } : {}) };
+  }
+  if(message.role==="user"&&Array.isArray(message.content)){
+    const images=inlinePhotos(message.content).map(photo=>photo.data);
+    if(images.length)return {role:message.role,content,images};
   }
   return { role: message.role, content };
 }

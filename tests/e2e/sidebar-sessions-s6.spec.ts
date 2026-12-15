@@ -36,7 +36,8 @@ async function say(page: Page, text: string): Promise<void> {
 /** Two stored conversations: "la primera" (older) and "la segunda" (shown now). */
 async function twoConversations(page: Page, pid: string): Promise<void> {
   await say(page, "la primera conversación");
-  await page.locator("#proj-new").click();
+  await page.locator("#proj-tools").click();
+  await page.locator('#proj-tools-menu [data-tool="new"]').click();
   await expect(userMsgs(page)).toHaveCount(0);
   await say(page, "la segunda conversación");
   await expect(rows(page, pid)).toHaveCount(2);
@@ -53,7 +54,11 @@ test("the sidebar lists the project's conversations newest first, marks the show
   await expect(list.nth(0).locator(".side-session-when")).toHaveText("ahora");
   // P17's request count, in the row's tooltip and accessible name (S6-R2-06).
   await expect(list.nth(0)).toHaveAccessibleName("la segunda conversación — 1 petición · ahora");
-  await expect(list.nth(0)).toHaveAttribute("title", "la segunda conversación — 1 petición · ahora");
+  const latest = list.nth(0);
+  await expect(latest).toHaveAttribute("data-state", "done");
+  await expect(latest).toHaveAttribute("aria-description", /^.+ · .+ · Terminada$/u);
+  const modelState = await latest.getAttribute("aria-description");
+  await expect(latest).toHaveAttribute("title", "la segunda conversación — 1 petición · ahora\n" + modelState);
   await list.nth(1).click();
   await expect(page).toHaveURL(new RegExp(`#/p/${rig.pid}$`, "u"));
   await expect(userMsgs(page).filter({ hasText: "la primera conversación" })).toBeVisible();
@@ -87,6 +92,7 @@ test("«Nueva conversación» in the sidebar starts a new conversation; the old 
 
 test("«Nueva conversación» in the project header starts a new conversation", { tag: ["@P16", "@S6-R1-01"] }, async ({ page }) => {
   rig = await projectRig(page, []);
+  await page.setViewportSize({width:820,height:980});
   await say(page, "algo que ya no quiero ver");
   const header = page.locator("#proj-new");
   await expect(header).toBeVisible();
@@ -96,6 +102,7 @@ test("«Nueva conversación» in the project header starts a new conversation", 
   await expect(prompt(page)).toBeFocused();
   // The language is saved (PUT /settings): wait for it, so the rig's teardown never races the write.
   const saved = page.waitForResponse((response) => response.url().endsWith("/app/api/settings") && response.request().method() === "PUT");
+  await page.locator("#menu").click();
   await page.locator("[data-lang=en]").first().click();
   await saved;
   await expect(header).toHaveAccessibleName("New conversation");
@@ -132,7 +139,8 @@ test("a resume while a task runs says to wait, in the sidebar, and changes nothi
   rig.release();
   await expect(page.locator(".msg-ai").filter({ hasText: "Hecho." }).last()).toBeVisible();
   await expect(page.locator("#proj-send")).toHaveAttribute("data-state", "send");
-  await page.locator("#proj-new").click();
+  await page.locator("#proj-tools").click();
+  await page.locator('#proj-tools-menu [data-tool="new"]').click();
   await expect(userMsgs(page)).toHaveCount(0);
   await prompt(page).fill("una tarea larga");
   await prompt(page).press("Enter");
@@ -158,8 +166,12 @@ test("on a phone the drawer lists the conversations with big targets and closes 
   await older.click();
   await expect(page.locator("#app")).not.toHaveAttribute("data-drawer", "open");
   await expect(userMsgs(page).filter({ hasText: "la primera conversación" })).toBeVisible();
-  await expect(page.locator("#proj-new")).toBeVisible();
-  const header = await page.locator("#proj-new").boundingBox();
+  // The phone keeps New conversation in the header's actions menu.
+  await page.locator("#proj-tools").click();
+  const newAction=page.locator('#proj-tools-menu [data-tool="new"]');
+  await expect(newAction).toBeVisible();
+  const header=await newAction.boundingBox();
+  expect(header?.height??0).toBeGreaterThanOrEqual(44);
   expect((header?.x ?? -1) + (header?.width ?? 999)).toBeLessThanOrEqual(390);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
 });
@@ -171,7 +183,8 @@ test("a resumed conversation whose turn you stopped says «lo paraste tú», as 
   await expect(page.locator("#proj-send")).toHaveAttribute("data-state", "stop");
   await prompt(page).press("Escape");
   await expect(page.locator("#proj-send")).toHaveAttribute("data-state", "send");
-  await page.locator("#proj-new").click();
+  await page.locator("#proj-tools").click();
+  await page.locator('#proj-tools-menu [data-tool="new"]').click();
   await expect(userMsgs(page)).toHaveCount(0);
   await rows(page, rig.pid).filter({ hasText: "una tarea que paro" }).click();
   await expect(page.locator(".handoff-card")).toContainText("Objetivo: una tarea que paro");

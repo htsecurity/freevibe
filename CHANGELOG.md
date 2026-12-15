@@ -1,5 +1,51 @@
 # Changelog
 
+## v0.7.1 — FreeVibe para escritorio / FreeVibe desktop (2026-12-15)
+
+### Español
+
+- **Chat paso a paso.** Sigue las explicaciones, ediciones y pruebas del agente. En Ajustes → General → Vista del chat puedes elegir Simplificada.
+- **Enviar ahora.** Las sesiones compatibles de Grok Build admiten indicaciones directas de texto durante una tarea. Intro mantiene la cola. Las interrupciones conservan el texto recibido.
+- **Editor.** Pega o arrastra imágenes para modelos compatibles, menciona archivos con `@`, cita una respuesta o recupera un borrador. Contexto y uso semanal aparecen según los datos disponibles.
+- **Escritorio.** Puedes abrir una carpeta, elegir tu cuenta y seguir el trabajo en el chat. La aplicación se instala desde el DMG de Mac con Apple Silicon o el EXE de Windows x64.
+- Las comprobaciones de cuenta conservan el editor y la selección. La elección de agente funciona también con el ratón en WebKit.
+- **En paralelo** separa las propuestas en copias del proyecto. Si falta una sesión, el encargo pendiente y la nota nueva se pueden recuperar por separado.
+- **Skills · MCP** permite importar referencias de Claude y Codex sin iniciar programas ni conceder permisos.
+- Freevibe estrena una marca en blanco y negro y una portada con accesos más cortos.
+- **Inicio → Más herramientas → Descargar Freevibe sin conexión** crea una copia independiente del editor de apps, el analizador de parches y el ejemplo de Consumo. Puedes compartir el HTML sin acompañarlo de tus conversaciones, proyectos ni cuentas.
+- Consumo muestra los límites de Codex y Claude si están disponibles, los tiempos de renovación y el historial de tokens y costes de referencia. El ejemplo interactivo funciona sin conectar una cuenta.
+- Mis cuentas permite usar ChatGPT a través de Codex o Claude a través de Claude Code sin recurrir a OpenRouter. La conversación directa usa la cuota de la cuenta y bloquea los métodos de pago por API. Puedes pedir una revisión al otro agente, generar una app HTML o proponer un cambio a un archivo.
+- Crear app permite diseñar, probar y exportar cuatro tipos de aplicación sin conexión y sin gastar cuota de IA, incluida una plantilla de reservas.
+- Equipo agrupa las revisiones en curso. Puedes fijar Guardián junto al chat, seguir distintas copias de Git, limitar la revisión automática y pasar notas de línea a un borrador de corrección.
+- La web y la terminal comparten una única invitación a dejar una estrella en GitHub tras el primer uso interactivo con éxito.
+- Abre Guardián desde Inicio y prueba un pedido de 50 €. Verás cómo un cambio de un signo puede costar 4,99 € aunque la prueba siga en verde. Puedes descargar el reto y la solución en dos imágenes.
+- Pega un parche, arrastra un archivo `.diff` o usa `git diff | freevibe guardian --diff`. La revisión local muestra ejemplos numéricos cuando puede deducirlos y avisa si faltan datos.
+- Vigila la carpeta que edita tu agente. Elige la zona que puede cambiar y pide un aviso si se tocan las pruebas. Comprueba los cambios antes de pedir una segunda opinión a Codex o Claude Code. El envío es opcional, requiere confirmación y puede tener coste.
+- Inicio ofrece accesos directos a tus proyectos y a Arena. Los ajustes avanzados de modelos se despliegan cuando los necesitas.
+- Arena incluye 120 retos con código. Prueba `freevibe reto FV-001` sin gastar créditos, vota a ciegas si hay dos vistas previas y descarga una tarjeta del resultado. Ejecutar una competición puede consumir créditos.
+
+### English
+
+- **Step-by-step chat.** Follow the agent's updates, edits and tests. Settings → General → Chat view also offers Simple.
+- **Send now.** Supported Grok Build sessions accept plain-text updates while the agent is working. Enter still queues a message. The chat preserves received text after an interruption.
+- **Composer.** Paste or drop images for supported models, mention files with `@`, quote a reply or recover a draft. Context and weekly usage depend on available data.
+- **Desktop.** Open a folder, select your account and follow progress in the conversation. Install the app using the Apple Silicon DMG or Windows x64 EXE.
+- Account checks preserve the editor and text selection. The agent selector also handles mouse clicks in WebKit.
+- **In parallel** keeps proposals in separate project copies. You can recover a pending assignment and a new note separately if an account needs to sign in.
+- **Skills · MCP** imports references from Claude and Codex without starting programs or granting permissions.
+- Freevibe has a black and white wordmark and simpler shortcuts on the home screen.
+- **Home → More tools → Download Freevibe for offline use** gives you the app builder, local patch checker and Usage demo as one portable HTML file. The file excludes your conversations, projects and accounts.
+- Usage displays Codex and Claude limits when available, reset times, reported tokens and reference costs. The interactive example works without an account.
+- My accounts uses your ChatGPT plan through Codex or your Claude plan through Claude Code. This direct chat blocks API logins and has no fallback to OpenRouter. Ask the other tool to review an answer, create an HTML app or propose a change to a selected file.
+- Create app lets you customize, test and export four kinds of offline app without AI usage, including a booking template.
+- Team lists active reviews. Pin Guardian next to chat, follow separate Git worktrees, cap automatic reviews and turn inline notes into a draft.
+- The web app and terminal share a single star invitation after a successful interactive session.
+- Open Guardian from Home. See how a one-character edit can add €4.99 to a €50 order while a test stays green. Download separate challenge and answer cards.
+- Paste a patch, drop a `.diff` file or run `git diff | freevibe guardian --diff`. Local checks show a numerical example when one can be inferred and flag incomplete input.
+- Watch the folder your agent edits. Define the expected scope and get alerts when tests change. Preview an optional second opinion request for Codex or Claude Code before confirming. External reviews may incur charges.
+- Home puts projects and Arena within reach. Expand advanced model settings when you need them.
+- Arena has 120 replayable challenges. Read `freevibe challenge FV-001` offline, vote blind when two previews are available and download a result card. Running models can consume credits.
+
 ## v0.6.1 — Web y terminal más sencillas / Simpler web and terminal (2026-12-12)
 
 ### Español

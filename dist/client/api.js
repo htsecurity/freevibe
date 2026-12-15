@@ -45,7 +45,7 @@ async function failureCode(response) {
     const result = parseEnvelope(response.status, json, () => undefined);
     return result.ok ? "malformed" : result.code;
 }
-async function send(method, path, check, body, retried = false) {
+async function send(method, path, check, body, retried = false, keepalive = false, signal) {
     const sent = appToken;
     const headers = {};
     if (sent !== undefined)
@@ -54,7 +54,7 @@ async function send(method, path, check, body, retried = false) {
         headers["content-type"] = "application/json";
     let response;
     try {
-        response = await fetch(path, { method, headers, credentials: "same-origin", cache: "no-store", ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+        response = await fetch(path, { method, headers, keepalive, signal, credentials: "same-origin", cache: "no-store", ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     }
     catch {
         return { ok: false, status: 0, code: "network" };
@@ -74,7 +74,7 @@ async function send(method, path, check, body, retried = false) {
     if (!retried && newer !== undefined && newer !== sent) {
         if (appToken === sent)
             appToken = newer;
-        return send(method, path, check, body, true);
+        return send(method, path, check, body, true, keepalive, signal);
     }
     forget(sent, lossFor(result.code));
     return result;
@@ -82,8 +82,8 @@ async function send(method, path, check, body, retried = false) {
 export function planeGet(path, check) {
     return send("GET", path, check);
 }
-export function planePost(path, body, check) {
-    return send("POST", path, check, body);
+export function planePost(path, body, check, keepalive = false, signal) {
+    return send("POST", path, check, body, false, keepalive, signal);
 }
 export function planePut(path, body, check) {
     return send("PUT", path, check, body);

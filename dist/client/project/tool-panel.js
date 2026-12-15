@@ -10,6 +10,7 @@ import { planeDelete, planeGet, planePost } from "../api.js";
 import { byId, el } from "../dom.js";
 import { formatElapsed } from "../format.js";
 import { lang, localized, t } from "../i18n.js";
+import { isRecord } from "./wire-check.js";
 import { diffNode } from "./card-detail.js";
 import { loadCommands } from "./commands.js";
 import { revealText } from "./reveal.js";
@@ -91,28 +92,68 @@ export function createToolPanel(deps) {
         const result = await planePost(api("continue"), {}, resumeOf);
         sessionDone(result.ok ? result.data.status : undefined, result.ok && result.data.status === "refused" ? result.data.code : undefined);
     }
-    async function changes() {
+    async function changes(selected) {
         await guarded(planeGet(api("changes"), changesOf), (result) => {
             if (!result.ok)
                 return failed(result.message);
             if (result.data.length === 0)
-                return body.replaceChildren(note(t("changesEmpty")));
+                return body.replaceChildren(note(selected ? (lang() === "es" ? "Esta conversación no conserva una copia del cambio. Comprueba el archivo en la carpeta del proyecto." : "This chat no longer has the change. Check the file in the project folder.") : t("changesEmpty")));
+            if (selected) {
+                const matches = result.data.filter(file => file.path.split(/[\\/]/u).at(-1) === selected);
+                if (matches.length === 1 && matches[0]) {
+                    void showDiff(matches[0].index, matches[0].path, matches[0].current);
+                    return;
+                }
+            }
             body.replaceChildren(el("ul", { className: "tp-list" }, result.data.map((file) => {
                 const open = el("button", { type: "button", className: "tp-row" }, [
                     el("code", { className: "tp-row-main", text: file.path }),
-                    el("span", { className: "tp-row-meta", text: `+${file.added} −${file.removed}` }),
+                    el("span", { className: "tp-row-meta", text: file.current ? (lang() === "es" ? "Copia actual" : "Current copy") : `+${file.added} −${file.removed}` }),
                 ]);
-                open.addEventListener("click", () => void showDiff(file.index, file.path));
+                open.addEventListener("click", () => void showDiff(file.index, file.path, file.current));
                 return el("li", {}, [open]);
             })));
         });
     }
-    async function showDiff(index, path) {
+    function previewControls(path, current = false) {
+        if (document.documentElement.dataset.desktop !== "true" || !/\.html?$/iu.test(path))
+            return [];
+        const es = lang() === "es";
+        const preview = el("button", { type: "button", className: "btn btn-primary", id: "project-html-open", dataset: { snapshot: String(current) },
+            "aria-controls": "project-html-image", "aria-expanded": "false", text: es ? "Ver diseño" : "View design" });
+        const image = el("div", { id: "project-html-image", hidden: true, role: "status" });
+        return [el("div", { className: "project-preview" }, [
+                preview, note(es ? "Primera pantalla del HTML sin scripts ni recursos externos." : "First screen of the HTML. Scripts and external assets are disabled."), image,
+            ])];
+    }
+    async function showDiff(index, path, current) {
+        if (current) {
+            const currentOf = (value) => isRecord(value) && value.current === true && typeof value.text === "string" && value.text.length <= 147456 ? value.text : undefined;
+            return guarded(planePost(api("changes/diff"), { index, current }, currentOf), result => {
+                const back = button(t("changesBack"), () => void changes());
+                const es = lang() === "es";
+                if (!result.ok) {
+                    body.replaceChildren(back, note(es ? "No se puede abrir ahora. Comprueba que el agente haya terminado y que el archivo siga en la carpeta. Se excluyen archivos sensibles, enlaces y archivos grandes." : "Unavailable. Wait for the agent to finish and check the file still exists. Sensitive files, links and large files are excluded.", "warn"));
+                }
+                else {
+                    const lines = result.data.split(/\r?\n/u);
+                    const code = lines.length <= 5000 ? el("div", { className: "diff saved-copy", tabindex: "0" }, lines.map(row => el("div", { className: "diff-row", dataset: { kind: "current" } }, [el("span", { className: "diff-text", text: row })]))) :
+                        el("pre", { className: "tp-output", tabindex: "0", text: result.data });
+                    body.replaceChildren(back, el("p", { className: "tp-sub" }, [el("code", { text: path })]), note(es ? "Copia actual del proyecto. Puede haber cambiado desde aquel mensaje. El historial conserva el nombre del archivo, sin el contenido anterior." : "Current project file. It may have changed since that message. The history kept its name, without the previous contents."), ...(lines.length <= 5000 ? previewControls(path, true) : []), code);
+                }
+                back.focus({ preventScroll: true });
+            });
+        }
         await guarded(planePost(api("changes/diff"), { index }, fileDiffOf), (result) => {
             const back = button(t("changesBack"), () => void changes());
             if (!result.ok)
                 return body.replaceChildren(back, note(t("changesGone"), "warn"));
             body.replaceChildren(back, el("p", { className: "tp-sub" }, [el("code", { text: path }), ` · +${result.data.added} −${result.data.removed}`]), diffNode(result.data));
+            const file = result.data;
+            if (document.documentElement.dataset.desktop === "true" && file.isNewFile && /\.html?$/iu.test(path) &&
+                !file.removed && file.lines.length > 0 && file.added === file.lines.length && file.lines.length <= 5000 && file.lines.every((r, i) => r.kind === "add" && r.line === i + 1)) {
+                body.querySelector(".diff")?.before(...previewControls(path));
+            }
             back.focus();
         });
     }
@@ -239,7 +280,7 @@ export function createToolPanel(deps) {
                 void sessions();
                 break;
             case "changes":
-                void changes();
+                void changes(shown.arg);
                 break;
             case "undo":
                 void undo();
@@ -268,7 +309,7 @@ export function createToolPanel(deps) {
     }
     function show(next) {
         if (shown === undefined)
-            returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+            returnTo = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : undefined;
         shown = next;
         root.hidden = false;
         root.closest(".page-project")?.toggleAttribute("data-panel-open", true);
@@ -283,7 +324,9 @@ export function createToolPanel(deps) {
         root.hidden = true;
         root.closest(".page-project")?.toggleAttribute("data-panel-open", false);
         body.replaceChildren();
-        (focusable(returnTo) ? returnTo : deps.composer()).focus();
+        (focusable(returnTo) ? returnTo : deps.composer()).focus({ preventScroll: true });
+        if (document.activeElement === document.body)
+            deps.composer().focus({ preventScroll: true });
         returnTo = undefined;
     }
     byId("proj-panel-close", HTMLButtonElement).addEventListener("click", close);

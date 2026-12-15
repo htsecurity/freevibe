@@ -16,6 +16,7 @@ import type { ChangeTrackerState } from "../agent/permissions/changes.js";
 import type { SeqEvent } from "../agent/service/service-event.js";
 import type { AppState } from "../app/app-state.js";
 import type { Lang } from "../lib/lang.js";
+import { hasSubmission } from "./project/parallel-lifecycle.js";
 import { markProject, type ProjectPresence } from "../lib/project-presence.js";
 import { treeFingerprint, type TreeFingerprint } from "../lib/tree-fingerprint.js";
 import { sharedWrites, type SharedWrites } from "../lib/write-epoch.js";
@@ -84,6 +85,10 @@ export interface LiveProject {
   readonly agentId: string | undefined;
   /** It reopened the session a park left. */
   readonly resumed: boolean;
+  /** Empty sessions are not written to disk. Link exactly the successor created on unpark. */
+  readonly draftFrom?:{id:string;successor:string};
+  /** A brand new folder has no transcript yet. Explicit New chat never uses this slot. */
+  readonly openingId?:string;
   /** Resolves once it is parked or closed (its streams end then). */
   ended(): Promise<void>;
   /** No activity, no pending prompt, no queued input: it may be parked. */
@@ -144,6 +149,8 @@ export async function openLiveProject(deps: LiveProjectDeps): Promise<LiveProjec
   }
   const opened = session;
   const openedGateway = gateway;
+  const successor=opened.sessionId();
+  const prior=!resumed&&!chatOnly?deps.restore?.sessionId:undefined;
   const service = opened.service;
   let lastActive = clock();
   let watchers = 0;
@@ -153,6 +160,8 @@ export async function openLiveProject(deps: LiveProjectDeps): Promise<LiveProjec
   const timer = setInterval(() => { service.pending(); }, PROMPT_SWEEP_MS);
   timer.unref();
 
+  const idle = () => !closed && !hasSubmission(opened) && service.activity() === undefined &&
+    service.pending().length === 0 && service.queuedItems().length === 0;
   const shutdown = async (): Promise<{ readonly changes: ChangeTrackerState }> => {
     closed = true;
     clearInterval(timer);
@@ -168,8 +177,10 @@ export async function openLiveProject(deps: LiveProjectDeps): Promise<LiveProjec
     pid, root, chatOnly, displayPath: deps.displayPath, session: opened, gateway: openedGateway,
     agentId: presence?.agentId,
     resumed,
+    ...(!chatOnly&&!resumed&&successor?{openingId:successor}:{}),
+    ...(prior&&successor&&prior!==successor?{draftFrom:{id:prior,successor}}:{}),
     ended: () => ended,
-    idle: () => !closed && service.activity() === undefined && service.pending().length === 0 && service.queuedItems().length === 0,
+    idle,
     lastActive: () => (service.activity() !== undefined || service.pending().length > 0 ? clock() : lastActive),
     touch: () => { lastActive = clock(); },
     watch(listener, after) {
@@ -188,10 +199,11 @@ export async function openLiveProject(deps: LiveProjectDeps): Promise<LiveProjec
     watchers: () => watchers,
     sweep: () => { service.pending(); },
     async park() {
-      if (closed || service.activity() !== undefined || service.pending().length > 0 || service.queuedItems().length > 0) throw new ProjectBusyError();
-      if (chatOnly) throw new ProjectBusyError();
+      if (chatOnly || !idle()) throw new ProjectBusyError();
       const fingerprint = await treeFingerprint(root);
       const epochs = shared ? (await shared.snapshot()).epochs : {};
+      // Fingerprinting can yield to a new input or a permission. Never interrupt it.
+      if (!idle()) throw new ProjectBusyError();
       const lastSessionId = opened.sessionId();
       const { changes } = await shutdown();
       return { pid, root, displayPath: deps.displayPath, ...(lastSessionId !== undefined ? { lastSessionId } : {}), changes, epochs, fingerprint, parkedAt: clock() };

@@ -5,6 +5,7 @@
  * result, the model that really answered when it was another, and "Pick as winner". Above the cards, the
  * «Juez IA» panel (judge-panel.ts); each card shows the AI judge's score once there is a verdict.
  */
+import { blindResults } from "./blind.js";
 import { el } from "../dom.js";
 import { localized, t } from "../i18n.js";
 import type { MessageKey } from "../i18n-strings.js";
@@ -19,6 +20,7 @@ import { slotOf } from "./race.js";
 export type FrameState = { readonly kind: "ready"; readonly origin: string } | { readonly kind: "reload" } | { readonly kind: "none" };
 
 export interface ResultsContext {
+  readonly blind?: boolean;
   readonly frames: FrameState;
   readonly reload: () => void;
   readonly vote: (lane: number) => Promise<boolean>;
@@ -42,7 +44,7 @@ function podium(lanes: readonly ArenaLaneResultWire[]): HTMLElement {
     ])));
 }
 
-function preview(lane: ArenaLaneResultWire, context: ResultsContext): HTMLElement {
+function preview(lane: ArenaLaneResultWire, context: ResultsContext, title?: string): HTMLElement {
   if (lane.preview === undefined) return el("p", { className: "ar-preview-none ar-muted", text: t("arNoPreview") });
   const url = lane.previewUrl;
   if (context.frames.kind !== "ready" || url === undefined || !url.startsWith(`${context.frames.origin}/`)) {
@@ -50,7 +52,7 @@ function preview(lane: ArenaLaneResultWire, context: ResultsContext): HTMLElemen
     reload.addEventListener("click", context.reload);
     return el("div", { className: "ar-preview-none" }, [el("p", { className: "ar-muted", text: t("arPreviewReload") }), reload]);
   }
-  const frame = el("iframe", { className: "ar-frame", sandbox: "allow-scripts", src: url, title: t("arPreviewTitle", { model: lane.model }), loading: "lazy", referrerpolicy: "no-referrer" });
+  const frame = el("iframe", { className: "ar-frame", sandbox: "allow-scripts", src: url, title: title ?? t("arPreviewTitle", { model: lane.model }), loading: "lazy", referrerpolicy: "no-referrer" });
   return el("figure", { className: "ar-preview" }, [el("div", { className: "ar-frame-wrap" }, [frame])]);
 }
 
@@ -175,6 +177,8 @@ function renderUnfinished(run: ArenaRunWire): HTMLElement {
 export function renderResults(run: ArenaRunWire, context: ResultsContext): HTMLElement {
   const result = run.result;
   if (result === undefined) return renderUnfinished(run);
+  const enough = result.lanes.filter((lane) => lane.preview !== undefined).length >= 2;
+  if (context.blind && enough) return blindResults(run, context, preview);
   const order = podiumOrder(result.lanes);
   const winner = hasWinner(result.lanes);
   const placeOf = (lane: number): number | undefined => (winner ? order.findIndex((item) => item.lane === lane) + 1 : undefined);
@@ -191,6 +195,8 @@ export function renderResults(run: ArenaRunWire, context: ResultsContext): HTMLE
     ]),
     el("p", { className: "ar-task", text: run.task, title: run.task }),
     stopped !== undefined && el("p", { className: "banner ar-banner", text: stopped }),
+    context.blind && !enough && el("p", { className: "ar-muted", text: t("arBlindFew") }),
+    enough && el("a", { className: "btn blind-start", href: "#/arena/" + run.runId + "/blind", text: t("arBlindView") }),
     podium(result.lanes),
     framed && el("p", { className: "ar-muted ar-preview-hint", text: t("arPreviewHint") }),
     renderJudgePanel({ ...context.judge, lanes: result.lanes, ...(run.judge !== undefined ? { verdict: run.judge } : {}) }),

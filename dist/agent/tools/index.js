@@ -86,6 +86,8 @@ async function decide(env, tool, request) {
     const decision = await env.askPermission(request);
     if (env.context.signal.aborted)
         return { kind: "interrupted", name: tool.name };
+    if (request.kind === "mcp" && decision.kind === "allow-session")
+        return { kind: "stop", name: tool.name };
     if (decision.kind === "allow-session")
         env.onAllowSession(request);
     if (decision.kind !== "deny")

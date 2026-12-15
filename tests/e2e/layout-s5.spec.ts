@@ -48,7 +48,16 @@ test("on a phone the recent row fits and the S5 touch controls are 44 px tall", 
   await page.locator("#proj-prompt").fill("primera pregunta");
   await page.locator("#proj-prompt").press("Enter");
   await expect(page.locator(".msg-ai").filter({ hasText: "Primera respuesta." })).toBeVisible();
-  await page.locator("#proj-close").click();
+  // On a phone the title bar gives priority to the project and its changes.
+  // Choose the actual Close command from the command palette with touch-sized controls.
+  const composer = page.locator("#proj-prompt");
+  await composer.fill("/");
+  const close = page.locator("#proj-slash .slash-item").filter({has:page.getByText("/salir",{exact:true})});
+  await expect(close).toBeVisible();
+  expect(await heightOf(close)).toBeGreaterThanOrEqual(MIN_TAP_PX);
+  await close.click();
+  await expect(composer).toHaveValue("/salir ");
+  await page.locator("#proj-send").click();
   await expect(page).toHaveURL(/#\/$/);
 
   const continueButton = page.locator(".pick-row .recent-continue");

@@ -9,6 +9,7 @@ import { planeGet } from "../api.js";
 import { stringsOf } from "./wire-tools.js";
 export function initInputHistory(deps) {
     const { box } = deps;
+    let revision = 0;
     let entries = [];
     /** Position from the newest: undefined when not browsing. */
     let position;
@@ -26,8 +27,9 @@ export function initInputHistory(deps) {
         if (pid === undefined)
             return;
         if (position === undefined || loadedFor !== pid) {
+            const version = ++revision;
             const result = await planeGet(`/app/api/projects/${pid}/history`, stringsOf);
-            if (!result.ok)
+            if (!result.ok || pid !== deps.pid() || version !== revision)
                 return;
             entries = result.data;
             loadedFor = pid;
@@ -45,9 +47,11 @@ export function initInputHistory(deps) {
         show(position === 0 ? undefined : position - 1);
     }
     box.addEventListener("input", () => {
+        revision++;
         position = undefined;
     });
     return {
+        reset() { revision++; position = undefined; draft = ""; entries = []; loadedFor = undefined; },
         onKey(event) {
             if (deps.listOpen() || deps.cardPending() || event.isComposing || event.altKey || event.metaKey)
                 return false;

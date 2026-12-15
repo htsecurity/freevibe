@@ -190,7 +190,7 @@ for (const look of [{ lang: "es", scheme: "light" }, { lang: "en", scheme: "dark
       test.skip(OUT === undefined, "set FV_SCREENSHOTS to a folder to take review shots");
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: look.scheme });
-      rig = await projectRig(page, [], { hub: withLive });
+      rig = await projectRig(page, [], { hub: withLive, beforeOpen: teamOn });
       await page.evaluate((value) => window.localStorage.setItem("freevibe.lang", value), look.lang);
       await page.reload();
       await page.locator("#proj-prompt").waitFor({ state: "visible" });

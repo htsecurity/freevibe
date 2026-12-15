@@ -3,10 +3,17 @@
  * load only names the page and never changes state (F14). Pages that need `freevibe web` show the
  * re-entry screen in place, keeping the hash, so signing in lands where the user was going.
  */
-import { hasAppSession } from "./api.js";
+import { inviteAfterUse } from "./star.js";
+import { selectAccount, showAccounts } from "./direct/page.js";
+import { showUsage } from "./direct/panel.js";
+import { leaveCreator, showCreator } from "./create/creator.js";
+import { hasAppSession, onSessionLost } from "./api.js";
 import { byId, closestFrom } from "./dom.js";
 import type { MessageKey } from "./i18n-strings.js";
-import { onLangChange, renderDocTitle, setDocTitlePart, t } from "./i18n.js";
+import { showTeam } from "./project/team.js";
+import { guardLab } from "./project/guard-lab.js";
+import { startWatchingFolder } from "./project/picker.js";
+import { lang, onLangChange, renderDocTitle, setDocTitlePart, t } from "./i18n.js";
 import { hubCardHoldsFocus, startHub, stopHub } from "./project/hub.js";
 import { leaveProject, showProject } from "./project/page.js";
 import { leaveArena, showArena } from "./arena/page.js";
@@ -20,7 +27,7 @@ import { isCanonicalOrigin, isForeignOrigin, needsEntry } from "./views/session.
 import { isBuiltSettings, showSettings } from "./views/settings.js";
 import { closeDrawer } from "./views/shell.js";
 
-type PageId = "home" | "chat" | "comparar" | "proveedores" | "ajustes" | "entrar" | "project" | "bienvenida" | "arena";
+type PageId = "home" | "chat" | "comparar" | "proveedores" | "ajustes" | "entrar" | "project" | "bienvenida" | "arena" | "guardian" | "equipo" | "crear" | "cuentas" | "uso";
 
 const TITLES: Readonly<Record<PageId, MessageKey>> = {
   home: "navHome",
@@ -32,6 +39,11 @@ const TITLES: Readonly<Record<PageId, MessageKey>> = {
   project: "projects",
   bienvenida: "welcomeTitle",
   arena: "navArena",
+  crear: "createApp",
+  uso: "usagePanel",
+  cuentas: "myAccounts",
+  guardian: "guardName",
+  equipo: "guardTeam",
 };
 
 /** S8: pages that load their data when shown (Proveedores, onboarding). */
@@ -62,7 +74,11 @@ function headingOf(page: PageId, route: Route): HTMLElement | null {
 function syncSessionParts(): void {
   const session = hasAppSession() && !isForeignOrigin();
   byId("picker", HTMLElement).hidden = !session;
+  for(const node of document.querySelectorAll<HTMLElement>("[data-direct-entry]"))node.hidden=!session;
+  const teamLink = document.querySelector<HTMLElement>('a[data-route="equipo"]');
+  if (teamLink?.parentElement) teamLink.parentElement.hidden = !session;
   byId("open-folder", HTMLElement).hidden = !session;
+  byId("quick-open", HTMLElement).hidden = !session;
   if (session) startHub();
   else stopHub();
 }
@@ -79,17 +95,46 @@ function renderTitles(): void {
   renderDocTitle();
 }
 
+function creatorPage(): void {
+  const host = byId("crear", HTMLElement);
+  if (currentPage === "crear") showCreator(host,lang(),inviteAfterUse);
+  else if (host.firstChild) leaveCreator(host);
+}
+
+function showGuardian(): void {
+  const host = byId("guardian", HTMLElement);
+  if (currentPage !== "guardian") {
+    if (host.firstChild) host.replaceChildren();
+    return;
+  }
+  if (host.firstChild && host.lang === lang()) return;
+  host.lang = lang();
+  host.replaceChildren(guardLab(lang(), hasAppSession() ? (writer) => {
+    window.location.hash = "#/";
+    startWatchingFolder(writer);
+  } : undefined, host));
+}
+
 function show(route: Route, moveFocus: boolean): void {
   currentRoute = route;
   const page = pageOf(route);
   currentPage = page;
   syncSessionParts();
+  showGuardian();
+  creatorPage();
+  showTeam(page === "equipo");
+  showUsage(page==="uso",selectAccount,route.name==="uso"?route.pid:undefined);
+  showAccounts(page==="cuentas",route.name==="cuentas"?route.pid:undefined);
   if (page === "project" && route.name === "project") showProject(route);
   else leaveProject();
-  if (page === "arena" && route.name === "arena") showArena(route.runId !== undefined ? { view: "run", runId: route.runId } : route.history === true ? { view: "history" } : { view: "new" });
+  if (page === "arena" && route.name === "arena") {
+    if (route.runId) showArena({ view: "run", runId: route.runId, blind: route.blind });
+    else if (route.history) showArena({ view: "history" });
+    else showArena({ view: "new", code: route.code });
+  }
   else leaveArena();
   for (const node of document.querySelectorAll<HTMLElement>("[data-page]")) node.hidden = node.dataset.page !== page;
-  if (page === "arena" || page === "comparar" || page === "proveedores") byId("nav-more", HTMLDetailsElement).open = true;
+  if (page === "comparar" || page === "proveedores") byId("nav-more", HTMLDetailsElement).open = true;
   for (const link of document.querySelectorAll<HTMLElement>(".nav a[data-route]")) {
     if (link.dataset.route === page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -173,7 +218,7 @@ export function initRouter(onLaunchCode: (code: string) => Promise<void>): void 
   window.addEventListener("hashchange", () => route(true));
   byId("nav", HTMLElement).addEventListener("click", (event) => {
     const link = closestFrom(event.target, "a[data-route]");
-    if (!link || link.dataset.route !== currentPage) return;
+    if (!link || link.dataset.route !== currentPage || ((currentRoute.name==="cuentas"||currentRoute.name==="uso") && currentRoute.pid)) return;
     // Same page: no hashchange fires, so close the drawer and move focus here.
     event.preventDefault();
     show(currentRoute, true);
@@ -185,6 +230,14 @@ export function initRouter(onLaunchCode: (code: string) => Promise<void>): void 
     else headingOf(currentPage, currentRoute)?.focus();
   });
   onLangChange(renderTitles);
+  onLangChange(showGuardian);
+  onLangChange(creatorPage);
+  onLangChange(()=>{if(currentPage==="uso"&&currentRoute.name==="uso")showUsage(true,selectAccount,currentRoute.pid);});
+  onLangChange(()=>{if(currentPage==="cuentas" && currentRoute.name==="cuentas")showAccounts(true,currentRoute.pid);});
+  onSessionLost(()=>{
+    leaveCreator(byId("crear",HTMLElement),true);
+    byId("guardian",HTMLElement).replaceChildren();
+  });
   onHeader(renderTitles);
   setDocTitlePart(pageTitle);
 }

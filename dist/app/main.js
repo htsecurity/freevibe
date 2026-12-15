@@ -400,6 +400,6 @@ export async function runApp(context) {
         }
     }
     // screen.stop() has put the terminal back. The star line, if any, is an ordinary row after that.
-    await offerStarPrompt({ lang: getLang(), stdoutIsTTY: process.stdout.isTTY === true, headless: false, exitCode, completed });
+    await offerStarPrompt({ lang: getLang(), stdoutIsTTY: process.stdout.isTTY === true, stdinIsTTY: process.stdin.isTTY === true, headless: false, exitCode, completed });
     return exitCode;
 }

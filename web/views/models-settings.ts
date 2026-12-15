@@ -22,6 +22,10 @@ let shown: SettingsPage | undefined;
 
 function renderTarget(): void {
   const project = targetProject();
+  const back = byId("model-home", HTMLAnchorElement);
+  back.href = project ? "#/p/" + project.pid : "#/";
+  back.dataset.i18n = project ? "toProject" : "startProject";
+  back.textContent = t(project ? "toProject" : "startProject");
   byId("ms-target", HTMLElement).textContent = project !== undefined ? t("setForProject", { name: project.name }) : t("setNoProject");
 }
 
@@ -49,6 +53,7 @@ async function saveTeam(): Promise<void> {
     box.checked = !on;
     return sayTeam(result.message !== undefined ? localized(result.message) : t("teamFailed"), "error");
   }
+  byId("model-advanced", HTMLDetailsElement).open = on;
   sayTeam(t(on ? "teamOn" : "teamOff"));
   void loadRoles();
   void loadAgent();

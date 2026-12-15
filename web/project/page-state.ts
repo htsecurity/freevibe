@@ -39,6 +39,7 @@ export function setHeader(name: string, path: string): void {
   // SC-9: invisible and bidi characters in a folder name or path are spelled as ⟨U+…⟩.
   byId("proj-h1", HTMLElement).textContent = revealText(name);
   byId("proj-path", HTMLElement).textContent = revealText(path);
+  byId("proj-h1",HTMLElement).title=revealText(path);
   headerListener();
 }
 

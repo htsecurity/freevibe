@@ -8,8 +8,8 @@
  * when a card waits for an answer or right after Esc (F18). Values come only from the live snapshot.
  */
 import { planePost, planePut } from "../api.js";
-import { byId, el } from "../dom.js";
-import { localized, onLangChange, t } from "../i18n.js";
+import { byId, el, iconSpan } from "../dom.js";
+import { lang, localized, onLangChange, t } from "../i18n.js";
 import type { PermissionModeWire, StatusWire } from "../../src/web/protocol.js";
 import { MODE_KEYS } from "./labels.js";
 import { modeDetails, type ModeDetails } from "./meta.js";
@@ -26,6 +26,19 @@ export interface ModeControlDeps {
   readonly notify: (text: string | undefined, tone?: "info" | "warn" | "error") => void;
 }
 
+/** Full rules stay available before choosing. */
+const atAGlance:Record<PermissionModeWire,readonly [string,string]>={
+  ask:["Te pide permiso para editar o ejecutar comandos.","Asks before editing or running commands."],
+  "auto-edit":["Edita archivos. Pregunta antes de ejecutar comandos.","Edits files. Asks before running commands."],
+  auto:["Edita y ejecuta pruebas y compilaciones. En tu equipo pide permiso para ejecutarlas tras cada cambio y para otros comandos.",
+    "Edits files and runs tests and builds. On your computer it asks before running them after edits, and before other commands."],
+  plan:["Lee y propone un plan sin editar archivos.","Reads and plans without editing files."],
+  full:["Solo esta sesión. Puede editar y ejecutar scripts del proyecto, incluso de publicación. Para Git pide permiso.",
+    "This session only. Can edit and run project scripts, including publishing. Asks before Git commands."],
+  "accept-all":["Solo esta sesión en tu equipo. Puede editar, instalar y usar la red. Aún pide permiso para operaciones de alto riesgo.",
+    "This session on your computer. Can edit, install and access the network. High-risk actions still require approval."],
+};
+
 export interface ModeControl {
   render(status: StatusWire | undefined, chatOnly: boolean): void;
   /** The composer's keydown: true when it was Shift+Tab and changed the mode. */
@@ -39,6 +52,7 @@ export function initModeControl(deps: ModeControlDeps): ModeControl {
   const toast = byId("proj-mode-toast", HTMLElement);
   const toastText = byId("proj-mode-toast-text", HTMLElement);
   let current: PermissionModeWire | undefined;
+  let expanded=false;
   let afterEscape = false;
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   let undoTo: PermissionModeWire | undefined;
@@ -81,24 +95,39 @@ export function initModeControl(deps: ModeControlDeps): ModeControl {
     const node = el("button", { type: "button", className: "menu-item mode-item", role: "menuitemradio", "aria-checked": String(mode === current), tabindex: "-1", dataset: { mode } }, [
       el("span", { className: "mode-item-text" }, [
         el("span", { className: "mode-item-name", text: t(MODE_KEYS[mode]) }),
+        el("span",{className:"mode-brief",text:atAGlance[mode][lang()==="es"?0:1]}),
         details !== undefined ? el("span", { className: "mode-item-detail", text: localized(details[mode]) }) : null,
-      ]),
+      ]),iconSpan("check"),
     ]);
     node.addEventListener("click", () => void choose(mode));
     return node;
   }
 
   function drawMenu(): void {
+    const wasFocused=menu.contains(document.activeElement);
+    const previous=document.activeElement instanceof HTMLElement?document.activeElement.dataset.mode:undefined;
+    const es=lang()==="es";
+    const detailToggle=el("button",{id:"permission-rules",type:"button",role:"menuitemcheckbox",tabindex:-1,disabled:!details});
+    function setDetails(){
+      menu.dataset.expanded=String(expanded&&!!details);
+      detailToggle.setAttribute("aria-checked",String(expanded&&!!details));
+      detailToggle.textContent=es?"Reglas completas":"Full rules";
+      detailToggle.prepend(iconSpan("check"));
+    }
+    setDetails();
+    detailToggle.addEventListener("click",()=>{expanded=!expanded;setDetails();});
     menu.replaceChildren(
-      el("p", { className: "menu-label", text: t("modeMenuLabel") }),
+      el("div", { className: "mode-head" },[el("span",{className:"menu-label",text:t("modeMenuLabel")}),detailToggle]),
       ...SAVED.map(item),
       el("hr", { className: "menu-sep" }),
       item("full"),
       item("accept-all"),
     );
+    if(wasFocused)(items().find(row=>row.dataset.mode===previous)??detailToggle).focus({preventScroll:true});
   }
 
   function openMenu(): void {
+    expanded=false;
     drawMenu();
     menu.hidden = false;
     control.setAttribute("aria-expanded", "true");
@@ -134,7 +163,7 @@ export function initModeControl(deps: ModeControlDeps): ModeControl {
     openMenu();
   });
   menu.addEventListener("keydown", (event) => {
-    const list = items();
+    const list = [...menu.querySelectorAll<HTMLElement>('[role=menuitemcheckbox]:not(:disabled),[role=menuitemradio]')];
     const at = list.indexOf(document.activeElement as HTMLElement);
     const move = (index: number): void => list[(index + list.length) % list.length]?.focus();
     if (event.key === "ArrowDown") move(at + 1);

@@ -11,6 +11,8 @@ export function applySessionAnswer(request, deps) {
         return "mode";
     }
     // A web host approved for the session is recorded where the card is answered (the app's HostGrants).
+    if (request.kind === "mcp")
+        return "once";
     if (request.kind === "web")
         return "web-host";
     if (request.afterChanges === true) {

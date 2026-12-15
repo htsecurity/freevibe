@@ -61,7 +61,8 @@ test("a conversation whose file is gone leaves the sidebar after a click finds i
   rig = await projectRig(page, []);
   const pid = rig.pid;
   await say(page, "la primera conversación");
-  await page.locator("#proj-new").click();
+  await page.locator("#proj-tools").click();
+  await page.locator('#proj-tools-menu [data-tool="new"]').click();
   await say(page, "la segunda conversación");
   const rows = page.locator(`#projects .proj-item[data-pid="${pid}"] .side-session`);
   await expect(rows).toHaveCount(2);

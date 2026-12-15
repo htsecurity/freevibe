@@ -1,0 +1,327 @@
+/* The right hand end of the editor's shortcut row stays readable with tools open. */
+#proj-composer .workspace-shortcuts { grid-column:1/-1; container: composer-tools / inline-size; min-width:0; }
+#proj-composer #project-guide {margin-inline-start:0;}
+#proj-composer[data-chat-only=true] .workspace-shortcuts,
+#proj-dock:has(#proj-cards:not([hidden])) #proj-composer .workspace-shortcuts { display:flex; }
+#proj-composer[data-chat-only=true] .workspace-shortcuts > button:not(#live-meters,#add-image,#desk-open),
+#proj-dock:has(#proj-cards:not([hidden])) .workspace-shortcuts > button:not(#live-meters) { display:none; }
+#proj-composer .workspace-shortcuts #live-meters:not([hidden]) {
+  margin-inline-start:auto; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+  gap:4px 12px; min-width:0; max-width:100%; min-height:32px; border-radius:10px; padding:4px 6px;
+  font-size:12px; font-weight:500; line-height:1.4; font-variant-numeric:tabular-nums; cursor:pointer;
+}
+#live-meters .lm-item { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+#live-meters .lm-unit:empty {display:none;}
+#live-meters .lm-item b { font-weight:630; color:var(--text); }
+#live-meters .lm-item svg { width:17px; height:17px; fill:none; stroke:var(--text); stroke-width:3; transform:rotate(-90deg); }
+#live-meters .lm-item circle:first-child { opacity:.19; }
+#live-meters .lm-item[data-level="na"] circle:first-child { stroke-dasharray:6 4; opacity:.5; }
+#live-meters .lm-item circle:last-child:not([stroke-dasharray]) {visibility:hidden;}
+#live-meters .lm-item[data-level="near"] circle:last-child { stroke:var(--warn,var(--text)); }
+#live-meters .lm-item[data-level="full"] :is(circle:last-child,b) { stroke:var(--danger); color:var(--danger); }
+@media(prefers-reduced-motion:no-preference){
+  #live-meters circle:last-child { transition:stroke-dasharray .24s ease; }
+  #live-meters[data-private] circle { transition:none; }
+}
+@media(forced-colors:active){#live-meters .lm-item svg circle {stroke:ButtonText;}}
+@container composer-tools (max-width:720px) {
+  #live-meters .lm-unit {display:none;}
+  #proj-composer .workspace-shortcuts #live-meters:not([hidden]) { gap:3px 8px; }
+}
+@container composer-tools (max-width:620px) {
+  #proj-composer .workspace-shortcuts #live-meters:not([hidden]) {flex:1 0 100%; margin:0;}
+  #live-meters .lm-item {gap:4px;}
+}
+@container composer-tools (min-width:286px) and (max-width:620px) {
+  #live-meters .lm-unit:not(:empty) {display:inline;}
+}
+@container composer-tools (max-width:350px) {
+  #live-meters .lm-item svg {display:none;}
+  #proj-composer .workspace-shortcuts #live-meters:not([hidden]) {padding-inline:1px;}
+}
+@media(pointer:coarse){#proj-composer .workspace-shortcuts #live-meters:not([hidden]) { min-height:44px; }}
+#meter-detail {width:min(410px,calc(100vw - 24px));}
+#meter-detail h2 {font-size:21px;letter-spacing:-.03em;}
+#meter-detail section {padding-block:15px; border-bottom:1px solid var(--line);}
+#meter-detail h3 {font-size:15px;font-weight:625;margin:0;}
+#meter-detail p {margin:6px 0 0;font-size:14px;line-height:1.52;color:var(--muted);}
+#meter-detail .lm-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:18px;}
+
+/* Staged attachments and reusable prompts. */
+#proj-composer .workspace-shortcuts :is(#add-image,#desk-open){position:relative;justify-content:center;min-width:31px;cursor:pointer;color:var(--text);}
+#proj-composer .workspace-shortcuts #add-image .ic {width:17px;height:17px;}
+.note-count {position:absolute;inset:-1px 0 auto auto;color:var(--bg);background:var(--text);border-radius:8px;font-size:10px;font-weight:650;padding:1px 4px;line-height:1.2;}
+:is(#proj-composer,#composer)[data-drag] .box {outline:2px solid currentColor;outline-offset:3px;background:var(--raised);}
+:is(#proj-composer,#composer) .attachment-row:not([hidden]) {display:flex;align-items:center;gap:8px;grid-column:1/-1;padding:2px 6px;max-width:100%;min-width:0;overflow:auto;scrollbar-width:thin;}
+.attachment {display:flex;align-items:center;flex:none;gap:2px;padding:3px;border-radius:13px;border:1px solid var(--line);background:var(--raised);color:var(--text);}
+.attachment button, .ai-quote,.attachment-action,.desk-row button {border:none;background:none;cursor:pointer;color:inherit;font:inherit;}
+.attachment .attachment-image {padding:0;overflow:hidden;border-radius:9px;}
+.attachment-image img {display:block;width:60px;height:45px;object-fit:cover;}
+.attachment .attachment-remove {display:grid;place-items:center;width:27px;height:40px;padding:0;border-radius:9px;color:var(--muted);}
+.attachment-remove .ic,.ai-quote .ic {width:15px;height:15px;}
+.attachment .attachment-block {display:grid;min-height:45px;gap:1px;padding:4px 10px 4px 7px;border-radius:8px;text-align:start;font-size:12px;color:var(--muted);}
+.attachment-block b {color:var(--text);font-weight:620;font-size:13px;}
+.attachment button:hover,.note-remove:hover,.note-text:hover,.ai-quote:hover {color:var(--text);background:var(--surface);}
+:is(#attachment-status,#quick-attachment-status):not([hidden]) {grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;padding:0 6px;font-size:12px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere;}
+.attachment-action {color:var(--text);text-decoration:underline;text-underline-offset:3px;min-height:26px;}
+.ai-quote {display:inline-flex;align-items:center;gap:4px;color:var(--muted);border-radius:7px;min-height:28px;padding:3px 5px;font-size:12px;}
+.origin:has(+ .ai-quote) {display:inline;margin-right:8px;}
+:is(.attachment,.desk-row) button:focus-visible, .ai-quote:focus-visible,.attachment-action:focus-visible {outline:2px solid currentColor;outline-offset:1px;}
+:is(#attachment-view,#quick-attachment-view) {width:min(720px,calc(100vw - 28px));}
+:is(#attachment-view,#quick-attachment-view,#da-attachment-view)[data-view="image"] {width:min(1000px,calc(100vw - 28px));}
+.desk-head,.view-actions,.desk-row {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.desk-head {margin-bottom:14px;}
+.desk-head h2 {font-size:20px;letter-spacing:-.03em;line-height:1.27;margin:0;}
+.view-actions {justify-content:flex-end;flex-wrap:wrap;margin-top:12px;}
+.attachment-preview {max-height:62dvh;overflow:auto;text-align:center;border-radius:13px;background:var(--raised);}
+.attachment-preview img {display:block;margin:auto;max-height:62dvh;max-width:100%;object-fit:contain;}
+.attachment-preview[data-zoom] img {max-height:none;max-width:none;}
+:is(#pasted-block,#quick-pasted-block) {display:block;width:100%;resize:vertical;min-height:min(330px,45dvh);max-height:60dvh;line-height:1.6;font-family:var(--font-mono,monospace);font-size:14px;color:var(--text);background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:14px;}
+#attachment-warning,#desk-error,#quick-attachment-warning,#quick-desk-error {font-size:13px;color:var(--danger);}
+:is(#composer-desk,#quick-composer-desk) .desk-content {max-height:48dvh;overflow:auto;overscroll-behavior:contain;margin-bottom:16px;}
+:is(#composer-desk,#quick-composer-desk) .desk-row {border-top:1px solid var(--line);gap:4px;padding-block:4px;}
+.desk-intro,.desk-content p {color:var(--muted);font-size:13px;margin:6px 0;line-height:1.53;}
+.desk-content h3 {font-size:14px;font-weight:610;margin:15px 0 10px;}
+.desk-row button.note-text {min-width:0;flex:1;padding:8px 6px;text-align:start;font-size:14px;line-height:1.5;border-radius:8px;overflow-wrap:anywhere;}
+.desk-row button:hover {background:var(--raised);}
+.desk-row button.note-remove {color:var(--muted);font-size:13px;padding:8px;}
+.note-text small {display:block;color:var(--muted);font-size:12px;}
+@media (prefers-reduced-motion:no-preference) {
+ .attachment {animation:arrive-asset .18s ease-out;}
+ @keyframes arrive-asset{from{transform:translateY(3px);opacity:.5;}}
+}
+@media (max-width:680px){
+ #proj-composer .box {grid-template-columns:minmax(0,1fr) auto;align-items:center;}
+ #proj-composer .box .box-row {display:contents;}
+ #proj-composer .box #proj-prompt {grid-column:1;align-self:center;max-height:min(17dvh,140px);}
+ #proj-composer .box .box-row #proj-send {grid-column:2;align-self:center;}
+ #proj-composer .box .box-row #proj-controls {grid-column:1/-1;order:1;}
+ #proj-composer .workspace-shortcuts button:not(#live-meters) {padding-inline:5px;}
+ #proj-composer .workspace-shortcuts #project-guide {margin-inline-start:auto;}
+ #proj-composer #proj-controls :is(#proj-agents,.project-choices){gap:2px;}
+ #proj-composer #proj-controls #ctl-where {margin-left:2px;flex:1 1 199px;justify-content:flex-start;}
+ #proj-composer #proj-controls #ctl-where-value {max-width:100%;white-space:normal;}
+ #page-project:has(#proj-work:not([hidden])):not(:has(#proj-cards:not([hidden]))) .log {min-height:clamp(72px,15dvh,118px);}
+ #proj-composer #proj-controls #proj-loc {margin-left:auto;}
+ #proj-composer .attachment-image img {height:39px;width:50px;}
+ #proj-composer .attachment-block {min-height:39px;}
+ :is(#proj-composer,#composer) .attachment-row:not([hidden]) {padding:2px;}
+ #proj-composer #proj-agent-note {font-size:12px;}
+}
+@media (pointer:coarse) {
+ #proj-composer .workspace-shortcuts :is(#add-image,#desk-open),.attachment .attachment-remove,.ai-quote,.desk-row button,.attachment-action {min-height:44px;min-width:44px;}
+}
+@container composer-tools (max-width:355px) {
+ #proj-composer .workspace-shortcuts #project-guide {width:32px;}
+ #proj-composer .workspace-shortcuts button:not(#live-meters) {padding-inline:3px;}
+}
+
+#dock-compare #quick-uploads {display:none;}
+#quick-uploads {display:flex;align-items:center;gap:3px;}
+#quick-uploads .icon-btn {position:relative;}
+#quick-uploads .ic {width:17px;height:17px;}
+#dock-chat .box-row .pill {margin-right:auto;}
+#composer .box {grid-template-columns:minmax(0,1fr);}
+#composer .attachment-row:not([hidden]),#quick-attachment-status:not([hidden]){padding-left:0;}
+@media (pointer:coarse){#quick-uploads button{min-width:44px;min-height:44px;}}
+.queue-item .queue-edit {font:inherit;font-weight:580;font-size:13px;border:0;border-radius:8px;cursor:pointer;background:var(--raised);color:var(--text);min-height:32px;padding:4px 10px;}
+.queue-item .queue-edit:hover {box-shadow:inset 0 0 0 1px var(--control-line);}
+@media (pointer:coarse){.queue-item .queue-edit {min-height:44px;}}
+
+.bubble .sent-media {display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;font-weight:520;line-height:1.55;}
+.bubble .sent-media .ic {width:15px;height:15px;}
+
+
+/* This turn or the next. The stop / queue button keeps its own target. */
+#proj-dock .send-now {
+  min-height:34px; min-width:0; border-radius:999px; padding:6px 12px 6px 10px;
+  color:var(--bg); background:var(--text); border:1px solid transparent;
+  font:inherit; font-size:13px; font-weight:620; line-height:1.2;
+  flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+  gap:5px; cursor:pointer; white-space:nowrap;
+}
+#proj-dock .send-now[hidden] {display:none;}
+#proj-dock .send-now .ic,.steer-receipt .ic {height:16px;width:16px;}
+#proj-composer .box-row #proj-steer {min-height:36px;}
+#proj-composer #proj-send[data-enqueue] {color:var(--text);background:var(--raised);border:1px solid var(--control-line);}
+#proj-dock .queue-now {color:var(--text);background:var(--surface);border-color:var(--control-line);}
+#proj-dock .queue-now:hover,#proj-composer #proj-send[data-enqueue]:hover {background:var(--tint-accent);}
+#proj-dock #proj-steer:hover {background:color-mix(in srgb,var(--text) 88%,var(--surface));}
+#proj-dock .send-now:disabled {opacity:.55;cursor:progress;}
+#proj-queue {min-width:0;grid-template-columns:minmax(0,1fr);}
+#proj-queue-list {grid-template-columns:minmax(0,1fr);max-height:min(20dvh,184px);overflow-y:auto;overscroll-behavior:contain;}
+#proj-queue-list .queue-item {padding:3px;}
+.steer-receipt {display:flex;align-items:center;gap:5px;font-size:12px;line-height:1.5;color:var(--muted);font-weight:550;margin-bottom:4px;}
+@media (prefers-reduced-motion:no-preference) {
+  #proj-dock .send-now {transition:background .15s,transform .15s;}
+  #proj-dock .send-now:active {transform:scale(.97);}
+  #proj-dock .send-now .ic {transition:transform .19s ease;}
+  #proj-dock .send-now:hover .ic {transform:translate(1px,-1px);}
+}
+@media (pointer:coarse) {
+  #proj-dock .send-now,#proj-composer .box-row #proj-steer {min-height:44px;}
+}
+@media (max-width:680px) {
+  #proj-queue-list .queue-item:has(.queue-now) {flex-wrap:wrap;justify-content:flex-end;gap:4px;}
+  #proj-queue-list .queue-item:has(.queue-now) .queue-text {flex:1 0 100%;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+  #proj-queue-list .queue-item .queue-now {margin-right:auto;}
+  #proj-composer .box:has(#proj-steer:not([hidden])) {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;}
+  #proj-composer .box:has(#proj-steer:not([hidden])) .box-row {display:contents;}
+  #proj-composer .box:has(#proj-steer:not([hidden])) #proj-prompt {grid-column:1/-1;}
+  #proj-composer .box:has(#proj-steer:not([hidden])) #proj-controls {grid-column:1/-1;order:1;}
+  #proj-composer .box:has(#proj-steer:not([hidden])) #proj-steer {grid-column:2;align-self:center;}
+  #proj-composer .box:has(#proj-steer:not([hidden])) #proj-send {grid-column:3;align-self:center;}
+}
+
+/* In-conversation activity. The original, self-contained card remains
+   available in Settings → General. No presentation choice changes execution. */
+#conversation-view .seg button {display:inline-flex;align-items:center;justify-content:center;gap:7px;}
+#conversation-view .ic {width:17px;height:17px;}
+#conversation-view .group-note {line-height:1.55;}
+:root[data-conversation="steps"] #proj-log-col {gap:19px;padding-bottom:20px;}
+:root[data-conversation="steps"] #proj-log-col .msg-ai {grid-template-columns:minmax(0,1fr) max-content;gap:5px 12px;align-items:center;}
+:root[data-conversation="steps"] #proj-log-col .msg-ai .rich {grid-column:1/-1;}
+:root[data-conversation="steps"] #proj-log-col .msg-ai .ai-quote {justify-self:end;align-self:center;}
+:root[data-conversation="steps"] #proj-log-col .turn-summary {text-align:left;font-size:12px;padding:0 0 7px;line-height:1.5;}
+:root[data-conversation="steps"] #proj-log-col .msg {animation:none;}
+:root[data-conversation="steps"] #proj-log-col .msg-user .bubble {border-radius:18px;padding:11px 16px;line-height:1.52;}
+:root[data-conversation="steps"] #proj-log-col .tool {background:transparent;border:0;border-left:2px solid var(--line);border-radius:0;padding:3px 0 3px 15px;}
+:root[data-conversation="steps"] #proj-log-col .tool[data-state=failed] {border-left-color:var(--danger);}
+:root[data-conversation="steps"] #proj-log-col .tool[data-state=running] {border-left-color:var(--text);}
+:root[data-conversation="steps"] #proj-log-col .tool-name {font-weight:550;}
+:root[data-conversation="steps"] #proj-log-col .tool+.tool {margin-top:-6px;}
+:root[data-conversation="steps"] #proj-log-col .tool-target {font-size:12.5px;}
+:root[data-conversation="steps"] #proj-log-col .tool-state {overflow-wrap:anywhere;}
+:root[data-conversation="steps"] #proj-work[data-steps=true] {border:1px solid var(--line);box-shadow:none;background:var(--bg);border-radius:14px;}
+:root[data-conversation="steps"] #proj-work .run-top {background:none;}
+:root[data-conversation="steps"] #proj-work #run-button {min-height:47px;padding:7px 10px 7px 12px;gap:10px;}
+:root[data-conversation="steps"] #proj-work .run-core {height:23px;width:23px;background:transparent;border:0;color:var(--text);}
+:root[data-conversation="steps"] #proj-work .run-core::after,
+:root[data-conversation="steps"] #proj-work .run-core::before {display:none;}
+:root[data-conversation="steps"] #proj-work[data-status=done] .run-core {color:var(--positive);}
+:root[data-conversation="steps"] #proj-work:is([data-status=error],[data-status=denied]) .run-core {color:var(--danger);}
+:root[data-conversation="steps"] #proj-work .run-title {gap:2px 9px;display:flex;flex-flow:row wrap;align-items:baseline;}
+:root[data-conversation="steps"] #proj-work .run-verb {font-size:14px;font-weight:600;letter-spacing:-.012em;}
+:root[data-conversation="steps"] #proj-work .run-byline {font-size:12px;gap:4px 8px;line-height:1.4;}
+:root[data-conversation="steps"] #proj-work .run-clock {font-size:12px;color:var(--muted);}
+:root[data-conversation="steps"] #proj-work .run-details-word {font-size:12px;}
+:root[data-conversation="steps"] #proj-work #run-stop {font-size:12px;border-radius:20px;padding:5px 10px 5px 6px;min-height:32px;margin-right:8px;}
+:root[data-conversation="steps"] #proj-work[data-tone=permission] {border-color:var(--gold);}
+:root[data-conversation="steps"] #proj-work[data-tone=error] {border-color:color-mix(in srgb,var(--danger) 50%,var(--line));}
+.trace {display:grid;min-width:0;gap:1px;position:relative;margin:0;}
+.trace-note {color:var(--text);min-width:0;}
+.trace-note .rich {font-size:16px;line-height:1.58;}
+.trace-line,.trace-fold summary {display:flex;align-items:center;gap:10px;min-height:31px;position:relative;padding-inline:1px 5px;line-height:1.55;font-size:14px;font-weight:470;color:var(--muted);min-width:0;}
+.trace-line {display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;}
+.trace-line:not(:last-child)::after {content:"";position:absolute;top:calc(50% + 11px);height:calc(100% - 21px);inset-inline-start:11px;border-inline-start:1px solid var(--line);}
+.trace-dot {display:grid;align-items:center;justify-content:center;position:relative;width:20px;height:20px;}
+.trace-dot .ic,.trace-fold summary .ic {display:inline-flex;height:16px;width:16px;}
+.trace-phrase {display:flex;align-items:baseline;gap:3px 7px;flex-wrap:wrap;min-width:0;overflow-wrap:anywhere;}
+.trace-target {font:500 12.5px/1.48 var(--font-mono);padding:1px 6px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere;white-space:pre-wrap;max-width:100%;}
+span.trace-target {font-family:var(--font-ui);font-size:13px;font-weight:500;line-height:1.5;}
+.trace-duration {grid-column:3;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;}
+.trace-complete {grid-column:4;color:var(--positive);display:flex;align-items:center;}
+.trace-complete .ic {width:14px;height:14px;}
+.trace-state {font-size:12px;font-weight:600;}
+.trace-result {grid-column:2/-1;font-size:13px;margin-top:-7px;overflow-wrap:anywhere;}
+.trace-line[data-status=running] {color:var(--text);}
+.trace-line[data-status=running] .trace-dot::before {content:"";position:absolute;inset:-1px;border-radius:50%;border:1px solid var(--control-line);}
+.trace-line:is([data-status=error],[data-status=denied]) .trace-state,
+.trace-line:is([data-status=error],[data-status=denied]) .trace-dot {color:var(--danger);}
+.trace-fold {min-width:0;}
+.trace-fold summary {cursor:pointer;list-style:none;border-radius:7px;min-height:35px;padding-inline:3px 7px;width:fit-content;max-width:100%;}
+.trace-fold summary::-webkit-details-marker {display:none;}
+.trace-fold summary:hover {color:var(--text);background:var(--surface);}
+.trace-fold summary .ic:last-child {width:14px;height:14px;transform:rotate(-90deg);}
+.trace-fold[open] summary .ic:last-child {transform:none;}
+.trace-history {margin-inline-start:10px;padding-inline-start:14px;border-inline-start:1px solid var(--line);}
+.trace-omitted {color:var(--muted);font-size:12px;margin-bottom:6px;}
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes trace-ping {from{opacity:.42;transform:scale(.84)}to{opacity:1;transform:scale(1.09)}}
+  .trace-line[data-status=running] .trace-dot::before {animation:trace-ping .96s ease-in-out infinite alternate;}
+  .trace-fold summary .ic:last-child {transition:transform .15s ease;}
+}
+@media (pointer:coarse) {
+  .trace-fold summary,:root[data-conversation="steps"] #proj-work #run-stop {min-height:44px;}
+}
+@media (max-width:680px) {
+  :root[data-conversation="steps"] #proj-log-col {gap:15px;}
+  :root[data-conversation="steps"] #proj-work #run-stop {margin-inline-end:5px;padding:6px;min-width:36px;min-height:36px;justify-content:center;}
+  :root[data-conversation="steps"] #proj-work #run-button {padding-inline:7px 3px;gap:6px;}
+  :root[data-conversation="steps"] #proj-work .run-byline b {font-weight:500;}
+  :root[data-conversation="steps"] #proj-work .run-verb {white-space:normal;overflow-wrap:anywhere;}
+  .trace-line {gap:4px 7px;font-size:13.5px;}
+  .trace-target {font-size:12px;}
+  .trace-duration {font-size:11px;}
+  #conversation-view .seg button {gap:4px;white-space:normal;min-height:44px;line-height:1.25;}
+}
+@media (max-width:390px) {#conversation-view .ic {display:none;}}
+
+/* Zero height so an incoming action cannot move the composer under a pointer. */
+.log-follow {flex:none;position:relative;display:flex;justify-content:center;height:0;min-height:0;}
+#proj-latest {position:absolute;bottom:10px;display:grid;place-items:center;min-height:36px;width:36px;z-index:2;
+  color:var(--text);background:var(--surface);border:1px solid var(--control-line);border-radius:50%;
+  box-shadow:0 3px 14px var(--shadow-mid);cursor:pointer;}
+#proj-latest[hidden] {display:none;}
+#proj-latest:hover {border-color:var(--text);}
+#proj-latest .ic {width:19px;height:19px;}
+@media (pointer:coarse){#proj-latest{width:44px;min-height:44px;}}
+
+/* Native and permission-managed operations share one visual language.
+   Keep the approved details and the actual tool output under their row. */
+:root[data-conversation="steps"] #proj-log-col .tool.managed-step {
+  border:0;background:transparent;padding:0 5px 0 1px;color:var(--muted);
+}
+.managed-step .tool-head {min-height:31px;align-items:center;font-size:14px;gap:4px 8px;line-height:1.55;}
+:root[data-conversation="steps"] #proj-log-col .managed-step .tool-name {font-weight:470;}
+.managed-step .tool-target {flex:0 1 auto;min-width:0;}
+.managed-step .tool-state {margin-inline-start:auto;}
+.managed-step[data-state=running] .tool-head {color:var(--text);}
+.managed-step[data-state=running] .trace-dot::before {content:"";position:absolute;inset:-1px;border-radius:50%;border:1px solid var(--control-line);}
+.managed-step:is([data-state=failed],[data-state=declined]) :is(.trace-dot,.tool-state) {color:var(--danger);}
+.managed-step > :is(.tool-output,.tool-diff) {margin-inline-start:28px;max-width:calc(100% - 28px);}
+:root[data-conversation="steps"] #page-project:has(#proj-work[data-tone=active]) #proj-log-col[data-writing] > .msg-ai:last-child .rich > p:last-child::after {
+  content:"";display:inline-block;width:.44em;height:.44em;margin-inline-start:.32em;vertical-align:.08em;
+  border-radius:50%;background:currentColor;opacity:.76;
+}
+@media (prefers-reduced-motion:no-preference) {
+ .managed-step[data-state=running] .trace-dot::before {animation:trace-ping .96s ease-in-out infinite alternate;}
+}
+#proj-send .enqueue-label {display:none;}
+#proj-composer #proj-send[data-enqueue] {display:inline-flex;flex-flow:row nowrap;justify-content:center;align-items:center;width:auto;min-width:36px;line-height:1.2;border-radius:24px;padding:0 11px;gap:5px;font:inherit;font-weight:550;font-size:13px;}
+#proj-composer #proj-send[data-enqueue] .ic {width:17px;height:17px;}
+#proj-send[data-enqueue] .enqueue-label {display:inline;white-space:nowrap;}
+@media (min-width:681px) and (max-width:1040px), (max-width:310px) {
+  #proj-composer #proj-send[data-enqueue] {width:36px;padding:0;}
+  #proj-send[data-enqueue] .enqueue-label {display:none;}
+}
+@media (pointer:coarse) {
+  #proj-composer #proj-send[data-enqueue] {min-height:44px;min-width:44px;}
+}
+
+/* A folded queue still identifies waiting work while keeping the message
+   and the controls for the current task in reach on a small display. */
+#proj-queue {padding-block:3px;}
+#proj-queue-count {list-style:none;display:flex;align-items:center;gap:4px;width:fit-content;
+  cursor:pointer;min-height:26px;padding-inline:3px 8px;border-radius:6px;line-height:1.35;}
+#proj-queue-count::-webkit-details-marker {display:none;}
+#proj-queue-count:hover {color:var(--text);background:var(--raised);}
+#proj-queue-count .ic {height:13px;width:13px;transform:rotate(-90deg);}
+#proj-queue[open] #proj-queue-count .ic {transform:none;}
+#proj-queue:not([open]) #proj-queue-list {display:none;}
+:root:has(#proj-work:is([data-tone=offline],[data-tone=quiet],[data-tone=permission],[data-tone=error]))
+ :is(.trace-line,.managed-step) .trace-dot::before {animation:none;opacity:.46;}
+@media (pointer:coarse){#proj-queue-count{min-height:44px;}}
+@media (max-height:740px) {
+  #proj-queue {padding-block:0;gap:0;margin-bottom:4px;}
+  #proj-queue-list .queue-item {padding-block:0 3px;}
+  #proj-queue-list .queue-item:has(.queue-now) .queue-text {-webkit-line-clamp:1;}
+  #page-project #proj-dock:has(#proj-queue:not([hidden])) {padding-bottom:4px;}
+  #proj-dock:has(#proj-queue:not([hidden])) #proj-agent-note {margin-top:3px;line-height:1.3;}
+  #proj-dock:has(#proj-queue:not([hidden])) #proj-work {margin-bottom:4px;}
+}
+@media (max-height:740px) and (max-width:680px) and (pointer:fine) {
+  #proj-composer .box:has(#proj-steer:not([hidden])) {gap:3px;padding-block:4px;}
+  #proj-composer .box:has(#proj-steer:not([hidden])) #proj-controls :is(#agent-trigger,#proj-acp-model,#ctl-where,#proj-loc) {min-height:32px;height:32px;}
+  #proj-composer .box:has(#proj-steer:not([hidden])) .workspace-shortcuts :is(button,#live-meters) {min-height:30px;}
+}

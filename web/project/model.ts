@@ -4,6 +4,7 @@
  * one reducer, live and replayed alike. A frame at or below the last seq seen is skipped, so a replay
  * after a reconnect changes nothing. Immutable and pure.
  */
+import type { WorkBoard } from "../../src/direct/work-types.js";
 import type {
   AnswerOriginWire,
   FileDiffWire,
@@ -17,6 +18,8 @@ import type {
   WireFrame,
   WireLocalized,
 } from "../../src/web/protocol.js";
+import { latestStep, traceWork, type Steps, type RunTrace } from "./chat-steps.js";
+import { workOf } from "./work-model.js";
 import { noticeOf, noticeTone, serviceNoticeTone, type NoticeTone } from "./notice-tone.js";
 import { isRecord, localizedOf, num, promptOf, queueOf, statusOf, str, type Rec } from "./wire-check.js";
 import { handoffOf, infoCardOf, type HandoffWire } from "./wire-tools.js";
@@ -30,7 +33,9 @@ export interface AnswerTag extends AnswerOriginWire {
 }
 
 export type Item =
-  | { readonly kind: "user"; readonly id: string; readonly text: string; readonly clientMsgId?: string }
+  | Steps
+  | {readonly kind:"comment";readonly id:string;readonly text:string}
+  | { readonly kind: "user"; readonly id: string; readonly text: string; readonly clientMsgId?: string; readonly during?:"sent"|"received"; readonly after?:number; readonly imageCount?: number; readonly blockCount?: number }
   | { readonly kind: "assistant"; readonly id: string; readonly text: string; readonly origin?: AnswerTag }
   | {
       readonly kind: "tool";
@@ -72,8 +77,12 @@ export interface HeldDraft {
 }
 
 export interface ProjectModel {
+  readonly work?:WorkBoard;
+  readonly traces?:readonly RunTrace[];
   readonly items: readonly Item[];
   readonly status?: StatusWire;
+  readonly parallel?: boolean;
+  readonly draftFrom?: string;
   readonly pending: readonly PromptWire[];
   readonly queue: readonly QueuedItemWire[];
   readonly turnActive: boolean;
@@ -104,9 +113,12 @@ function originOf(value: unknown): AnswerOriginWire | undefined {
   return { provider: value.provider, model: value.model, ...(typeof value.served === "string" ? { served: value.served } : {}) };
 }
 
+const stepIndex=(n:unknown)=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=0?n:undefined;
+
 function storedItem(item: TranscriptItemWire): Item | undefined {
   const id = str(item.id) ?? "";
-  if (item.kind === "user" && typeof item.text === "string") return { kind: "user", id, text: item.text };
+  if (item.kind === "user" && typeof item.text === "string") return { kind: "user", id, text: item.text,
+    ...(item.during==="sent"||item.during==="received"?{during:item.during,after:stepIndex(item.after)??0}:{}) };
   if (item.kind === "assistant" && typeof item.text === "string") {
     const origin = originOf(item.origin);
     return { kind: "assistant", id, text: item.text, ...(origin !== undefined ? { origin } : {}) };
@@ -125,8 +137,11 @@ export function storedItems(items: readonly TranscriptItemWire[]): Item[] {
 }
 
 export function modelFromState(state: ProjectState): ProjectModel {
-  return {
+  const model:ProjectModel = {
+    ...(state.work?{work:state.work}:{}),
     items: storedItems(state.transcript),
+    ...(state.session.draftFrom?{draftFrom:state.session.draftFrom}:{}),
+    parallel:/^Freevibe-[ABC]-[0-9a-f]{24}$/iu.test(state.name),
     ...(state.snapshot !== undefined ? { status: state.snapshot } : {}),
     pending: state.pending,
     queue: state.queue,
@@ -135,6 +150,8 @@ export function modelFromState(state: ProjectState): ProjectModel {
     ...(state.session.id !== undefined ? { sessionId: state.session.id } : {}),
     needsReset: false,
   };
+  // An active state replays its own user and activity frames next.
+  return state.work&&!state.turn?traceWork(model,state.work):model;
 }
 
 /** What a tool call is about, for its card title: the path or the command, else the tool name. */
@@ -227,6 +244,9 @@ function agentEvent(model: ProjectModel, seq: number, event: Rec, words: WireLoc
     case "turn-end":
       return isRecord(event.summary) ? push(closeAnswer(model), { kind: "summary", id: `s${seq}`, summary: event.summary as unknown as TurnSummaryWire }) : model;
     case "error":
+      // ACP reports protocol failures through a compatibility HTTP envelope. Never claim an
+      // account rejection without evidence. The board keeps a bounded, typed cause instead.
+      if((model.work?.owner==="grok"||model.work?.owner==="agy"||model.work?.owner==="opencode"||model.work?.owner==="muse")&&model.work.state==="running"&&isRecord(event.error)&&event.error.kind==="http")return closeAnswer(model);
       return push(closeAnswer(model), { kind: "error", id: `e${seq}`, errorKind: (isRecord(event.error) ? str(event.error.kind) : undefined) ?? "unknown" });
     case "advisor":
       return push(model, { kind: "line", id: `l${seq}`, key: "advisorLine", vars: { m: str(event.model) ?? "", a: str(event.advice) ?? "" } });
@@ -263,7 +283,18 @@ function promptClosed(model: ProjectModel, e: Rec): ProjectModel {
 function userMessage(model: ProjectModel, seq: number, e: Rec): ProjectModel {
   const clientMsgId = str(e.clientMsgId);
   if (clientMsgId !== undefined && model.items.some((item) => item.kind === "user" && item.clientMsgId === clientMsgId)) return model;
-  return push(closeAnswer(model), { kind: "user", id: `u${seq}`, text: str(e.text) ?? "", ...(clientMsgId !== undefined ? { clientMsgId } : {}) });
+  const count=(n:unknown):n is number=>typeof n==="number"&&Number.isInteger(n)&&n>=1&&n<=4;
+  if(e.during==="sent"||e.during==="received"){
+    // Keep an open answer contiguous. An update is a second instruction to
+    // this same turn. It must not split a public sentence into two bubbles.
+    const receipt:Item={kind:"user",id:`u${seq}`,text:str(e.text)??"",during:e.during,after:stepIndex(e.after)??latestStep(model.work),clientMsgId};
+    const at=model.items.findIndex(item=>item.id===model.openAnswer);
+    if(at===-1)return push(model,receipt);
+    return {...model,items:[...model.items.slice(0,at),receipt,...model.items.slice(at)]};
+  }
+  return push(closeAnswer(model), { kind: "user", id: `u${seq}`, text: str(e.text) ?? "",
+    ...(clientMsgId !== undefined ? { clientMsgId } : {}),
+    ...(count(e.imageCount)?{imageCount:e.imageCount}:{}),...(count(e.blockCount)?{blockCount:e.blockCount}:{}) });
 }
 
 function serviceEvent(model: ProjectModel, seq: number, e: Rec, at: number): ProjectModel {
@@ -297,7 +328,16 @@ function serviceEvent(model: ProjectModel, seq: number, e: Rec, at: number): Pro
     case "held-draft":
       return { ...model, heldDraft: { text: str(e.text) ?? "", ...(typeof e.reason === "string" ? { reason: e.reason } : {}) } };
     case "info": {
+      if(e.work) {
+        const activity=workOf(e.work);
+        return activity?traceWork(model,activity):model;
+      }
       const words = localizedOf(e.text);
+      if(e.narration){
+        if(!words||model.work?.state!=="running"||(model.work.owner!=="claude"&&model.work.owner!=="codex"))return model;
+        const note={id:"report-"+seq,text:words.es};
+        return e.narration==="inline"?push(model,{kind:"comment",...note}):traceWork(model,model.work,note);
+      }
       const tone = e.tone === "ok" || e.tone === "error" ? e.tone : "warn";
       return words === undefined ? model : push(model, { kind: "info", id: `i${seq}`, text: words, tone });
     }

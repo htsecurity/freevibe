@@ -19,6 +19,10 @@ import { targetProject, trackProjects } from "./target-project.js";
 let shown;
 function renderTarget() {
     const project = targetProject();
+    const back = byId("model-home", HTMLAnchorElement);
+    back.href = project ? "#/p/" + project.pid : "#/";
+    back.dataset.i18n = project ? "toProject" : "startProject";
+    back.textContent = t(project ? "toProject" : "startProject");
     byId("ms-target", HTMLElement).textContent = project !== undefined ? t("setForProject", { name: project.name }) : t("setNoProject");
 }
 const teamBox = () => byId("ms-team", HTMLInputElement);
@@ -45,6 +49,7 @@ async function saveTeam() {
         box.checked = !on;
         return sayTeam(result.message !== undefined ? localized(result.message) : t("teamFailed"), "error");
     }
+    byId("model-advanced", HTMLDetailsElement).open = on;
     sayTeam(t(on ? "teamOn" : "teamOff"));
     void loadRoles();
     void loadAgent();

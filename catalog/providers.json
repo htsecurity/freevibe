@@ -1,6 +1,7 @@
 [
   {
     "id": "gemini",
+    "freeFilter": "curated",
     "billing": "possible",
     "name": "Google AI Studio (Gemini)",
     "kind": "cloud",
@@ -78,8 +79,8 @@
       "errorBody": "google-rpc"
     },
     "summary": {
-      "en": "Google's newest Gemini models with a free Google account and no card. The best free quality today.",
-      "es": "Los Gemini más nuevos de Google con una cuenta gratis y sin tarjeta. La mejor calidad gratis hoy."
+      "en": "Google AI Studio uses an API key. Selected models have a free tier. Prices depend on the billing plan for your project.",
+      "es": "Google AI Studio usa una clave de API. Algunos modelos tienen nivel gratuito. El coste depende del plan de tu proyecto."
     },
     "limits": {
       "en": "Google no longer publishes fixed free limits: you see yours per model in AI Studio (aistudio.google.com/rate-limit). Limits are per Google Cloud project (a second key in the same project adds nothing) and reset at midnight Pacific time. Each model has its own daily count, so freevibe rotates across them. The top Flash models give few requests per day; Flash-Lite and Gemma give many more.",
@@ -1322,10 +1323,21 @@
     "urls": {
       "signup": "https://console.x.ai",
       "keys": "https://console.x.ai",
-      "docs": "https://docs.x.ai/docs"
+      "docs": "https://docs.grok.com/developers/models/grok-4.7"
     },
     "rateLimitScope": "provider",
     "models": [
+      {
+        "id": "grok-4.7",
+        "label": "Grok 4.7",
+        "context": 500000,
+        "tags": [
+          "coder",
+          "reasoning",
+          "tools",
+          "long-context"
+        ]
+      },
       {
         "id": "grok-4",
         "label": "Grok 4",
@@ -1348,8 +1360,8 @@
     "quotas": [],
     "liveUsage": {},
     "summary": {
-      "en": "xAI Grok 4 and Grok 3 Mini for fast coding and reasoning.",
-      "es": "Grok 4 y Grok 3 Mini de xAI para código rápido y razonamiento."
+      "en": "Grok 4.7 via the xAI API. Uses a separate API key and credits from your Grok Build sign-in.",
+      "es": "Grok 4.7 por la API de xAI. La clave y los créditos de API son independientes de tu sesión de Grok Build."
     },
     "limits": {
       "en": "Pay-as-you-go API credits on console.x.ai.",
@@ -1366,9 +1378,9 @@
     },
     "rank": 13,
     "sources": [
-      "https://docs.x.ai/docs"
+      "https://docs.grok.com/developers/models/grok-4.7"
     ],
-    "verifiedAt": "2026-12-06",
+    "verifiedAt": "2026-12-15",
     "confidence": "high"
   },
   {

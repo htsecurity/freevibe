@@ -15,6 +15,7 @@
  * frames. Building the AgentSession, running a turn, `!` and `/slash`, the gateway and the sandbox are
  * still the client's (the ports in deps); the process language is never read here (lang travels explicitly).
  */
+import type { FileDiff } from "../types.js";
 import { createChangeTracker, type ChangeTracker, type ChangeTrackerOptions, type ChangeTrackerState, type OtherAgent } from "../permissions/changes.js";
 import type { SessionWriter } from "../session-store.js";
 import type { HistoryEntry } from "../types.js";
@@ -140,6 +141,7 @@ export interface AgentService extends SessionTools {
   readonly host: AgentHost;
   /** One per service lifetime: shared by every session it opens (reopen, new, resume, restart, sandbox). */
   readonly changes: ChangeTracker;
+  recordNativeChanges(files:readonly FileDiff[]):void;
   /** Sandbox enter, exit, network and apply (§7, S9): the mode changes only through the service's mode rules. */
   readonly sandbox: SandboxControl;
   /** Every open goes through here: a new or resumed session (grants not kept) forgets the accepted risk and approved hosts. */
@@ -190,6 +192,8 @@ export interface AgentService extends SessionTools {
   queued(): readonly string[];
   /** The queued inputs with their ids (raw: the caller redacts before they leave the process). */
   queuedItems(): readonly QueuedItemView[];
+  /** In-process only. Never put this identity on the wire. */
+  queuedSender(id:string): ClientRef|undefined;
   /** Drops one queued input by its id (§2.4 `DELETE /queue/:itemId`); false when none has it. */
   removeQueued(id: string): boolean;
   /** Where the event stream is: the last seq, and the running turn's first seq while one runs (§2.8). */
@@ -557,6 +561,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
 
   return {
     ...tools,
+    recordNativeChanges: record.nativeChanges,
     host,
     changes: tracker,
     sandbox,
@@ -610,6 +615,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
     drainQueued: () => inputs.drainQueued(),
     queued: () => inputs.queued(),
     queuedItems: () => inputs.queuedItems(),
+    queuedSender: inputs.queuedSender,
     removeQueued: (id) => inputs.remove(id),
     stream: () => {
       const turnStartSeq = log.turnStartSeq();

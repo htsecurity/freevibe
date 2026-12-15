@@ -2,33 +2,46 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/hero-dark.png">
-    <img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/hero-light.png" width="100%" alt="Il logo di freevibe accanto alla mascotte, un capibara in completo viola che guarda l'orologio d'oro">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/fv/freevibe-dark.svg">
+    <img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/fv/freevibe-light.svg" width="100%" alt="freevibe">
   </picture>
 </p>
 
-<h3 align="center">Tutte le IA gratis per programmare, in un solo&nbsp;programma.</h3>
-<p align="center">Un agente di codice per il tuo terminale, come Claude Code, che parte dai modelli gratis e usa quelli a pagamento solo quando lo&nbsp;dici&nbsp;tu.</p>
-<p align="center"><b>Nessun account. Nessuna chiave. Nessuna carta.</b> Un comando e programmi con&nbsp;l'IA.</p>
-<p align="center">⭐ <a href="https://github.com/htsecurity/freevibe">Metti una stella a freevibe su GitHub</a> se ti piace</p>
+<h3 align="center">Apri una cartella e descrivi l’app che vuoi creare.</h3>
+<p align="center">Lavora con Claude Code, Codex, Gemini tramite Google Antigravity o Grok Build. Controlla i file modificati e i test, poi scegli cosa conservare.</p>
 
 <p align="center">
-  <a href="https://github.com/htsecurity/freevibe/releases"><img alt="Ultima versione" src="https://img.shields.io/github/v/release/htsecurity/freevibe?include_prereleases&style=flat-square&label=release&labelColor=3f0043&color=7a2fd1"></a>
-  <img alt="Node.js 22 o più recente" src="https://img.shields.io/badge/node-%E2%89%A5%2022-7a2fd1?style=flat-square&labelColor=3f0043">
-  <a href="https://github.com/htsecurity/freevibe"><img alt="Stelle su GitHub" src="https://img.shields.io/github/stars/htsecurity/freevibe?style=flat-square&logo=github&label=stars&labelColor=3f0043&color=7a2fd1"></a>
-  <br>
-  <a href="https://github.com/htsecurity/freevibe/blob/main/LICENSE"><img alt="Licenza MIT" src="https://img.shields.io/github/license/htsecurity/freevibe?style=flat-square&labelColor=3f0043&color=7a2fd1"></a>
-  <a href="https://youtu.be/KeApv_OvuEQ"><img alt="Video tutorial su YouTube (3:58)" src="https://img.shields.io/badge/tutorial-3%3A58-7a2fd1?style=flat-square&labelColor=3f0043&logo=youtube&logoColor=white"></a>
+  <strong><a href="https://htsecurity.github.io/freevibe/en.html#descarga">Scarica per Mac o Windows</a></strong> · <a href="https://htsecurity.github.io/freevibe/en.html#demo">Prova la demo</a> · <a href="https://htsecurity.github.io/freevibe/guide.html">Guida in inglese</a> · <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.7.1">v0.7.1</a>
 </p>
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/demo.gif" width="100%" alt="demo di freevibe: installazione con npm, avvio con un modello gratis di Kilo senza account né chiave, approvazione di ogni modifica e il test che passa alla fine">
-</p>
-<p align="center"><sub>Le attese del modello sono accelerate. La sessione reale è durata circa 3 minuti.</sub></p>
+<p align="center"><a href="https://htsecurity.github.io/freevibe/en.html#chat"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/fv/chat-071.png" width="100%" alt="Lettura di file, test non riuscito e modifica di un file nella chat di FreeVibe."></a><br>
+<sub><a href="https://htsecurity.github.io/freevibe/en.html#chat">Guarda la chat in azione</a> · Client simulato · 17 secondi · In spagnolo</sub></p>
 
 <p align="center"><a href="#installare">Installare</a> | <a href="#partenza-rapida">Partenza</a> | <a href="#guarda-il-tutorial">Video</a> | <a href="#novità-della-v06">Novità</a> | <a href="#così-si-vede">Schermate</a> | <a href="#domande-frequenti">Domande frequenti</a></p>
 
+## FreeVibe 0.7.1 · App desktop
+
+Puoi creare una pagina di prenotazione offline senza account o aprire una cartella fidata e scegliere un agente. Gli abbonamenti compatibili usano la quota del piano. Le API possono avere costi separati.
+
+**Novità** · Incolla immagini, cerca file con <code>@</code> e segui le azioni nella chat. Nelle impostazioni puoi scegliere la vista semplificata. Con le sessioni compatibili di Grok Build puoi inviare istruzioni durante il lavoro.
+
+**[macOS · Apple Silicon](https://htsecurity.github.io/freevibe/en.html#mac)** &nbsp; · &nbsp; **[Windows · x64](https://htsecurity.github.io/freevibe/en.html#win)** &nbsp; · &nbsp; [SHA-256](https://htsecurity.github.io/freevibe/SHA256SUMS)
+
+Il DMG Apple Silicon ha una firma ad hoc senza notarizzazione. Il programma di installazione Windows x64 non è firmato. Mantieni attive le protezioni di sistema.
+
+<p align="center">⭐ <a href="https://github.com/htsecurity/freevibe">Metti una stella a freevibe su GitHub</a> se ti piace</p>
+
 ## Installare
+
+**Terminale · Node.js 22 o successivo**
+
+Installa questa versione direttamente da GitHub. Per l’app desktop puoi saltare questi comandi.
+
+```bash
+npm install -g https://github.com/htsecurity/freevibe/releases/download/v0.7.1/freevibe-0.7.1.tgz
+```
+
+> Le altre opzioni da terminale usano la versione pubblicata su npm, che può essere precedente.
 
 **macOS e Linux:** incolla una riga. Non serve Node.js, né `sudo`, né una password.
 
@@ -236,6 +249,18 @@ Lo stesso agente nel browser: i tuoi progetti, le schede di approvazione, e Moda
 npx freevibe web
 ```
 
+**Prova Guardian in locale**
+
+Da questa copia del progetto avvia `node bin/freevibe.cjs web` e apri **Guardian**. Cosa succede a un ordine di 50 € se la spedizione è gratuita solo sopra i 50 €? Incolla una patch o osserva la cartella in cui lavora il tuo agente. I controlli locali funzionano senza chiavi. Confronta due modifiche alla cieca oppure apri **Team** per seguire più progetti.
+
+Con **Connect two agents**, Codex scrive e Claude Code controlla le modifiche salvate, o viceversa. Puoi autorizzare 1, 3 o 5 tentativi in 30 minuti. Il controllo automatico condivide i percorsi e le righe modificate. Per confrontare due soluzioni, entrambi ricevono il file scelto dopo una conferma separata. Le richieste possono comportare costi. La guida in spagnolo è nel file `docs/guardian.md` del repository.
+
+**My accounts.** Usa il tuo accesso a ChatGPT in Codex o a Claude in Claude Code. Chiedi un’app HTML, una revisione o una modifica a un file del progetto. La chat diretta usa la quota del tuo piano, blocca gli accessi API e non inoltra le richieste a OpenRouter.
+
+**Usage.** Confronta i limiti di sessione e settimanali, i tempi di rinnovo e il costo stimato delle risposte registrate in Freevibe. Un trattino indica un dato mancante. Prova l’esempio senza collegare un account.
+
+**Crea un’app gratis.** Apri **Create app** in questa versione e scegli una ruota, la divisione di un conto o un timer. Puoi provare l’app, scaricarla come file HTML e modificarla con **Open my HTML**. I modelli locali funzionano senza chiavi API.
+
 <p align="center"><a href="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.3/web-app.png" width="100%" alt="L'app web di freevibe: un progetto aperto, con modalità, modello, sforzo e dove gira sopra la casella del compito"></a></p>
 
 ## Così si vede
@@ -323,7 +348,7 @@ freevibe configure
 - I file `.env`, le chiavi e `.git` sono protetti dagli strumenti sui file. **Un comando che approvi gira con il tuo account e non è isolato**: per quello c'è il sandbox.
 - Le chiavi vivono in `~/.freevibe/keys.env` (0600). Il gateway ascolta solo su questo computer (`127.0.0.1` e `::1`).
 - `/privacy` mostra cosa fa ogni fornitore con i tuoi dati e come rifiutare.
-- Dopo tre sessioni dell'app che finiscono senza errore, chiedo una sola volta una stella su GitHub. Il contatore e il segno che l'ho già mostrato restano in `~/.freevibe/star-prompt.json` sul tuo computer, e non mando niente in rete. `FREEVIBE_NO_STAR_PROMPT=1` lo spegne. Sta zitto anche in CI e quando l'output non è un terminale. `-p` non chiede.
+- Al primo utilizzo interattivo riuscito, Freevibe ti chiede una sola volta una stella su GitHub. L’app web e il terminale condividono un indicatore locale in `~/.freevibe/star-prompt.json`. Nessuna telemetria. Per disattivare l’invito usa `FREEVIBE_NO_STAR_PROMPT=1`. La guida, la CI, le pipeline e `-p` non mostrano l’invito.
 
 ```bash
 freevibe -p "Fix the build error and verify the result" --sandbox
@@ -374,6 +399,9 @@ Scrivi `/` per vederli tutti, e `/help all` per l'elenco completo. Premi Invio p
 | `freevibe setup` | Imposta passo passo i fornitori di IA gratis |
 | `freevibe connect` | Collega qualsiasi API di IA (Anthropic, OpenAI, Gemini, Groq, personalizzata...) |
 | `freevibe web` | Apre il pannello web nel browser |
+| `freevibe guardian` | Segnala le modifiche inattese nella cartella corrente |
+| `freevibe guardian --diff` | Controlla una patch dallo standard input senza eseguirne il codice |
+| `freevibe challenge FV-001` | Leggi una sfida Arena senza avviare alcun modello |
 | `freevibe start` | Avvia il gateway in background |
 | `freevibe stop` | Ferma il gateway in background |
 | `freevibe status` | Mostra quali fornitori gratis sono pronti e l'uso di oggi |
@@ -447,5 +475,3 @@ No. freevibe è indipendente. Usa l'API ufficiale di ogni fornitore con una chia
 freevibe è gratis e lo faccio da solo. Se ti ha risparmiato un abbonamento, [lascia una stella](https://github.com/htsecurity/freevibe) così lo trova più gente. I bug e le idee vanno nelle [Discussioni](https://github.com/htsecurity/freevibe/discussions).
 
 MIT © htsecurity
-
-<p align="center"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/v0.2/mascot-240.png" width="120" alt="Il capibara di freevibe nel completo viola, che controlla l'orologio d'oro"></p>

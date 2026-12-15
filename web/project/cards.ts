@@ -74,6 +74,8 @@ export function createCardHost(region: HTMLElement, typing: TypingSource, onAnsw
   }
 
   async function answer(prompt: PromptWire, value: CardAnswer): Promise<AnswerOutcome> {
+    if(!handle?.node.isConnected || handle.prompt.id!==prompt.id || gone.has(prompt.id)
+      || !lastPending.some(item=>item.id===prompt.id)) return "closed";
     onAnswer?.(prompt.id, value.value, prompt);
     const result = await planePost(`/app/api/prompts/${prompt.id}/answer`, value, checks.closed);
     if (result.ok || result.status === 409 || result.status === 404) {

@@ -117,8 +117,10 @@ test("at 390x844 in Spanish the where pill is one line and the failure card's ac
   const { sandbox } = await sandboxRig(page);
   const where = page.locator("#ctl-where");
   await expect(page.locator("#ctl-where-value")).toHaveText("Tu ordenador · sin aislamiento");
-  // One line: its label and its value are as tall as the one-word label of the Modo pill.
-  const line = (await page.locator("#ctl-mode .ctl-label").boundingBox())?.height ?? 0;
+  // Compare to the visible one-word value, since control labels are now screen-reader-only.
+  const line = (await page.locator("#ctl-mode .ctl-value").boundingBox())?.height ?? 0;
+  expect(line).toBeGreaterThan(1);
+  expect(await where.locator(".ctl-value").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   for (const part of [".ctl-label", ".ctl-value"]) {
     const height = (await where.locator(part).boundingBox())?.height ?? Number.POSITIVE_INFINITY;
     expect({ part, wraps: height > line * 1.5 }).toEqual({ part, wraps: false });

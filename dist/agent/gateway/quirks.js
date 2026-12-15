@@ -5,7 +5,7 @@ import { z } from "zod";
  * - `freevibe_origin` is removed from every message;
  * - `reasoning`, `reasoning_content`, `reasoning_details` and `extra_content` (on the message and on
  *   each tool call) are removed from assistant messages, unless they came from the target provider.
- * The quirk table for Gemini dummy thought signatures stays empty until it is verified with a key (§14).
+ * Gemini may carry a per-call continuation from the same origin. Never fabricate one.
  */
 const ORIGIN = "freevibe_origin";
 const VENDOR_MESSAGE_FIELDS = new Set(["reasoning", "reasoning_content", "reasoning_details", "extra_content"]);

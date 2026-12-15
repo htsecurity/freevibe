@@ -166,26 +166,31 @@ describe("one send function: every path asks beforeRequest exactly once per send
     expect(session.history()).toHaveLength(1);
   });
 
-  it("a mock that answers 429 retry-after 1 forever stops at maxAttempts + 4 attempts", async () => {
+  it("a user choosing to wait again on 429 is still bounded by maxAttempts + 4 attempts", async () => {
     const maxAttempts = 6;
     const forever = errorAnswer({ kind: "rate_limited", retryAfterMs: 1_000, attempts: [] }, { attempts: 5, provider: "kilo" });
     const transport = scriptedTransport([], forever);
-    const host = allowingHost((gate) => (gate.attemptsUsed >= maxAttempts ? { kind: "stop", reason: "requests" } : ALLOW));
+    const host = recordingHost({
+      beforeRequest: (gate) => (gate.attemptsUsed >= maxAttempts ? { kind: "stop", reason: "requests" } : ALLOW),
+      answer: () => ({kind:"continue"}),
+    });
     const session = await hostSession(project.root, transport, host, { stepCap: maxAttempts });
     const summary = await session.runTurn("go", new AbortController().signal);
     expect(summary.stoppedBy).toBe("requests");
     expect(transport.attempts()).toBeLessThanOrEqual(maxAttempts + 4);
     expect(transport.attempts()).toBe(maxAttempts + 4);
+    expect(host.questions()).toEqual([expect.objectContaining({kind:"quota"})]);
   });
 
-  it("without beforeRequest, the step cap bounds a perpetual short 429", async () => {
+  it("without beforeRequest, the step cap still bounds explicitly accepted retries after a short 429", async () => {
     const forever = errorAnswer({ kind: "rate_limited", retryAfterMs: 1_000, attempts: [] });
     const transport = scriptedTransport([], forever);
-    const host = recordingHost();
+    const host = recordingHost({answer: () => ({kind:"continue"})});
     const session = await hostSession(project.root, transport, host, { stepCap: 4 });
     const summary = await session.runTurn("go", new AbortController().signal);
     expect(summary.stoppedBy).toBe("step-cap");
     expect(transport.sends()).toBe(4);
+    expect(host.questions().map(q => q.kind)).toEqual(["quota","quota","quota"]);
   });
 });
 

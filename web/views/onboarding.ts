@@ -25,6 +25,7 @@ const OLLAMA_DOWNLOAD = "https://ollama.com/download";
 let languageSkipped = false;
 /** The last facts drawn, so a language switch redraws the choices without asking again (D28). */
 let lastState: OnboardingState | undefined;
+const inDesktop = (): boolean => document.documentElement.dataset.desktop === "true";
 
 function choice(text: string, note: string | undefined, onClick: () => void, primary = false, extra: HTMLElement | null = null): HTMLElement {
   const button = el("button", { type: "button", className: primary ? "btn btn-primary" : "btn", text });
@@ -97,8 +98,13 @@ function skipLanguage(): void {
 }
 
 function render(state: OnboardingState): void {
+  if (lastState === undefined && inDesktop()) {
+    const services = node("welcome-services");
+    if (services instanceof HTMLDetailsElement) services.open = false;
+  }
   lastState = state;
-  showLanguageCard(state.needsLanguage);
+  // Desktop already has the language switcher in the sidebar.
+  showLanguageCard(state.needsLanguage && !inDesktop());
   // S8-R1-12: the sidebar's count when the gateway status is known, the server's otherwise.
   const status = statusState().status;
   const ready = status !== undefined ? readyCount(status).ready : state.providersReady;
@@ -182,6 +188,22 @@ async function maybeOfferSpanish(): Promise<void> {
 }
 
 export function initOnboarding(): void {
+  for (const [id, route] of [["welcome-create", "#/crear"], ["welcome-agent", "#/cuentas"]] as const) {
+    node(id).addEventListener("click", () => void finish(route));
+  }
+  node("welcome-project").addEventListener("click", async () => {
+    await finish("#/");
+    if (inDesktop()) node("open-folder").click();
+    else requestAnimationFrame(() => node("pick-choose").focus());
+  });
+  node("welcome-new").addEventListener("click", async () => {
+    await finish("#/");
+    requestAnimationFrame(() => {
+      if (node("new-folder").hidden) node("pick-new").click();
+      node("new-name").focus();
+    });
+  });
+  node("welcome-watch").addEventListener("click", () => void saveSettings({ webOnboarded: true }));
   node("welcome-lang").addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     event.preventDefault();

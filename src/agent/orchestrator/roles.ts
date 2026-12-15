@@ -55,6 +55,7 @@ const ARCHITECT_PRIORITY: readonly string[] = [
   "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
   "groq/openai/gpt-oss-120b",
   "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+  "xai/grok-4.7",
   "xai/grok-4",
   "mistral/mistral-large-latest",
   "kilo/kilo-auto/free",

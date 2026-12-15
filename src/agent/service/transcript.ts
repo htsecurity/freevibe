@@ -14,7 +14,7 @@ import { redactText, redactValue, type TextRedactor } from "./event-redact.js";
 export type LoopNotice = Extract<Notice, { readonly kind: "loop-detected" }>;
 
 export type TranscriptItem =
-  | { readonly id: string; readonly kind: "user"; readonly text: string }
+  | { readonly id: string; readonly kind: "user"; readonly text: string; readonly during?:"sent"|"received"; readonly after?:number }
   | { readonly id: string; readonly kind: "assistant"; readonly text: string; readonly origin: AnswerOrigin }
   | { readonly id: string; readonly kind: "notice"; readonly notice: LoopNotice }
   | { readonly id: string; readonly kind: "handoff"; readonly handoff: SessionHandoff };
@@ -22,7 +22,8 @@ export type TranscriptItem =
 function itemOf(entry: HistoryEntry, id: string, redactor: TextRedactor): TranscriptItem | undefined {
   const loop = loopNoticeOf(entry);
   if (loop !== undefined) return { id, kind: "notice", notice: redactValue({ kind: "loop-detected", ...loop }, redactor) };
-  if (entry.role === "user") return { id, kind: "user", text: redactText(entry.text, redactor) };
+  if (entry.role === "user") return { id, kind: "user", text: redactText(entry.text, redactor),
+    ...(entry.during ? {during:entry.during,after:entry.after??0}: {}) };
   if (entry.role === "assistant" && entry.text) return { id, kind: "assistant", text: redactText(entry.text, redactor), origin: redactValue(entry.origin, redactor) };
   return undefined;
 }

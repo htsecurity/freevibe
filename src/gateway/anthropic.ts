@@ -1,3 +1,5 @@
+import { inlinePhotos } from "../direct/input-images.js";
+import type { ImageType } from "../direct/image-format.js";
 import { anthropicModelShape, type AnthropicModelShape } from "./anthropic-models.js";
 import { clampEffort } from "./effort.js";
 import type { Target } from "./targets.js";
@@ -34,6 +36,7 @@ interface CacheMark {
 }
 
 type AnthropicBlock = CacheMark & (
+  | { readonly type: "image"; readonly source: { readonly type: "base64"; readonly media_type: ImageType; readonly data: string } }
   | { readonly type: "text"; readonly text: string }
   | { readonly type: "tool_use"; readonly id: string; readonly name: string; readonly input: Record<string, unknown> }
   | { readonly type: "tool_result"; readonly tool_use_id: string; readonly content: string }
@@ -61,6 +64,28 @@ function textOf(content: unknown): string {
   return content
     .map((part) => (typeof part === "object" && part !== null && "text" in part && typeof (part as { text?: unknown }).text === "string" ? (part as { text: string }).text : ""))
     .join("");
+}
+
+function userBlocks(content: unknown): AnthropicBlock[] {
+  if (Array.isArray(content)) {
+    const photos = inlinePhotos(content);
+    if (photos.length > 0) {
+      const blocks: AnthropicBlock[] = [];
+      let index = 0;
+      for (const part of content as unknown[]) {
+        if (part && typeof part === "object" && "type" in part && part.type === "image_url") {
+          const image = photos[index++];
+          if (!image) throw new Error("Missing image");
+          blocks.push({ type: "image", source: { type: "base64", media_type: image.mime, data: image.data } });
+        } else {
+          const text = textOf([part]);
+          if (text.trim()) blocks.push({ type: "text", text });
+        }
+      }
+      return blocks;
+    }
+  }
+  return [{ type: "text", text: textOf(content) || " " }];
 }
 
 function pushMessage(out: AnthropicMessage[], role: "user" | "assistant", blocks: AnthropicBlock[]): void {
@@ -174,8 +199,7 @@ export function toAnthropicBody(body: Readonly<Record<string, unknown>>, model: 
       const s = textOf(msg.content);
       if (s) systemParts.push(s);
     } else if (role === "user") {
-      const text = textOf(msg.content);
-      pushMessage(messages, "user", [{ type: "text", text: text || " " }]);
+      pushMessage(messages, "user", userBlocks(msg.content));
     } else if (role === "assistant") {
       const blocks: AnthropicBlock[] = [];
       const text = textOf(msg.content);

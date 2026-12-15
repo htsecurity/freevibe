@@ -54,9 +54,8 @@ export function stopReasonOf(arena, result) {
     return "error";
 }
 /**
- * Rate-limit waits one lane may sit through. The loop counts down and resends a short limit (60 s when
- * the provider gives no hint) with no end of its own, so a lane that keeps getting 429 would hold the
- * whole arena until its time cap; past this many waits the lane ends as `quota` instead.
+ * Arena's upper bound on rate-limit countdowns. The agent can end sooner,
+ * e.g. after a repeated limit, or immediately if no retry time was given.
  */
 export const MAX_RATE_LIMIT_WAITS = 2;
 /**
@@ -82,8 +81,8 @@ export function sameModelId(lane, answered) {
 const rateLimitError = (waits) => ({
     code: "upstream",
     message: {
-        en: `The provider kept answering "rate limited" (${waits} waits); this lane stopped so the others can finish.`,
-        es: `El proveedor siguió respondiendo «límite de peticiones» (${waits} esperas); este carril se paró para que los demás terminen.`,
+        en: waits ? "This model reached the request limit again after waiting. The others can finish." : "This model reached the request limit. The others can finish.",
+        es: waits ? "Este modelo volvió a alcanzar el límite de peticiones después de esperar. Los demás pueden terminar." : "Este modelo alcanzó el límite de peticiones. Los demás pueden terminar.",
     },
     detail: "rate_limited",
 });
@@ -287,6 +286,9 @@ export function createLane(input) {
         endedAt = input.clock();
         dropHeld();
         const reason = stopReasonOf(arenaReason, headlessResult);
+        // The shared loop can end on quota before this lane's own wait cap.
+        if (reason === "quota" && !state.error)
+            update({ error: rateLimitError(rateLimitWaits) }, true);
         update({ status: STATUS_OF[reason], activity: reason === "done" ? { kind: "done" } : { kind: "stopped", reason } }, true);
         const result = await finish(executor, reason, headlessResult);
         update({ activity: reason === "done" ? { kind: "done" } : { kind: "stopped", reason } }, true);

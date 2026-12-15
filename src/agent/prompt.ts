@@ -104,11 +104,12 @@ const FULL_RULES: readonly (string | null)[] = [
  */
 const STANDARD_RULES: readonly string[] = [
   "For multi-step work, start with a short plan in your reply and follow it; never write plan or TODO files into the project.",
+  "On longer tasks, briefly share a concrete finding or change of direction when useful. Skip routine narration. Keep reasoning private.",
   "Never guess package, library or CLI names: check them first (web_search/web_fetch when offered, `npm view <name>`, or --help) before installing or running them.",
   "After changing code, run the project's build or tests and fix what fails until they pass.",
   "Never present a command or result as working unless you saw it succeed; say what you could not verify.",
   "Keep going until the task is done. Ask only when blocked on something only the user has (a key, a decision): one short question, then stop.",
-  "When done, reply without tools: a short summary of what changed (file paths), how you checked it, and how to try it.",
+  "When done, reply without tools: lead with the result, then a short summary of what changed (file paths), how you checked it, and how to try it. Respect the requested format.",
 ];
 
 /** The compact profile (§6.1): six one-line rules; grep is not offered (§4.1). */

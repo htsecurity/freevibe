@@ -4,6 +4,7 @@
  * AGENTS.md files, roles, where it runs, effort, the spending cap, the last conversation under 24 h).
  * Text only, in text nodes (the wire shape is checked by wire-check.ts welcomeOf).
  */
+import { displayVersion } from "../doc-title.js";
 import { el } from "../dom.js";
 import { formatDuration } from "../format.js";
 import { t } from "../i18n.js";
@@ -58,11 +59,10 @@ function continueNode(onContinue) {
 export function welcomeNode(w, onContinue) {
     const rows = rowsOf(w).map(([key, value]) => el("div", { className: "welcome-row" }, [el("dt", { text: t(key) }), el("dd", { text: revealText(value) })]));
     return el("div", { className: "welcome-card" }, [
-        el("dl", { className: "welcome-facts" }, rows.slice(0, 4)),
         el("details", { className: "welcome-details" }, [
             el("summary", { text: t("welcomeDetails") }),
-            el("dl", { className: "welcome-facts" }, rows.slice(4)),
-            el("p", { className: "welcome-version", text: `freevibe ${w.version}` }),
+            el("dl", { className: "welcome-facts" }, rows),
+            el("p", { className: "welcome-version", text: `FreeVibe ${displayVersion(w.version)}` }),
         ]),
         // R2: no free model was ready with the team off; a typed message opens the picker instead of being sent.
         w.noModel === true ? el("p", { className: "welcome-last", id: "welcome-no-model", text: t("noFreeModel") }) : null,

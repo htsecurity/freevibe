@@ -1,3 +1,4 @@
+import { sessionActivityOf } from "./work-model.js";
 import { isRecord, localizedOf, num, str } from "./wire-check.js";
 const MODES = new Set(["ask", "auto-edit", "auto", "full", "accept-all", "plan"]);
 const FILE_STATES = new Set(["unchanged", "changed", "missing", "blocked"]);
@@ -42,7 +43,8 @@ function sessionOf(value) {
     const requests = num(value.requests);
     if (id === undefined || createdAt === undefined || updatedAt === undefined || firstPrompt === undefined || requests === undefined)
         return undefined;
-    return { id, createdAt, updatedAt, firstPrompt, requests };
+    const activity = sessionActivityOf(value.activity);
+    return { id, createdAt, updatedAt, firstPrompt, requests, ...(activity ? { activity } : {}) };
 }
 export const sessionsOf = (value) => listOf(value, sessionOf);
 export function resumeOf(value) {
@@ -61,7 +63,10 @@ function changedOf(value) {
     const path = str(value.path);
     const added = num(value.added);
     const removed = num(value.removed);
-    return index === undefined || path === undefined || added === undefined || removed === undefined ? undefined : { index, path, added, removed };
+    const current = value.current;
+    if (current !== undefined && (typeof current !== "string" || !/^[a-zA-Z0-9_-]{43}$/u.test(current)))
+        return;
+    return index === undefined || path === undefined || added === undefined || removed === undefined ? undefined : { index, path, added, removed, ...(current ? { current } : {}) };
 }
 export const changesOf = (value) => listOf(value, changedOf);
 function diffLineOf(value) {

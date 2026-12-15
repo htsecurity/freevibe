@@ -6,13 +6,17 @@
  *   `project-opened` or `project-open-failed`.
  * - Presence (D11, F4): a live TUI or `-p` marker on the same, a parent or a child folder refuses agent
  *   work (423 `heldBy`), on open and on every unpark. Another web LiveProject is not a holder.
- * - At most `maxLive` live projects (chat-only workspaces count, and are never parked). One more parks the
+ * - `maxLive` ordinary live projects (chat-only counts and is never parked). The original of an active
+ *   three-copy group can reopen in one bounded return slot. Another unrelated admission parks the
  *   least recently used idle project, or answers 409 `limit` when all are busy. A parked project unparks
  *   on its next visit, with `written: true` when the related write epochs or the tree changed meanwhile.
  * - Idle projects (no stream, no activity, no prompt, no queue for `idleParkMs`) are parked.
  * - `restartAll` is the restart fan-out (steps 1–2); `shutdown` closes everything.
  */
 import { randomBytes } from "node:crypto";
+import { previousWork } from "../direct/work-store.js";
+import { isParallelRoot } from "./project/parallel-guard.js";
+import { canReturnToOriginal, checkingAccount } from "./project/parallel-lifecycle.js";
 import type { ModeChange } from "../agent/service/mode-control.js";
 import type { SandboxAuditLine } from "./project/sandbox-desk.js";
 import type { openPersistentSandbox } from "../agent/sandbox/manager.js";
@@ -49,7 +53,7 @@ export const WEB_MAX_LIVE_PROJECTS = 3;
 export const WEB_IDLE_PARK_MS = 30 * 60 * 1_000;
 const IDLE_SWEEP_MS = 60_000;
 /** Service frames that change a project's line in the hub list (running, pendingPrompt). */
-const LIST_FRAMES: ReadonlySet<string> = new Set(["activity", "prompt-open", "prompt-closed"]);
+const LIST_FRAMES: ReadonlySet<string> = new Set(["activity", "prompt-open", "prompt-closed","session-opened"]);
 
 export type HubFailure = "not-found" | "locked" | "limit" | "cancelled" | "refused" | "failed" | "closed";
 
@@ -120,6 +124,7 @@ export interface AgentHub {
   live(pid: string): LiveProject | undefined;
   /** Every live project. */
   liveProjects(): readonly LiveProject[];
+  refreshProjects(): void;
   /** The root of any project the hub knows (live, parked or recent); read-only routes use it. */
   rootOf(pid: string): Promise<string | undefined>;
   projects(): Promise<readonly ProjectSummary[]>;
@@ -229,15 +234,25 @@ export function createAgentHub(options: HubOptions): AgentHub {
       const project = live.get(root);
       const chatOnly = project?.chatOnly === true;
       const service = project?.session.service;
+      const branch=project?.session.branch?.();
+      const sessions = chatOnly ? [] : await listing.list(root).catch(() => []);
+      // Reopening a saved copy continues its newest conversation. Report the same
+      // verified outcome on the original without waking a client or restoring grants.
+      const lastCopy=!project&&state.privacyAck&&state.trustedFolders[root]===true&&isParallelRoot(root)?sessions[0]?.id:undefined;
+      const sessionId=project?.session.sessionId()??parked.get(root)?.lastSessionId??lastCopy;
+      const active=project?.session.activeWork?.() ?? (sessionId&&!chatOnly?await previousWork(root,sessionId):undefined);
       const heldBy = chatOnly ? undefined : holderIn(markers, root);
       const lastOpenedAt = recents.find((entry) => entry.root === root)?.openedAt;
-      const sessionCount = chatOnly ? 0 : (await listing.list(root).catch(() => [])).length;
+      const sessionCount = sessions.length;
       return {
         // SC-9 (S5-R2-06): invisible characters are spelled here, before the hub stream's redaction strips bidi controls.
         pid: pidOf(root), name: chatOnly ? "Solo chat" : revealInvisible(path.basename(root) || root), displayPath: revealInvisible(project?.displayPath ?? displayFolder(root)),
         trusted: state.trustedFolders[root] === true, ...(lastOpenedAt !== undefined ? { lastOpenedAt } : {}),
         live: project !== undefined ? "open" : parked.has(root) ? "parked" : "closed",
         running: service !== undefined && service.activity() !== undefined, pendingPrompt: (service?.pending().length ?? 0) > 0,
+        ...(project&&checkingAccount(project)?{checkingAccount:true}:{}),
+        ...(branch&&!chatOnly?{branch}:{}),...(sessionId&&!chatOnly?{currentSession:sessionId}:{}),
+        ...(active&&!chatOnly?{activity:{owner:active.owner,state:active.state,at:active.at,files:active.files,...(active.model?{model:active.model}:{})}}:{}),
         chatOnly, sessionCount, ...(heldBy !== undefined ? { heldBy } : {}),
       };
     }));
@@ -283,12 +298,17 @@ export function createAgentHub(options: HubOptions): AgentHub {
     parked.set(project.root, record);
   }
 
-  async function makeRoom(): Promise<void> {
+  async function makeRoom(returning?: string): Promise<void> {
     if (live.size < maxLive) return;
-    const idle = [...live.values()].filter((project) => !project.chatOnly && project.idle()).sort((a, b) => a.lastActive() - b.lastActive());
-    const victim = idle[0];
-    if (victim === undefined) throw new HubError("limit");
-    await park(victim);
+    const projects = [...live.values()];
+    if (options.maxLive === undefined && live.size === maxLive && returning !== undefined &&
+        parked.has(returning) && canReturnToOriginal(returning, projects)) return;
+    const idle = projects.filter((project) => !project.chatOnly && project.idle()).sort((a, b) => a.lastActive() - b.lastActive());
+    // Reclaim any return slot as well as the ordinary slot, without partially
+    // evicting an idle chat when all other projects are working.
+    const needed = live.size - maxLive + 1;
+    if (idle.length < needed) throw new HubError("limit");
+    for (const victim of idle.slice(0, needed)) await park(victim);
   }
 
   const baseDeps = {
@@ -308,7 +328,9 @@ export function createAgentHub(options: HubOptions): AgentHub {
     live.set(root, project);
     parked.delete(root);
     // Every tab's sidebar shows "working" and "waits for you" from the hub list (§5.1), so it follows the work.
+    let announced:number|undefined;
     project.session.service.subscribe((frame) => {
+      if(frame.e.type==="info"&&frame.e.work&&announced!==frame.e.work.at){announced=frame.e.work.at;announce();}
       if (LIST_FRAMES.has(frame.e.type) && (frame.e.type !== "activity" || frame.e.kind === "turn")) announce();
     });
     return project;
@@ -325,7 +347,7 @@ export function createAgentHub(options: HubOptions): AgentHub {
       const again = live.get(root);
       if (again !== undefined) return again;
       if (closed) throw new HubError("closed");
-      await makeRoom();
+      await makeRoom(root);
       return createLive(root, displayFolder(root), false, parked.get(root), continueLast);
     });
     await recordRecent(root, clock()).catch((error: unknown) => log(`recent projects: ${errorKind(error)}`));
@@ -456,6 +478,7 @@ export function createAgentHub(options: HubOptions): AgentHub {
     },
     live: byPid,
     liveProjects: () => [...live.values()],
+    refreshProjects: announce,
     async rootOf(pid) {
       const known = byPid(pid)?.root ?? parkedByPid(pid)?.root;
       if (known !== undefined) return known;

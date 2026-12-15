@@ -1,4 +1,5 @@
 import { redactEvent } from "./event-redact.js";
+import { alreadyHeld } from "./step-text.js";
 import { createTextHoldBack } from "./text-hold-back.js";
 /**
  * The service's event pipeline (web spec §1.2 event-pipeline.ts, §1.4 "Redaction", D26): every event
@@ -38,7 +39,12 @@ export function createEventPipeline(options) {
     return {
         agent(event) {
             if (event.type === "text") {
-                textHold ??= createTextHoldBack(options.redactor());
+                const redactor = options.redactor();
+                // Native tools end steps outside this loop. Don't hold back the same
+                // text twice. textFrames still sanitizes every field before the wire.
+                if (!textHold && alreadyHeld(event, redactor))
+                    return textFrames(event.text);
+                textHold ??= createTextHoldBack(redactor);
                 return textFrames(textHold.push(event.text));
             }
             if (event.type === "reasoning" && event.text !== undefined) {

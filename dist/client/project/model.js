@@ -1,3 +1,5 @@
+import { latestStep, traceWork } from "./chat-steps.js";
+import { workOf } from "./work-model.js";
 import { noticeOf, noticeTone, serviceNoticeTone } from "./notice-tone.js";
 import { isRecord, localizedOf, num, promptOf, queueOf, statusOf, str } from "./wire-check.js";
 import { handoffOf, infoCardOf } from "./wire-tools.js";
@@ -9,10 +11,12 @@ function originOf(value) {
         return undefined;
     return { provider: value.provider, model: value.model, ...(typeof value.served === "string" ? { served: value.served } : {}) };
 }
+const stepIndex = (n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0 ? n : undefined;
 function storedItem(item) {
     const id = str(item.id) ?? "";
     if (item.kind === "user" && typeof item.text === "string")
-        return { kind: "user", id, text: item.text };
+        return { kind: "user", id, text: item.text,
+            ...(item.during === "sent" || item.during === "received" ? { during: item.during, after: stepIndex(item.after) ?? 0 } : {}) };
     if (item.kind === "assistant" && typeof item.text === "string") {
         const origin = originOf(item.origin);
         return { kind: "assistant", id, text: item.text, ...(origin !== undefined ? { origin } : {}) };
@@ -30,8 +34,11 @@ export function storedItems(items) {
     return items.flatMap((item) => storedItem(item) ?? []);
 }
 export function modelFromState(state) {
-    return {
+    const model = {
+        ...(state.work ? { work: state.work } : {}),
         items: storedItems(state.transcript),
+        ...(state.session.draftFrom ? { draftFrom: state.session.draftFrom } : {}),
+        parallel: /^Freevibe-[ABC]-[0-9a-f]{24}$/iu.test(state.name),
         ...(state.snapshot !== undefined ? { status: state.snapshot } : {}),
         pending: state.pending,
         queue: state.queue,
@@ -40,6 +47,8 @@ export function modelFromState(state) {
         ...(state.session.id !== undefined ? { sessionId: state.session.id } : {}),
         needsReset: false,
     };
+    // An active state replays its own user and activity frames next.
+    return state.work && !state.turn ? traceWork(model, state.work) : model;
 }
 /** What a tool call is about, for its card title: the path or the command, else the tool name. */
 export function toolTarget(name, args) {
@@ -128,6 +137,10 @@ function agentEvent(model, seq, event, words, at) {
         case "turn-end":
             return isRecord(event.summary) ? push(closeAnswer(model), { kind: "summary", id: `s${seq}`, summary: event.summary }) : model;
         case "error":
+            // ACP reports protocol failures through a compatibility HTTP envelope. Never claim an
+            // account rejection without evidence. The board keeps a bounded, typed cause instead.
+            if ((model.work?.owner === "grok" || model.work?.owner === "agy" || model.work?.owner === "opencode" || model.work?.owner === "muse") && model.work.state === "running" && isRecord(event.error) && event.error.kind === "http")
+                return closeAnswer(model);
             return push(closeAnswer(model), { kind: "error", id: `e${seq}`, errorKind: (isRecord(event.error) ? str(event.error.kind) : undefined) ?? "unknown" });
         case "advisor":
             return push(model, { kind: "line", id: `l${seq}`, key: "advisorLine", vars: { m: str(event.model) ?? "", a: str(event.advice) ?? "" } });
@@ -165,7 +178,19 @@ function userMessage(model, seq, e) {
     const clientMsgId = str(e.clientMsgId);
     if (clientMsgId !== undefined && model.items.some((item) => item.kind === "user" && item.clientMsgId === clientMsgId))
         return model;
-    return push(closeAnswer(model), { kind: "user", id: `u${seq}`, text: str(e.text) ?? "", ...(clientMsgId !== undefined ? { clientMsgId } : {}) });
+    const count = (n) => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 4;
+    if (e.during === "sent" || e.during === "received") {
+        // Keep an open answer contiguous. An update is a second instruction to
+        // this same turn. It must not split a public sentence into two bubbles.
+        const receipt = { kind: "user", id: `u${seq}`, text: str(e.text) ?? "", during: e.during, after: stepIndex(e.after) ?? latestStep(model.work), clientMsgId };
+        const at = model.items.findIndex(item => item.id === model.openAnswer);
+        if (at === -1)
+            return push(model, receipt);
+        return { ...model, items: [...model.items.slice(0, at), receipt, ...model.items.slice(at)] };
+    }
+    return push(closeAnswer(model), { kind: "user", id: `u${seq}`, text: str(e.text) ?? "",
+        ...(clientMsgId !== undefined ? { clientMsgId } : {}),
+        ...(count(e.imageCount) ? { imageCount: e.imageCount } : {}), ...(count(e.blockCount) ? { blockCount: e.blockCount } : {}) });
 }
 function serviceEvent(model, seq, e, at) {
     switch (e.type) {
@@ -198,7 +223,17 @@ function serviceEvent(model, seq, e, at) {
         case "held-draft":
             return { ...model, heldDraft: { text: str(e.text) ?? "", ...(typeof e.reason === "string" ? { reason: e.reason } : {}) } };
         case "info": {
+            if (e.work) {
+                const activity = workOf(e.work);
+                return activity ? traceWork(model, activity) : model;
+            }
             const words = localizedOf(e.text);
+            if (e.narration) {
+                if (!words || model.work?.state !== "running" || (model.work.owner !== "claude" && model.work.owner !== "codex"))
+                    return model;
+                const note = { id: "report-" + seq, text: words.es };
+                return e.narration === "inline" ? push(model, { kind: "comment", ...note }) : traceWork(model, model.work, note);
+            }
             const tone = e.tone === "ok" || e.tone === "error" ? e.tone : "warn";
             return words === undefined ? model : push(model, { kind: "info", id: `i${seq}`, text: words, tone });
         }

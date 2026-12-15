@@ -152,6 +152,7 @@ test("Plan de uso: Sí while a turn runs is not reported as applied; the plan st
   const made = rig;
   // A role already manual, so "some role is manual" proves nothing.
   await page.goto(`${made.origin}/#/ajustes/modelos`);
+  await page.locator("#model-advanced > summary").click();
   await page.locator('select[data-role="architect"]').selectOption("beta/beta-coder");
   await expect.poll(async () => (await readAppState()).roleModels.architect).toBe("beta/beta-coder");
   await page.locator("#plan-quick").click();

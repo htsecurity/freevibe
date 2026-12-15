@@ -1,3 +1,4 @@
+import { inlinePhotos } from "../direct/input-images.js";
 import { anthropicModelShape } from "./anthropic-models.js";
 import { clampEffort } from "./effort.js";
 import { inToolLoop } from "./tool-loop.js";
@@ -25,6 +26,30 @@ function textOf(content) {
     return content
         .map((part) => (typeof part === "object" && part !== null && "text" in part && typeof part.text === "string" ? part.text : ""))
         .join("");
+}
+function userBlocks(content) {
+    if (Array.isArray(content)) {
+        const photos = inlinePhotos(content);
+        if (photos.length > 0) {
+            const blocks = [];
+            let index = 0;
+            for (const part of content) {
+                if (part && typeof part === "object" && "type" in part && part.type === "image_url") {
+                    const image = photos[index++];
+                    if (!image)
+                        throw new Error("Missing image");
+                    blocks.push({ type: "image", source: { type: "base64", media_type: image.mime, data: image.data } });
+                }
+                else {
+                    const text = textOf([part]);
+                    if (text.trim())
+                        blocks.push({ type: "text", text });
+                }
+            }
+            return blocks;
+        }
+    }
+    return [{ type: "text", text: textOf(content) || " " }];
 }
 function pushMessage(out, role, blocks) {
     if (blocks.length === 0)
@@ -131,8 +156,7 @@ export function toAnthropicBody(body, model, capabilities) {
                 systemParts.push(s);
         }
         else if (role === "user") {
-            const text = textOf(msg.content);
-            pushMessage(messages, "user", [{ type: "text", text: text || " " }]);
+            pushMessage(messages, "user", userBlocks(msg.content));
         }
         else if (role === "assistant") {
             const blocks = [];

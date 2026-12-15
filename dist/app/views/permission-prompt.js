@@ -211,6 +211,11 @@ export function permissionPrompt(request, ctx, options = {}) {
             return commandPrompt(request, ctx, options);
         case "file":
             return filePrompt(request, ctx, options);
+        case "mcp": {
+            const card = permissionCard(request);
+            const lines = [request.server, request.endpoint, request.tool, request.arguments].map(revealInvisible);
+            return prompt(request, card, localized(card.title), [...lines, ...card.body.map(localized)], (option) => cardLabel(option, ctx));
+        }
         case "web":
             return webPrompt(request, ctx, options);
         default:
@@ -225,6 +230,8 @@ export function fullDiffLines(diff, ctx) {
 }
 /** What S15 commits before a compact prompt: the whole command and why, the whole URL, or the whole diff (A16.4). */
 export function permissionScrollback(request, ctx) {
+    if (request.kind === "mcp")
+        return [request.server, request.endpoint, request.tool, request.arguments].map(revealInvisible);
     if (request.kind === "file")
         return fullDiffLines(request.diff, ctx);
     const gap = ctx.theme.style.textFaint(ctx.theme.glyph.gap);

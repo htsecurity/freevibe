@@ -36,6 +36,9 @@ function merged(last, frame, pinned) {
         const added = jsonBytes(next.text) - 2;
         return { frame: { ...frame, e: { type: "text", text: before.text + next.text } }, firstSeq: last.firstSeq, bytes: last.bytes + added, pinned };
     }
+    // A work frame is a complete snapshot of the same turn, including its compact action log.
+    if (before.type === "info" && next.type === "info" && before.work && next.work && before.work.at === next.work.at && before.work.owner === next.work.owner)
+        return { frame, firstSeq: last.firstSeq, bytes: jsonBytes(frame), pinned };
     if (before.type === "status" && next.type === "status")
         return { frame, firstSeq: last.firstSeq, bytes: jsonBytes(frame), pinned };
     return undefined;

@@ -38,6 +38,7 @@ import {
   type SandboxStateWire,
 } from "../sandbox-wire.js";
 import type { LiveProject } from "../live-project.js";
+import { isParallelRoot } from "../project/parallel-guard.js";
 import { liveProject, visitProject } from "./project-access.js";
 import type { RouteContext, RouteSpec } from "./types.js";
 
@@ -107,6 +108,7 @@ async function enter(context: RouteContext): Promise<void> {
   const body = requireValid(sandboxEnterBodySchema, context.body);
   const project = await visitProject(context);
   project.touch();
+  if(isParallelRoot(project.root)) throw new PlaneError(409,"refused",{es:"Vuelve al proyecto original para usar un entorno aislado.",en:"Return to the original project to use a sandbox."});
   const started = await project.session.sandbox.enter(body);
   if (started.status === "refused") {
     if (started.reason === "chat-only") throw new PlaneError(409, "refused", SANDBOX_COPY.requiresProject);

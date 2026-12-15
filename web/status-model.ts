@@ -42,6 +42,7 @@ export interface GatewayStatus {
   readonly routes: readonly RouteStatus[];
   readonly usageToday: readonly { readonly provider: string; readonly requests: number }[];
   readonly models: readonly string[];
+  readonly imageModels?: readonly string[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -89,6 +90,7 @@ export function parseStatus(value: unknown): GatewayStatus | undefined {
     routes: list(value.routes).flatMap(route),
     usageToday: list(value.usageToday).flatMap((row) => (isRecord(row) ? [{ provider: str(row.provider), requests: num(row.requests) }] : [])),
     models: list(value.models).filter((id): id is string => typeof id === "string"),
+    ...(Array.isArray(value.imageModels)?{imageModels:value.imageModels.filter((id):id is string=>typeof id==="string"&&id.length<=256)}:{}),
   };
 }
 

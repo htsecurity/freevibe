@@ -12,6 +12,7 @@ import { freevibeHome } from "../lib/paths.js";
 import { launchRunDir } from "./launch/system.js";
 import type { AdminOptions } from "./admin.js";
 import { webShellSetting } from "./project/shell-run.js";
+import type { FolderPicker } from "./fs-pick.js";
 import { createAppPlane, type AppPlane } from "./plane.js";
 import type { MetaFeatures, WireLang } from "./protocol.js";
 
@@ -29,6 +30,9 @@ export interface DaemonPlaneOptions {
   readonly log: (line: string) => void;
   /** S8: providers, keys, settings, tools and Sistema (absent → those routes 404). */
   readonly admin?: AdminOptions;
+  /** Optional, OS-owned dialog supplied by the standalone desktop host. */
+  readonly picker?: FolderPicker;
+  readonly desktopDrafts?: boolean;
 }
 
 async function sandboxEngine(): Promise<MetaFeatures["sandboxEngine"]> {
@@ -42,10 +46,10 @@ async function sandboxEngine(): Promise<MetaFeatures["sandboxEngine"]> {
 }
 
 /** Features are detected once per process (the engine probe spawns programs); `webShell` is read live (D22). */
-function cachedFeatures(): () => Promise<MetaFeatures> {
+function cachedFeatures(native: boolean): () => Promise<MetaFeatures> {
   let features: Promise<MetaFeatures> | undefined;
   return async () => {
-    features ??= sandboxEngine().then((engine) => ({ nativePicker: process.platform === "darwin", sandboxEngine: engine, webShell: true }));
+    features ??= sandboxEngine().then((engine) => ({ nativePicker: native || process.platform === "darwin", sandboxEngine: engine, webShell: true }));
     const detected = await features;
     return { ...detected, webShell: await webShellSetting().catch(() => true) };
   };
@@ -58,7 +62,9 @@ export function createDaemonPlane(options: DaemonPlaneOptions): AppPlane {
     gatewayToken: options.gatewayToken,
     rotateGatewayToken: options.rotateGatewayToken,
     lang: options.lang,
-    features: cachedFeatures(),
+    features: cachedFeatures(options.picker !== undefined),
+    desktopDrafts: options.desktopDrafts===true,
+    ...(options.picker ? { picker: options.picker } : {}),
     log: options.log,
     extraSecrets: () => [...Object.values(options.keys).map((key) => key.value), ...Object.values(options.liveKeys?.() ?? {}).map((key) => key.value), ...options.retiredGatewayTokens()],
     runDir: launchRunDir(),

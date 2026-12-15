@@ -243,8 +243,11 @@ describe("the sandbox switch over HTTP", () => {
     const prompt = (await projectState(r)).pending.find((pending: PromptWire) => pending.id === promptId);
     expect(prompt?.kind).toBe("confirm/sandbox-reset");
     expect(prompt?.detail?.["resetFiles"]).toEqual(["notes.md"]);
+    // Exiting the sandbox precedes deleting its copy. Wait for the lock to be released before tearing down the fixture.
+    const live = r.made.stream(`/app/api/projects/${r.pid}/events`, (await projectState(r)).lastSeq);
     expect((await r.made.send("POST", `/app/api/prompts/${promptId}/answer`, { value: "yes" })).status).toBe(200);
-    await until(async () => ((await sandboxState(r)).on ? undefined : true));
+    await live.next((frame) => frame.e.type === "info" && JSON.stringify(frame.e["text"]).includes("Copia de trabajo del sandbox reiniciada"));
+    expect((await sandboxState(r)).on).toBe(false);
     expect((await projectState(r)).snapshot?.sandbox).toBeUndefined();
   });
 

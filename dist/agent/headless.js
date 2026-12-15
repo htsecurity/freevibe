@@ -36,6 +36,8 @@ export const ACTION_REFUSAL = "Automatic reply from freevibe -p: nobody declined
 function refusedLabel(request) {
     if (request.kind === "command")
         return request.command;
+    if (request.kind === "mcp")
+        return "MCP · " + request.tool;
     return request.kind === "file" ? request.diff.path : request.host;
 }
 function wrapHostExecutor(hostExec, allowed, onRefused) {
@@ -158,7 +160,7 @@ export async function runHeadless(options) {
             options.emit?.(event);
         },
         async askPermission(request) {
-            if (request.kind === "web") {
+            if (request.kind === "mcp" || request.kind === "web") {
                 refused = true;
                 refusedActions.add(refusedLabel(request));
                 return { kind: "deny", note: WEB_HOST_REFUSAL };

@@ -215,6 +215,10 @@ export async function startEmbeddedGateway(options: EmbeddedOptions = {}): Promi
               yield { type: "error", error: { kind: "network", message: uiFormat(LOCAL_NO_TOOLS, { m: safeLabel(model, MODEL_NAME_MAX) }) } };
               return;
             }
+            if(request.images?.length&&!local.capabilities.includes("vision")){
+              yield {type:"error",error:{kind:"http",status:400,message:"The current local model has no image input."}};
+              return;
+            }
             interceptor.setLocalSettings({ ...state.settings, show: local });
           } else {
             interceptor.setLocalSettings(state.settings);

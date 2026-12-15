@@ -12,6 +12,7 @@
  * next step is after each redraw (only when it was in the panel or nowhere). A judge's answer is announced
  * only while its run is on screen. The verdict is asked for in the page's language.
  */
+import { challengeByCode } from "./deck.js";
 import { byId, el } from "../dom.js";
 import { lang, localized, onLangChange, t } from "../i18n.js";
 import { sessionGet, sessionRemove, sessionSet, storageGet, storageSet } from "../storage.js";
@@ -34,7 +35,7 @@ const ORPHAN_POLL_MS = 3_000;
 /** How often the busy judge's elapsed time is redrawn. */
 const JUDGE_TICK_MS = 1_000;
 
-export type ArenaRoute = { readonly view: "new" } | { readonly view: "history" } | { readonly view: "run"; readonly runId: string };
+export type ArenaRoute = { readonly view: "new"; readonly code?: string } | { readonly view: "history" } | { readonly view: "run"; readonly runId: string; readonly blind?: boolean };
 
 /** This tab already reloaded once for this preview origin (no reload loop if the CSP still lacks it). */
 const RELOAD_KEY = "freevibe.arenaFrame";
@@ -51,6 +52,9 @@ let generation = 0;
 let view: View | undefined;
 let stream: LiveStream | undefined;
 let formState: FormState | undefined;
+const drafts = new Map<string, FormState>();
+let challenge: string | undefined;
+let blind = false;
 let frames: FrameState = { kind: "none" };
 let framesReady: Promise<void> | undefined;
 let pending: number | undefined;
@@ -147,7 +151,7 @@ async function submit(request: StartRequest, models: ArenaModelsWire): Promise<v
   const result = await arenaApi.start(request);
   if (mine !== generation) return;
   if (result.ok) {
-    window.location.hash = `#/arena/${result.data.runId}`;
+    window.location.hash = "#/arena/" + result.data.runId + (formState?.blind ? "/blind" : "");
     return;
   }
   const worst = result.detail?.worstCaseUsd;
@@ -336,7 +340,7 @@ function render(): void {
   switch (current.kind) {
     case "form":
       body().replaceChildren(renderForm({
-        models: current.models, state: formState ?? initialForm(current.models), busy: current.busy,
+        code: challenge, models: current.models, state: formState ?? initialForm(current.models), busy: current.busy,
         save: (state) => { formState = state; },
         submit: (request) => void submit(request, current.models),
         ...(current.note !== undefined ? { note: current.note() } : {}),
@@ -346,8 +350,8 @@ function render(): void {
       if (current.race.root.parentElement !== body()) body().replaceChildren(current.race.root);
       return;
     case "results":
-      if (current.run.result !== undefined) loadJudges();
-      body().replaceChildren(renderResults(current.run, { frames, reload: reloadForPreviews, vote: (lane) => vote(current.run, lane), judge: judgeHooks(current.run) }));
+      if (current.run.result !== undefined && (!blind || current.run.result.lanes.filter((lane) => lane.preview !== undefined).length < 2)) loadJudges();
+      body().replaceChildren(renderResults(current.run, { blind, frames, reload: reloadForPreviews, vote: (lane) => vote(current.run, lane), judge: judgeHooks(current.run) }));
       syncJudgeTick();
       return;
     case "history":
@@ -437,6 +441,11 @@ async function openForm(mine: number): Promise<void> {
     setView({ kind: "message", text: () => t("arError", { r: result.message !== undefined ? localized(result.message) : result.code }) });
     return;
   }
+  if (!formState) {
+    const brief = challenge ? challengeByCode(challenge, lang()) : undefined;
+    const initial = initialForm(result.data);
+    formState = { ...initial, task: brief?.task ?? "", blind: !!brief, picked: initial.picked.filter((ref) => result.data.models.some((m) => m.ref === ref && m.free)) };
+  }
   setView({ kind: "form", models: result.data, busy: false });
 }
 
@@ -461,6 +470,10 @@ export function showArena(route: ArenaRoute): void {
   closeLive();
   view = undefined;
   markTabs(route);
+  if (formState) drafts.set(challenge ?? "", formState);
+  challenge = route.view === "new" ? route.code : undefined;
+  formState = drafts.get(challenge ?? "");
+  blind = route.view === "run" && !!route.blind;
   if (route.view === "history") void openHistory(mine);
   else if (route.view === "run") void openRun(route.runId, mine);
   else void openForm(mine);
@@ -477,6 +490,11 @@ export function leaveArena(): void {
 
 export function initArena(): void {
   onLangChange(() => {
+    if (challenge && formState) {
+      const old = challengeByCode(challenge, lang() === "es" ? "en" : "es");
+      const next = challengeByCode(challenge, lang());
+      if (old && next && formState.task === old.task) formState = { ...formState, task: next.task };
+    }
     if (view?.kind === "race") view.race.relabel();
     else render();
   });

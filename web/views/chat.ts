@@ -1,4 +1,7 @@
 /** Chat rápido (P102): the conversation view and one streamed answer. Ported from the dashboard. */
+import type { InputImage } from "../project/image-format.js";
+import {messageContent,quoteButton} from "../project/message-tools.js";
+import { inviteAfterUse } from "../star.js";
 import { announce, byId, el, iconSpan } from "../dom.js";
 import { apiHistory, type AnsweredBy, type ChatMessage } from "../chat-store.js";
 import { streamChat } from "../gateway.js";
@@ -33,13 +36,14 @@ function copyAnswerButton(getText: () => string): HTMLButtonElement {
 
 function fillFoot(foot: HTMLElement, by: AnsweredBy | undefined, getText: () => string): void {
   // replaceChildren turns null into the text "null", so pass only real nodes.
-  foot.replaceChildren(...(by ? [byLine(by)] : []), copyAnswerButton(getText));
+  foot.replaceChildren(...(by ? [byLine(by)] : []), quoteButton(), copyAnswerButton(getText));
 }
 
-function userMessageNode(text: string): HTMLElement {
+function userMessageNode(body: string,n?:number,k?:number): HTMLElement {
+  const {text,receipt}=messageContent(body,n,k);
   return el("div", { className: "msg msg-user" }, [
     // Only the word is translated (and re-translated on a language switch); the separator stays.
-    el("div", { className: "bubble" }, [el("span", { className: "sr-only" }, [el("span", { dataset: { i18n: "you" }, text: t("you") }), ": "]), text]),
+    el("div", { className: "bubble" }, [el("span", { className: "sr-only" }, [el("span", { dataset: { i18n: "you" }, text: t("you") }), ": "]), text,receipt]),
   ]);
 }
 
@@ -80,7 +84,9 @@ interface Meta {
   readonly model: string;
 }
 
-export async function sendChat(prompt: string, onSaved: () => void): Promise<void> {
+export async function sendChat(prompt: string, onSaved: () => void,extra?:{
+  images?:readonly InputImage[];blocks?:readonly string[];
+}): Promise<boolean> {
   const scroller = log();
   const model = currentModel();
   const prior = apiHistory(openChat().messages);
@@ -91,7 +97,7 @@ export async function sendChat(prompt: string, onSaved: () => void): Promise<voi
   setChatEmpty(false);
   const shell = assistantShell();
   shell.body.append(thinkingNode());
-  byId("log-col", HTMLElement).append(userMessageNode(prompt), shell.node);
+  byId("log-col", HTMLElement).append(userMessageNode(prompt,extra?.images?.length,extra?.blocks?.length), shell.node);
   scroller.scrollTop = scroller.scrollHeight;
 
   beginRun();
@@ -115,7 +121,8 @@ export async function sendChat(prompt: string, onSaved: () => void): Promise<voi
   try {
     await streamChat({
       model,
-      messages: [...prior, { role: "user", content: prompt }],
+      messages: [...prior, { role: "user", content:[prompt,...(extra?.blocks??[])].join("\n\n") }],
+      ...(extra?.images?{images:extra.images}:{}),
       signal: controller.signal,
       onMeta: (value) => {
         meta = value;
@@ -125,9 +132,12 @@ export async function sendChat(prompt: string, onSaved: () => void): Promise<voi
     });
     stick = isNearBottom(scroller);
     renderer.flush();
+    if(!shell.foot.hasChildNodes()&&renderer.text.trim())fillFoot(shell.foot,by(),()=>renderer.text);
     keepAnswer(false);
+    if(renderer.text.trim())inviteAfterUse();
     const answered = currentMeta();
     announce("pg-status", answered ? partsText([part("answerDone", { p: { provider: answered.provider } })]) : t("answerDone", { p: model }));
+    return true;
   } catch (error) {
     stick = isNearBottom(scroller);
     renderer.flush();
@@ -140,6 +150,7 @@ export async function sendChat(prompt: string, onSaved: () => void): Promise<voi
       shell.foot.replaceChildren();
     }
     announce("pg-status", partsText(info.parts));
+    return false;
   } finally {
     endRun();
     if (stick) scroller.scrollTop = scroller.scrollHeight;

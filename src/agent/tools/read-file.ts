@@ -422,7 +422,7 @@ async function executeRead(deps: FileToolDeps, args: ReadFileArgs, context: Tool
   deps.ledger.record(resolved.target.real, fingerprintOf(read.file.bytes, read.file.mtimeMs));
   const lines = redactedLines(read.file.bytes.toString("utf8"), context.redactor);
   const window = numberedWindow(lines, args.offset ?? 1, args.limit, context.outBudgetChars);
-  return { content: window.content, ok: true, summary: { es: `${window.shown} líneas`, en: `${window.shown} lines` } };
+  return { content: window.content, ok: true, summary: window.shown===1?{es:"1 línea",en:"1 line"}:{ es: `${window.shown} líneas`, en: `${window.shown} lines` } };
 }
 
 export function createReadFileTool(deps: FileToolDeps): Tool<ReadFileArgs> {

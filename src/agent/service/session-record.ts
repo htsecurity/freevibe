@@ -22,6 +22,8 @@ export interface ChangedFile {
 }
 
 export interface SessionRecord {
+  /** Locally observed, redacted changes during a consented native turn. */
+  nativeChanges(diffs:readonly FileDiff[]):void;
   /** A raw core event of this session. */
   observe(event: AgentEvent): void;
   /** A `!` command's output (already redacted by the shell runner). */
@@ -87,6 +89,11 @@ export function createSessionRecord(now: () => number): SessionRecord {
 
   return {
     observe,
+    nativeChanges(values){
+      const next=new Map(diffs);
+      for(const value of values){noteChanged(value);next.set(value.path,value);}
+      diffs=next;
+    },
     noteOutput: (text) => { output = text; },
     changes: () => changed,
     diffAt(index) {

@@ -53,7 +53,7 @@ test("choosing a language on the welcome page saves it for the terminal too; Sal
   expect(target.config().lang).toBeUndefined();
   await page.reload();
   await page.locator("#welcome-lang").getByRole("button", { name: "English" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Welcome to freevibe" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome to Freevibe" })).toBeVisible();
   await expect.poll(() => target.config().lang).toBe("en");
 });
 
@@ -234,29 +234,29 @@ test("Ajustes › General › Tema overrides the system scheme on every page and
   await boot(page, "#/ajustes/general");
   const theme = page.getByRole("group", { name: "Tema" });
   await expect(theme.getByRole("button", { name: "Sistema" })).toHaveAttribute("aria-pressed", "true");
-  expect(await tokenOf(page, "--bg")).toBe("#fbfafc");
+  expect(await tokenOf(page, "--bg")).toBe("#fcfcfc");
   await theme.getByRole("button", { name: "Oscuro" }).click();
   await expect(theme.getByRole("button", { name: "Oscuro" })).toHaveAttribute("aria-pressed", "true");
-  expect(await tokenOf(page, "--bg")).toBe("#131116");
+  expect(await tokenOf(page, "--bg")).toBe("#101113");
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
-  expect(await themeColor(page, "light")).toBe("#131116");
+  expect(await themeColor(page, "light")).toBe("#101113");
   await expect(page.locator(".side .logo-on-dark")).toHaveCSS("display", "block");
   await expect(page.locator(".side .logo-on-light")).toHaveCSS("display", "none");
   await page.goto(page.url().replace(/#.*$/u, "#/proveedores"));
-  expect(await tokenOf(page, "--bg")).toBe("#131116");
+  expect(await tokenOf(page, "--bg")).toBe("#101113");
   await page.reload();
   await expect(page.locator("#prov-actions")).toBeVisible();
-  expect(await tokenOf(page, "--bg")).toBe("#131116");
+  expect(await tokenOf(page, "--bg")).toBe("#101113");
   expect(await page.evaluate(() => localStorage.getItem("freevibe.theme"))).toBe("dark");
   // The other way round: a dark system with Claro chosen.
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(page.url().replace(/#.*$/u, "#/ajustes/general"));
   await page.getByRole("group", { name: "Tema" }).getByRole("button", { name: "Claro" }).click();
-  expect(await tokenOf(page, "--bg")).toBe("#fbfafc");
-  expect(await themeColor(page, "dark")).toBe("#fbfafc");
+  expect(await tokenOf(page, "--bg")).toBe("#fcfcfc");
+  expect(await themeColor(page, "dark")).toBe("#fcfcfc");
   await page.getByRole("group", { name: "Tema" }).getByRole("button", { name: "Sistema" }).click();
-  expect(await tokenOf(page, "--bg")).toBe("#131116");
-  expect(await themeColor(page, "dark")).toBe("#131116");
+  expect(await tokenOf(page, "--bg")).toBe("#101113");
+  expect(await themeColor(page, "dark")).toBe("#101113");
   expect(await page.evaluate(() => localStorage.getItem("freevibe.theme"))).toBeNull();
 });
 
@@ -308,7 +308,7 @@ test("switching language on Bienvenida re-renders its choices and the ready line
   const choices = page.locator("#welcome-choices");
   await expect(choices).toContainText(`Empezar ya con ${KEYLESS_NAME}, sin clave`);
   await switchLang(page, "en");
-  await expect(page.locator("#welcome-h1")).toHaveText("Welcome to freevibe");
+  await expect(page.locator("#welcome-h1")).toHaveText("Welcome to Freevibe");
   await expect(choices).toContainText(`Start now with ${KEYLESS_NAME}, no key`);
   await expect(choices).not.toContainText("sin clave");
   await expect(page.locator("#welcome-ready")).toHaveText(/provider/u);
@@ -470,7 +470,7 @@ test("UI-02: a language chosen on the welcome page stays answered while its save
     await route.continue();
   });
   await page.locator("#welcome-lang").getByRole("button", { name: "English" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Welcome to freevibe" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome to Freevibe" })).toBeVisible();
   await expect.poll(() => target.config().lang, { timeout: 5000 }).toBe("en");
   await expect(page.locator("#welcome-lang")).toBeHidden();
 });

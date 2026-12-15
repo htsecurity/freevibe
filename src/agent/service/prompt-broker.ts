@@ -39,7 +39,7 @@ const MAX_FIELD = 1_000;
 export const MAX_SELECTION = 2_000;
 
 export type PromptKind =
-  | "permission/file" | "permission/command" | "permission/web"
+  | "permission/file" | "permission/command" | "permission/web" | "permission/mcp"
   | "question/repeating" | "question/markup-leak" | "question/quota" | "question/spend-checkpoint" | "question/model-failed"
   | "consent/full-mode" | "consent/accept-all" | "consent/paid-model" | "consent/unknown-price" | "consent/trust-folder" | "consent/home-folder" | "consent/refused-folder"
   | "confirm/undo" | "confirm/undo-overwrite" | "confirm/sandbox-resume" | "confirm/sandbox-apply" | "confirm/sandbox-reset" | "confirm/vm-stop"

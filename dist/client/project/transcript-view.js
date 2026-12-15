@@ -6,12 +6,16 @@
  * and info cards (S6, tool-items.ts). Rendering is keyed:
  * an item whose object did not change keeps its node, so streaming text redraws one answer only.
  */
-import { el } from "../dom.js";
+import { messageContent, quoteButton } from "./message-tools.js";
+import { el, iconSpan } from "../dom.js";
+import { managedActivity, stepList } from "./step-list.js";
+import { stepByStep } from "./conversation-view.js";
+import { steerCopy } from "./steer.js";
 import { formatElapsed } from "../format.js";
 import { lang, localized, t } from "../i18n.js";
 import { renderRich } from "../md.js";
 import { diffNode } from "./card-detail.js";
-import { summaryParts } from "./labels.js";
+import { originName, summaryParts } from "./labels.js";
 import { thoughtFromEnd } from "./model.js";
 import { revealText } from "./reveal.js";
 import { cardNode, handoffNode, shellNode } from "./tool-items.js";
@@ -24,7 +28,7 @@ const PRIVACY_KEYS = {
 /** `alpha › alpha-coder · gratis · en la nube, puede entrenar` (the TUI's answer tag plus its privacy line). */
 function originText(origin) {
     const privacy = origin.privacy !== undefined ? PRIVACY_KEYS[origin.privacy] : undefined;
-    return [`${origin.provider} › ${origin.served ?? origin.model}`, origin.free === true ? t("modelFree") : undefined, privacy !== undefined ? t(privacy) : undefined]
+    return [originName(origin), origin.free === true ? t("modelFree") : undefined, privacy !== undefined ? t(privacy) : undefined]
         .filter((part) => part !== undefined)
         .join(" · ");
 }
@@ -35,7 +39,7 @@ function originNode(origin) {
 function assistantNode(item) {
     const body = el("div", { className: "rich" });
     renderRich(body, item.text);
-    return el("div", { className: "msg msg-ai" }, [body, item.origin !== undefined ? originNode(item.origin) : null]);
+    return el("div", { className: "msg msg-ai" }, [body, item.origin !== undefined ? originNode(item.origin) : null, quoteButton()]);
 }
 function toolStateText(item) {
     if (item.state === "running")
@@ -49,11 +53,22 @@ function toolStateText(item) {
 }
 /** The tool whose whole output `GET /output` holds (the TUI's /salida: the last command run). */
 const OUTPUT_TOOL = "run_command";
+function toolLabel(name) {
+    const labels = new Map([
+        ["read_file", ["Leer archivo", "Read file"]], ["write_file", ["Guardar archivo", "Save file"]],
+        ["edit_file", ["Editar archivo", "Edit file"]], ["run_command", ["Ejecutar comando", "Run command"]],
+        ["list_files", ["Ver archivos", "List files"]], ["list_dir", ["Ver carpeta", "List folder"]],
+        ["search_files", ["Buscar en archivos", "Search files"]], ["mcp_call", ["Consulta MCP", "MCP request"]],
+    ]);
+    return labels.get(name)?.[lang() === "es" ? 0 : 1] ?? name;
+}
 function toolNode(item) {
     const decision = item.decision === "approved" ? t("toolApproved") : item.decision === "denied" ? t("toolDenied") : "";
+    const fact = stepByStep() ? managedActivity(item.name, item.state) : undefined;
     const head = el("p", { className: "tool-head" }, [
-        el("span", { className: "tool-name", text: item.name }),
-        el("code", { className: "tool-target", text: revealText(item.target) }),
+        fact ? el("span", { className: "trace-dot", "aria-hidden": "true" }, [iconSpan(fact.icon)]) : null,
+        el("span", { className: "tool-name", text: fact?.verb ?? toolLabel(item.name), title: item.name }),
+        item.target !== item.name ? el("code", { className: fact ? "tool-target trace-target" : "tool-target", text: revealText(item.target) }) : null,
         el("span", { className: "tool-state", text: toolStateText(item) }),
         decision !== "" ? el("span", { className: "tool-decision", dataset: { decision: item.decision ?? "" }, text: decision }) : null,
     ]);
@@ -63,7 +78,9 @@ function toolNode(item) {
     // "Salida completa" (P23, S6-R1-11) opens the output viewer; only the newest command's card shows it (see render).
     const full = cut && item.name === OUTPUT_TOOL ? el("p", { className: "out-actions out-latest" }, [el("button", { type: "button", className: "btn btn-ghost out-full", dataset: { output: "open" }, text: t("toolOutput") })]) : null;
     const diff = item.diff !== undefined ? el("details", { className: "tool-diff" }, [el("summary", { text: `${t("toolDiff")} · +${item.diff.added} −${item.diff.removed}` }), diffNode(item.diff)]) : null;
-    return el("div", { className: "msg tool", dataset: { state: item.state } }, [head, output, full, diff]);
+    if (fact && item.state === "ok")
+        head.append(el("span", { className: "trace-complete", "aria-hidden": "true" }, [iconSpan("check")]));
+    return el("div", { className: fact ? "msg tool managed-step" : "msg tool", dataset: { state: item.state } }, [head, output, full, diff]);
 }
 function summaryNode(item) {
     const text = summaryParts(item.summary)
@@ -92,8 +109,17 @@ function thoughtNode(item) {
 }
 export function itemNode(item) {
     switch (item.kind) {
-        case "user":
-            return el("div", { className: "msg msg-user" }, [el("div", { className: "bubble", text: item.text })]);
+        case "user": {
+            const { text, receipt } = messageContent(item.text, item.imageCount, item.blockCount);
+            const during = item.during && el("small", { className: "steer-receipt", title: steerCopy(lang()).tip }, [iconSpan("steer"), steerCopy(lang())[item.during]]);
+            return el("div", { className: "msg msg-user" }, [el("div", { className: "bubble" }, [during ?? null, text, receipt])]);
+        }
+        case "steps": return stepList(item);
+        case "comment": {
+            const text = el("div", { className: "rich" });
+            renderRich(text, item.text);
+            return el("div", { className: "msg trace-note" }, [text]);
+        }
         case "assistant":
             return assistantNode(item);
         case "tool":
@@ -139,9 +165,24 @@ export function createTranscriptView(column, actions = NO_ACTIONS) {
         render(items) {
             last = items;
             const next = new Map();
+            let refocus;
             const nodes = items.map((item) => {
                 const old = drawn.get(item.id);
-                const node = old !== undefined && old.item === item ? old.node : itemNode(item);
+                const same = old && (old.item === item ||
+                    item.kind === "comment" && old.item.kind === "comment" && item.text === old.item.text ||
+                    item.kind === "steps" && old.item.kind === "steps" && old.item.omitted === item.omitted && JSON.stringify(old.item.nodes) === JSON.stringify(item.nodes) ||
+                    item.kind === "assistant" && old.item.kind === "assistant" && old.item.text === item.text && old.item.origin === item.origin);
+                const node = same && old ? old.node : itemNode(item);
+                if (!same && old && item.kind === "steps") {
+                    for (const d of node.querySelectorAll(".trace-fold")) {
+                        const prev = old.node.querySelector(`.trace-fold[data-from="${d.dataset.from}"]`);
+                        if (!prev)
+                            continue;
+                        d.open = prev.open;
+                        if (prev.contains(document.activeElement))
+                            refocus = d.querySelector("summary") ?? undefined;
+                    }
+                }
                 next.set(item.id, { item, node });
                 return node;
             });
@@ -158,6 +199,7 @@ export function createTranscriptView(column, actions = NO_ACTIONS) {
             });
             while (column.children.length > nodes.length)
                 column.lastElementChild?.remove();
+            refocus?.focus({ preventScroll: true });
             // The output viewer shows the newest command's output, so only that card offers it.
             const latest = latestOutputId(items);
             for (const [id, { node }] of drawn)

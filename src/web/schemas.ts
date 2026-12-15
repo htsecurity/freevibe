@@ -4,6 +4,10 @@
  * (§2.1): a body may hold a pasted secret.
  */
 import { z } from "zod";
+import { modelId, reasoningLevels, speedLevels } from "../direct/model-types.js";
+import { chooseMcp } from "../addons/mcp.js";
+import { isNativeMode, projectPermissions, validPermission } from "../direct/project-permissions.js";
+import { acpAgents, acpValue, needsAcpModel } from "../direct/acp-types.js";
 import { hasInvisible } from "../lib/sanitize.js";
 
 /** 32 random bytes, base64url without padding: launch codes, app tokens, mint headers, challenge nonces. */
@@ -115,7 +119,37 @@ export const transcriptQuerySchema = z.object({ before: z.string().regex(/^\d{1,
 export const optionalTranscriptQuerySchema = z.object({ before: z.string().regex(/^\d{1,7}$/u).optional() }).strict();
 
 export const MAX_INPUT_CHARS = 100_000;
-export const inputBodySchema = z.object({ text: z.string().min(1).max(MAX_INPUT_CHARS), clientMsgId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u) }).strict();
+const projectAgentSchema = z.enum(["claude", "codex"]);
+export const agentModelsSchema = z.strictObject({ agent: projectAgentSchema });
+const permissionSchema = z.enum(projectPermissions);
+export const agentAccessSchema = z.strictObject({
+  agent: projectAgentSchema, permission: permissionSchema, confirm: z.literal(true), sessionId: z.string().min(1).max(128),
+}).refine(({ agent, permission }) => isNativeMode(permission) && validPermission(agent, permission));
+export const abortBodySchema=z.strictObject({sessionId:z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u).optional(),at:z.number().int().safe().nonnegative().optional()});
+export const steerBodySchema=z.strictObject({
+  sessionId:z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u),
+  turn:z.string().uuid(),
+  clientMsgId:z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u),
+  acp:z.strictObject({who:z.literal("grok"),grant:token32Schema,model:z.string().regex(acpValue).optional(),level:z.string().regex(acpValue).optional()}),
+  text:z.string().trim().min(1).max(8000).optional(),
+  itemId:z.string().regex(/^[A-Za-z0-9_-]{22}$/u).optional(),
+}).refine(v=>(v.itemId===undefined)!==(v.text===undefined));
+export const inputBodySchema = z.strictObject({
+  assignmentDraft:z.literal(true).optional(),
+  sessionId:z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u).optional(),
+  acp:z.strictObject({who:z.enum(acpAgents),grant:token32Schema,model:z.string().regex(acpValue).optional(),level:z.string().regex(acpValue).optional()}).optional(),
+  skill: z.string().regex(/^[a-f0-9]{32}$/u).optional(), mcp: chooseMcp.optional(),
+  model: z.strictObject({ id: z.string().regex(modelId), effort: z.enum(reasoningLevels).optional(), speed: z.enum(speedLevels).optional(), advisor:z.enum(["claude-opus-5-5","claude-sonnet-5-5"]).optional(), ultracode: z.enum(["session", "xhigh"]).optional() }).optional(),
+  agent: projectAgentSchema.optional(), permission: permissionSchema.optional(), grant: token32Schema.optional(),
+  text: z.string().min(1).max(MAX_INPUT_CHARS), clientMsgId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u),
+}).refine(({ agent, permission, grant, model, acp, mcp }) => {
+  if (acp) return !agent && !permission && !grant && !model && !mcp && (!!acp.model || (!acp.level && !needsAcpModel(acp.who)));
+  if (model && !agent) return false;
+  if (model?.advisor && (agent!=="claude"||model.id===model.advisor)) return false;
+  if (model?.ultracode && (agent !== "claude" || (model.ultracode === "xhigh" && model.effort !== "xhigh"))) return false;
+  if (!permission) return grant === undefined;
+  return !!agent && validPermission(agent, permission) && isNativeMode(permission) === (grant !== undefined);
+});
 
 /** `POST /projects/:pid/files` (F13: the text may hold a pasted secret, so it rides in the body). */
 export const fileCompleteBodySchema = z
@@ -141,7 +175,7 @@ export type ModeBody = z.infer<typeof modeBodySchema>;
 export const resumeBodySchema = z.object({ sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u) }).strict();
 
 /** `POST /changes/diff` (P21, F13): an index `GET /changes` issued; never a path. */
-export const diffBodySchema = z.object({ index: z.number().int().min(0).max(1_000_000_000) }).strict();
+export const diffBodySchema = z.object({ index: z.number().int().min(0).max(1_000_000_000), current:z.string().regex(/^[A-Za-z0-9_-]{43}$/u).optional() }).strict();
 
 /** `POST /undo` (P22): the plan id `GET /undo` returned. */
 export const undoBodySchema = z.object({ turnId: z.string().min(1).max(200) }).strict();

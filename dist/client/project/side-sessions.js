@@ -11,6 +11,9 @@
 import { planeGet, planePost } from "../api.js";
 import { byId, el, iconSpan } from "../dom.js";
 import { lang, t } from "../i18n.js";
+import { family, copyInfo } from "./parallel-data.js";
+import { glyph, stateLamp, shortModel, clockMark } from "./thread-identity.js";
+import { owner, states } from "./work-model.js";
 import { closeDrawer } from "../views/shell.js";
 import { sessionRefusalKey } from "./session-refusal.js";
 import { relativeWhen, sideRowName, sideRowSpoken, sideSessionList } from "./side-sessions-model.js";
@@ -28,11 +31,15 @@ const again = new Set();
 let shown;
 let rerender = () => undefined;
 const api = (pid, path) => `/app/api/projects/${pid}/${path}`;
+/** Search only already-loaded summaries, including folded threads. A search never resumes a session. */
+export function sessionMatches(pid) {
+    return lists.get(pid)?.sessions ?? [];
+}
 /** A project whose conversations can be listed (stored ones; chat-only keeps none). */
 const listable = (project) => !project.chatOnly && project.heldBy === undefined;
 const fetchable = (project) => listable(project) && project.live === "open";
 function isOpen(project) {
-    return folded.get(project.pid) === false || (folded.get(project.pid) === undefined && project.pid === shown?.pid);
+    return folded.get(project.pid) === false || (folded.get(project.pid) === undefined && (project.pid === shown?.pid || project.live === "open" || !!shown && project.pid === copyInfo(shown.pid)?.parentPid || family(project.pid).length > 0));
 }
 async function load(pid) {
     if (inFlight.has(pid)) {
@@ -43,7 +50,11 @@ async function load(pid) {
     try {
         do {
             again.delete(pid);
+            if (known.get(pid)?.live !== "open")
+                break;
             const result = await planeGet(api(pid, "sessions"), sessionsOf);
+            if (known.get(pid)?.live !== "open" || !result.ok && result.status === 404)
+                break;
             lists.set(pid, result.ok ? { sessions: result.data } : { ...lists.get(pid), failed: true });
         } while (again.has(pid));
     }
@@ -129,16 +140,27 @@ function whenText(at) {
     return t(when.unit === "minute" ? "sideMinutes" : when.unit === "hour" ? "sideHours" : "sideDays", { n: when.value });
 }
 function sessionRow(pid, row) {
+    const project = known.get(pid);
+    const isLive = project?.currentSession === row.id;
+    const summary = lists.get(pid)?.sessions?.find(s => s.id === row.id);
+    const info = (isLive && project?.activity) || summary?.activity;
     const label = row.label ?? t("sessionUntitled");
-    // The requests and the time are in the tooltip and the accessible name (P17), the row stays one line.
+    const status = isLive && project?.pendingPrompt ? "waiting" : isLive && project?.running ? "running" : info?.state === "running" ? "unconfirmed" : info?.state;
+    const state = status === "waiting" ? (lang() === "es" ? "Tu permiso" : "Permission") : status ? states[status][lang() === "es" ? 0 : 1] : "";
+    const model = info ? shortModel(info) : "";
+    const extra = [info && owner[info.owner], model, state].filter(Boolean).join(" · ");
+    // The first line is for the task. Provider, state and time stay anchored below it.
     // The name is the row's own text (a2#7): the requests sit between title and time for screen readers only.
     const link = el("a", {
-        href: `#/p/${pid}/s/${row.id}`, className: "side-session", title: sideRowName(row, whenText(row.updatedAt), t), "aria-current": row.current ? "true" : null,
-        dataset: { key: `s:${pid}:${row.id}`, session: row.id },
+        href: `#/p/${pid}/s/${row.id}`, className: "side-session", title: [sideRowName(row, whenText(row.updatedAt), t), extra].filter(Boolean).join("\n"), "aria-description": extra || undefined, "aria-current": row.current ? "true" : null,
+        dataset: { key: `s:${pid}:${row.id}`, session: row.id, state: status ?? "quiet" },
     }, [
+        stateLamp(status, state), glyph(info?.owner),
         el("span", { className: "side-session-title", text: label }),
         el("span", { className: "sr-only", text: sideRowSpoken(row, t) }),
-        el("span", { className: "side-session-when", text: whenText(row.updatedAt) }),
+        el("span", { className: "thread-model", "aria-hidden": "true", text: [model, state].filter(Boolean).join(" · ") }),
+        el("span", { className: "side-session-when", dataset: { when: String(row.updatedAt) }, "aria-hidden": "true", text: clockMark(row.updatedAt, lang() === "es") }),
+        el("span", { className: "sr-only", text: whenText(row.updatedAt) }),
     ]);
     link.addEventListener("click", (event) => {
         // A new tab or window (or a middle click) gets the read-only view of the link (F14).
@@ -153,6 +175,8 @@ function listBody(project) {
     const loaded = lists.get(project.pid);
     if (loaded?.sessions === undefined)
         return loaded?.failed === true ? [el("li", { className: "side-hint", text: t("sideFailed") })] : [];
+    if (loaded.sessions.length === 0 && family(project.pid).length)
+        return [];
     if (loaded.sessions.length === 0)
         return [el("li", { className: "side-hint", text: t("sideEmpty") })];
     const all = showAll.has(project.pid);
@@ -173,12 +197,12 @@ function newButton(project) {
     if (project.heldBy !== undefined || (project.live !== "open" && project.live !== "parked"))
         return null;
     const label = t("sideNewIn", { name: project.name });
-    const button = el("button", { type: "button", className: "icon-btn proj-new", "aria-label": label, title: label, dataset: { key: `n:${project.pid}` } }, [iconSpan("new")]);
+    const button = el("button", { type: "button", className: "icon-btn proj-new", "aria-label": label, title: label, dataset: { key: `n:${project.pid}` } }, [iconSpan("plus")]);
     button.addEventListener("click", () => void startNew(project.pid));
     return button;
 }
 function toggleButton(project, open) {
-    if (!listable(project) || (project.live !== "open" && lists.get(project.pid)?.sessions === undefined))
+    if (!listable(project) || (project.live !== "open" && lists.get(project.pid)?.sessions === undefined && !family(project.pid).length))
         return null;
     const label = t("sideToggle", { name: project.name });
     const button = el("button", {
@@ -200,6 +224,7 @@ export function sideProjectItem(project, link) {
     const note = notes.get(project.pid);
     return el("li", { className: "proj-item", dataset: { pid: project.pid } }, [
         el("div", { className: "proj-row" }, [link, newButton(project), toggle]),
+        open && project.branch ? el("div", { className: "side-branch", title: project.branch }, [iconSpan("fork"), el("span", { text: project.branch })]) : null,
         open ? el("ul", { className: "side-sessions", id: `side-sessions-${project.pid}` }, listBody(project)) : null,
         note !== undefined ? el("p", { className: "side-note", role: "status", text: note }) : null,
     ]);
@@ -213,8 +238,13 @@ export function keepingFocus(draw) {
     if (key === undefined)
         return;
     const next = [...root.querySelectorAll("[data-key]")].find((node) => node.dataset.key === key);
-    next?.focus();
+    next?.focus({ preventScroll: true });
 }
 export function initSideSessions(draw) {
     rerender = draw;
+    const refreshTimes = () => { if (!document.hidden)
+        for (const e of document.querySelectorAll(".side-session-when[data-when]"))
+            e.textContent = clockMark(Number(e.dataset.when), lang() === "es"); };
+    document.addEventListener("visibilitychange", refreshTimes);
+    setInterval(refreshTimes, 60_000);
 }

@@ -14,7 +14,10 @@ import { endThink, splitThink, THINK_START, type ThinkState } from "./think-spli
 
 /* ───────────────────────── Chunks (the zod boundary) ───────────────────────── */
 
+import { attachContinuation, signatureOf } from "./tool-continuation.js";
+
 export interface ToolCallDelta {
+  readonly continuation?: string;
   readonly index?: number;
   readonly id?: string;
   readonly name?: string;
@@ -139,6 +142,7 @@ function toolCallsOf(message: Message, indexByPosition: boolean): readonly ToolC
   return calls.map((call, position) => {
     const index = call.index ?? (indexByPosition ? position : undefined);
     const args = argsText(call.function?.arguments);
+    const continuation = signatureOf(call.extra_content);
     const separate = index === undefined && !call.id && position > 0;
     return {
       ...(index === undefined ? {} : { index }),
@@ -146,6 +150,7 @@ function toolCallsOf(message: Message, indexByPosition: boolean): readonly ToolC
       ...(call.function?.name ? { name: call.function.name } : {}),
       ...(args === undefined ? {} : { args }),
       ...(separate ? { separate } : {}),
+      ...(continuation ? { continuation } : {}),
     };
   });
 }
@@ -201,6 +206,7 @@ export function completionToChunk(value: unknown): StreamChunk | undefined {
 /* ───────────────────────── The answer reducer ───────────────────────── */
 
 interface CallDraft {
+  readonly continuation?: string;
   readonly index: number;
   readonly id?: string;
   readonly name: string;
@@ -282,14 +288,15 @@ function mergedName(current: string, incoming: string | undefined): string {
 
 function applyToolDelta(calls: readonly CallDraft[], delta: ToolCallDelta): readonly CallDraft[] {
   const target = targetOf(calls, delta);
+  const opaque = delta.continuation ? { continuation: delta.continuation } : {};
   if (target === -1) {
     const index = delta.index ?? calls.reduce((max, call) => Math.max(max, call.index + 1), 0);
-    return [...calls, { index, ...(delta.id ? { id: delta.id } : {}), name: delta.name ?? "", args: delta.args ?? "" }];
+    return [...calls, { index, ...opaque, ...(delta.id ? { id: delta.id } : {}), name: delta.name ?? "", args: delta.args ?? "" }];
   }
   return calls.map((call, position) =>
     position !== target
       ? call
-      : { ...call, ...(call.id || !delta.id ? {} : { id: delta.id }), name: mergedName(call.name, delta.name), args: call.args + (delta.args ?? "") },
+      : { ...call, ...opaque, ...(call.id || !delta.id ? {} : { id: delta.id }), name: mergedName(call.name, delta.name), args: call.args + (delta.args ?? "") },
   );
 }
 
@@ -412,7 +419,7 @@ function finalCalls(drafts: readonly CallDraft[]): readonly ToolCall[] {
     let id = call.id ?? `call_missing_${position}`;
     while (!call.id && taken.has(id)) id = `${id}_`;
     taken.add(id);
-    return { id, name: call.name, args: call.args };
+    return attachContinuation({ id, name: call.name, args: call.args }, call.continuation);
   });
 }
 

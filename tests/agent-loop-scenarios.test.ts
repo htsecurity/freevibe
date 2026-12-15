@@ -101,6 +101,17 @@ describe("§12.2 scenario 3: 429 on every target mid-task", () => {
     expect(toolResults(session)).toHaveLength(1);
   });
 
+  it("opens the quota choice on a second short 429 instead of polling indefinitely", async () => {
+    const limited=()=>errorAnswer({kind:"rate_limited",retryAfterMs:5000,attempts:[{provider:"alpha",model:"m",kind:"rate_limited",status:429}]});
+    const transport=scriptedTransport([limited(),limited(),textAnswer("beta","unexpected")]);
+    const host=recordingHost({answer:()=>({kind:"stop"})});
+    const session=await hostSession(project.root,transport,host);
+    const summary=await session.runTurn("go",signal());
+    expect(transport.sends()).toBe(2);
+    expect(host.questions()).toEqual([expect.objectContaining({kind:"quota"})]);
+    expect(summary.stoppedBy).toBe("quota");
+  });
+
   it("over 120 s opens the quota card; «wait until» resends after the wait", async () => {
     const transport = scriptedTransport([
       first,

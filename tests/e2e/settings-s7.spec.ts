@@ -54,6 +54,13 @@ async function rigWith(page: Page, plane?: ProjectRigOptions["plane"]): Promise<
 async function openSettings(page: Page, rig: ProjectRig, which: "modelos" | "ia-local"): Promise<void> {
   await page.goto(`${rig.origin}/#/ajustes/${which}`);
   await expect(page.locator(`[data-settings="${which}"]`)).toBeVisible();
+  if (which === "modelos") await showAdvanced(page);
+}
+
+async function showAdvanced(page: Page): Promise<void> {
+  const panel = page.locator("#model-advanced");
+  if (!await panel.evaluate((el) => (el as HTMLDetailsElement).open)) await panel.locator("summary").click();
+  await expect(page.locator("#ms-agent-group")).toBeVisible();
 }
 
 interface RolesData { readonly roles: readonly { readonly role: string; readonly manual: boolean; readonly model?: string }[]; readonly strategy: string }
@@ -148,6 +155,12 @@ test("Actualizar catálogo asks first; Sí downloads once and shows the versions
   expect(calls).toBe(1);
 });
 
+/** Handle the isolated test catalog (port 9) and the bundled default (11434). */
+function ollamaFetch(port: number): typeof fetch {
+  return (input: string | URL | Request, init?: RequestInit): Promise<Response> =>
+    fetch(String(input).replace(/127\.0\.0\.1:(?:11434|9)(?=\/)/u, `127.0.0.1:${port}`), init);
+}
+
 /** A fake Ollama on a loopback port: one usable model, one without tools, a `:cloud` one and a remote-served one. */
 async function fakeOllama(): Promise<{ readonly server: Server; readonly port: number }> {
   const GB = 1024 ** 3;
@@ -172,9 +185,7 @@ async function fakeOllama(): Promise<{ readonly server: Server; readonly port: n
 test("IA local: only models that run here; Usar este during a turn waits for it, then the project runs that model", { tag: "@P25" }, async ({ page }) => {
   const ollama = await fakeOllama();
   closers.push(() => new Promise<void>((resolve) => ollama.server.close(() => resolve())));
-  // The listing asks the catalog's Ollama provider: the test catalog's `local` (port 9), or the shipped default.
-  const fetchImpl = (input: string | URL | Request, init?: RequestInit): Promise<Response> =>
-    fetch(String(input).replace(/127\.0\.0\.1:(?:11434|9)(?=\/)/u, `127.0.0.1:${ollama.port}`), init);
+  const fetchImpl = ollamaFetch(ollama.port);
   const rig = await rigWith(page, { localModels: { fetchImpl, owner: async () => "me" } });
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => { release = resolve; });
@@ -262,11 +273,26 @@ const LAYOUT_PROBE = `(() => {
   if (document.documentElement.scrollWidth > vw) out.push("page scrolls sideways: " + document.documentElement.scrollWidth + " > " + vw);
   const els = [...document.querySelectorAll("body *")].filter((e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width && r.height && s.visibility !== "hidden" && s.position !== "fixed"; });
   for (const e of els) { const r = e.getBoundingClientRect(); if (r.right > vw + 1 || r.left < -1) out.push(("overflows viewport: " + e.tagName + "." + e.className + "#" + e.id).slice(0, 120)); }
-  const hits = [...document.querySelectorAll("a,button,input,select,textarea,[role=button]")].map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width && r.height);
+  // Closed details retain cached boxes, and a scrolled card can have coordinates in
+  // the navigation bar above its scrollport. Only their painted regions can overlap.
+  const paintedBox = (e) => {
+    const r = e.getBoundingClientRect();
+    let { left, top, right, bottom } = r;
+    for (let p = e.parentElement; p; p = p.parentElement) {
+      const css = getComputedStyle(p), box = p.getBoundingClientRect();
+      if (css.overflowY !== "visible") { top = Math.max(top, box.top); bottom = Math.min(bottom, box.bottom); }
+      if (css.overflowX !== "visible") { left = Math.max(left, box.left); right = Math.min(right, box.right); }
+    }
+    return { left, top, right, bottom, height: r.height };
+  };
+  const hits = [...document.querySelectorAll("a,button,input,select,textarea,summary,[role=button]")]
+    .filter((e) => e.checkVisibility({ visibilityProperty: true }))
+    .map((e) => [e, paintedBox(e)])
+    .filter(([, r]) => r.left < r.right && r.top < r.bottom);
   for (let i = 0; i < hits.length; i++) for (let j = i + 1; j < hits.length; j++) {
     const [a, ra] = hits[i], [b, rb] = hits[j];
     if (a.contains(b) || b.contains(a)) continue;
-    if (ra.left < rb.right && rb.left < ra.right && ra.top < rb.bottom && rb.top < ra.bottom) out.push("overlap: " + a.tagName + "#" + a.id + " x " + b.tagName + "#" + b.id);
+    if (ra.left < rb.right && rb.left < ra.right && ra.top < rb.bottom && rb.top < ra.bottom) out.push("overlap: " + [a, b].map(el => el.tagName + "#" + el.id + " " + el.textContent.trim().slice(0, 20)).join(" x "));
   }
   if (vw < 500) for (const [e, r] of hits) if (r.height < 44) out.push("small tap target: " + e.tagName + "#" + e.id + " '" + e.textContent.trim().slice(0, 20) + "' " + Math.round(r.height) + "px");
   return [...new Set(out)].slice(0, 40);
@@ -278,8 +304,7 @@ for (const look of [{ lang: "es", scheme: "light" }, { lang: "en", scheme: "dark
       test.skip(OUT === undefined, "set FV_SCREENSHOTS to a folder to take review shots");
       const ollama = await fakeOllama();
       closers.push(() => new Promise<void>((resolve) => ollama.server.close(() => resolve())));
-      const fetchImpl = (input: string | URL | Request, init?: RequestInit): Promise<Response> =>
-        fetch(String(input).replace("127.0.0.1:11434", `127.0.0.1:${ollama.port}`), init);
+      const fetchImpl = ollamaFetch(ollama.port);
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: look.scheme });
       const rig = await rigWith(page, { localModels: { fetchImpl, owner: async () => "me" } });
@@ -293,6 +318,7 @@ for (const look of [{ lang: "es", scheme: "light" }, { lang: "en", scheme: "dark
       await expect(page.locator("#roles .role-row")).toHaveCount(5);
       issues.modelos = await page.evaluate(LAYOUT_PROBE);
       await shot(page, `modelos-${tag}`);
+      await showAdvanced(page);
       await page.locator("#ms-agent-group").scrollIntoViewIfNeeded();
       await expect(page.locator("#ms-agent-loops")).not.toHaveText("");
       await shot(page, `agent-${tag}`);
@@ -308,7 +334,7 @@ for (const look of [{ lang: "es", scheme: "light" }, { lang: "en", scheme: "dark
       await expect(page.locator("#local-models .local-row")).toHaveCount(2);
       issues.local = await page.evaluate(LAYOUT_PROBE);
       await shot(page, `local-${tag}`);
-      console.log(`ui-qa ${tag} ${JSON.stringify({ ...issues, consoleErrors: errors })}`);
+      expect({ ...issues, consoleErrors: errors }, tag).toEqual({ modelos: [], cards: [], local: [], consoleErrors: [] });
     });
   }
 }

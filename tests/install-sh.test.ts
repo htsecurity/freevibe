@@ -416,7 +416,7 @@ describe.skipIf(!POSIX)("install.sh: startup file, version and private Node.js (
     expect(result.status, result.stderr + result.stdout).toBe(0);
     expect(result.stderr).toBe("");
     expect(result.stdout).toContain("freevibe 9.9.9 is installed.");
-    expect(result.stdout.trimEnd().endsWith("github.com/htsecurity/freevibe · ⭐ star it if it helps")).toBe(true);
+    expect(result.stdout).not.toMatch(/⭐|star on github|star it if/iu);
     expect(result.stdout).toContain(`Could not write ${zshrc}, so your PATH was not changed. Add this line to that file by hand:\n        ${PATH_LINE}\n`);
     expect(result.stdout).toContain(`freevibe already works from this terminal with:  ${launcher}`);
     expect(result.stdout).not.toContain("Added");
@@ -431,7 +431,7 @@ describe.skipIf(!POSIX)("install.sh: startup file, version and private Node.js (
     expect(result.status, result.stderr + result.stdout).toBe(0);
     expect(result.stderr).toBe("");
     expect(result.stdout).toContain("freevibe 9.9.9 está instalado.");
-    expect(result.stdout.trimEnd().endsWith("github.com/htsecurity/freevibe · ⭐ ponle una estrella si te ayuda")).toBe(true);
+    expect(result.stdout).not.toMatch(/⭐|estrella/iu);
     expect(result.stdout).toContain(`No he podido escribir en ${join(home, ".config", "fish", "conf.d", "freevibe.fish")}, así que no he cambiado tu PATH. Añade tú esta línea a ese archivo:\n        fish_add_path -g "$HOME/.freevibe/bin"\n`);
     expect(result.stdout).toContain(`freevibe ya funciona desde esta terminal con:  ${launcher}`);
   });

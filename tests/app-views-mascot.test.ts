@@ -41,7 +41,7 @@ describe("pixelArt (half-block pixels)", () => {
   });
 });
 
-describe("welcome mascot", () => {
+describe("welcome FV mark", () => {
   it("holds 16×12 pixels whose symbols all have a colour", () => {
     expect(MASCOT_ART).toHaveLength(12);
     for (const row of MASCOT_ART) {
@@ -57,8 +57,11 @@ describe("welcome mascot", () => {
     expect(MASCOT_COLUMNS).toBe(16);
     for (const line of lines) expect(textWidth(line)).toBe(16);
     for (const line of plain(lines)) expect(line).toMatch(/^[▀▄ ]{16}$/u);
-    // Row 3 (pixel rows 4 and 5) starts with the outline over the outline: ▀ fg 52 bg 52.
-    expect(lines[2]?.startsWith("\u001b[38;5;52;48;5;52m▀\u001b[39;49m")).toBe(true);
+    // Both halves of the solid F bar use a single ink. Only the ink changes in light mode.
+    expect(lines[2]?.startsWith(" \u001b[38;5;231;48;5;231m▀\u001b[39;49m")).toBe(true);
+    const light=mascotLines(createTheme({ color:true, ascii:false, palette:"light" }));
+    expect(light[2]?.startsWith(" \u001b[38;5;16;48;5;16m▀\u001b[39;49m")).toBe(true);
+    expect(plain(light)).toEqual(plain(lines));
   });
 
   it("shows only with colour, Unicode glyphs and room for it", () => {

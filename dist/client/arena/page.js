@@ -12,6 +12,7 @@
  * next step is after each redraw (only when it was in the panel or nowhere). A judge's answer is announced
  * only while its run is on screen. The verdict is asked for in the page's language.
  */
+import { challengeByCode } from "./deck.js";
 import { byId, el } from "../dom.js";
 import { lang, localized, onLangChange, t } from "../i18n.js";
 import { sessionGet, sessionRemove, sessionSet, storageGet, storageSet } from "../storage.js";
@@ -38,6 +39,9 @@ let generation = 0;
 let view;
 let stream;
 let formState;
+const drafts = new Map();
+let challenge;
+let blind = false;
 let frames = { kind: "none" };
 let framesReady;
 let pending;
@@ -124,7 +128,7 @@ async function submit(request, models) {
     if (mine !== generation)
         return;
     if (result.ok) {
-        window.location.hash = `#/arena/${result.data.runId}`;
+        window.location.hash = "#/arena/" + result.data.runId + (formState?.blind ? "/blind" : "");
         return;
     }
     const worst = result.detail?.worstCaseUsd;
@@ -314,7 +318,7 @@ function render() {
     switch (current.kind) {
         case "form":
             body().replaceChildren(renderForm({
-                models: current.models, state: formState ?? initialForm(current.models), busy: current.busy,
+                code: challenge, models: current.models, state: formState ?? initialForm(current.models), busy: current.busy,
                 save: (state) => { formState = state; },
                 submit: (request) => void submit(request, current.models),
                 ...(current.note !== undefined ? { note: current.note() } : {}),
@@ -325,9 +329,9 @@ function render() {
                 body().replaceChildren(current.race.root);
             return;
         case "results":
-            if (current.run.result !== undefined)
+            if (current.run.result !== undefined && (!blind || current.run.result.lanes.filter((lane) => lane.preview !== undefined).length < 2))
                 loadJudges();
-            body().replaceChildren(renderResults(current.run, { frames, reload: reloadForPreviews, vote: (lane) => vote(current.run, lane), judge: judgeHooks(current.run) }));
+            body().replaceChildren(renderResults(current.run, { blind, frames, reload: reloadForPreviews, vote: (lane) => vote(current.run, lane), judge: judgeHooks(current.run) }));
             syncJudgeTick();
             return;
         case "history":
@@ -425,6 +429,11 @@ async function openForm(mine) {
         setView({ kind: "message", text: () => t("arError", { r: result.message !== undefined ? localized(result.message) : result.code }) });
         return;
     }
+    if (!formState) {
+        const brief = challenge ? challengeByCode(challenge, lang()) : undefined;
+        const initial = initialForm(result.data);
+        formState = { ...initial, task: brief?.task ?? "", blind: !!brief, picked: initial.picked.filter((ref) => result.data.models.some((m) => m.ref === ref && m.free)) };
+    }
     setView({ kind: "form", models: result.data, busy: false });
 }
 async function openHistory(mine) {
@@ -449,6 +458,11 @@ export function showArena(route) {
     closeLive();
     view = undefined;
     markTabs(route);
+    if (formState)
+        drafts.set(challenge ?? "", formState);
+    challenge = route.view === "new" ? route.code : undefined;
+    formState = drafts.get(challenge ?? "");
+    blind = route.view === "run" && !!route.blind;
     if (route.view === "history")
         void openHistory(mine);
     else if (route.view === "run")
@@ -467,6 +481,12 @@ export function leaveArena() {
 }
 export function initArena() {
     onLangChange(() => {
+        if (challenge && formState) {
+            const old = challengeByCode(challenge, lang() === "es" ? "en" : "es");
+            const next = challengeByCode(challenge, lang());
+            if (old && next && formState.task === old.task)
+                formState = { ...formState, task: next.task };
+        }
         if (view?.kind === "race")
             view.race.relabel();
         else

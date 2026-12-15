@@ -72,6 +72,8 @@ export interface AppAuth {
   authenticate(cookieIds: readonly string[], headerToken: string | undefined): AppSession | undefined;
   /** Whether this process issued `token` (its tag checks), whether or not its session still lives. */
   issuedHere(token: string): boolean;
+  /** Background work can verify its original session without extending it. */
+  hasLiveSession(key: string): boolean;
   logout(session: AppSession): void;
   /** Drops expired codes and returns their bindings (their redirect files are deleted by the caller). */
   sweep(): readonly LaunchBinding[];
@@ -225,6 +227,9 @@ export function createAppAuth(options: AppAuthOptions = {}): AppAuth {
       return found === undefined ? undefined : touch(found);
     },
     issuedHere,
+    hasLiveSession(key) {
+      return live(sessions.get(key));
+    },
     logout(session) {
       sessions = withoutKey(sessions, (item) => item.key !== session.key);
     },

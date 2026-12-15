@@ -77,7 +77,8 @@ const toolCallSchema = z.object({ id: z.string(), name: z.string(), args: z.stri
 const originSchema = z.object({ provider: z.string(), model: z.string(), served: z.string().optional() }).readonly();
 const vendorSchema = z.object({ reasoning_details: z.unknown().optional(), extra_content: z.unknown().optional() }).readonly();
 export const historyEntrySchema = z.discriminatedUnion("role", [
-    z.object({ role: z.literal("user"), text: z.string() }).readonly(),
+    z.object({ role: z.literal("user"), text: z.string(), during: z.enum(["sent", "received"]).optional(),
+        after: z.number().int().min(0).optional() }).readonly(),
     z
         .object({
         role: z.literal("assistant"),

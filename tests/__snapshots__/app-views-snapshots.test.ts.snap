@@ -864,12 +864,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 40 1`] =
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 80 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄                                                             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git · ⏵ Ask                    │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automatic · 2 AI services · local qwen3.5 (16k)        │
-│  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
+│    ▄▀▀▀▀▀▀▀▀▀▀                                                           │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀                                                            │
+│  ▀▀▀▀▀▀▀▀  ▄▀▀▀▀  ~/proyectos/panaderia · git · ⏵ Ask                    │
+│ ▀▀▀▀▀▀▀  ▄▀▀▀▀    automatic · 2 AI services · local qwen3.5 (16k)        │
+│ ▀▀ ▀▀▀▀▄▄▀▀▀▀                                                            │
+│ ▀    ▀▀▀▀▀▀                                                              │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Type what you want, for example: make a to-do list page
  Enter to send · /help shows the commands"
@@ -877,12 +877,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 80 1`] =
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · en · 120 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄                                                             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git · ⏵ Ask                    │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automatic · 2 AI services · local qwen3.5 (16k)        │
-│  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
+│    ▄▀▀▀▀▀▀▀▀▀▀                                                           │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀                                                            │
+│  ▀▀▀▀▀▀▀▀  ▄▀▀▀▀  ~/proyectos/panaderia · git · ⏵ Ask                    │
+│ ▀▀▀▀▀▀▀  ▄▀▀▀▀    automatic · 2 AI services · local qwen3.5 (16k)        │
+│ ▀▀ ▀▀▀▀▄▄▀▀▀▀                                                            │
+│ ▀    ▀▀▀▀▀▀                                                              │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Type what you want, for example: make a to-do list page
  Enter to send · /help shows the commands"
@@ -903,12 +903,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 40 1`] =
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 80 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄                                                             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git · ⏵ Preguntar              │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automático · 2 servicios de IA · local qwen3.5 (16k)   │
-│  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
+│    ▄▀▀▀▀▀▀▀▀▀▀                                                           │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀                                                            │
+│  ▀▀▀▀▀▀▀▀  ▄▀▀▀▀  ~/proyectos/panaderia · git · ⏵ Preguntar              │
+│ ▀▀▀▀▀▀▀  ▄▀▀▀▀    automático · 2 servicios de IA · local qwen3.5 (16k)   │
+│ ▀▀ ▀▀▀▀▄▄▀▀▀▀                                                            │
+│ ▀    ▀▀▀▀▀▀                                                              │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
  Intro para enviar · /ayuda muestra los comandos"
@@ -916,12 +916,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 80 1`] =
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome · es · 120 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄                                                             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git · ⏵ Preguntar              │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automático · 2 servicios de IA · local qwen3.5 (16k)   │
-│  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
+│    ▄▀▀▀▀▀▀▀▀▀▀                                                           │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀                                                            │
+│  ▀▀▀▀▀▀▀▀  ▄▀▀▀▀  ~/proyectos/panaderia · git · ⏵ Preguntar              │
+│ ▀▀▀▀▀▀▀  ▄▀▀▀▀    automático · 2 servicios de IA · local qwen3.5 (16k)   │
+│ ▀▀ ▀▀▀▀▄▄▀▀▀▀                                                            │
+│ ▀    ▀▀▀▀▀▀                                                              │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
  Intro para enviar · /ayuda muestra los comandos"
@@ -942,12 +942,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · en · 80 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄                                                             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git main · ⏵ Ask               │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automatic                                              │
-│  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
+│    ▄▀▀▀▀▀▀▀▀▀▀                                                           │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀                                                            │
+│  ▀▀▀▀▀▀▀▀  ▄▀▀▀▀  ~/proyectos/panaderia · git main · ⏵ Ask               │
+│ ▀▀▀▀▀▀▀  ▄▀▀▀▀    automatic                                              │
+│ ▀▀ ▀▀▀▀▄▄▀▀▀▀                                                            │
+│ ▀    ▀▀▀▀▀▀                                                              │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Last session 55 min ago: “Haz un video de 30 segundos con el log…” · /continue
  Type what you want, for example: make a to-do list page
@@ -956,12 +956,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · en · 120 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄                                                             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git main · ⏵ Ask               │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automatic                                              │
-│  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
+│    ▄▀▀▀▀▀▀▀▀▀▀                                                           │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀                                                            │
+│  ▀▀▀▀▀▀▀▀  ▄▀▀▀▀  ~/proyectos/panaderia · git main · ⏵ Ask               │
+│ ▀▀▀▀▀▀▀  ▄▀▀▀▀    automatic                                              │
+│ ▀▀ ▀▀▀▀▄▄▀▀▀▀                                                            │
+│ ▀    ▀▀▀▀▀▀                                                              │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Last session 55 min ago: “Haz un video de 30 segundos con el logo de la panadería y música suave” · /continue
  Type what you want, for example: make a to-do list page
@@ -983,12 +983,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · es · 80 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄                                                             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git main · ⏵ Preguntar         │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automático                                             │
-│  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
+│    ▄▀▀▀▀▀▀▀▀▀▀                                                           │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀                                                            │
+│  ▀▀▀▀▀▀▀▀  ▄▀▀▀▀  ~/proyectos/panaderia · git main · ⏵ Preguntar         │
+│ ▀▀▀▀▀▀▀  ▄▀▀▀▀    automático                                             │
+│ ▀▀ ▀▀▀▀▄▄▀▀▀▀                                                            │
+│ ▀    ▀▀▀▀▀▀                                                              │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Última sesión hace 55 min: «Haz un video de 30 segundos con el …» · /continuar
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
@@ -997,12 +997,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · e
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-last-session · es · 120 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄                                                             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ~/proyectos/panaderia · git main · ⏵ Preguntar         │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  automático                                             │
-│  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀                                                         │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
+│    ▄▀▀▀▀▀▀▀▀▀▀                                                           │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀                                                            │
+│  ▀▀▀▀▀▀▀▀  ▄▀▀▀▀  ~/proyectos/panaderia · git main · ⏵ Preguntar         │
+│ ▀▀▀▀▀▀▀  ▄▀▀▀▀    automático                                             │
+│ ▀▀ ▀▀▀▀▄▄▀▀▀▀                                                            │
+│ ▀    ▀▀▀▀▀▀                                                              │
 ╰──────────────────────────────────────────────────────────────────────────╯
  Última sesión hace 55 min: «Haz un video de 30 segundos con el logo de la panadería y música suave» · /continuar
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
@@ -1029,12 +1029,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 40 
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 80 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄      ~/proyectos/app · git main · ⏵ Ask                     │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄   Claude Sonnet 5.5 $2/$10 · effort medium               │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  2 AI services                                          │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  Team: Architect Gemini 4 Hydrogen $1.5/$7.5            │
-│  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀        Advisor Claude Haiku 5.5 $0.10/$0.50             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
+│    ▄▀▀▀▀▀▀▀▀▀▀    ~/proyectos/app · git main · ⏵ Ask                     │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀     Claude Sonnet 5.5 $2/$10 · effort medium               │
+│  ▀▀▀▀▀▀▀▀  ▄▀▀▀▀  2 AI services                                          │
+│ ▀▀▀▀▀▀▀  ▄▀▀▀▀    Team: Architect Gemini 4 Hydrogen $1.5/$7.5            │
+│ ▀▀ ▀▀▀▀▄▄▀▀▀▀           Advisor Claude Haiku 5.5 $0.10/$0.50             │
+│ ▀    ▀▀▀▀▀▀                                                              │
 ╰──────────────────────────────────────────────────────────────────────────╯
  ! You use paid models with no cap: /maxcost 20
  Type what you want, for example: make a to-do list page
@@ -1043,12 +1043,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 80 
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · en · 120 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄      ~/proyectos/app · git main · ⏵ Ask                     │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄   Claude Sonnet 5.5 $2/$10 · effort medium               │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  2 AI services                                          │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  Team: Architect Gemini 4 Hydrogen $1.5/$7.5            │
-│  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀        Advisor Claude Haiku 5.5 $0.10/$0.50             │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
+│    ▄▀▀▀▀▀▀▀▀▀▀    ~/proyectos/app · git main · ⏵ Ask                     │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀     Claude Sonnet 5.5 $2/$10 · effort medium               │
+│  ▀▀▀▀▀▀▀▀  ▄▀▀▀▀  2 AI services                                          │
+│ ▀▀▀▀▀▀▀  ▄▀▀▀▀    Team: Architect Gemini 4 Hydrogen $1.5/$7.5            │
+│ ▀▀ ▀▀▀▀▄▄▀▀▀▀           Advisor Claude Haiku 5.5 $0.10/$0.50             │
+│ ▀    ▀▀▀▀▀▀                                                              │
 ╰──────────────────────────────────────────────────────────────────────────╯
  ! You use paid models with no cap: /maxcost 20
  Type what you want, for example: make a to-do list page
@@ -1076,12 +1076,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 40 
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 80 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄      ~/proyectos/app · git main · ⏵ Preguntar               │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄   Claude Sonnet 5.5 $2/$10 · esfuerzo medio              │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  2 servicios de IA                                      │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  Equipo: Arquitecto Gemini 4 Hydrogen $1.5/$7.5         │
-│  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀          Asesor Claude Haiku 5.5 $0.10/$0.50            │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
+│    ▄▀▀▀▀▀▀▀▀▀▀    ~/proyectos/app · git main · ⏵ Preguntar               │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀     Claude Sonnet 5.5 $2/$10 · esfuerzo medio              │
+│  ▀▀▀▀▀▀▀▀  ▄▀▀▀▀  2 servicios de IA                                      │
+│ ▀▀▀▀▀▀▀  ▄▀▀▀▀    Equipo: Arquitecto Gemini 4 Hydrogen $1.5/$7.5         │
+│ ▀▀ ▀▀▀▀▄▄▀▀▀▀             Asesor Claude Haiku 5.5 $0.10/$0.50            │
+│ ▀    ▀▀▀▀▀▀                                                              │
 ╰──────────────────────────────────────────────────────────────────────────╯
  ! Usas modelos de pago sin tope: /presupuesto 20
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas
@@ -1090,12 +1090,12 @@ exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 80 
 
 exports[`view snapshots (es/en × 40/80/120 columns) > welcome-paid · es · 120 1`] = `
 "╭─ ✻ freevibe 0.1.0 ───────────────────────────────────────────────────────╮
-│   ▄▀▀▄  ▄▀▀▄      ~/proyectos/app · git main · ⏵ Preguntar               │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄   Claude Sonnet 5.5 $2/$10 · esfuerzo medio              │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  2 servicios de IA                                      │
-│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  Equipo: Arquitecto Gemini 4 Hydrogen $1.5/$7.5         │
-│  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀          Asesor Claude Haiku 5.5 $0.10/$0.50            │
-│  ▄▀▀▀▀▀▀▀▀▀▀▀▀▄                                                          │
+│    ▄▀▀▀▀▀▀▀▀▀▀    ~/proyectos/app · git main · ⏵ Preguntar               │
+│  ▄▀▀▀▀▀▀▀▀▀▀▀     Claude Sonnet 5.5 $2/$10 · esfuerzo medio              │
+│  ▀▀▀▀▀▀▀▀  ▄▀▀▀▀  2 servicios de IA                                      │
+│ ▀▀▀▀▀▀▀  ▄▀▀▀▀    Equipo: Arquitecto Gemini 4 Hydrogen $1.5/$7.5         │
+│ ▀▀ ▀▀▀▀▄▄▀▀▀▀             Asesor Claude Haiku 5.5 $0.10/$0.50            │
+│ ▀    ▀▀▀▀▀▀                                                              │
 ╰──────────────────────────────────────────────────────────────────────────╯
  ! Usas modelos de pago sin tope: /presupuesto 20
  Escribe lo que quieres, por ejemplo: haz una página con una lista de tareas

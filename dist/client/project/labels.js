@@ -1,3 +1,24 @@
+/**
+ * The words of the project page's live values, as message keys (web spec §5.2 composer controls, §5.3 turn
+ * summary, owner rule §12): Modo (with the amber "Auto en tu ordenador" chip while Auto runs outside the
+ * sandbox), Esfuerzo, Modelo ("Automático" on the automatic route) and where the agent runs. Only what the
+ * snapshot says: an absent value stays undefined and the page shows a dash, never a default. Pure.
+ */
+import { modelTitle, owner } from "./work-model.js";
+/** Show the selected account once, keeping the provider and served model for other routes. */
+export function originName(origin) {
+    const name = origin.served ?? origin.model;
+    if (name === "account/claude" && origin.provider === "claude")
+        return "Claude";
+    if (name === "account/codex" && origin.provider === "codex")
+        return "Codex";
+    if (Object.hasOwn(owner, origin.provider) && origin.provider !== "freevibe") {
+        const provider = origin.provider;
+        const label = modelTitle({ owner: provider, model: name });
+        return label !== owner[provider] ? label : owner[provider] + " › " + name;
+    }
+    return `${origin.provider} › ${name}`;
+}
 export const MODE_KEYS = {
     ask: "modeAsk",
     "auto-edit": "modeAutoEdit",

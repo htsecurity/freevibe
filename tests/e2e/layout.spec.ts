@@ -42,7 +42,7 @@ const CONTRAST = `(() => {
   return [...new Set(out)].slice(0, 40);
 })()`;
 
-const PAGES = ["#/", "#/chat", "#/comparar", "#/proveedores", "#/ajustes/general", "#/ajustes/modelos", "#/ajustes/herramientas", "#/ajustes/sistema", "#/entrar"] as const;
+const PAGES = ["#/", "#/guardian", "#/chat", "#/comparar", "#/proveedores", "#/ajustes/general", "#/ajustes/modelos", "#/ajustes/herramientas", "#/ajustes/sistema", "#/entrar"] as const;
 const WIDTHS = [375, 390, 768, 1440] as const;
 /** Set FV_SCREENSHOTS to a folder to keep shots of the states only a click opens. */
 const shotDir = process.env.FV_SCREENSHOTS;
@@ -174,6 +174,8 @@ test("no page reaches past the app shell, even with sr-only text far down a scro
     await page.locator("#prompt").fill(`pregunta ${turn}`);
     await page.locator("#prompt").press("Enter");
     await expect(page.locator(".msg-ai .rich").last()).toHaveText(`Respuesta de alpha-coder a: pregunta ${turn}`);
+    // The final text chunk can land before the transport signals completion.
+    await expect(page.locator("#send")).toHaveAttribute("data-state", "send");
   }
   for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 1024 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);

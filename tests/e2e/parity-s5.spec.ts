@@ -105,7 +105,10 @@ test("@ lists the project's files with protected ones greyed; a picked file is a
   const pid = await made.openTrusted("proyectos/archivos", { "notas.md": "contenido de las notas\n", ".env": "CLAVE=no-se-envia\n", "docs/guia.md": "guía\n" });
   const fileRequests: string[] = [];
   page.on("request", (request) => {
-    if (request.url().includes("/files")) fileRequests.push(`${request.method()} ${request.url()}`);
+    // The local template builder also loads a static module named create/files.js.
+    // Track every project API call to /files, including those with a query string.
+    const {pathname} = new URL(request.url());
+    if (pathname.startsWith("/app/api/") && pathname.includes("/files")) fileRequests.push(`${request.method()} ${request.url()}`);
   });
   await page.goto(`${made.plane.origin}/#k=${await mint(made.plane)}`);
   await page.locator('[data-page="home"]').waitFor({ state: "visible" });
@@ -175,7 +178,11 @@ test("an empty project shows the welcome card with the terminal's facts and the 
   await expect(welcome).toContainText("AGENTS.md");
   await expect(welcome).toContainText("alpha");
   await expect(welcome).toContainText("Tu ordenador");
-  await expect(page.locator("#proj-sugs [data-sug]")).toHaveCount(3);
+  const suggestions = page.locator("#proj-sugs [data-sug]");
+  await expect(suggestions).toHaveCount(4);
+  expect(await suggestions.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-sug")))).toEqual([
+    "sugExplainDraft", "sugBugsDraft", "sugNewAppDraft", "sugAgentsDraft",
+  ]);
   const input = page.locator("#proj-prompt");
   await input.fill("Mantén mi borrador");
   await page.locator('[data-sug="sugExplainDraft"]').click();
@@ -240,8 +247,17 @@ test("a provider error shows an error row with the next step", { tag: "@P78" }, 
   await send(page, "hola");
   const row = page.locator(".msg.line[data-tone='error']");
   await expect(row).toBeVisible();
-  await expect(row).toHaveAttribute("data-error-kind", /^(http|all_failed)$/);
-  await expect(row).toContainText("Prueba otro modelo");
+  // Don't attribute an unconfirmed outcome to a provider. The next step is
+  // a draft, never an implicit retry of a turn that might have written files.
+  await expect(row).toHaveAttribute("data-error-kind", "http");
+  await expect(row).toHaveText("No se confirmó el resultado. No hay un motivo verificable.");
+  const requested = rig.api.agent.requests.length;
+  const review = page.locator("#run-continue");
+  await expect(review).toBeVisible();
+  await review.click();
+  await expect(prompt(page)).toHaveValue(/^Revisa primero el estado actual .*No repitas el trabajo/u);
+  await expect(prompt(page)).toBeFocused();
+  expect(rig.api.agent.requests).toHaveLength(requested);
 });
 
 test("«Continuar la última» in Recientes reopens a closed project with its last conversation", { tag: "@P83" }, async ({ page }) => {

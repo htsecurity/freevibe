@@ -39,11 +39,17 @@ export function parseHash(rawHash) {
     const [head, second, third, fourth] = parts;
     if (head === undefined)
         return { route: { name: "home" } };
-    if ((head === "chat" || head === "comparar" || head === "entrar" || head === "proveedores" || head === "bienvenida") && second === undefined)
+    if ((head === "chat" || head === "comparar" || head === "entrar" || head === "proveedores" || head === "bienvenida" || head === "guardian" || head === "equipo" || head === "crear") && second === undefined)
         return { route: { name: head } };
+    if ((head === "cuentas" || head === "uso") && third === undefined && (second === undefined || PID.test(second)))
+        return { route: second ? { name: head, pid: second } : { name: head } };
+    if (head === "arena" && second && ARENA_RUN.test(second) && third === "blind" && fourth === undefined)
+        return { route: { name: "arena", runId: second, blind: true } };
     if (head === "arena" && third === undefined) {
         if (second === undefined)
             return { route: { name: "arena" } };
+        if (/^FV-(?:00[1-9]|0[1-9]\d|1[01]\d|120)$/iu.test(second))
+            return { route: { name: "arena", code: second.toUpperCase() } };
         if (second === ARENA_HISTORY)
             return { route: { name: "arena", history: true } };
         if (ARENA_RUN.test(second))
@@ -75,7 +81,12 @@ export function routeHash(route) {
         case "ajustes":
             return `#/ajustes/${route.page}`;
         case "arena":
-            return route.runId !== undefined ? `#/arena/${route.runId}` : route.history === true ? `#/arena/${ARENA_HISTORY}` : "#/arena";
+            if (route.code)
+                return "#/arena/" + route.code;
+            return route.runId !== undefined ? "#/arena/" + route.runId + (route.blind ? "/blind" : "") : route.history === true ? `#/arena/${ARENA_HISTORY}` : "#/arena";
+        case "uso":
+        case "cuentas":
+            return "#/" + route.name + (route.pid ? "/" + route.pid : "");
         case "project":
             return route.sessionId === undefined ? `#/p/${route.pid}` : `#/p/${route.pid}/s/${route.sessionId}`;
         default:

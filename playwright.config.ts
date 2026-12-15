@@ -9,8 +9,8 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { defineConfig, devices, type Project } from "@playwright/test";
 
-/** The specs WebKit and Firefox run too (web spec §11: auth, CSP and stream); Chromium runs every spec. */
-const CROSS_BROWSER = /(auth|launch|security|chat)\.spec\.ts$/;
+/** WebKit and Firefox cover core flows plus live reviews and patch comparisons. Chromium runs the whole suite. */
+const CROSS_BROWSER = /(auth|launch|security|chat|guardian(?:-team)?|proposals|creator|direct|star-invite)\.spec\.ts$/;
 
 function cacheDir(): string {
   return process.env.PLAYWRIGHT_BROWSERS_PATH ?? join(homedir(), "Library", "Caches", "ms-playwright");

@@ -44,7 +44,12 @@ const KNOWN_PRICING: Readonly<Record<string, ModelCostProfile>> = {
   // DeepSeek
   "deepseek/deepseek-chat": { inputPer1M: 0.27, outputPer1M: 1.1, isFree: false, quality: 4, speed: 4, supportsEffort: false },
   "deepseek/deepseek-reasoner": { inputPer1M: 0.55, outputPer1M: 2.19, isFree: false, quality: 4, speed: 3, supportsEffort: true },
+  // Google API (standard text rates, distinct from an Antigravity subscription)
+  "gemini/gemini-4-neon": { inputPer1M: 3, outputPer1M: 15, cacheReadPer1M: 0.15, isFree: false, quality: 5, speed: 4, supportsEffort: true },
+  "gemini/gemini-4-carbon": { inputPer1M: 4, outputPer1M: 20, isFree: false, quality: 5, speed: 4, supportsEffort: true },
+  "gemini/gemini-4-argon": { inputPer1M: 4, outputPer1M: 20, cacheReadPer1M: 0.2, isFree: false, quality: 5, speed: 4, supportsEffort: true },
   // xAI
+  "xai/grok-4.7": { inputPer1M: 2, outputPer1M: 6, isFree: false, quality: 5, speed: 4, supportsEffort: true },
   "xai/grok-4": { inputPer1M: 3, outputPer1M: 15, isFree: false, quality: 4, speed: 4, supportsEffort: true },
   "xai/grok-3-mini": { inputPer1M: 0.3, outputPer1M: 0.5, isFree: false, quality: 3, speed: 5, supportsEffort: true },
   // Mistral
@@ -53,7 +58,7 @@ const KNOWN_PRICING: Readonly<Record<string, ModelCostProfile>> = {
   "mistral/codestral-latest": { inputPer1M: 0.3, outputPer1M: 0.9, isFree: false, quality: 3, speed: 5, supportsEffort: false },
 };
 
-const FREE_PROVIDERS = new Set(["gemini", "groq", "nvidia", "kilo", "cloudflare", "zai", "cohere", "requesty", "ollama"]);
+const FREE_PROVIDERS = new Set(["groq", "nvidia", "cloudflare", "zai", "cohere", "ollama"]);
 
 /** Runtime cache of live prices fetched from OpenRouter / provider /models endpoints. */
 const LIVE_PRICING = new Map<string, ModelCostProfile>();
@@ -77,13 +82,20 @@ function stripGatewayPrefix(ref: string): string {
  * so (`:free`, `kilo-auto/free` on kilo) or the bundled catalog lists it for that gateway (BUNDLED_GATEWAY_FREE),
  * never because of the provider. A known paid family is priced by that family; any other id is unknown.
  */
-const PAID_GATEWAYS = new Set(["kilo", "requesty"]);
+const PAID_GATEWAYS = new Set(["kilo", "requesty", "gemini"]);
 
 /**
  * The free models the bundled catalog lists on a paid gateway whose id does not say free (lower case).
  * Kept in step with catalog/providers.json by tests/free-gate-real-prices.test.ts (both directions).
  */
 export const BUNDLED_GATEWAY_FREE: ReadonlySet<string> = new Set([
+  "gemini/gemini-4-hydrogen",
+  "gemini/gemini-3.8-flash",
+  "gemini/gemini-3.6-flash",
+  "gemini/gemini-3.5-flash-lite",
+  "gemini/gemini-3.1-flash-lite",
+  "gemini/gemma-4-31b-it",
+  "gemini/gemma-4-26b-a4b-it",
   "requesty/nvidia/nemotron-3-ultra-550b-a55b",
   "requesty/google/gemma-4-31b-it",
   "requesty/nvidia/nemotron-3.5-lightning-30b-a3b",
@@ -136,7 +148,7 @@ export function knownModelPrice(ref: string): ModelCostProfile | undefined {
   return family;
 }
 
-/** A model on kilo or requesty that is not known to be free (knownModelPrice's rule): paid or unknown. */
+/** A model on a mixed provider that is not known to be free (knownModelPrice's rule): paid or unknown. */
 export function notFreeOnGateway(ref: string): boolean {
   const lower = ref.toLowerCase();
   return PAID_GATEWAYS.has(lower.split("/")[0] ?? "") && knownModelPrice(ref)?.isFree !== true;

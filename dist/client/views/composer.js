@@ -7,13 +7,46 @@ import { isMessageKey } from "../i18n-strings.js";
 import { t } from "../i18n.js";
 import { sendChat } from "./chat.js";
 import { comparePicks, sendCompare, showPickTwo } from "./compare-panes.js";
-import { setPickersDisabled } from "./models.js";
+import { setPickersDisabled, currentModel, canAttach, onModelChange } from "./models.js";
+import { initAttachments } from "../project/chat-attachments.js";
+import { openChat, onChatChange } from "./chats.js";
+import { onSessionLost } from "../api.js";
 import { renderRecents } from "./recents.js";
 import { isRunning, onRunChange, runningSince, stopAll } from "./run.js";
 /** The second click of a double-click on Send would land on Stop and abort the answer at once. */
 const STOP_GUARD_MS = 400;
 let mode = "chat";
 const prompt = () => byId("prompt", HTMLTextAreaElement);
+let material;
+const scratch = new Map();
+const keyOf = (id) => id ? "chat:" + id : "new";
+let bound = "";
+function syncDraft(previous, assigned = false) {
+    if (!material)
+        return;
+    const chat = openChat();
+    const next = mode === "compare" ? "compare" : keyOf(chat.id);
+    const old = assigned && previous !== undefined ? keyOf(previous) : undefined;
+    const input = prompt();
+    if (bound !== next) {
+        if (old !== bound) {
+            if (bound) {
+                if (input.value)
+                    scratch.set(bound, input.value);
+                else
+                    scratch.delete(bound);
+            }
+            input.value = scratch.get(next) ?? "";
+            autoGrow();
+        }
+        bound = next;
+    }
+    const model = currentModel();
+    const view = { items: chat.messages.map((item, i) => ({
+            id: String(i), kind: item.role === "user" ? "user" : "assistant", text: item.content,
+        })) };
+    material.bind(mode === "chat" ? next : "", { who: "freevibe", compatible: canAttach(model), model, setup: !model }, view, old);
+}
 export function focusComposer() {
     prompt().focus();
 }
@@ -31,24 +64,42 @@ export function dockComposer(next) {
         byId("dock-compare", HTMLElement).append(composer);
     else
         byId("dock-chat", HTMLElement).prepend(composer);
+    syncDraft();
 }
 async function send() {
     const input = prompt();
     const text = input.value.trim();
-    if (!text || isRunning())
+    if (isRunning() || !text && (mode !== "chat" || !material?.hasContent()))
         return;
     // Check the picks before clearing, so a compare that cannot run keeps what the user typed.
     if (mode === "compare" && comparePicks().length < 2) {
         showPickTwo();
         return;
     }
+    const rich = mode === "chat" ? material?.prepare(text, false) : undefined;
+    if (rich === false)
+        return;
     input.value = "";
     autoGrow();
     if (mode === "compare")
         await sendCompare(text);
-    else
-        await sendChat(text, renderRecents);
-    input.focus();
+    else {
+        // sendChat assigns an id synchronously if this is the first message.
+        const response = sendChat(rich?.text ?? text, renderRecents, rich?.fields);
+        const target = keyOf(openChat().id);
+        const ok = await response;
+        rich?.settle(ok, target);
+        if (!ok && rich && text) {
+            if (bound === target) {
+                input.value = [text, input.value].filter(Boolean).join("\n");
+                autoGrow();
+            }
+            else
+                scratch.set(target, [text, scratch.get(target)].filter(Boolean).join("\n"));
+        }
+    }
+    if (input.closest("[data-page]:not([hidden])") && document.activeElement === byId("send", HTMLButtonElement))
+        input.focus();
 }
 function setRunning(running) {
     const button = byId("send", HTMLButtonElement);
@@ -59,6 +110,11 @@ function setRunning(running) {
     setPickersDisabled(running);
 }
 export function initComposer() {
+    material = initAttachments(prompt(), autoGrow, isRunning, true);
+    onModelChange(() => syncDraft());
+    onChatChange(syncDraft);
+    onSessionLost(() => { scratch.clear(); bound = ""; prompt().value = ""; });
+    syncDraft();
     byId("send", HTMLButtonElement).addEventListener("click", () => {
         if (!isRunning()) {
             void send();

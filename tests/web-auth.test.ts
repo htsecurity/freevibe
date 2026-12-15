@@ -153,7 +153,9 @@ describe("app sessions (SC-3, F18)", () => {
     const a = signIn(auth);
     const session = auth.authenticate([a.sid], a.appToken);
     if (!session) throw new Error("no session");
+    expect(auth.hasLiveSession(session.key)).toBe(true);
     auth.logout(session);
+    expect(auth.hasLiveSession(session.key)).toBe(false);
     expect(auth.authenticate([a.sid], a.appToken)).toBeUndefined();
   });
 

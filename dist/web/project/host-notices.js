@@ -7,6 +7,7 @@
  * Like the TUI's flags they last as long as the open project (a new or resumed session does not repeat
  * them). Each notice is published a microtask after the event that caused it, so it follows that frame.
  */
+import { isAcpAgent, acpName } from "../../direct/acp-types.js";
 import { OUTSIDE_COMPUTER_NOTICE, privacyNoticeText } from "../../agent/service/copy-notices.js";
 const WEB_TOOLS = new Set(["web_search", "web_fetch"]);
 export function createHostNotices(deps) {
@@ -19,7 +20,11 @@ export function createHostNotices(deps) {
             if (event.type === "answer") {
                 const provider = event.origin.provider;
                 const key = `${provider ?? ""}\u0000${event.privacy}`;
-                const text = provider === undefined ? undefined : privacyNoticeText(provider, event.privacy);
+                const client = isAcpAgent(provider) ? acpName(provider) : provider === "claude" ? "Claude Code" : provider === "codex" ? "Codex" : undefined;
+                const text = provider === undefined ? undefined : client && event.privacy === "unknown" ? {
+                    es: client + " puede guardar tus mensajes. No se pudo confirmar tu configuración de privacidad.",
+                    en: client + " may retain your messages. Your privacy settings could not be verified.",
+                } : privacyNoticeText(client ?? provider, event.privacy);
                 if (provider === undefined || text === undefined || privacySeen.has(key))
                     return;
                 privacySeen = new Set([...privacySeen, key]);

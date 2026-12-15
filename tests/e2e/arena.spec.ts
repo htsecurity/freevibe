@@ -155,6 +155,7 @@ test("arena: pick models, confirm the paid run, watch it live, then results, vot
   await expect(target.locator(".ar-count")).toContainText("3");
   await expect(target.locator(".ar-start")).toBeDisabled();
   await target.locator("#ar-task").fill(TASK);
+  await target.locator(".ar-advanced summary").click();
   await target.locator("#ar-check").fill("test -f index.html");
   await expect(target.locator('.ar-worst[data-paid="true"]')).toBeVisible();
   await checkAndShoot(target, "form");
@@ -195,6 +196,16 @@ test("arena: pick models, confirm the paid run, watch it live, then results, vot
   await expect(target.locator('.ar-check[data-status="passed"]')).toHaveCount(3);
   await target.locator(`.ar-result[aria-label="${ALPHA}"] .ar-diff-toggle`).click();
   await expect(target.locator(`.ar-result[aria-label="${ALPHA}"] .ar-dl[data-kind="add"]`).first()).toBeVisible();
+  // A blind ballot mounts only isolated frames. The original task, judge and model chrome stay out.
+  await target.locator(".blind-start").click();
+  await expect(target.locator(".blind-card")).toHaveCount(3);
+  await expect(target.locator(".blind")).not.toContainText("beta-coder");
+  await expect(target.locator(".blind .ar-frame").first()).toHaveAttribute("title", "Opción A");
+  await expect(target.locator(".blind .ar-frame").first()).toHaveAttribute("sandbox", "allow-scripts");
+  await target.locator(".blind-vote").first().click();
+  await expect(target.locator(".blind-choice")).toContainText("Has elegido A");
+  await expect(target.locator(".blind-card h3").first()).toContainText("coder");
+  await target.locator(".blind a.btn").click();
   await target.locator(`.ar-result[aria-label="${GAMMA}"] .ar-pick`).click();
   await expect(target.locator(`.ar-result[aria-label="${GAMMA}"]`)).toHaveAttribute("data-winner", "true");
   await expect(target.locator(`.ar-result[aria-label="${GAMMA}"] .ar-pick`)).toHaveAttribute("aria-pressed", "true");
@@ -216,4 +227,28 @@ test("arena: pick models, confirm the paid run, watch it live, then results, vot
   await target.locator(".ar-run-link").click();
   await expect(target.locator(".ar-results")).toBeVisible();
   await expect(target.locator(`.ar-result[aria-label="${GAMMA}"]`)).toHaveAttribute("data-winner", "true");
+});
+test("daily briefs work without starting a race or sending a prompt", async ({ page }) => {
+  const started: string[] = [];
+  page.on("request", (req) => { if (req.method() === "POST" && req.url().includes("/arena/")) started.push(req.url()); });
+  await signIn(page);
+  await page.locator('button[data-lang="es"]:visible').first().click();
+  await page.goto(new URL("#/arena/FV-001", page.url()).href);
+  await expect(page.locator("#ar-task")).toHaveValue(/envío gratuito/);
+  await expect(page.locator("#ar-blind")).toBeChecked();
+  await expect(page.locator('.ar-choice[data-free="false"] input:checked')).toHaveCount(0);
+  await page.locator(".deck-lookup summary").click();
+  await page.locator("#ar-deck-id").fill("FV-121");
+  await page.locator("#ar-deck-id").press("Enter");
+  await expect(page.locator(".deck")).toContainText("FV-120");
+  await page.locator("#ar-deck-id").fill("FV-048");
+  await page.locator("#ar-deck-id").press("Enter");
+  await expect(page).toHaveURL(/#\/arena\/FV-048$/u);
+  await expect(page.locator("#ar-task")).toHaveValue(/horas/);
+  await page.locator("#ar-task").fill("mi borrador");
+  const saved = page.waitForResponse((response) => response.url().endsWith("/app/api/settings") && response.request().method() === "PUT");
+  await page.locator('button[data-lang="en"]:visible').first().click();
+  expect((await saved).ok()).toBe(true);
+  await expect(page.locator("#ar-task")).toHaveValue("mi borrador");
+  expect(started).toEqual([]);
 });

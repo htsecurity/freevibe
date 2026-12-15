@@ -33,6 +33,14 @@ import { createHubEvents } from "./hub-events.js";
 import { EVENT_ROUTES } from "./routes/events.js";
 import { FS_ROUTES } from "./routes/fs.js";
 import { PROJECT_ROUTES } from "./routes/projects.js";
+import { PARALLEL_ROUTES } from "./routes/parallel.js";
+import { DRAFT_ROUTES } from "./routes/drafts.js";
+import { ADDON_ROUTES, sweepAddons } from "./routes/addons.js";
+import { STAR_ROUTES } from "./routes/star.js";
+import { PANEL_ROUTES } from "./routes/panel.js";
+import { DIRECT_ROUTES } from "./routes/direct.js";
+import { PROPOSAL_ROUTES } from "./routes/proposals.js";
+import { GUARDIAN_ROUTES } from "./routes/guardian.js";
 import { FILE_ROUTES } from "./routes/files.js";
 import { SESSION_ROUTES } from "./routes/session.js";
 import { SESSION_TOOL_ROUTES } from "./routes/session-tools.js";
@@ -81,7 +89,7 @@ const COPY = {
 /** Every app-plane route, matched in this order (the first spec for a method and path wins). */
 export const ROUTES = [
     ...AUTH_ROUTES, ...META_ROUTES, ...CONNECTION_ROUTES, ...SETTINGS_ROUTES, ...PROMPT_ROUTES,
-    ...PROJECT_ROUTES, ...FS_ROUTES, ...SESSION_ROUTES, ...FILE_ROUTES, ...EVENT_ROUTES, ...ADMIN_ROUTES,
+    ...PROJECT_ROUTES, ...FS_ROUTES, ...SESSION_ROUTES, ...FILE_ROUTES, ...GUARDIAN_ROUTES, ...PROPOSAL_ROUTES, ...DIRECT_ROUTES, ...PANEL_ROUTES, ...STAR_ROUTES, ...ADDON_ROUTES, ...PARALLEL_ROUTES, ...DRAFT_ROUTES, ...EVENT_ROUTES, ...ADMIN_ROUTES,
     ...SESSION_TOOL_ROUTES,
     ...SPENDING_ROUTES, ...MODEL_ROUTES, ...LOCAL_ROUTES, ...LOCAL_SETUP_ROUTES, ...CATALOG_ROUTES, ...LOOPS_ROUTES,
     ...SANDBOX_ROUTES, ...ARENA_ROUTES,
@@ -184,6 +192,7 @@ function buildServices(options, auth, secrets) {
         hubEvents,
         sse: createSseRegistry(options.sse),
         picker: options.picker ?? createFolderPicker(),
+        desktopDrafts: options.desktopDrafts === true,
         launches: createLaunchOutcomes(),
         ...(options.admin !== undefined ? { admin: createAdminServices({ auditFile: options.auditFile, restartProjects: liveRestart(hub), modelConsents, switchModel: connectedSwitch(hub), ...options.admin }, { clock, learnSecrets: secrets.learn, redact }) } : {}),
         localModels: options.localModels ?? {},
@@ -260,6 +269,10 @@ async function admit(req, route, appOrigin, services) {
         checkFetchMetadata(req);
         checkOrigin(req, appOrigin);
     }
+    // Large, opt-in attachment payloads must be authenticated *before* allocation.
+    // Check again after reading in case access was revoked while bytes arrived.
+    if (route.access === "session" && (route.bodyLimit ?? 0) > WEB_MAX_BODY_BYTES)
+        authenticate(req, services);
     const body = route.method === "GET" ? {} : await readJsonBody(req, route.bodyLimit ?? WEB_MAX_BODY_BYTES);
     if (route.access !== "session")
         return { body, session: undefined };
@@ -288,6 +301,7 @@ export function createAppPlane(options) {
         appPort: () => appPort,
     });
     const sweep = async () => {
+        sweepAddons(services);
         const files = auth.sweep().flatMap((binding) => (binding.redirectFile !== undefined ? [binding.redirectFile] : []));
         await Promise.all(files.map((name) => services.removeRedirectFile(name)));
     };
@@ -339,6 +353,7 @@ export function createAppPlane(options) {
         close: () => {
             clearInterval(sweepTimer);
             unregisterFrames();
+            sweepAddons(services, true);
             services.consent.close();
             services.localPulls.close();
         },

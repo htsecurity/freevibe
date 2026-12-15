@@ -6,39 +6,41 @@
 /* Colour tokens: dark is the brand default; the light block below redefines every one of them. */
 :root {
   color-scheme: dark;
-  --bg: #131116;
-  --side: #0f0d12;
-  --surface: #1c1921;
-  --raised: #26222c;
-  --line: #2f2a37;
-  --control-line: #7a7388;
-  --text: #ece8f1;
-  --muted: #9d95a7;
-  --accent: #b57bff;
-  --accent-strong: #c99bff;
-  --on-accent: #170a22;
+  --bg: #101113;
+  --side: #0a0b0c;
+  --surface: #191a1d;
+  --raised: #232529;
+  --line: #303236;
+  --control-line: #7f8288;
+  --text: #f6f7f8;
+  --muted: #a7acb3;
+  --accent: #f4f4f5;
+  --accent-strong: #ffffff;
+  --on-accent: #0a0b0c;
   --gold: #f0c05a;
   --danger: #ff8f7e;
+  --positive: #7de4b1;
   --scrim: color-mix(in srgb, var(--side) 72%, transparent);
 }
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
-    --bg: #fbfafc;
-    --side: #f3f1f6;
+    --bg: #fcfcfc;
+    --side: #f5f5f5;
     --surface: #ffffff;
-    --raised: #eeebf2;
-    --line: #e4e0ea;
+    --raised: #ededee;
+    --line: #e0e1e3;
     /* The border of a field, select or pill: 3:1 or more on every surface (WCAG 1.4.11). --line is for dividers. */
-    --control-line: #857f91;
-    --text: #1d1a22;
-    --muted: #6b6475;
-    --accent: #7a2fd1;
-    --accent-strong: #6421b3;
+    --control-line: #797c82;
+    --text: #131416;
+    --muted: #5f636b;
+    --accent: #151618;
+    --accent-strong: #000000;
     --on-accent: #ffffff;
     /* Darker than the brief's #a86b00, which reads at 4.2:1 on --bg; this one passes 4.5:1 on every surface. */
     --gold: #8a5800;
     --danger: #c2410c;
+  --positive: #18764d;
     --scrim: color-mix(in srgb, var(--text) 32%, transparent);
   }
 }
@@ -48,36 +50,38 @@
  */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #131116;
-  --side: #0f0d12;
-  --surface: #1c1921;
-  --raised: #26222c;
-  --line: #2f2a37;
-  --control-line: #7a7388;
-  --text: #ece8f1;
-  --muted: #9d95a7;
-  --accent: #b57bff;
-  --accent-strong: #c99bff;
-  --on-accent: #170a22;
+  --bg: #101113;
+  --side: #0a0b0c;
+  --surface: #191a1d;
+  --raised: #232529;
+  --line: #303236;
+  --control-line: #7f8288;
+  --text: #f6f7f8;
+  --muted: #a7acb3;
+  --accent: #f4f4f5;
+  --accent-strong: #ffffff;
+  --on-accent: #0a0b0c;
   --gold: #f0c05a;
   --danger: #ff8f7e;
+  --positive: #7de4b1;
   --scrim: color-mix(in srgb, var(--side) 72%, transparent);
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #fbfafc;
-  --side: #f3f1f6;
+  --bg: #fcfcfc;
+  --side: #f5f5f5;
   --surface: #ffffff;
-  --raised: #eeebf2;
-  --line: #e4e0ea;
-  --control-line: #857f91;
-  --text: #1d1a22;
-  --muted: #6b6475;
-  --accent: #7a2fd1;
-  --accent-strong: #6421b3;
+  --raised: #ededee;
+  --line: #e0e1e3;
+  --control-line: #797c82;
+  --text: #131416;
+  --muted: #5f636b;
+  --accent: #151618;
+  --accent-strong: #000000;
   --on-accent: #ffffff;
   --gold: #8a5800;
   --danger: #c2410c;
+  --positive: #18764d;
   --scrim: color-mix(in srgb, var(--text) 32%, transparent);
 }
 :root {
@@ -86,6 +90,114 @@
   --tint-gold: color-mix(in srgb, var(--gold) 12%, transparent);
   --tint-danger: color-mix(in srgb, var(--danger) 10%, transparent);
   --hover-menu: color-mix(in srgb, var(--text) 8%, var(--raised));
+
+  /* The model controls use the same dark panel in both colour schemes. */
+  --dial-edge: 12px;
+  --dial-panel: #151927;
+  --dial-text: #f8faff;
+  --dial-line: #ffffff18;
+  --dial-light: #8bdaff;
+  --dial-base: #5086ed;
+  --dial-mint: #6df0ce;
+  --dial-teal: #21acac;
+  --dial-sky: #7ddcff;
+  --dial-blue: #3c89ff;
+  --dial-lilac: #b1acff;
+  --dial-indigo: #7166fd;
+  --dial-orchid: #e3a9ff;
+  --dial-violet: #a45dfb;
+  --dial-rose: #ff9bd1;
+  --dial-purple: #ab6bff;
+  --dial-peach: #ffb891;
+  --dial-pink: #f367af;
+  --dial-gold: #ffe294;
+  --dial-amber: #ff874b;
+  --dial-aqua: #6ff4e3;
+  --dial-azure: #2a98ed;
+  --dial-lime: #d9ff87;
+  --dial-jade: #47ceab;
+  --dial-label: #d5d9ec;
+  --dial-divider: #ffffff20;
+  --dial-rail: #41465d;
+  --dial-tick: #9a9fb7;
+  --dial-thumb: #fff;
+  --dial-halo: #ffffff21;
+  --dial-scale: #c6cbe2;
+  --dial-selected: #ffffff0b;
+
+  /* Fixed finishes for the dark controls, project sidebar, client marks and examples. */
+  --control-base: #d6d6d9;
+  --paper: #fff;
+  --control-track: #434347;
+  --control-halo: #ffffff2e;
+  --control-selected: #ffffff1a;
+  --control-top: #16171a;
+  --control-bottom: #08090b;
+  --control-scale: #c5c6cb;
+  --control-label: #dcdee1;
+  --control-rail: #43454b;
+  --control-tick: #989ca6;
+  --control-knob: #222328;
+  --control-ring: #242529;
+  --control-outline: #eff0f4b0;
+  --control-focus: #d5d6db;
+  --control-spot: #ffffff50;
+  --control-speed: #08090b46;
+
+  --client-panel: #151518;
+  --client-base: #d2d3d8;
+  --client-scale: #dadbe1;
+  --client-selected: #ffffff19;
+  --preview-ink: #222;
+
+  --sky-top: #27282d;
+  --sky-mid: #1b1b20;
+  --sky-bottom: #1d1d25;
+  --sky-border: #ffffff15;
+  --sky-text: #f8f8fb;
+  --sky-neutral: #d7e8ff;
+  --sky-cyan: #adecfe;
+  --sky-blue: #a0daff;
+  --sky-iris: #b4c6ff;
+  --sky-violet: #c1baff;
+  --sky-lilac: #d3afff;
+  --sky-orchid: #dfbaff;
+  --sky-caption: #cdccd4;
+  --sky-reset: #c6c6d0;
+  --sky-hover: #ffffff16;
+  --sky-focus: #f1e8ff;
+  --sky-legend: #ccccd6;
+  --sky-selection: #ffffff17;
+
+  --side-dark: #1b1b1e;
+  --side-dark-raised: #2c2d31;
+  --side-dark-line: #343539;
+  --side-dark-muted: #b0b0b8;
+  --side-dark-orange: #ffb54d;
+  --shadow-soft: #0001;
+
+  --claude-ink: #bc4721;
+  --claude-light: #fc9c74;
+  --agy-ink: #335bc6;
+  --agy-light: #90b8ff;
+  --codex-ink: #126a58;
+  --codex-light: #84d8bd;
+  --muse-ink: #7747b3;
+  --muse-light: #ceb3ff;
+
+  --shade-3: #00000008;
+  --shade-2: #00000005;
+  --shade-4: #0000000a;
+  --shadow-mid: #0002;
+  --shadow-deep: #0003;
+  --shade-faint: #00000004;
+  --shade-line: #00000009;
+
+  --guide-top: #101113;
+  --guide-bottom: #2b2c31;
+  --guide-ink: #161619;
+  --workspace-scrim: rgb(8 10 14 / .43);
+  --control-bloom: rgb(255 255 255 / .075);
 
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, sans-serif;
   --font-mono: "DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;

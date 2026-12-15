@@ -1,7 +1,8 @@
 /** The gateway line (sidebar and the small-screen pill), the version, and the notice above the composer. */
+import { displayVersion } from "../doc-title.js";
 import { byId, el } from "../dom.js";
 import { formatDay } from "../format.js";
-import { lang, onLangChange, refreshLocalText, setProviderNames, t } from "../i18n.js";
+import { lang, onLangChange, refreshLocalText, setDesktopVersion, setProviderNames, t } from "../i18n.js";
 import { noticeData, readyCount } from "../status-model.js";
 import { onStatus, statusState } from "../status.js";
 import { countdown, tick } from "./countdown.js";
@@ -33,8 +34,13 @@ function renderHeader(state) {
             count.replaceChildren(el("span", { "aria-hidden": "true", text: `${data.ready}/${data.total}` }), el("span", { className: "sr-only", text: `, ${t("readyCount", { n: data.ready, m: data.total })}` }));
         else
             count.replaceChildren();
-        byId("version", HTMLElement).textContent = data.version ? t("version", { v: data.version }) : "";
-        byId("about-version", HTMLElement).textContent = data.version;
+        const release = displayVersion(data.version);
+        const version = byId("version", HTMLElement);
+        const about = byId("about-version", HTMLElement);
+        version.textContent = release ? t("version", { v: release }) : "";
+        about.textContent = release ? `FreeVibe ${release}` : "";
+        version.title = about.title = data.version;
+        setDesktopVersion(data.version);
         byId("verified", HTMLElement).textContent = data.verified ? t("verified", { d: formatDay(data.verified, lang()) }) : "";
     });
 }

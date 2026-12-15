@@ -18,6 +18,8 @@ import { updateCommand } from "./commands/update.js";
 import { connectCommand } from "./commands/connect.js";
 import { homeCommand } from "./commands/home.js";
 import { webCommand } from "./commands/web.js";
+import { guardianCommand } from "./commands/guardian.js";
+import { challengeCommand } from "./commands/challenge.js";
 import { arenaCommand, runArenaCommand } from "./commands/arena.js";
 import { readTextIfExists } from "./lib/fsx.js";
 import { freevibePaths } from "./lib/paths.js";
@@ -28,6 +30,8 @@ export const COMMANDS = [
     connectCommand,
     webCommand,
     arenaCommand,
+    challengeCommand,
+    guardianCommand,
     startCommand,
     stopCommand,
     statusCommand,
@@ -43,7 +47,7 @@ export const COMMANDS = [
     updateCommand,
 ];
 /** Flags that take the next word as their value (`--port 4141`); every other flag is a switch. `--allow-web` takes a host list only when the next word is not a flag. */
-const VALUE_FLAGS = ["lang", "port", "editor", "model", "extension", "provider", "shell", "prompt", "allow-command", "mode", "sandbox-net", "max-time", "max-requests", "allow-web", "models", "max-cost", "minutes", "check", "allow", "judge", "judge-max-cost"];
+const VALUE_FLAGS = ["lang", "port", "editor", "model", "extension", "provider", "shell", "prompt", "allow-command", "mode", "sandbox-net", "max-time", "max-requests", "allow-web", "models", "max-cost", "minutes", "check", "allow", "judge", "judge-max-cost", "challenge", "reto", "scope"];
 /** Minimal, predictable parser: `--name value`, `--name=value`, `--flag`, `-h`, `-v`. */
 export function parseArgs(argv) {
     const positional = [];
@@ -144,9 +148,7 @@ function printHelp() {
     out.line(`${c.bold(c.lime("freevibe"))} ${c.gray(VERSION)} — ${tr({ en: "free AI for vibecoding, in one place", es: "IA gratis para vibecodear, todo en uno" })}`);
     out.line();
     out.line(`  ${tr({ en: 'Just type "freevibe" to open the app.', es: 'Escribe "freevibe" para abrir la app.' })}`);
-    out.line();
     out.line(`  ${c.bold(tr({ en: "Usage", es: "Uso" }))}: freevibe <${tr({ en: "command", es: "comando" })}> [${tr({ en: "options", es: "opciones" })}]`);
-    out.line();
     const width = Math.max(...COMMANDS.map((command) => command.name.length));
     out.line(`  ${c.cyan("app".padEnd(width))}  ${tr(APP_SUMMARY)}`);
     for (const command of COMMANDS) {
@@ -162,7 +164,6 @@ function printHelp() {
     for (const line of ACCESSIBILITY_HELP)
         out.line(`  ${c.gray(tr(line))}`);
     out.line(`  ${c.gray("--help   --version")}`);
-    out.line(`  ${c.gray(tr({ en: "github.com/htsecurity/freevibe · ⭐ star it if it helps", es: "github.com/htsecurity/freevibe · ⭐ ponle una estrella si te ayuda" }))}`);
 }
 /** `freevibe app --help`: how to start the app, then the -p web and test rules, whole. */
 function printAppHelp() {

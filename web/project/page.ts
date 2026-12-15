@@ -7,12 +7,16 @@
  * The session tools (menu, panel, `ui-open`) live in tools-host.ts.
  */
 import { planeDelete, planeGet, planePost } from "../api.js";
-import { byId, closestFrom } from "../dom.js";
+import { byId, closestFrom, el } from "../dom.js";
 import { checks } from "../envelope.js";
-import { onLangChange, t } from "../i18n.js";
+import { steerCopy } from "./steer.js";
+import { onLangChange, t, lang } from "../i18n.js";
 import type { MessageKey } from "../i18n-strings.js";
 import type { ProjectSummary, WelcomeWire } from "../../src/web/protocol.js";
-import { isNearBottom } from "../views/feedback.js";
+import { chatSteps } from "./chat-steps.js";
+import { stepByStep,whenViewChanges } from "./conversation-view.js";
+import { showWork } from "./work.js";
+import { followTranscript } from "./follow-transcript.js";
 import { openKeyDialog } from "../views/key-dialog.js";
 import { adminRow, loadProviderRows } from "../views/providers-admin.js";
 import { createCardHost, type CardHost } from "./cards.js";
@@ -21,9 +25,10 @@ import { initCostChip } from "./cost-chip.js";
 import { initEffortMenu } from "./effort-menu.js";
 import { followsAction } from "./action-follow.js";
 import { initModelPicker, type ModelPicker } from "./model-picker.js";
-import { foldForeignHubCard, hubCardForeign, hubCardOpen, knownProject, markCurrentProject, routeHubKey } from "./hub.js";
+import { foldForeignHubCard, folderHint, hubCardForeign, hubCardOpen, knownProject, markCurrentProject, routeHubKey } from "./hub.js";
 import { applyFrame, modelFromState, storedItems, takeHeldDraft, takeUiOpen, type ProjectModel } from "./model.js";
 import { heldText } from "./open.js";
+import { inviteAfterUse, retireInvitation } from "../star.js";
 import { heldActions, openFromPanel, setHeader, setLive, showPanel } from "./page-state.js";
 import { revealText } from "./reveal.js";
 import { markShownSession } from "./side-sessions.js";
@@ -32,6 +37,10 @@ import { openStream, type LiveStream } from "./stream.js";
 import { initToolsHost, type ToolsHost } from "./tools-host.js";
 import { createTranscriptView, type TranscriptView } from "./transcript-view.js";
 import { liveWelcome } from "./welcome-live.js";
+import { proposalDraft } from "./proposals.js";
+import { guardianProject, initGuardian } from "./guardian.js";
+import { initParallel } from "./parallel.js";
+import { displayName, isCopy } from "./parallel-data.js";
 import { welcomeNode } from "./welcome-view.js";
 import { heldByOf, projectStateOf, projectsOf, transcriptPageOf } from "./wire-check.js";
 import { resumeOf } from "./wire-tools.js";
@@ -43,12 +52,15 @@ export interface ProjectRoute {
 
 interface Live {
   readonly pid: string;
+  readonly displayPath: string;
   readonly name: string;
   readonly chatOnly: boolean;
   readonly welcome?: WelcomeWire;
   model: ProjectModel;
   restored: ReadonlySet<string>;
   stream?: LiveStream;
+  offline?:boolean;
+  parkedForCopies?:boolean;
 }
 
 let shown: ProjectRoute | undefined;
@@ -58,6 +70,7 @@ let transcript: TranscriptView;
 let cards: CardHost;
 let composer: ProjectComposer;
 let tools: ToolsHost;
+let parallel:ReturnType<typeof initParallel>;
 let sandboxSwitch: SandboxSwitch;
 /** When this tab answered a quota card's "Añadir otra clave" (P49): only that tab follows `action open-keys`. */
 let addKeyAnsweredAt: number | undefined;
@@ -70,6 +83,7 @@ let connectAnsweredAt: number | undefined;
 let lastCardId: string | undefined;
 
 const log = (): HTMLElement => byId("proj-log", HTMLElement);
+let follow:ReturnType<typeof followTranscript>;
 
 /** S7-R2-07: the consent card the banner points at ("Responde a la pregunta de abajo…"); its close clears it. */
 let bannerPrompt: string | undefined;
@@ -95,7 +109,7 @@ async function continueLast(pid: string): Promise<void> {
 function renderEmpty(): void {
   // Notice and info lines alone (a saved Auto's startup notice, S6-R1-06) keep the welcome: nothing was said yet.
   const items = live?.model.items ?? [];
-  const empty = live !== undefined && items.every((item) => item.kind === "notice" || item.kind === "info");
+  const empty = live !== undefined && !live.offline && !live.model.turnActive && !live.model.pending.length && !live.model.work && !live.model.activity && items.every((item) => item.kind === "notice" || item.kind === "info");
   byId("proj-empty", HTMLElement).hidden = !empty;
   byId("proj-log-col", HTMLElement).hidden = empty && items.length === 0;
   const host = byId("proj-welcome", HTMLElement);
@@ -115,28 +129,55 @@ function renderEmpty(): void {
   }
 }
 
+function renderWork(current:Live) {
+  const board=current.chatOnly?undefined:current.model.work;
+  if(board?.state==="running")document.getElementById("run-sending")?.remove();
+  showWork(board,current.model.pending.length>0,current.model.sessionId,{
+    offline:current.offline,
+    open:file=>{if(live===current)tools.panel().open("changes",file);},
+    stop:()=>{if(live===current&&current.model.work===board&&composer.running()&&!current.offline)composer.abort();},
+    prepare:()=>{
+      if(live!==current||composer.running()||current.model.work!==board)return;
+      const box=composer.element();
+      if(!box.value.trim()){
+        composer.restoreDraft(lang()==="es"?
+          "Revisa primero el estado actual y los cambios que ya hay en la carpeta. Dime qué falta y cómo comprobarlo. No repitas el trabajo ni modifiques nada todavía.":
+          "First, check the current project and the changes already in the folder. Tell me what is missing and how to verify it. Do not redo the work or change anything yet.");
+        box.dispatchEvent(new Event("input"));
+        notify(lang()==="es"?"Borrador listo. Revísalo, elige el agente y envíalo cuando quieras.":"Draft ready. Review it and choose an agent before sending.");
+      }else notify(lang()==="es"?"He mantenido tu borrador. Puedes pedir revisar lo que ya hay antes de continuar.":"Your draft is unchanged. You can ask to review existing work before continuing.");
+      box.focus();
+    },
+  });
+}
 function render(): void {
   if (live === undefined) return;
-  const stick = isNearBottom(log());
-  transcript.render(live.model.items);
+  const stick = follow.before();
+  transcript.render(stepByStep()?chatSteps(live.model):live.model.items.filter(row=>row.kind!=="comment"));
+  const writing=!!live.model.openAnswer&&!live.offline&&live.model.turnActive&&live.model.work?.signal==="message"&&live.model.work.state==="running"&&!live.model.pending.length;
+  byId("proj-log-col",HTMLElement).toggleAttribute("data-writing",writing);
   renderEmpty();
+  composer.render(live.model, live.chatOnly);
+  parallel.render();
   cards.sync(live.model.pending, live.restored);
   const cardId = live.model.pending[0]?.id;
   if (cardId !== undefined && cardId !== lastCardId) foldForeignHubCard();
   lastCardId = cardId;
-  composer.render(live.model, live.chatOnly);
+  if(live.model.work?.state==="running"||live.model.pending.length) retireInvitation();
+  renderWork(live);
   tools.render();
   sandboxSwitch.render();
   // An empty project keeps its greeting at the top (S5-R2-07); a transcript sticks to its end.
   if (live.model.items.length === 0) log().scrollTop = 0;
-  else if (stick) log().scrollTop = log().scrollHeight;
+  follow.after(stick && live.model.items.length>0);
 }
 
 function takeDraft(current: Live): void {
   const draft = current.model.heldDraft;
   if (draft === undefined) return;
   composer.restoreDraft(draft.text);
-  notify(t(draft.reason === "shell" ? "queuedShellHeld" : "queuedHeld"), "warn");
+  notify(draft.reason==="steer-unknown"?steerCopy(lang()).unknown:draft.reason==="steer-refused"?steerCopy(lang()).refused:
+    t(draft.reason === "shell" ? "queuedShellHeld" : "queuedHeld"), "warn");
   current.model = takeHeldDraft(current.model);
 }
 
@@ -204,6 +245,7 @@ function followLocalSetup(id: string, value: string): void {
 function onFrame(current: Live, frame: Parameters<typeof applyFrame>[1]): void {
   if (live !== current) return;
   if (frame.e.type === "prompt-closed" && frame.e.id === bannerPrompt) notify(undefined);
+  const wasRunning=current.model.work?.state==="running";
   const fresh = frame.seq > current.model.seen;
   current.model = applyFrame(current.model, frame);
   if (fresh) sandboxSwitch.onFrame(frame);
@@ -220,11 +262,18 @@ function onFrame(current: Live, frame: Parameters<typeof applyFrame>[1]): void {
   }
   takeDraft(current);
   render();
+  if(fresh && wasRunning && current.model.work?.state==="done" && !current.model.pending.length)inviteAfterUse();
 }
 
 function stopLive(): void {
+  guardianProject();
   live?.stream?.close();
+  composer?.detach();
+  showWork(undefined,false);
+  document.getElementById("run-sending")?.remove();
   live = undefined;
+  parallel?.close();
+  parallel?.render();
   cards.clear();
   // No live project (closed, held, read-only route): no session tools to offer.
   tools.render();
@@ -255,31 +304,54 @@ async function loadLive(pid: string): Promise<void> {
   setLive(result.ok);
   if (!result.ok) {
     if (result.status === 404) return showClosed(pid, mine);
+    if(result.status===409&&result.code==="limit"){
+      notify(undefined);
+      showPanel([t("limitProjects")],[
+        ...(parallel.hasCopies(pid)?[{label:lang()==="es"?"Ver copias":"View copies",primary:true,run:()=>parallel.overview(pid)}]:[]),
+        { label: t("retry"), run: () => void loadLive(pid) }
+      ],"info");
+      return;
+    }
     if (result.status === 423) return showPanel([heldText(heldByOf(result.heldBy))], heldActions(pid, () => void loadLive(pid)), "warn");
     return showPanel([t("pickerFailed")], [{ label: t("retry"), primary: true, run: () => void loadLive(pid) }], "error");
   }
   const state = result.data;
   showPanel([]);
-  setHeader(state.name, state.chatOnly ? t("chatOnlyHeader") : state.displayPath);
+  const hint=state.chatOnly?"":folderHint(state);
+  setHeader([displayName(state,lang()==="es"),hint].filter(Boolean).join(" · "),state.chatOnly?t("chatOnlyHeader"):state.displayPath);
   const current: Live = {
-    pid, name: state.name, chatOnly: state.chatOnly, model: modelFromState(state), restored: new Set(state.pending.map((prompt) => prompt.id)),
+    pid, name: state.name, displayPath:state.displayPath, chatOnly: state.chatOnly, model: modelFromState(state), restored: new Set(state.pending.map((prompt) => prompt.id)),
     ...(state.welcome !== undefined && !state.chatOnly ? { welcome: state.welcome } : {}),
   };
   live = current;
+  byId("proj-direct",HTMLAnchorElement).href=state.chatOnly?"#/cuentas":"#/cuentas/"+pid;
+  guardianProject(state.chatOnly ? undefined : pid);
   markShownSession(pid, current.model.sessionId);
   notify(undefined);
-  if (!state.chatOnly) sandboxSwitch.load();
+  if (!state.chatOnly && !isCopy(pid,state.name)) sandboxSwitch.load();
   render();
+  const proposal = proposalDraft(pid);
+  if (proposal && !state.chatOnly) {
+    composer.restoreDraft(proposal);
+    composer.element().dispatchEvent(new Event("input"));
+    composer.element().focus();
+  }
   if (tools.panel().isOpen()) tools.panel().refresh();
-  if (current.model.items.length > 0) log().scrollTop = log().scrollHeight;
+  if (current.model.items.length > 0) follow.follow();
   current.stream = openStream(`/app/api/projects/${pid}/events`, {
     after: () => current.model.seen,
     onFrame: (frame) => onFrame(current, frame),
     onLink: (up) => {
-      if (live === current) notify(up ? undefined : t("streamLost"), "warn");
+      if (live === current){
+        current.offline=!up;
+        notify(up ? undefined : t("streamLost"), "warn");
+        renderEmpty();
+        composer.render(current.model,current.chatOnly);
+        renderWork(current);
+      }
     },
     onGone: (status) => {
-      if (live === current && status === 404) void loadLive(pid);
+      if (live === current && !current.parkedForCopies && status === 404) void loadLive(pid);
     },
   });
 }
@@ -358,7 +430,7 @@ function drawerOpen(): boolean {
  * tab did not ask for (another tab opened a folder) takes no page keys (S5-R2-01): this page's keys stay here.
  */
 function onKey(event: KeyboardEvent): void {
-  if (event.defaultPrevented || drawerOpen()) return;
+  if (event.defaultPrevented || drawerOpen() || document.querySelector("dialog[open]")) return;
   if (hubCardOpen() && !hubCardForeign()) {
     if (routeHubKey(event)) event.preventDefault();
     return;
@@ -396,11 +468,39 @@ function initChips(): void {
 }
 
 export function initProjectPage(): void {
+  follow=followTranscript(log(),byId("proj-log-col", HTMLElement));
+  whenViewChanges(()=>{ if(live){transcript.refresh();render();} });
   transcript = createTranscriptView(byId("proj-log-col", HTMLElement), {
     openThought: (n) => tools.panel().open("thoughts", String(n)),
     openOutput: () => tools.panel().open("output"),
   });
-  composer = initProjectComposer({ pid: () => live?.pid, notify, cardPending: () => cards.current() !== undefined, openModels: () => modelPicker?.open() });
+  composer = initProjectComposer({
+    offline:()=>live?.offline===true,
+    sending:(pid)=>{
+      if(!live||live.pid!==pid||live.chatOnly||live.model.turnActive)return;
+      const note=el("p",{id:"run-sending",role:"status",text:lang()==="es"?"Enviando la petición…":"Sending request…"});
+      byId("proj-work",HTMLElement).before(note);
+      return ()=>note.remove();
+    },
+    pid: () => live?.pid, notify, cardPending: () => cards.current() !== undefined, openModels: () => modelPicker?.open() });
+  parallel=initParallel({
+    pause:(pid,overview)=>{
+      if(!live||live.pid!==pid||live.parkedForCopies)return;
+      // Park the idle conversation deliberately. The hub can host three working copies at once.
+      // Its stream would otherwise try to wake the original and steal a slot from an active copy.
+      live.parkedForCopies=true;
+      live.stream?.close();
+      notify(undefined);
+      setLive(false);
+      showPanel([lang()==="es"?"El original queda en pausa mientras trabajan las copias. Tu borrador se conserva.":"The original is paused while copies are active. Your draft is kept here."],[
+        {label:lang()==="es"?"Ver copias":"View copies",primary:true,run:overview},
+        {label:lang()==="es"?"Volver al proyecto":"Back to project",run:()=>void loadLive(pid)},
+      ]);
+    },
+    current:()=>live&&!live.chatOnly&&!live.parkedForCopies?{pid:live.pid,name:live.name,session:live.model.sessionId,draft:composer.text(),
+      busy:!!(live.offline||live.model.turnActive||live.model.pending.length||live.model.work?.state==="running"),sandbox:!!live.model.status?.sandbox}:undefined,
+    reload:pid=>void loadLive(pid),warn:message=>notify(message,"warn"),
+  });
   // S7 (owner rule §12): Modelo and Esfuerzo are selectable; the cost chip sets the cap and the goal.
   modelPicker = initModelPicker({ pid: () => live?.pid, notify: (text, tone) => notify(text, tone), notifyUntilClosed });
   initEffortMenu({ pid: () => live?.pid, current: () => live?.model.status?.effort, notify: (text, tone) => notify(text, tone) });
@@ -420,6 +520,11 @@ export function initProjectPage(): void {
     pid: () => live?.pid, status: () => live?.model.status, notify,
     beforePanel: () => { if (tools.panel().isOpen()) tools.panel().close(); },
   });
+  initGuardian((draft) => {
+    composer.restoreDraft(draft);
+    composer.element().dispatchEvent(new Event("input"));
+    composer.element().focus();
+  });
   initChips();
   tools = initToolsHost({
     pid: () => live?.pid,
@@ -437,8 +542,15 @@ export function initProjectPage(): void {
   onLangChange(() => {
     transcript.refresh();
     renderEmpty();
-    if (live !== undefined) composer.render(live.model, live.chatOnly);
+    if (live !== undefined) {
+      // Restore localized copy names when launch language resolves after a reload.
+      const hint=live.chatOnly?"":folderHint(live);
+      setHeader([displayName(live,lang()==="es"),hint].filter(Boolean).join(" · "),live.chatOnly?t("chatOnlyHeader"):live.displayPath);
+      composer.render(live.model, live.chatOnly);
+      renderWork(live);
+    }
     if (live !== undefined) sandboxSwitch.render();
+    parallel.render();
     notify(undefined);
   });
 }

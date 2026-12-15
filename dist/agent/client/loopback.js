@@ -188,9 +188,15 @@ export class LoopbackTransport {
     }
     async #post(request, fetchSignal, signal) {
         const fetchImpl = this.#options.fetchImpl ?? fetch;
-        const { effort, sessionId, maxTokens, patientFirstToken, ...wire } = request;
+        const { effort, sessionId, maxTokens, patientFirstToken, images, ...wire } = request;
+        const turn = wire.messages.findLastIndex(message => message.role === "user");
+        if (images?.length && turn < 0)
+            return { kind: "http", status: 400, message: "Missing image destination" };
+        const messages = images?.length ? wire.messages.map((message, index) => index === turn ? { role: "user", content: [
+                { type: "text", text: message.content }, ...images.map(({ data, mime }) => ({ type: "image_url", image_url: { url: "data:" + mime + ";base64," + data } })),
+            ] } : message) : wire.messages;
         const payload = {
-            ...wire,
+            ...wire, messages,
             ...(maxTokens === undefined ? {} : { max_tokens: maxTokens }),
             ...(effort ? { freevibe_effort: effort } : {}),
             ...(sessionId ? { freevibe_session: sessionId } : {}),

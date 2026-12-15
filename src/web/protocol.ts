@@ -1,3 +1,4 @@
+import type { WorkBoard, JobState } from "../direct/work-types.js";
 /**
  * Response and event types of the app plane (web spec §2). Types only and no imports, so the browser
  * client can `import type` them without pulling zod or node modules. Later slices add their types here.
@@ -196,7 +197,20 @@ export interface HeldBy {
   readonly relation: "same" | "parent" | "child";
 }
 
+export interface SessionActivity {
+  readonly owner: WorkBoard["owner"];
+  readonly state: JobState;
+  readonly model?:string;
+  readonly at:number;
+  readonly files:number;
+}
 export interface ProjectSummary {
+  /** Only the local, open session on a trusted root can supply a branch. */
+  readonly branch?:string;
+  readonly currentSession?:string;
+  /** A parallel copy is checking access, not yet executing the user's request. */
+  readonly checkingAccount?:true;
+  readonly activity?:SessionActivity;
   readonly pid: string;
   readonly name: string;
   /** The folder as the user knows it (`~/…`); shown, never sent back (requests use the pid). */
@@ -273,6 +287,7 @@ export interface WireFrame {
 }
 
 export interface QueuedItemWire {
+  readonly steerable?: true;
   readonly id: string;
   readonly text: string;
 }
@@ -313,13 +328,14 @@ export interface WelcomeWire {
 }
 
 export interface ProjectState {
+  readonly work?:WorkBoard;
   readonly pid: string;
   readonly name: string;
   readonly displayPath: string;
   readonly chatOnly: boolean;
   /** The status snapshot both clients draw (mode, effort, model, location…); absent before a session opens. */
   readonly snapshot?: StatusWire;
-  readonly session: { readonly id?: string; readonly resumed: boolean };
+  readonly session: { readonly id?: string; readonly resumed: boolean; readonly draftFrom?:string };
   readonly transcript: readonly TranscriptItemWire[];
   /** Pass as `before` to `/transcript` for older items; absent when the first page holds them all. */
   readonly transcriptBefore?: string;
@@ -344,7 +360,7 @@ export interface TranscriptPage {
   readonly before?: string;
 }
 
-export type InputAcceptedWire = { readonly accepted: "run" } | { readonly accepted: "queued"; readonly position: number };
+export type InputAcceptedWire = ({ readonly accepted: "run" } | { readonly accepted: "queued"; readonly position: number }) & {readonly draftPending?: true};
 
 /* ───────────────────────── Hub stream (§2.7 HostEvent) ───────────────────────── */
 
@@ -377,6 +393,7 @@ export interface AnswerOriginWire {
 
 /** The footer's snapshot (agent/service/status.ts StatusSnapshot), the parts the page shows. */
 export interface StatusWire {
+  readonly vision?:true;
   readonly model: string;
   readonly mode: PermissionModeWire;
   readonly effort?: EffortWire;
@@ -454,6 +471,7 @@ export interface TurnSummaryWire {
 
 /** `GET /sessions` (P17): one stored session of the project (session-store SessionSummary). */
 export interface SessionSummaryWire {
+  readonly activity?:SessionActivity;
   readonly id: string;
   readonly createdAt: number;
   readonly updatedAt: number;
@@ -482,6 +500,8 @@ export interface ModeCycleWire {
 
 /** `GET /changes` (P21): `index` is opaque, issued once per file and never reused (F13). */
 export interface ChangedFileWire {
+  /** A ticket for the current text after reopening. There is no historical diff for this entry. */
+  readonly current?:string;
   readonly index: number;
   readonly path: string;
   readonly added: number;

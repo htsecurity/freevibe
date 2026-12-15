@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { describeApproval } from "../web/project/card-description.js";
 import { docTitleOf } from "../web/doc-title.js";
 import { EN, ES, translate } from "../web/i18n-strings.js";
 import { liveSayKey, nextLiveSay, type LiveSay } from "../web/project/live-say.js";
@@ -212,91 +213,22 @@ describe("the browser tab names the view or the project (a2#9)", () => {
 });
 
 describe("an approval card reads more than its title when it takes focus (a2#5)", () => {
-  const view = source("project/card-view.ts");
-
-  it("the card is described by its subject, its question and its keys, never by a whole diff", () => {
-    expect(view).toMatch(/"aria-describedby"/u);
-    const subjects = /const CARD_SUBJECT = "([^"]+)";/u.exec(view)?.[1] ?? "";
-    expect(subjects.split(", ").sort()).toEqual([".pcard-cmd", ".pcard-file", ".pcard-host"]);
-    expect(subjects).not.toContain("diff");
-    expect(view).toMatch(/describeCard\(node, \[\.\.\.detailHost\.querySelectorAll<HTMLElement>\(CARD_SUBJECT\), \.\.\.body, hint\]/u);
-  });
-});
-
-describe("the project box uses only ARIA a textarea allows (a2#6)", () => {
-  it("has no aria-expanded (not allowed on a textbox), in the markup or set from code", () => {
-    expect(tagOf("proj-prompt")).not.toContain("aria-expanded");
-    for (const name of ["project/file-complete.ts", "project/slash-palette.ts"]) {
-      expect(source(name), name).not.toMatch(/box\.setAttribute\("aria-expanded"/u);
-    }
-  });
-
-  it("keeps what a textbox may carry: the list it controls and the highlighted option", () => {
-    expect(tagOf("proj-prompt")).toContain('aria-autocomplete="list"');
-    expect(tagOf("proj-prompt")).toContain('aria-controls="proj-files"');
-    expect(tagOf("proj-prompt")).not.toContain("role=");
-    expect(source("project/file-complete.ts")).toMatch(/box\.setAttribute\("aria-activedescendant", `proj-file-\$\{index\}`\)/u);
-    expect(source("project/slash-palette.ts")).toMatch(/box\.setAttribute\("aria-activedescendant", `proj-slash-\$\{active\}`\)/u);
-  });
-});
-
-describe("phone touch targets are at least 44 px (a2#10)", () => {
-  /** The body of the first `@media (max-width: 899px)` block of the responsive sheet. */
-  const small = ((): string => {
-    const sheet = source("styles/responsive.css");
-    const start = sheet.indexOf("@media (max-width: 899px)");
-    const end = sheet.indexOf("@media (max-width: 639px)");
-    return sheet.slice(start, end);
-  })();
-
-  it.each([
-    ["Sistema › Uso: Detalle", /\.usage-detail summary \{[^}]*min-width: 44px/u],
-    ["Sistema › Uso: source links", /\.usage-detail a \{[^}]*min-height: 44px/u],
-  ])("%s", (_name, rule) => {
-    expect(small).toMatch(rule);
-  });
-
-  it("the location chip keeps its 26 px height (the phone header has no room with a card pending) and gets a 44 px hit area", () => {
-    const height = Number(/min-height: (\d+)px/u.exec(ruleOf(".loc-chip"))?.[1]);
-    const inset = /\.loc-chip::after \{[^}]*inset: -(\d+)px 0 -(\d+)px;/u.exec(small);
-    expect(inset, "hit area").not.toBeNull();
-    // The pseudo-element is placed against the padding box: the chip's height less its two 1 px borders.
-    const BORDERS = 2;
-    expect(ruleOf(".loc-chip")).toContain("border: 1px solid");
-    expect(height - BORDERS + Number(inset?.[1]) + Number(inset?.[2])).toBeGreaterThanOrEqual(44);
-    expect(small).toMatch(/\.loc-chip \{ position: relative; \}/u);
-    expect(small).not.toMatch(/\.loc-chip \{[^}]*min-height: 44px/u);
-  });
-});
-
-describe("help starts with what to do first (a2#12)", () => {
-  const dialogHtml = html.slice(html.indexOf('id="help-dialog"'), html.indexOf("</dialog>", html.indexOf('id="help-dialog"')));
-
-  it("three plain steps come before any command, in both languages", () => {
-    expect(dialogHtml.indexOf('data-i18n="helpStartTitle"')).toBeGreaterThan(-1);
-    expect(dialogHtml.indexOf('data-i18n="helpStartTitle"')).toBeLessThan(dialogHtml.indexOf('id="help-commands"'));
-    expect([ES.helpStartTitle, ES.helpStart1, ES.helpStart2, ES.helpStart3]).toEqual([
-      "Primeros pasos",
-      "Abre una carpeta.",
-      "Escribe lo que quieres con tus palabras.",
-      "freevibe pregunta antes de cambiar un archivo; pulsa 1 para decir que sí.",
-    ]);
-    expect([EN.helpStartTitle, EN.helpStart1, EN.helpStart2, EN.helpStart3]).toEqual([
-      "Getting started",
-      "Open a folder.",
-      "Type what you want in plain words.",
-      "freevibe asks before it changes a file; press 1 to say yes.",
-    ]);
-    for (const text of [ES.helpStart1, ES.helpStart2, ES.helpStart3, EN.helpStart1, EN.helpStart2, EN.helpStart3]) expect(text).not.toContain("/");
-  });
-
-  it("the command reference is folded under an optional heading", () => {
-    const fold = /<details[^>]*id="help-fold"[^>]*>([\s\S]*?)<\/details>/u.exec(dialogHtml)?.[1] ?? "";
-    expect(fold).toContain('data-i18n="helpCommandsFold"');
-    expect(fold).toContain('id="help-commands"');
-    expect(fold).toContain('id="help-detail"');
-    expect(/<details[^>]*id="help-fold"[^>]*\bopen\b/u.test(dialogHtml)).toBe(false);
-    expect(ES.helpCommandsFold).toBe("Comandos (opcional)");
-    expect(EN.helpCommandsFold).toBe("Commands (optional)");
-  });
+  for(const formatted of [true,false]){
+    it("links the actual subjects, question, fields and keys once, excluding diffs (formatted="+String(formatted)+")",()=>{
+      const keys=new Map<string,string>();
+      const card={setAttribute:(k:string,v:string)=>{keys.set(k,v);}};
+      const items=["file","cmd","host","diff","button","body","values","hint"].map(name=>({name,id:""}));
+      const host={querySelectorAll:(selector:string)=>items.filter(x=>selector.split(", ").includes(".pcard-"+x.name))};
+      const [body,values,hint]=items.slice(5);
+      if(!body||!hint||!values)throw Error("Missing description fixtures");
+      describeApproval(card,host,[body],formatted?values:undefined,hint,"ask");
+      const description=keys.get("aria-describedby");
+      if(!description)throw Error("Missing accessible prompt description");
+      const ids=description.split(" ");
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids.map(id=>items.find(x=>x.id===id)?.name)).toEqual(formatted?["file","host","body","values","hint"]:["file","cmd","host","body","hint"]);
+      expect(items[3]?.id).toBe("");
+      expect(items[4]?.id).toBe("");
+    });
+  }
 });

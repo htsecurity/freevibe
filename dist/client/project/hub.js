@@ -4,14 +4,16 @@
  * open this tab asked for. A fresh stream starts with a snapshot whose frames repeat one seq, so frames
  * are not deduplicated by seq here; a `reset` reconnects fresh and takes a new snapshot.
  */
-import { byId, el } from "../dom.js";
-import { onLangChange, t } from "../i18n.js";
+import { byId, el, iconSpan } from "../dom.js";
+import { lang, onLangChange, t } from "../i18n.js";
 import { createCardHost } from "./cards.js";
 import { goToProject, heldText, noteHubAnswer, onHubClaim, ownsHubCard, takeLaunch, takeOutcome } from "./open.js";
 import { pageTypingSource } from "./page-typing.js";
 import { renderPickerRecents, showPickerNote } from "./picker.js";
 import { revealText } from "./reveal.js";
 import { initSideSessions, keepingFocus, refreshSideSessions, sideProjectItem } from "./side-sessions.js";
+import { copyInfo, displayName, family } from "./parallel-data.js";
+import { parallelRows } from "./parallel-tree.js";
 import { openStream } from "./stream.js";
 import { heldByOf, isRecord, projectsOf, promptOf, str } from "./wire-check.js";
 let projects = [];
@@ -36,23 +38,56 @@ function stateOf(project) {
         return { state: "parked", label: t("projParked") };
     return { state: project.live, label: "" };
 }
-function projectItem(project) {
+/** Use only the smallest distinct parent suffix. A full path remains available on demand. */
+export function folderHint(project) {
+    if (copyInfo(project.pid))
+        return "";
+    const parts = (path) => path.split(/[\\/]/u).filter(Boolean).slice(0, -1);
+    const own = parts(project.displayPath);
+    const others = projects.filter(p => p.pid !== project.pid && !p.chatOnly && p.name.normalize("NFC") === project.name.normalize("NFC")).map(p => parts(p.displayPath));
+    if (!others.length)
+        return "";
+    for (let n = 1; n <= Math.min(3, own.length); n++) {
+        const suffix = own.slice(-n).join("/");
+        if (others.every(path => suffix !== path.slice(-n).join("/")))
+            return revealText(suffix);
+    }
+    const parent = own.at(-1);
+    return (parent ? revealText(parent) + " · " : "") + project.pid.slice(0, 5);
+}
+function projectItem(project, copies) {
+    const hint = folderHint(project);
     const { state, label } = stateOf(project);
     const link = el("a", { href: `#/p/${project.pid}`, className: "proj-link", dataset: { pid: project.pid, state, key: `p:${project.pid}` }, title: revealText(project.displayPath) }, [
-        el("span", { className: "proj-dot", "aria-hidden": "true" }),
-        el("span", { className: "proj-link-name", text: revealText(project.name) }),
+        iconSpan(project.chatOnly ? "chat" : "folder"),
+        el("span", { className: "proj-link-name" }, [revealText(displayName(project, lang() === "es")),
+            hint ? el("small", { className: "proj-parent", text: hint }) : null]),
         label !== "" ? el("span", { className: "proj-badge", text: label }) : null,
     ]);
     if (project.pid === currentPid)
         link.setAttribute("aria-current", "page");
     // Its conversations, "Nueva conversación" and the fold button (S6-R1-01).
-    return sideProjectItem(project, link);
+    const item = sideProjectItem(project, link);
+    if (copies.length && item.querySelector(".proj-toggle")?.getAttribute("aria-expanded") !== "false")
+        item.append(...parallelRows(copies, currentPid));
+    return item;
 }
-function renderProjects() {
+export function renderProjects() {
     const shown = projects.filter((project) => project.live !== "closed");
-    keepingFocus(() => byId("projects", HTMLElement).replaceChildren(...shown.map(projectItem)));
+    const anyWorking = shown.some(p => p.running && !p.pendingPrompt);
+    document.getElementById("side")?.toggleAttribute("data-working", anyWorking);
+    const ids = new Set(shown.map(p => p.pid));
+    const roots = shown.filter(p => !ids.has(copyInfo(p.pid)?.parentPid ?? ""));
+    keepingFocus(() => byId("projects", HTMLElement).replaceChildren(...roots.map(project => {
+        const lastGroup = family(project.pid)[0]?.group;
+        return projectItem(project, projects.filter(p => {
+            const copy = copyInfo(p.pid);
+            return copy?.parentPid === project.pid && (p.live !== "closed" || copy.group === lastGroup && p.trusted);
+        }));
+    })));
     byId("projects-empty", HTMLElement).hidden = shown.length > 0;
-    renderPickerRecents(projects);
+    const known = new Set(projects.map(p => p.pid));
+    renderPickerRecents(projects.filter(p => !known.has(copyInfo(p.pid)?.parentPid ?? "")).map(p => ({ ...p, name: displayName(p, lang() === "es") })));
 }
 function failedText(e) {
     if (e.reason === "cancelled")

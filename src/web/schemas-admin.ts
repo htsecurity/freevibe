@@ -70,6 +70,7 @@ export const settingsPatchBodySchema = z
     autoSubtasks: z.boolean().optional(),
     spanishOffered: z.boolean().optional(),
     webShell: z.boolean().optional(),
+    conversationView: z.enum(["steps","simple"]).optional(),
     webOnboarded: z.boolean().optional(),
     dashboardTokenInPage: z.boolean().optional(),
     maxStepUsd: z.number().min(MIN_STEP_USD).max(MAX_STEP_USD).optional(),

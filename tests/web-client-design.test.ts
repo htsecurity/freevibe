@@ -10,7 +10,7 @@ import { dashboardFontsDir } from "../src/gateway/server.js";
 import { ES } from "../web/i18n-strings.js";
 
 const WEB = join(import.meta.dirname, "..", "web");
-const STYLE_ORDER = ["tokens", "shell", "chat", "pages", "app", "project", "admin", "tools", "settings-models", "sandbox", "responsive"];
+const STYLE_ORDER = ["tokens", "shell", "chat", "pages", "app", "project", "admin", "tools", "settings-models", "sandbox", "responsive", "workspace", "compose"];
 
 const html = readFileSync(join(WEB, "index.html"), "utf8");
 
@@ -71,6 +71,8 @@ describe("web shell markup (SC-7, SC-23)", () => {
   it("loads its script and styles from the per-process static path with SRI placeholders", () => {
     const tags = html.match(/<(?:script|link rel="stylesheet")\s[^>]*>/gi) ?? [];
     expect(tags.length).toBe(STYLE_ORDER.length + 1);
+    expect(tags.filter(tag=>tag.startsWith("<link")).map(tag=>tag.match(/\/styles\/([a-z-]+)\.css/)?.[1])).toEqual(STYLE_ORDER);
+    for(const name of STYLE_ORDER)expect(html).toContain(`href="/app/static/{{V}}/styles/${name}.css" integrity="{{SRI:styles/${name}.css}}"`);
     for (const tag of tags) {
       expect(tag).toMatch(/(src|href)="\/app\/static\/\{\{V\}\}\/[a-z/-]+\.(js|css)"/);
       expect(tag).toMatch(/integrity="\{\{SRI:[a-z/-]+\.(js|css)\}\}"/);
@@ -126,7 +128,8 @@ describe("web design guarantees (§5: colours only from tokens)", () => {
       expect(lightTokens.has(token), `light ${token}`).toBe(true);
     }
     for (const token of lightTokens) expect(darkTokens.has(token), `light-only ${token}`).toBe(true);
-    expect(rootBlocks(css).dark).toContain("--accent: #b57bff");
+    expect(rootBlocks(css).dark).toContain("--accent: #f4f4f5");
+    expect(rootBlocks(css).light).toContain("--accent: #151618");
   });
 
   it("the Tema blocks repeat the dark and light schemes value for value (S8-R2-03)", () => {
@@ -149,7 +152,12 @@ describe("web design guarantees (§5: colours only from tokens)", () => {
 
   it("takes every colour from tokens: no literal colours outside the token blocks", () => {
     const rest = css.replace(/:root(?:\[data-theme="(?:dark|light)"\])?\s*\{[^}]*\}/g, "").replace(/data:[a-z/+]+;base64,[A-Za-z0-9+/=]+/g, "");
-    expect(/:[^;{}]*(#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\()/.exec(rest)?.[0]).toBeUndefined();
+    // A selector like :is(#add-image,…) contains the hex-shaped prefix “#add”.
+    const literal=/:[^;{}]*(#[0-9a-fA-F]{3,8}(?![\w-])|\brgba?\(|\bhsla?\()/;
+    expect(literal.test(":is(#add-image)")).toBe(false);
+    for(const paint of ["#add","#1a2c","#112233","#ABCDEF00","rgb(1 2 3)","hsla(40,50%,60%,1)"])
+      expect(literal.test("div { color:"+paint+" }")).toBe(true);
+    expect(literal.exec(rest)?.[0]).toBeUndefined();
   });
 
   it("respects reduced motion", () => {

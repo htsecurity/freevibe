@@ -1,20 +1,3 @@
-/**
- * AgentService (web spec §1.4, §1.5): the session seam both clients share. It owns
- *  - the AgentHost every session and helper asks through: each permission request and loop question
- *    becomes a broker prompt whose CardSpec is built here from the raw request (cards.ts), so a client
- *    cannot change which options exist; the answer is decoded only after the broker accepted it;
- *  - the session's web host grants ("Sí para <host> durante esta sesión"), added only after an accepted
- *    allow-session, never from a client's say-so;
- *  - the one activity and abort (activity.ts), input and the type-ahead queue (input-queue.ts), the mode
- *    (mode-control.ts), the model switch (model-control.ts), and the session lifecycle with the one
- *    ChangeTracker (session-lifecycle.ts);
- *  - the event stream: every frame passes the redacting pipeline before any subscriber sees it.
- * The in-process TUI is a local client: it gets core events, service events and prompts raw and
- * synchronously (its AnswerPrinter streams text itself and redacts on its own; an invisible character
- * must still reach its prompt view), and answers with TUI_CLIENT. Remote clients only ever see redacted
- * frames. Building the AgentSession, running a turn, `!` and `/slash`, the gateway and the sandbox are
- * still the client's (the ports in deps); the process language is never read here (lang travels explicitly).
- */
 import { createChangeTracker } from "../permissions/changes.js";
 import { createSessionLifecycle } from "./session-lifecycle.js";
 import { transcriptFromHistory } from "./transcript.js";
@@ -375,6 +358,7 @@ export function createAgentService(deps) {
     };
     return {
         ...tools,
+        recordNativeChanges: record.nativeChanges,
         host,
         changes: tracker,
         sandbox,
@@ -431,6 +415,7 @@ export function createAgentService(deps) {
         drainQueued: () => inputs.drainQueued(),
         queued: () => inputs.queued(),
         queuedItems: () => inputs.queuedItems(),
+        queuedSender: inputs.queuedSender,
         removeQueued: (id) => inputs.remove(id),
         stream: () => {
             const turnStartSeq = log.turnStartSeq();

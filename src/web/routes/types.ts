@@ -68,6 +68,7 @@ export interface PlaneServices {
   readonly hubEvents: HubEvents;
   readonly sse: SseRegistry;
   readonly picker: FolderPicker;
+  readonly desktopDrafts?: boolean;
   /** The outcome of a `freevibe web <folder>` launch, kept for the app session's first hub stream. */
   readonly launches: LaunchOutcomes;
   /** S8: providers, keys, settings, tools, system and onboarding; absent when the plane has no admin. */

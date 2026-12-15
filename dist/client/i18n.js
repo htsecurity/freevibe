@@ -130,9 +130,18 @@ function keyText(key) {
 }
 /** Static markup: `data-i18n` (text), `data-i18n-aria` (aria-label), `data-i18n-ph` (placeholder). */
 let docTitlePart = () => undefined;
+let desktopVersion;
+export function setDesktopVersion(version) {
+    if (document.documentElement.dataset.desktop !== "true" || desktopVersion === version ||
+        !/^\d+\.\d+\.\d+$/u.test(version))
+        return;
+    desktopVersion = version;
+    renderDocTitle();
+}
 /** The tab's title (a2#9): the current page's name, then the product; the router says what the page is. */
 export function renderDocTitle() {
-    document.title = docTitleOf(docTitlePart(), t("docTitle"));
+    const badge = document.documentElement.dataset.guardAlerts;
+    document.title = (badge ? "(" + badge + ") " : "") + docTitleOf(docTitlePart(), t("docTitle"), desktopVersion);
 }
 /** `part` names the page on show; it is read again on every language change. */
 export function setDocTitlePart(part) {

@@ -31,6 +31,7 @@ export interface GatewayStatus {
   routes: RouteStatus[];
   usageToday: UsageRow[];
   models: string[];
+  imageModels?: string[];
 }
 
 /** Ids a tool can send as `model`: aliases first, then "<provider>/<model>" for ready providers. */
@@ -103,6 +104,14 @@ export function buildStatus(
     };
   });
 
+  // A direct, explicitly selected catalog model is the only quick-chat
+  // image destination. An alias or fallback must never inherit an image.
+  const models=listModelIds(ctx);
+  const known=new Set(models);
+  const aliases=new Set(knownAliases(ctx));
+  const imageModels=ctx.aliasesOnly?[]:ctx.catalog.providers.flatMap(provider=>
+    provider.models.filter(m=>m.tags.includes("vision")).map(m=>provider.id+"/"+m.id)
+      .filter(id=>known.has(id)&&!aliases.has(id)));
   return {
     name: "freevibe",
     version: info.version,
@@ -111,7 +120,8 @@ export function buildStatus(
     providers,
     routes,
     usageToday: usage.today(),
-    models: listModelIds(ctx),
+    models,
+    ...(imageModels.length?{imageModels}:{}),
   };
 }
 

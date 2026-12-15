@@ -13,9 +13,14 @@ export type Route =
   | { readonly name: "entrar" }
   | { readonly name: "proveedores" }
   | { readonly name: "bienvenida" }
+  | { readonly name: "uso"; readonly pid?:string }
+  | { readonly name: "cuentas"; readonly pid?:string }
+  | { readonly name: "crear" }
+  | { readonly name: "guardian" }
+  | { readonly name: "equipo" }
   | { readonly name: "ajustes"; readonly page: SettingsPage }
   /** Arena: the new-run form, a run (`#/arena/<runId>`) or the history (`#/arena/historial`). */
-  | { readonly name: "arena"; readonly runId?: string; readonly history?: true }
+  | { readonly name: "arena"; readonly runId?: string; readonly history?: true; readonly code?: string; readonly blind?: true }
   | { readonly name: "project"; readonly pid: string; readonly sessionId?: string };
 
 export type PageName = Route["name"];
@@ -61,9 +66,12 @@ export function parseHash(rawHash: string): ParsedHash {
   const parts = hash.replace(/^#\/?/, "").split("/").filter((part) => part !== "");
   const [head, second, third, fourth] = parts;
   if (head === undefined) return { route: { name: "home" } };
-  if ((head === "chat" || head === "comparar" || head === "entrar" || head === "proveedores" || head === "bienvenida") && second === undefined) return { route: { name: head } };
+  if ((head === "chat" || head === "comparar" || head === "entrar" || head === "proveedores" || head === "bienvenida" || head === "guardian" || head === "equipo" || head === "crear") && second === undefined) return { route: { name: head } };
+  if ((head === "cuentas" || head === "uso") && third === undefined && (second === undefined || PID.test(second))) return {route:second?{name:head,pid:second}:{name:head}};
+  if (head === "arena" && second && ARENA_RUN.test(second) && third === "blind" && fourth === undefined) return { route: { name: "arena", runId: second, blind: true } };
   if (head === "arena" && third === undefined) {
     if (second === undefined) return { route: { name: "arena" } };
+    if (/^FV-(?:00[1-9]|0[1-9]\d|1[01]\d|120)$/iu.test(second)) return { route: { name: "arena", code: second.toUpperCase() } };
     if (second === ARENA_HISTORY) return { route: { name: "arena", history: true } };
     if (ARENA_RUN.test(second)) return { route: { name: "arena", runId: second } };
     return { route: { name: "arena" }, redirect: "#/arena" };
@@ -92,7 +100,11 @@ export function routeHash(route: Route): string {
     case "ajustes":
       return `#/ajustes/${route.page}`;
     case "arena":
-      return route.runId !== undefined ? `#/arena/${route.runId}` : route.history === true ? `#/arena/${ARENA_HISTORY}` : "#/arena";
+      if (route.code) return "#/arena/" + route.code;
+      return route.runId !== undefined ? "#/arena/" + route.runId + (route.blind ? "/blind" : "") : route.history === true ? `#/arena/${ARENA_HISTORY}` : "#/arena";
+    case "uso":
+    case "cuentas":
+      return "#/"+route.name+(route.pid?"/"+route.pid:"");
     case "project":
       return route.sessionId === undefined ? `#/p/${route.pid}` : `#/p/${route.pid}/s/${route.sessionId}`;
     default:

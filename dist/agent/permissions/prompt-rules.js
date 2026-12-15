@@ -24,6 +24,8 @@ function webIsDangerous(request) {
 }
 /** Red box and no session option (§7.4). */
 export function isDangerous(request) {
+    if (request.kind === "mcp")
+        return hasInvisible(request.server + request.endpoint + request.tool + request.arguments);
     if (request.kind === "command")
         return commandIsDangerous(request);
     if (request.kind === "web")
@@ -37,7 +39,7 @@ export function isDangerous(request) {
 export const isIdnHost = (host) => host.split(".").some((label) => label.toLowerCase().startsWith("xn--"));
 /** Option 2 ("no volver a preguntar") is offered only when every rule allows it (§5.2). */
 export function offersSessionGrant(request) {
-    if (isDangerous(request))
+    if (request.kind === "mcp" || isDangerous(request))
         return false;
     if (request.kind === "web")
         return !isIdnHost(request.host);
@@ -60,6 +62,8 @@ export function sessionOptionOffered(request) {
 }
 /** The option values the card offers, in order (the TUI view renders exactly these). */
 export function offeredPermissionValues(request) {
+    if (request.kind === "mcp")
+        return ["deny", "allow"];
     const session = sessionOptionOffered(request);
     if (request.kind === "command") {
         if (isAfterChanges(request))

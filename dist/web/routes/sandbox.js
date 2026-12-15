@@ -24,6 +24,7 @@ import { sandboxApplyDiffBodySchema, sandboxEnterBodySchema, sandboxExecBodySche
 import { askThenRun } from "./admin-common.js";
 import { AUDIT_COMMAND_CHARS } from "./input-guard.js";
 import {} from "../sandbox-wire.js";
+import { isParallelRoot } from "../project/parallel-guard.js";
 import { liveProject, visitProject } from "./project-access.js";
 export const SANDBOX_ROUTE_COPY = {
     busy: { es: "Hay algo en marcha. Espera a que termine o páralo, y vuelve a intentarlo.", en: "Something is running. Wait for it to finish or stop it, then try again." },
@@ -84,6 +85,8 @@ async function enter(context) {
     const body = requireValid(sandboxEnterBodySchema, context.body);
     const project = await visitProject(context);
     project.touch();
+    if (isParallelRoot(project.root))
+        throw new PlaneError(409, "refused", { es: "Vuelve al proyecto original para usar un entorno aislado.", en: "Return to the original project to use a sandbox." });
     const started = await project.session.sandbox.enter(body);
     if (started.status === "refused") {
         if (started.reason === "chat-only")

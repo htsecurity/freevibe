@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { rm } from "node:fs/promises";
+import { hasSubmission } from "./project/parallel-lifecycle.js";
 import { markProject } from "../lib/project-presence.js";
 import { treeFingerprint } from "../lib/tree-fingerprint.js";
 import { sharedWrites } from "../lib/write-epoch.js";
@@ -54,6 +55,8 @@ export async function openLiveProject(deps) {
     }
     const opened = session;
     const openedGateway = gateway;
+    const successor = opened.sessionId();
+    const prior = !resumed && !chatOnly ? deps.restore?.sessionId : undefined;
     const service = opened.service;
     let lastActive = clock();
     let watchers = 0;
@@ -62,6 +65,8 @@ export async function openLiveProject(deps) {
     const ended = new Promise((resolve) => { markEnded = resolve; });
     const timer = setInterval(() => { service.pending(); }, PROMPT_SWEEP_MS);
     timer.unref();
+    const idle = () => !closed && !hasSubmission(opened) && service.activity() === undefined &&
+        service.pending().length === 0 && service.queuedItems().length === 0;
     const shutdown = async () => {
         closed = true;
         clearInterval(timer);
@@ -76,8 +81,10 @@ export async function openLiveProject(deps) {
         pid, root, chatOnly, displayPath: deps.displayPath, session: opened, gateway: openedGateway,
         agentId: presence?.agentId,
         resumed,
+        ...(!chatOnly && !resumed && successor ? { openingId: successor } : {}),
+        ...(prior && successor && prior !== successor ? { draftFrom: { id: prior, successor } } : {}),
         ended: () => ended,
-        idle: () => !closed && service.activity() === undefined && service.pending().length === 0 && service.queuedItems().length === 0,
+        idle,
         lastActive: () => (service.activity() !== undefined || service.pending().length > 0 ? clock() : lastActive),
         touch: () => { lastActive = clock(); },
         watch(listener, after) {
@@ -97,12 +104,13 @@ export async function openLiveProject(deps) {
         watchers: () => watchers,
         sweep: () => { service.pending(); },
         async park() {
-            if (closed || service.activity() !== undefined || service.pending().length > 0 || service.queuedItems().length > 0)
-                throw new ProjectBusyError();
-            if (chatOnly)
+            if (chatOnly || !idle())
                 throw new ProjectBusyError();
             const fingerprint = await treeFingerprint(root);
             const epochs = shared ? (await shared.snapshot()).epochs : {};
+            // Fingerprinting can yield to a new input or a permission. Never interrupt it.
+            if (!idle())
+                throw new ProjectBusyError();
             const lastSessionId = opened.sessionId();
             const { changes } = await shutdown();
             return { pid, root, displayPath: deps.displayPath, ...(lastSessionId !== undefined ? { lastSessionId } : {}), changes, epochs, fingerprint, parkedAt: clock() };

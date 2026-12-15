@@ -41,6 +41,7 @@ export function parseStatus(value) {
         routes: list(value.routes).flatMap(route),
         usageToday: list(value.usageToday).flatMap((row) => (isRecord(row) ? [{ provider: str(row.provider), requests: num(row.requests) }] : [])),
         models: list(value.models).filter((id) => typeof id === "string"),
+        ...(Array.isArray(value.imageModels) ? { imageModels: value.imageModels.filter((id) => typeof id === "string" && id.length <= 256) } : {}),
     };
 }
 export function providerState(item) {

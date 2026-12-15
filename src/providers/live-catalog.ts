@@ -12,6 +12,8 @@ import { fetchModelList } from "./probe.js";
 import { hasKey, readyAccess, readyProviders } from "./readiness.js";
 
 export interface LiveModelInfo {
+  /** Advertised by this exact model, never inferred from its name or price. */
+  readonly vision?:true;
   readonly ref: string;
   readonly providerId: string;
   readonly providerName: string;
@@ -224,6 +226,9 @@ function entryToLiveModel(provider: Provider, entry: ModelEntry, keyState: "key"
         ? catalogMatch.tags.includes("tools")
         : true;
 
+  const architecture=entry.architecture;
+  const inputs=architecture&&typeof architecture==="object"&&"input_modalities" in architecture?architecture.input_modalities:entry.input_modalities;
+  const images=Array.isArray(inputs)?inputs.includes("image"):catalogMatch?.tags.includes("vision");
   const rawName = entry.name?.trim();
   const cleanName = rawName ? rawName.replace(/^[^:]+:\s+/, "") : (market?.name ?? catalogMatch?.label ?? entry.id.replace(/:free$/i, "").split("/").at(-1) ?? entry.id);
   const vendor = market?.vendor ?? (entry.id.includes("/") ? (entry.id.split("/")[0] ?? provider.id) : (PROVIDER_VENDOR[provider.id] ?? provider.id));
@@ -239,6 +244,7 @@ function entryToLiveModel(provider: Provider, entry: ModelEntry, keyState: "key"
     providerName: provider.name,
     modelId: entry.id,
     displayName: cleanName,
+    ...(images&&!routerOrAlias?{vision:true as const}:{}),
     inputPer1M: profile.inputPer1M,
     outputPer1M: profile.outputPer1M,
     isFree,

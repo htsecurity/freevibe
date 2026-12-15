@@ -200,7 +200,9 @@ test("folder names and paths show bidi and zero-width characters as ⟨U+…⟩ 
   await expect(page.locator("#proj-path")).toContainText("cero⟨U+200B⟩ancho");
   await expect(page.locator(".proj-link-name", { hasText: "cero⟨U+200B⟩ancho" })).toBeVisible();
   await expect(page.locator(".proj-link", { hasText: "cero" })).toHaveAttribute("title", /cero⟨U\+200B⟩ancho/u);
-  await expect(page.locator("#proj-empty-title")).toContainText("cero⟨U+200B⟩ancho");
+  await expect(page.locator("#proj-empty-title")).toHaveText("¿Qué quieres crear?");
+  await expect(page.locator("#proj-welcome")).toContainText("cero⟨U+200B⟩ancho");
+  await expect(page.locator("body")).not.toContainText("ceroancho");
   expect(await rawInvisible(page)).toBe(false);
   await page.locator("#proj-close").click();
   await expect(page).toHaveURL(/#\/$/);

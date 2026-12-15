@@ -1,9 +1,9 @@
 /* Session tools and composer controls (web spec §5.2, S6): the Modo menu and its undo toast, the slash
    palette, the Sesión menu, the session panel (a side sheet; a bottom sheet on phones), the `!` and info
-   cards, and the mascot head. Every colour is a token from tokens.css. Loaded before responsive.css. */
+   cards, and the Freevibe symbol. Every colour is a token from tokens.css. Loaded before responsive.css. */
 
-/* ---------- mascot head (P112) ---------- */
-.mascot-head { display: block; flex: none; image-rendering: auto; }
+/* ---------- project symbol (P112) ---------- */
+.fv-symbol { display: block; flex: none; image-rendering: auto; }
 .empty-head { width: 56px; height: 56px; margin-bottom: 6px; }
 
 /* ---------- Modo control ---------- */

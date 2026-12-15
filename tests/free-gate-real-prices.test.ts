@@ -225,6 +225,20 @@ describe("A-3: a paid model on a gateway that also serves free models", () => {
     expect(paidLinksAllowed(billingOf(gateway, models), ref)).toBe(false);
   });
 
+  it("uses the actual local provider to price custom models, even with a commercial model's name", () => {
+    const own = userConfigSchema.parse({
+      token: "fv-local-test-token-0123456789",
+      customProviders: [{ id: "lab", name: "Local QA", protocol: "openai", baseUrl: "http://127.0.0.1:8809/v1", tier: "local", models: [{ id: "qwen3:0.6b", tags: ["coder", "tools"] }] }],
+    });
+    const runtime: Runtime = { catalog: mergeCustomProviders(catalog, own), config: own, keys: {} };
+    const gateway: WindowGateway = { runtime: () => runtime, localInfo: () => undefined, localWindow: () => undefined };
+    const check = gatewayFreeCheck(gateway, () => []);
+    const counts = { promptTokens: 2000, completionTokens: 60, cachedTokens: 0 };
+    for (const model of ["qwen3:0.6b", "grok-4", "gpt-5.2"]) expect(check.costOf({ provider: "lab", model, ...counts })).toBe(0);
+    expect(check.costOf({ provider: "xai", model: "grok-4", requested: "lab/grok-4", ...counts })).toBeGreaterThan(0);
+    expect(check.costOf({ provider: "unknown", model: "qwen3:0.6b", ...counts })).toBeGreaterThan(0);
+  });
+
   it("audit probe: from a free kilo-auto session the real gate runs and sends no agent-named paid model", async () => {
     const billing = billingOf(GATEWAY_KEYS, []);
     const reached = await helpersReach(billing, "kilo/kilo-auto/free", "kilo/anthropic/claude-opus-4.6", "requesty/anthropic/claude-opus-4-6");

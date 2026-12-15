@@ -83,20 +83,32 @@ async function browse(token) {
 function toggleBrowse(show) {
     byId("browse", HTMLElement).hidden = !show;
     byId("pick-browse", HTMLElement).setAttribute("aria-expanded", String(show));
+    if (show)
+        toggleNew(false);
     if (show && listing === undefined)
         void browse(undefined);
 }
 function toggleNew(show) {
     byId("new-folder", HTMLElement).hidden = !show;
     byId("pick-new", HTMLElement).setAttribute("aria-expanded", String(show));
-    if (show)
+    if (show) {
+        toggleBrowse(false);
         byId("new-name", HTMLInputElement).focus();
+    }
 }
 async function createFolder() {
     const name = byId("new-name", HTMLInputElement).value.trim();
-    if (name === "")
+    const button = byId("new-create", HTMLButtonElement);
+    if (button.disabled)
         return;
+    if (name === "") {
+        say(t("needName"), "warn");
+        byId("new-name", HTMLInputElement).focus();
+        return;
+    }
+    button.disabled = true;
     const result = await planePost("/app/api/fs/new-project", { name }, newProjectOf);
+    button.disabled = false;
     if (!result.ok)
         return say(t("newFailed"), "error");
     byId("new-name", HTMLInputElement).value = "";
@@ -135,7 +147,30 @@ export function renderPickerRecents(projects) {
 export function showPickerNote(text, tone = "info") {
     say(text, tone);
 }
+/** Only call on an explicit user click. Navigating to a guard page never opens a picker. */
+export function startWatchingFolder(writer) {
+    const request = byId("pick-guard", HTMLButtonElement);
+    if (writer)
+        request.dataset.writer = writer;
+    else
+        delete request.dataset.writer;
+    request.setAttribute("aria-pressed", "true");
+    byId("guard-hint", HTMLElement).hidden = false;
+    toggleNew(false);
+    if (!byId("pick-choose", HTMLButtonElement).disabled)
+        void choose();
+}
 export function initPicker() {
+    const guard = byId("pick-guard", HTMLButtonElement);
+    guard.addEventListener("click", () => {
+        if (guard.getAttribute("aria-pressed") !== "true") {
+            startWatchingFolder();
+            return;
+        }
+        guard.setAttribute("aria-pressed", "false");
+        delete guard.dataset.writer;
+        byId("guard-hint", HTMLElement).hidden = true;
+    });
     byId("pick-choose", HTMLButtonElement).addEventListener("click", () => void choose());
     byId("pick-browse", HTMLButtonElement).addEventListener("click", () => toggleBrowse(byId("browse", HTMLElement).hidden === true));
     byId("browse-close", HTMLButtonElement).addEventListener("click", () => toggleBrowse(false));

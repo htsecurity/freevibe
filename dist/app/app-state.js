@@ -47,6 +47,8 @@ const appSchema = z.object({
     recentProjects: z.array(z.object({ root: z.string().min(1), openedAt: z.number() })).max(RECENT_PROJECTS_MAX).optional(),
     /** D22: `!` commands from the browser (Ajustes › Agente); on unless set to false (parity). */
     webShell: z.boolean().optional(),
+    /** Chat display only. Never controls permissions, routing, budget or execution. */
+    conversationView: z.enum(["steps", "simple"]).optional(),
     /** The web onboarding (§5.7) was finished or skipped once. */
     webOnboarded: z.boolean().optional(),
     /** "Equipo de modelos" (/ajustes → Avanzado): roles, routes, fallbacks and helpers. Off: one model for everything. */

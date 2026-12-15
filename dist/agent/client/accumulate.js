@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { inBandError } from "../../gateway/responses-relay.js";
 import { endThink, splitThink, THINK_START } from "./think-split.js";
+/**
+ * Answer accumulation (§2.7 step 6): text deltas, reasoning, tool calls collected by index from
+ * partial arguments, finish reason, usage and vendor fields, as a pure reducer over chunks.
+ *
+ * The boundary for answer bytes from the gateway is here too: one SSE `data:` payload or one JSON
+ * completion, validated with zod and reduced to the few fields the agent uses. Providers differ in
+ * small ways, so a field of the wrong type is dropped (`.catch`) instead of failing the whole chunk.
+ */
+/* ───────────────────────── Chunks (the zod boundary) ───────────────────────── */
+import { attachContinuation, signatureOf } from "./tool-continuation.js";
 const optionalString = z.string().nullish().catch(undefined);
 const optionalCount = z.number().nonnegative().optional().catch(undefined);
 const toolCallSchema = z.looseObject({
@@ -89,6 +99,7 @@ function toolCallsOf(message, indexByPosition) {
     return calls.map((call, position) => {
         const index = call.index ?? (indexByPosition ? position : undefined);
         const args = argsText(call.function?.arguments);
+        const continuation = signatureOf(call.extra_content);
         const separate = index === undefined && !call.id && position > 0;
         return {
             ...(index === undefined ? {} : { index }),
@@ -96,6 +107,7 @@ function toolCallsOf(message, indexByPosition) {
             ...(call.function?.name ? { name: call.function.name } : {}),
             ...(args === undefined ? {} : { args }),
             ...(separate ? { separate } : {}),
+            ...(continuation ? { continuation } : {}),
         };
     });
 }
@@ -205,13 +217,14 @@ function mergedName(current, incoming) {
 }
 function applyToolDelta(calls, delta) {
     const target = targetOf(calls, delta);
+    const opaque = delta.continuation ? { continuation: delta.continuation } : {};
     if (target === -1) {
         const index = delta.index ?? calls.reduce((max, call) => Math.max(max, call.index + 1), 0);
-        return [...calls, { index, ...(delta.id ? { id: delta.id } : {}), name: delta.name ?? "", args: delta.args ?? "" }];
+        return [...calls, { index, ...opaque, ...(delta.id ? { id: delta.id } : {}), name: delta.name ?? "", args: delta.args ?? "" }];
     }
     return calls.map((call, position) => position !== target
         ? call
-        : { ...call, ...(call.id || !delta.id ? {} : { id: delta.id }), name: mergedName(call.name, delta.name), args: call.args + (delta.args ?? "") });
+        : { ...call, ...opaque, ...(call.id || !delta.id ? {} : { id: delta.id }), name: mergedName(call.name, delta.name), args: call.args + (delta.args ?? "") });
 }
 const MERGED_DETAIL_FIELDS = ["text", "summary", "data"];
 function isDetail(value) {
@@ -324,7 +337,7 @@ function finalCalls(drafts) {
         while (!call.id && taken.has(id))
             id = `${id}_`;
         taken.add(id);
-        return { id, name: call.name, args: call.args };
+        return attachContinuation({ id, name: call.name, args: call.args }, call.continuation);
     });
 }
 function vendorOf(state) {

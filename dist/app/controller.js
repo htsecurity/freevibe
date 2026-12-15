@@ -13,7 +13,7 @@ import { assignRolesFromLive } from "../agent/orchestrator/live-scoring.js";
 import { gatewayPrivacyInput } from "../agent/model-privacy.js";
 import { advisorCandidates, isPinnedModel } from "../agent/orchestrator/fallback-chain.js";
 import {} from "../agent/permissions/changes.js";
-import { costOfCall, gatewayFreeCheck, webTools } from "../agent/session-setup.js";
+import { gatewayCost, gatewayFreeCheck, webTools } from "../agent/session-setup.js";
 import { openAgentSession, openingModeFor, sessionModelFor } from "../agent/service/session-factory.js";
 import { createAgentService } from "../agent/service/agent-service.js";
 import { ActivityAbortedError, ServiceClosedError } from "../agent/service/activity.js";
@@ -193,7 +193,7 @@ export class AppController {
         this.state = options.state;
         this.spend = createSpendMeter(savedCeiling(options.state.budgetUsd));
         // Rows priced like the meter (cache writes, OpenRouter's reported cost), so they add up to it.
-        this.stats = new SessionStatsTracker(Date.now(), () => this.spend.spent(), costOfCall);
+        this.stats = new SessionStatsTracker(Date.now(), () => this.spend.spent(), gatewayCost(this.gateway));
         this.#theme = viewContext(this.screen, options.state.theme).theme;
         this.#printer = new AnswerPrinter({
             view: () => this.view(),
@@ -528,7 +528,7 @@ export class AppController {
                 window: (target) => this.sessionWindow(target), freeModel: (model) => this.sessionModelFree(model), paidModel: billing.paidModel,
                 routeCandidates: (model) => gatewayModelTargets(this.gateway, model),
                 extraTools: webTools(onlineEnabled, webHosts),
-                spend: this.spend, costOf: costOfCall,
+                spend: this.spend, costOf: gatewayCost(this.gateway),
                 // The $5 card for a subtask's spend; «Parar» ends the whole turn, like Esc.
                 spendCheckpoint: { checkpoint: this.#spendCheckpoint, ask: turnEndingAsk((question) => this.question(question), () => this.service.abort()) },
                 askPermission: (req) => this.permission(req),

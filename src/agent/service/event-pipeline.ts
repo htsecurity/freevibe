@@ -2,6 +2,7 @@ import type { AgentEvent, Redactor } from "../types.js";
 import type { EventLog } from "./event-log.js";
 import { redactEvent } from "./event-redact.js";
 import type { AgentEventWire, SeqEvent, ServiceEvent } from "./service-event.js";
+import { alreadyHeld } from "./step-text.js";
 import { createTextHoldBack, type TextHoldBack } from "./text-hold-back.js";
 
 /**
@@ -67,7 +68,11 @@ export function createEventPipeline(options: EventPipelineOptions): EventPipelin
   return {
     agent(event) {
       if (event.type === "text") {
-        textHold ??= createTextHoldBack(options.redactor());
+        const redactor = options.redactor();
+        // Native tools end steps outside this loop. Don't hold back the same
+        // text twice. textFrames still sanitizes every field before the wire.
+        if (!textHold && alreadyHeld(event, redactor)) return textFrames(event.text);
+        textHold ??= createTextHoldBack(redactor);
         return textFrames(textHold.push(event.text));
       }
       if (event.type === "reasoning" && event.text !== undefined) {

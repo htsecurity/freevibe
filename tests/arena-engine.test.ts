@@ -198,7 +198,7 @@ it("runs the lanes at the same time: both upstreams hold a request at once (one 
   expect(events.some((event) => event.type === "arena-done")).toBe(true);
 });
 
-it("a lane that keeps getting rate limited ends as quota after a few waits; the other lane is not held up", async () => {
+it("a repeatedly rate-limited lane stops after a single wait, with quota detail, without holding the other lane", async () => {
   const made = await rig();
   made.beta.setHandler((_req, res) => {
     res.writeHead(429, { "content-type": "application/json", "retry-after": "1" });
@@ -210,7 +210,7 @@ it("a lane that keeps getting rate limited ends as quota after a few waits; the 
   expect(result.lanes[1]).toMatchObject({ status: "failed", stopReason: "quota", requests: 0 });
   expect(result.lanes[1]?.error?.detail).toBe("rate_limited");
   const waits = updatesOf(events, 2).filter((lane) => lane.activity.kind === "waiting");
-  expect(waits.length).toBeGreaterThan(0);
+  expect(waits).toHaveLength(1);
   // Only beta's own upstream got beta's requests (no fallback), and it was asked a bounded number of times.
   expect(new Set(askedModels(made.beta))).toEqual(new Set(["beta-coder"]));
   expect(made.beta.requests.length).toBeLessThanOrEqual(1 + 2 * 2);

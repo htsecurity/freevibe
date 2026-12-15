@@ -4,12 +4,14 @@
  * asks for one, and the hint. Keys and clicks go through the F3 guard (guard.ts); the host (cards.ts)
  * routes keys here and sends the answer.
  */
+import { inheritedActivation, watchCardFocus } from "./card-intent.js";
+import { describeApproval } from "./card-description.js";
 import { planeGet } from "../api.js";
 import { el } from "../dom.js";
 import { localized, t } from "../i18n.js";
 import type { PromptWire, WirePromptOption } from "../../src/web/protocol.js";
 import { detailView, diffNode } from "./card-detail.js";
-import { clickCounts, guardKey, openGuard, restartGuard, type GuardCard, type GuardKey, type GuardState, type GuardTimes, type PointerFacts } from "./guard.js";
+import { clickCounts, deliberatePointer, guardKey, openGuard, restartGuard, type GuardCard, type GuardKey, type GuardState, type GuardTimes, type PointerFacts } from "./guard.js";
 import { isRecord } from "./wire-check.js";
 
 export interface CardAnswer {
@@ -64,27 +66,13 @@ function optionText(index: number, option: WirePromptOption, label?: string): st
   return `${index + 1}. ${label ?? localized(option.label)}`;
 }
 
-/** What names the thing asked about: the file, the command or the host. A diff is never part of it. */
-const CARD_SUBJECT = ".pcard-file, .pcard-cmd, .pcard-host";
-
-/**
- * The card takes focus when it opens, and a screen reader then reads its name: the title alone (a2#5).
- * These parts become its description, so it also reads what is asked about, the question and the keys.
- */
-function describeCard(card: HTMLElement, parts: readonly HTMLElement[], base: string): void {
-  const ids = parts.map((part, index) => {
-    part.id = `${base}-d${index}`;
-    return part.id;
-  });
-  if (ids.length > 0) card.setAttribute("aria-describedby", ids.join(" "));
-}
-
 export function mountCard(prompt: PromptWire, context: CardContext): CardHandle {
+  watchCardFocus(document);
   counter += 1;
   const titleId = `pcard-title-${counter}`;
   const detail = detailView(prompt.kind, prompt.detail, { id: prompt.id, ...(prompt.scope.kind === "project" ? { pid: prompt.scope.pid } : {}) });
   let fullDiff = !detail.truncated;
-  let pointer: PointerFacts | undefined;
+  let pointer: (PointerFacts & { id:number; target:HTMLButtonElement; released:boolean }) | undefined;
   let movedSinceArm = false;
   let busy = false;
   let stage: WirePromptOption | undefined;
@@ -98,7 +86,7 @@ export function mountCard(prompt: PromptWire, context: CardContext): CardHandle 
   let state: GuardState = openGuard(guardCard(), now(), { typing: context.typing, restored: context.restored, foreign: context.foreign === true }, context.times);
 
   const options = el("div", { className: "pcard-options", role: "group", "aria-labelledby": titleId });
-  const hint = el("p", { className: "pcard-hint" });
+  const hint = el("p", { className: "pcard-hint", role:"status" });
   const message = el("p", { className: "pcard-msg", role: "alert", hidden: true });
   const extra = el("div", { className: "pcard-extra", hidden: true });
   const detailHost = el("div", { className: "pcard-detail-host" }, detail.node !== undefined ? [detail.node] : []);
@@ -110,6 +98,7 @@ export function mountCard(prompt: PromptWire, context: CardContext): CardHandle 
   // page pins to the bottom of a card taller than its region (S5-R2-03, the apply review S9a-R2-03).
   const foot = el("div", { className: "pcard-foot" }, [
     ...(bodyInFoot ? body : []),
+    detail.values,
     options,
     extra,
     hint,
@@ -122,7 +111,7 @@ export function mountCard(prompt: PromptWire, context: CardContext): CardHandle 
     ...(bodyInFoot ? [] : [...body, ...(detail.trailing !== undefined ? [detail.trailing] : [])]),
     foot,
   ]);
-  describeCard(node, [...detailHost.querySelectorAll<HTMLElement>(CARD_SUBJECT), ...body, hint], titleId);
+  describeApproval<HTMLElement>(node,detailHost,body,detail.values,hint,titleId);
 
   function partialNote(): HTMLElement | null {
     if (detail.diff === undefined) return null;
@@ -155,7 +144,15 @@ export function mountCard(prompt: PromptWire, context: CardContext): CardHandle 
   function optionButton(option: WirePromptOption, index: number): HTMLButtonElement {
     const button = el("button", { type: "button", className: "pcard-opt", dataset: { value: option.value, tone: option.tone ?? "normal" }, text: optionText(index, option, detail.optionState?.(option.value)?.label) });
     button.addEventListener("pointerdown", (event) => {
-      pointer = { downAt: now(), moved: movedSinceArm, pointerType: event.pointerType };
+      pointer = event.isPrimary && event.isTrusted && event.button===0
+        ? { downAt: now(), moved: movedSinceArm, pointerType: event.pointerType, id:event.pointerId, target:button, released:false }
+        : undefined;
+    });
+    button.addEventListener("pointercancel", () => {pointer=undefined;});
+    button.addEventListener("pointerup", (event) => {
+      if(!pointer||!event.isTrusted||pointer.id!==event.pointerId||pointer.target!==button||event.button!==0
+        ||!button.contains(document.elementFromPoint(event.clientX,event.clientY))) {pointer=undefined;return;}
+      pointer.released=true;
     });
     button.addEventListener("click", (event) => onClick(option, event));
     return button;
@@ -192,7 +189,19 @@ export function mountCard(prompt: PromptWire, context: CardContext): CardHandle 
       armingPress = false;
       return;
     }
-    if (!clickCounts(state, facts, now())) return;
+    if(!node.isConnected || busy || stage || document.hidden) return;
+    if(event.detail!==0) {
+      if(!event.isTrusted||!facts?.released||event.currentTarget!==facts.target||
+        !deliberatePointer(state,facts,now(),context.times.keyGuardMs,context.foreign===true)){
+        hint.textContent=t("cardClickGuard");
+        return;
+      }
+    } else {
+      // A focused option can be explicitly activated with Tab + Enter or a screen reader.
+      const tabbed=event.isTrusted && document.activeElement===event.currentTarget && !context.foreign
+        &&now()>=state.openedAt+state.guardMs;
+      if(!tabbed && (!event.isTrusted||!clickCounts(state,undefined,now()))) {hint.textContent=t("cardClickGuard");return;}
+    }
     choose(option.value);
   }
 
@@ -260,10 +269,17 @@ export function mountCard(prompt: PromptWire, context: CardContext): CardHandle 
     renderOptions();
   });
   const detailInput = (target: EventTarget | null): boolean => target instanceof HTMLInputElement && detailHost.contains(target);
-  node.addEventListener("pointermove", () => {
-    if (state.armed) movedSinceArm = true;
+  node.addEventListener("pointermove", (event) => {
+    if (event.isTrusted && event.buttons===0) movedSinceArm = true;
   });
   node.addEventListener("keydown", (event) => {
+    if (inheritedActivation(event, state.armed)) {
+      event.preventDefault();
+      hint.textContent = t("cardClickGuard");
+      return;
+    }
+    if(event.isComposing)return;
+    if(event.repeat && (event.key==="Enter"||event.key===" "||/^[1-9]$/u.test(event.key)) && !stage){event.preventDefault();return;}
     const inNote = stage !== undefined && event.target instanceof HTMLElement && event.target.classList.contains("pcard-note");
     // Typing a note is text; Esc still cancels the card from there (§5.4 rule 2).
     if (inNote && event.key !== "Escape") return;
@@ -301,6 +317,8 @@ export function mountCard(prompt: PromptWire, context: CardContext): CardHandle 
     },
     focus: () => node.focus(),
     restart() {
+      movedSinceArm=false;
+      pointer=undefined;
       state = restartGuard(state, now());
     },
     armed: () => state.armed,

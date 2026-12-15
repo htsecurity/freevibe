@@ -143,6 +143,7 @@ export const ACTION_REFUSAL =
 /** How a refused request is named on stderr. */
 function refusedLabel(request: PermissionRequest): string {
   if (request.kind === "command") return request.command;
+  if (request.kind === "mcp") return "MCP · " + request.tool;
   return request.kind === "file" ? request.diff.path : request.host;
 }
 
@@ -277,7 +278,7 @@ export async function runHeadless(options: HeadlessOptions): Promise<HeadlessRes
       options.emit?.(event);
     },
     async askPermission(request) {
-      if (request.kind === "web") {
+      if (request.kind === "mcp" || request.kind === "web") {
         refused = true;
         refusedActions.add(refusedLabel(request));
         return { kind: "deny", note: WEB_HOST_REFUSAL };

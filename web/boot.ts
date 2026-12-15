@@ -7,6 +7,7 @@
  *     its `lang=` (`freevibe web --lang`) is kept for this tab.
  *  4. Language, views, router, status polling.
  */
+import { initSwitcher } from "./project/switcher.js";
 import { exchangeCode, hasAppSession, onSessionLost, planeGet } from "./api.js";
 import { CHATS_KEY, parseChats } from "./chat-store.js";
 import { byId, hydrateIcons } from "./dom.js";
@@ -18,6 +19,8 @@ import { expectLaunch } from "./project/open.js";
 import { initProjectPage } from "./project/page.js";
 import { initPicker } from "./project/picker.js";
 import { launchCode } from "./route-parse.js";
+import { initInvitation } from "./star.js";
+import { initPortable } from "./portable.js";
 import { initRouter, onPageShown, rerender, route, showSignedIn } from "./router.js";
 import { hasAdmin, setAdminAvailable, whenAdmin } from "./admin-state.js";
 import { initHelp } from "./views/help.js";
@@ -25,6 +28,7 @@ import { initOnboarding, maybeStartOnboarding, placeSpanishOffer, showOnboarding
 import { loadProviderRows } from "./views/providers-admin.js";
 import { refreshStatus, startPolling } from "./status.js";
 import { storageGet } from "./storage.js";
+import { initConversationView, readConversationView } from "./project/conversation-view.js";
 import { initTheme } from "./theme.js";
 import { initCopyButtons } from "./views/clipboard.js";
 import { initCompare } from "./views/compare-panes.js";
@@ -41,6 +45,7 @@ import { initRecents } from "./views/recents.js";
 import { initRoutes } from "./views/routes.js";
 import { canChat, isForeignOrigin, noteLoss } from "./views/session.js";
 import { initSettings } from "./views/settings.js";
+import { initGuide } from "./project/guide.js";
 import { closeDrawer, initShell } from "./views/shell.js";
 import { focusComposer } from "./views/composer.js";
 
@@ -101,14 +106,36 @@ async function followServerLang(): Promise<void> {
   const meta = await planeGet("/app/api/meta", checks.meta);
   setAdminAvailable(meta.ok && meta.data.admin && !isForeignOrigin());
   if (meta.ok) adoptServerLang(meta.data.lang);
+  if(hasAdmin())await readConversationView();
 }
 
 /** [Abrir carpeta…] in the sidebar: the picker on the home page. */
 function initOpenFolder(): void {
+  const organize = () => {
+    if (document.documentElement.dataset.desktop !== "true") return;
+    const chat = byId("new-chat", HTMLButtonElement);
+    const open = byId("open-folder", HTMLButtonElement);
+    const projects = byId("projects-title", HTMLElement).parentElement;
+    const tools = byId("tools-title", HTMLElement).parentElement;
+    if (tools && projects) tools.before(projects);
+    chat.before(open);
+    open.classList.replace("side-open", "side-new");
+    chat.classList.remove("side-new");
+    const quick=document.querySelector<HTMLElement>(".side [data-route=chat]");
+    quick?.parentElement?.classList.add("quick-chat-row");
+    quick?.after(chat);
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", organize, { once: true });
+  else if (document.documentElement.dataset.desktop === "true") organize();
+  else window.addEventListener("DOMContentLoaded", organize, { once: true });
   byId("open-folder", HTMLButtonElement).addEventListener("click", () => {
     closeDrawer(false);
     if (window.location.hash !== "#/") window.location.hash = "#/";
-    requestAnimationFrame(() => byId("pick-choose", HTMLButtonElement).focus());
+    requestAnimationFrame(() => {
+      const pick = byId("pick-choose", HTMLButtonElement);
+      pick.focus();
+      if (document.documentElement.dataset.desktop === "true" && !pick.disabled) pick.click();
+    });
   });
 }
 
@@ -133,7 +160,9 @@ function initViews(): void {
   initHub();
   initPicker();
   initProjectPage();
+  initSwitcher();
   initOpenFolder();
+  initGuide();
   initRouter(signIn);
   initAdminViews();
 }
@@ -155,12 +184,15 @@ function initAdminViews(): void {
 async function boot(): Promise<void> {
   // S8-R2-03: the saved Tema first, so nothing is drawn in the other scheme (no inline script: SC-7 CSP).
   initTheme();
+  initConversationView();
   hydrateIcons();
   if (!settleOrigin()) return;
   if (!isForeignOrigin()) noteLaunchLang(window.location.search);
   const code = isForeignOrigin() ? undefined : takeLaunchCode();
   initLang();
   applyStaticText();
+  initInvitation();
+  initPortable();
   initViews();
   if (code !== undefined) await signIn(code);
   onSessionLost((reason) => {

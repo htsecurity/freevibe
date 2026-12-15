@@ -44,6 +44,10 @@ const runCommand: CommandRunner = (command) =>
 
 export interface FolderPicker {
   pick(lang: Lang): Promise<FsPickResponse>;
+  /** Optional desktop-only confirmation before launching a user-supplied executable. */
+  confirmServer?(file: string, args: string[], lang: Lang): Promise<boolean>;
+  /** Optional, desktop-only TOML reader used inside the trusted import scope. */
+  parseToml?(text:string):unknown;
 }
 
 export function createFolderPicker(options: { readonly platform?: NodeJS.Platform; readonly run?: CommandRunner } = {}): FolderPicker {

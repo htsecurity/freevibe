@@ -1,3 +1,4 @@
+import type { WorkBoard } from "../../direct/work-types.js";
 import type { Localized } from "../../catalog/schema.js";
 import type { SandboxEvent } from "../sandbox/types.js";
 import type { AgentEvent } from "../types.js";
@@ -47,7 +48,7 @@ export interface QueuedItemView {
 export type ServiceEvent =
   | { readonly type: "agent"; readonly event: AgentEventWire }
   | { readonly type: "text"; readonly text: string }
-  | { readonly type: "user-message"; readonly text: string; readonly clientMsgId?: string }
+  | { readonly type: "user-message"; readonly text: string; readonly clientMsgId?: string; readonly during?: "sent"|"received"; readonly after?:number; readonly imageCount?: number; readonly blockCount?: number }
   | { readonly type: "status"; readonly status: StatusSnapshot }
   | { readonly type: "activity"; readonly kind: ActivityKind; readonly state: "start" | "end" }
   | { readonly type: "prompt-open"; readonly prompt: PendingPrompt }
@@ -57,8 +58,8 @@ export type ServiceEvent =
   | { readonly type: "shell-output"; readonly command: string; readonly output: string; readonly sentToModel: boolean; readonly where: "host" | "sandbox" }
   | { readonly type: "queue"; readonly items: readonly QueuedItemView[] }
   /** Queued input back as one draft: after an unfinished turn, or (F15) from a host `!` typed before a write. */
-  | { readonly type: "held-draft"; readonly text: string; readonly reason?: "unfinished" | "shell-after-write" }
-  | { readonly type: "info"; readonly text: Localized; readonly tone: "ok" | "warn" | "error" }
+  | { readonly type: "held-draft"; readonly text: string; readonly reason?: "unfinished" | "shell-after-write" | "steer-refused" | "steer-unknown" }
+  | { readonly type: "info"; readonly work?:WorkBoard; readonly narration?:true|"inline"; readonly text: Localized; readonly tone: "ok" | "warn" | "error" }
   | { readonly type: "action"; readonly kind: "open-keys"; readonly suggestions: readonly string[] }
   | { readonly type: "action"; readonly kind: "connect"; readonly provider: string; readonly consentId: string }
   /** «Elegir otro modelo…» on a failure card: the turn stops and the clients open /modelo. */

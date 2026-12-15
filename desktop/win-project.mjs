@@ -1,0 +1,53 @@
+// Visible project controls in the actual installed x64 build. Isolated Windows home only.
+import {join} from "node:path";
+import {expect} from "@playwright/test";
+import {mkdir,realpath,readdir} from "node:fs/promises";
+export default async function project({page,out,report}) {
+ const home=process.env.WINUSER;
+ if(!home||!(await realpath(home)).startsWith(process.env.FVBASE+"/qa/Win laboratory/Bottles/FreevibeQA/drive_c/"))throw Error("Not the disposable test bottle");
+ const folder="Pistas Norte QA "+Date.now().toString().slice(-5);
+ const testFolder=join(home,folder);
+ await mkdir(testFolder);
+ const snap=async label=>page.screenshot({path:join(out,label+".png"),timeout:3200,animations:"disabled"}).then(()=>true,()=>false);
+ const click=async node=>{
+  await expect(node).toBeVisible({timeout:11000});
+  if(!await node.isEnabled())throw Error("Disabled control");
+  await node.focus({timeout:4500});await page.keyboard.press("Enter");
+ };
+ report.phase="new";
+ report.desktop=await page.evaluate(()=>document.documentElement.dataset.desktop);
+ await click(page.locator("#welcome-new"));
+ await expect(page.locator("#new-name")).toBeVisible();
+ report.phase="picker";
+ await click(page.locator("#pick-browse"));
+ const row=page.locator(".browse-entry").filter({has:page.getByText(folder,{exact:true})});
+ await click(row);
+ await expect(page.locator("#browse-where")).toContainText(folder);
+ await click(page.locator("#browse-open"));
+ const gate=page.locator("#hub-cards .pcard");
+ report.phase="trust";
+ await expect(gate.locator(".pcard-folder strong")).toContainText(folder);
+ await page.waitForTimeout(1200);
+ const trust=gate.locator(".pcard-opt").first();
+ await trust.focus();
+ if(await gate.getAttribute("data-armed")!=="true")await page.keyboard.press("ArrowUp");
+ await expect(gate).toHaveAttribute("data-armed","true");
+ await click(trust);
+ report.phase="composer";
+ await expect(page.locator("#proj-h1")).toHaveText(folder,{timeout:24000});
+ const prompt=page.locator("#proj-prompt");
+ await expect(prompt).toBeVisible();
+ await prompt.fill("Prueba sin envío");
+ await expect(prompt).toHaveValue("Prueba sin envío");
+ await prompt.fill("");
+ report.screenshotProject=await snap("Proyecto");
+ report.phase="reload";
+ await page.reload({waitUntil:"domcontentloaded"});
+ await expect(page.locator("#proj-h1")).toHaveText(folder,{timeout:18000});
+ await expect(prompt).toBeVisible();
+ const stored=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith("/draft")&&response.request().postDataJSON().action==="save",{timeout:11500});
+ await prompt.fill("El domingo también se juega. Guarda mi idea para mañana.");
+ const receipt=await (await stored).json();
+ expect(receipt.data.state).toBe("saved");
+ report.project={folder,opened:true,reopened:true,savedDraft:true,remaining:await readdir(testFolder)};
+}

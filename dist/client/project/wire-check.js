@@ -100,6 +100,7 @@ export function statusOf(value) {
     const sandbox = value.sandbox === "online" || value.sandbox === "offline" ? value.sandbox : undefined;
     return {
         ...value,
+        vision: value.vision === true ? true : undefined,
         turnRequests: num(value.turnRequests) ?? 0,
         meters: statusMetersOf(value.meters),
         ...(effort === undefined ? { effort: undefined } : {}),
@@ -108,7 +109,7 @@ export function statusOf(value) {
     };
 }
 function queuedOf(value) {
-    return isRecord(value) && typeof value.id === "string" && typeof value.text === "string" ? { id: value.id, text: value.text } : undefined;
+    return isRecord(value) && typeof value.id === "string" && typeof value.text === "string" ? { id: value.id, text: value.text, ...(value.steerable === true ? { steerable: true } : {}) } : undefined;
 }
 export const queueOf = (value) => listOf(value, queuedOf);
 const itemOf = (value) => (isRecord(value) && typeof value.kind === "string" ? value : undefined);
@@ -144,6 +145,7 @@ export function welcomeOf(value) {
         ...(value.teamKept === true ? { teamKept: true } : {}),
     };
 }
+import { sessionActivityOf, workOf } from "./work-model.js";
 export function projectStateOf(value) {
     if (!isRecord(value) || typeof value.pid !== "string" || !PID.test(value.pid) || typeof value.name !== "string")
         return undefined;
@@ -159,7 +161,9 @@ export function projectStateOf(value) {
     return {
         pid: value.pid, name: value.name, displayPath: str(value.displayPath) ?? "", chatOnly: value.chatOnly === true,
         ...(snapshot !== undefined ? { snapshot } : {}),
-        session: { ...(typeof value.session.id === "string" ? { id: value.session.id } : {}), resumed: value.session.resumed === true },
+        session: { ...(typeof value.session.id === "string" ? { id: value.session.id } : {}), resumed: value.session.resumed === true,
+            ...(value.session.resumed !== true && !transcript.length && typeof value.session.draftFrom === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u.test(value.session.draftFrom) ? { draftFrom: value.session.draftFrom } : {}) },
+        ...(value.work ? { work: workOf(value.work) } : {}),
         transcript, ...(typeof value.transcriptBefore === "string" ? { transcriptBefore: value.transcriptBefore } : {}),
         ...(turn !== undefined ? { turn } : {}), pending, queue, lastSeq,
         ...(welcome !== undefined ? { welcome } : {}),
@@ -182,7 +186,12 @@ function summaryOf(value) {
         return undefined;
     const live = value.live === "open" || value.live === "parked" ? value.live : "closed";
     const heldBy = heldByOf(value.heldBy);
+    const activity = sessionActivityOf(value.activity);
+    const branch = typeof value.branch === "string" && /^[^\p{C}]{1,120}$/u.test(value.branch) ? value.branch : undefined;
+    const currentSession = typeof value.currentSession === "string" && /^[a-zA-Z0-9_-]{1,64}$/u.test(value.currentSession) ? value.currentSession : undefined;
     return {
+        ...(activity ? { activity } : {}), ...(branch ? { branch } : {}), ...(currentSession ? { currentSession } : {}),
+        ...(live === "open" && value.checkingAccount === true ? { checkingAccount: true } : {}),
         pid: value.pid, name: value.name, displayPath: str(value.displayPath) ?? "", trusted: value.trusted === true,
         ...(num(value.lastOpenedAt) !== undefined ? { lastOpenedAt: num(value.lastOpenedAt) } : {}),
         live, running: value.running === true, pendingPrompt: value.pendingPrompt === true, chatOnly: value.chatOnly === true,
@@ -229,8 +238,9 @@ export function browseOf(value) {
 export function inputAcceptedOf(value) {
     if (!isRecord(value))
         return undefined;
+    const pending = value.draftPending === true ? { draftPending: true } : {};
     if (value.accepted === "run")
-        return { accepted: "run" };
-    return value.accepted === "queued" && num(value.position) !== undefined ? { accepted: "queued", position: value.position } : undefined;
+        return { accepted: "run", ...pending };
+    return value.accepted === "queued" && num(value.position) !== undefined ? { accepted: "queued", position: value.position, ...pending } : undefined;
 }
 export const newProjectOf = (value) => (isRecord(value) && typeof value.path === "string" ? { path: value.path } : undefined);

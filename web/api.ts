@@ -54,14 +54,14 @@ async function failureCode(response: Response): Promise<string> {
   return result.ok ? "malformed" : result.code;
 }
 
-async function send<T>(method: Method, path: string, check: (data: unknown) => T | undefined, body?: unknown, retried = false): Promise<PlaneResult<T>> {
+async function send<T>(method: Method, path: string, check: (data: unknown) => T | undefined, body?: unknown, retried = false, keepalive = false, signal?:AbortSignal): Promise<PlaneResult<T>> {
   const sent = appToken;
   const headers: Record<string, string> = {};
   if (sent !== undefined) headers["x-fv-app"] = sent;
   if (body !== undefined) headers["content-type"] = "application/json";
   let response: Response;
   try {
-    response = await fetch(path, { method, headers, credentials: "same-origin", cache: "no-store", ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    response = await fetch(path, { method, headers, keepalive, signal, credentials: "same-origin", cache: "no-store", ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   } catch {
     return { ok: false, status: 0, code: "network" };
   }
@@ -77,7 +77,7 @@ async function send<T>(method: Method, path: string, check: (data: unknown) => T
   const newer = storedToken();
   if (!retried && newer !== undefined && newer !== sent) {
     if (appToken === sent) appToken = newer;
-    return send(method, path, check, body, true);
+    return send(method, path, check, body, true, keepalive,signal);
   }
   forget(sent, lossFor(result.code));
   return result;
@@ -87,8 +87,8 @@ export function planeGet<T>(path: string, check: (data: unknown) => T | undefine
   return send("GET", path, check);
 }
 
-export function planePost<T>(path: string, body: unknown, check: (data: unknown) => T | undefined): Promise<PlaneResult<T>> {
-  return send("POST", path, check, body);
+export function planePost<T>(path: string, body: unknown, check: (data: unknown) => T | undefined, keepalive = false,signal?:AbortSignal): Promise<PlaneResult<T>> {
+  return send("POST", path, check, body, false, keepalive,signal);
 }
 
 export function planePut<T>(path: string, body: unknown, check: (data: unknown) => T | undefined): Promise<PlaneResult<T>> {

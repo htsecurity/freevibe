@@ -29,7 +29,9 @@ describe("consentFor table", () => {
     ["a priced paid live model", "openrouter/acme/paid-a", "paid"],
     ["a connected model that is also a market offer", "openrouter/acme/both", "paid"],
     ["an OpenRouter market offer that needs the key", "openrouter/acme/market-a", "needs-key"],
-    ["an unlisted model of a provider that gives everything away", "gemini/gemini-9-pro", "none"],
+    ["an unlisted model from a mixed provider", "gemini/gemini-9-pro", "unknown-price"],
+    ["a paid Gemini API model without discovery", "gemini/gemini-4-neon", "unknown-price"],
+    ["an unlisted free-only provider model", "nvidia/model-x", "none"],
     ["an unlisted model of a local provider", "ollama/qwen3:8b", "none"],
     ["an unlisted :free model", "openrouter/acme/x:free", "none"],
     ["an unlisted model of a provider with free and paid models", "openrouter/acme/unlisted", "unknown-price"],
@@ -55,7 +57,7 @@ describe("consentFor table", () => {
     const provider = (id: string) => catalog.providers.find((item) => item.id === id);
     const charge = (id: string, ref: string): boolean | undefined => { const found = provider(id); return found ? mayCharge(found, ref) : undefined; };
     expect([charge("ollama", "ollama/x"), charge("openrouter", "openrouter/x:free"), charge("gemini", "gemini/x"), charge("openrouter", "openrouter/x"), charge("anthropic", "anthropic/x")])
-      .toEqual([false, false, false, true, true]);
+      .toEqual([false, false, true, true, true]);
   });
 });
 

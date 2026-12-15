@@ -22,7 +22,7 @@ function permissionLabel(request, value) {
     const onceOnly = request.kind === "command" && (dangerous || afterChanges);
     switch (value) {
         case "deny": return dangerous && request.kind === "command" ? PERMISSION_COPY.noRecommended : COMMON_COPY.no;
-        case "allow": return onceOnly || request.kind === "web" ? COMMON_COPY.yesOnce : COMMON_COPY.yes;
+        case "allow": return onceOnly || request.kind === "mcp" || request.kind === "web" ? COMMON_COPY.yesOnce : COMMON_COPY.yes;
         case "allow-session":
             if (request.kind === "web")
                 return fill(WEB_COPY.session, { h: request.host });
@@ -92,6 +92,7 @@ function webBody(request) {
 }
 function cardTitle(request) {
     switch (request.kind) {
+        case "mcp": return request.protocol === "acp" ? { es: "¿Permitir esta acción de " + request.server + "?", en: "Allow this action from " + request.server + "?" } : { es: "¿Enviar estos datos a la herramienta MCP?", en: "Send this data to the MCP tool?" };
         case "file": return fileTitle(request);
         case "web": return isDangerous(request) ? tagged(WEB_COPY.title, PERMISSION_COPY.invisibleTag) : WEB_COPY.title;
         case "command": return isAfterChanges(request) ? AFTER_CHANGES_COPY.title : commandTitle(request);
@@ -99,6 +100,11 @@ function cardTitle(request) {
 }
 function cardBody(request, options) {
     switch (request.kind) {
+        case "mcp": return request.protocol === "acp" ? [
+            { es: "Revisa los datos antes de dar permiso una vez. La acción la ejecuta el cliente oficial con su propia configuración.", en: "Check the inputs before allowing this once. The official client will perform the action using its own settings." },
+        ] : [
+            { es: "El servidor puede actuar con sus propios permisos. La respuesta se incluirá en el chat y se enviará al modelo.", en: "The server can act with its own permissions. The result will be included in the chat and sent to the model." },
+        ];
         case "file": return fileBody(request);
         case "web": return webBody(request);
         case "command": return isAfterChanges(request) ? afterChangesBody(request, options) : commandBody(request, options);
@@ -107,6 +113,8 @@ function cardBody(request, options) {
 function cardTone(request) {
     if (isDangerous(request))
         return "danger";
+    if (request.kind === "mcp")
+        return "careful";
     if (request.kind === "command" && (isAfterChanges(request) || request.classification.level === "amber"))
         return "careful";
     return "normal";

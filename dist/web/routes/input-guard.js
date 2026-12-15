@@ -30,11 +30,15 @@ function bucketOf(services) {
     return made;
 }
 /** Throws the refusal for this input, or returns when it may go to the service. */
-export async function guardInput(context, project, text) {
+export async function guardInput(context, project, text, personal = false) {
     if (!bucketOf(context.services).take(context.session?.key ?? ""))
         throw new PlaneError(429, "rate-limit", COPY.tooMany);
     const input = classifyInput(text);
-    if (input.kind === "prompt" && project.session.noModelToRun())
+    if (personal && (project.chatOnly || input.kind !== "prompt"))
+        throw new PlaneError(409, "refused", {
+            es: "Usa una tarea de texto en un proyecto para trabajar con tu cuenta.", en: "Use a text task in a project to work with your account.",
+        });
+    if (!personal && input.kind === "prompt" && project.session.noModelToRun())
         throw new PlaneError(409, "refused", MODEL_TEAM_COPY.noFreeModel, undefined, undefined, { openModels: true });
     if (input.kind !== "shell")
         return;

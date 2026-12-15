@@ -9,6 +9,7 @@
  * Pure: every function returns new values and never changes what it is given.
  */
 import { randomInt } from "node:crypto";
+import { attachContinuation, continuationOf } from "./client/tool-continuation.js";
 import type { ChatRequest, HistoryEntry, ToolCall, ToolDef, WireMessage, WireToolCall } from "./types.js";
 
 export const CALL_ID_PATTERN = /^fv[0-9a-z]{7}$/;
@@ -34,13 +35,20 @@ export function canonicalCalls(calls: readonly ToolCall[], history: readonly His
   return calls.reduce<{ readonly taken: ReadonlySet<string>; readonly out: readonly ToolCall[] }>(
     (acc, call) => {
       const id = newCallId(acc.taken);
-      return { taken: new Set([...acc.taken, id]), out: [...acc.out, { id, name: call.name, args: call.args }] };
+      const canonical = attachContinuation({ id, name: call.name, args: call.args }, continuationOf(call));
+      return { taken: new Set([...acc.taken, id]), out: [...acc.out, canonical] };
     },
     { taken: historyCallIds(history), out: [] },
   ).out;
 }
 
-const wireCall = (call: ToolCall): WireToolCall => ({ id: call.id, type: "function", function: { name: call.name, arguments: call.args } });
+function wireCall(call: ToolCall, provider: string): WireToolCall {
+  const opaque = provider === "gemini" ? continuationOf(call) : undefined;
+  return {
+    id: call.id, type: "function", function: { name: call.name, arguments: call.args },
+    ...(opaque ? { extra_content: { google: { thought_signature: opaque } } } : {}),
+  };
+}
 
 /** One stored entry as sent to the gateway (§6.5 "Serialized"). */
 export function toWireMessage(entry: HistoryEntry): WireMessage {
@@ -54,7 +62,7 @@ export function toWireMessage(entry: HistoryEntry): WireMessage {
       return {
         role: "assistant",
         content: entry.text === "" ? null : entry.text,
-        ...(entry.toolCalls.length > 0 ? { tool_calls: entry.toolCalls.map(wireCall) } : {}),
+        ...(entry.toolCalls.length > 0 ? { tool_calls: entry.toolCalls.map((call) => wireCall(call, entry.origin.provider)) } : {}),
         freevibe_origin: entry.origin.provider,
         ...(entry.vendor?.reasoning_details !== undefined ? { reasoning_details: entry.vendor.reasoning_details } : {}),
         ...(entry.vendor?.extra_content !== undefined ? { extra_content: entry.vendor.extra_content } : {}),

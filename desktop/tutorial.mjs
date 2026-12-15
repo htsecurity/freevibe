@@ -1,0 +1,98 @@
+import {expect} from "@playwright/test";
+import {testClient,workspace} from "./sesion.mjs";
+import {testCodex} from "./codex-prueba.mjs";
+
+export default async function tutorial(qa){
+ const {home,status,capture,page,context}=qa;
+ const cdp=await context.newCDPSession(page);
+ const size=(width,height)=>cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+ const loc=s=>page.locator(s);
+ await testClient(home);await testCodex(home);
+ const sends=[],modes=[],grants=[];
+ page.on("request",r=>{
+   const tail=new URL(r.url()).pathname.split("/").at(-1);
+   if(tail==="input")sends.push(1);
+   if(tail==="mode"&&r.method()==="PUT")modes.push(r.postDataJSON().mode);
+   if(tail==="agent-access")grants.push(r.postDataJSON().permission);
+ });
+ await size(1366,826);
+ const guide=loc("#app-guide");
+ const step=i=>loc('#app-guide .guide-steps [data-step="'+i+'"]');
+ await capture("portada");
+ await loc("#welcome-guide").click();
+ await expect(guide).toBeVisible();
+ await expect(step(1)).toHaveAttribute("aria-current","step");
+ await capture("guia");
+ for(let i=2;i<=5;i++){
+   await loc("#guide-next").click();
+   await expect(step(i)).toHaveAttribute("aria-current","step");
+   expect(await guide.evaluate(g=>g.scrollWidth-g.clientWidth)).toBeLessThan(3);
+ }
+ await page.keyboard.press("Escape");await expect(guide).toBeHidden();
+ await expect(loc("#welcome-guide")).toBeFocused();
+ await workspace(qa,"Club Mirador");
+ const box=loc("#proj-prompt");
+ await loc("#project-guide").click();await expect(step(2)).toHaveAttribute("aria-current","step");
+ await loc("#guide-model").click();await expect(loc("#agent-choices")).toBeVisible();
+ await expect(loc("#proj-agent-claude .choice-state")).toHaveAttribute("data-checked","ready");
+ await capture("cuentas");
+ await page.keyboard.press("Escape");
+ await loc("#project-guide").click();await step(3).click();
+ await capture("peticion");
+ await loc("#guide-insert").click();await expect(box).toBeFocused();
+ await expect(box).toHaveValue(/horario\.html/);
+ const draft=await box.inputValue();
+ await capture("borrador");
+ await loc("#project-guide").click();await step(3).click();await loc("#guide-insert").click();
+ await expect(box).toHaveValue(draft);
+ await loc("#first-guide").click();await step(4).click();
+ await expect(guide).toContainText("Auto");
+ await capture("permisos");
+ await loc("#guide-modes").click();await expect(loc("#ctl-mode-menu")).toBeVisible();
+ await expect(loc('#ctl-mode-menu [data-mode=auto] .mode-brief')).toBeVisible();
+ await expect(loc("#permission-rules")).toBeEnabled();
+ await capture("elegir-auto");
+ await page.keyboard.press("ArrowUp");await expect(loc("#permission-rules")).toBeFocused();
+ await page.keyboard.press("Space");
+ await expect(loc('#ctl-mode-menu [data-mode=auto] .mode-item-detail')).toBeVisible();
+ await expect(loc('#ctl-mode-menu [data-mode=full] .mode-item-detail')).toContainText("git");
+ await page.keyboard.press("Space");await expect(loc("#permission-rules")).toHaveAttribute("aria-checked","false");
+ await page.keyboard.press("ArrowDown");await expect(loc('#ctl-mode-menu [data-mode=ask]')).toBeFocused();
+ expect(modes).toEqual([]);expect(grants).toEqual([]);
+ await loc('#ctl-mode-menu [data-mode=auto]').click();
+ await expect(loc("#ctl-mode")).toHaveAttribute("data-mode","auto");
+ await capture("auto-activo");
+ await loc("#ctl-mode").click();await loc('#ctl-mode-menu [data-mode=ask]').click();
+ await expect(loc("#ctl-mode")).toHaveAttribute("data-mode","ask");
+ expect(modes).toEqual(["auto","ask"]);
+ await loc("#agent-trigger").click();await loc("#proj-agent-claude").click();
+ await loc("#proj-permissions").click();await capture("claude-auto");
+ await loc('#agent-permissions [data-permission=claude-auto]').click();
+ await expect(loc("#proj-permissions")).toHaveAttribute("data-permission","claude-auto");
+ await capture("claude-elegido");
+ await loc("#agent-trigger").click();await loc("#proj-agent-codex").click();
+ await expect(loc("#proj-permissions")).toHaveAttribute("data-permission","ask");
+ await loc("#agent-trigger").click();await loc("#proj-agent-claude").click();
+ await expect(loc("#proj-permissions")).toHaveAttribute("data-permission","ask");
+ await loc("#proj-permissions").click();await loc('#agent-permissions [data-permission=ask]').click();
+ await expect(loc("#proj-permissions")).toHaveAttribute("data-permission","ask");
+ await expect(box).toHaveValue(draft);
+ await page.emulateMedia({reducedMotion:"reduce",colorScheme:"dark"});
+ await size(390,800);
+ await loc("#project-guide").click();
+ for(let i=1;i<=5;i++){
+   await step(i).click();
+   expect(await guide.evaluate(g=>g.scrollWidth-g.clientWidth)).toBeLessThan(3);
+   if(i===4)await capture("auto-movil");
+ }
+ await loc("#guide-next").click();await expect(guide).toBeHidden();
+ await size(1280,768);
+ await loc("button[data-lang=en]:visible").first().click();
+ await loc("#project-guide").click();await step(5).click();
+ await expect(loc("#guide-heading")).toContainText("app");
+ await capture("guide-en");
+ await loc("#guide-next").click();
+ await expect(loc("#star-invite")).toBeHidden();
+ expect(sends).toHaveLength(0);
+ status.checks.push({language:"es/en",desktop:true,narrow:390,permissions:modes,claudeAuto:true,accountSwitch:"ask",draftUnchanged:true,sent:sends.length});
+}

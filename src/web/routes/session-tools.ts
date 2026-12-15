@@ -18,10 +18,14 @@ import type {
 import {
   diffBodySchema, emptyBodySchema, grantRevokeBodySchema, modeBodySchema, projectPath, resumeBodySchema, stateQuerySchema, thoughtQuerySchema, undoBodySchema,
 } from "../schemas.js";
-import { visitProject, webClient } from "./project-access.js";
+import { isParallelRoot } from "../project/parallel-guard.js";
+import { savedEntries, savedText } from "../project/reopen-files.js";
+import { previousWork } from "../../direct/work-store.js";
+import { liveProject, visitProject, webClient } from "./project-access.js";
 import type { RouteContext, RouteSpec } from "./types.js";
 
 const COPY = {
+  parallel:{es:"Las copias de trabajo en paralelo piden permiso para cambiar archivos.",en:"Parallel copies ask before changing files."},
   noDiff: { es: "Ese archivo ya no está en la lista de cambios. Vuelve a abrir Cambios.", en: "That file is no longer in the changes list. Open Changes again." },
   noThoughts: TOOLS_COPY.noThoughts,
   noStats: { es: "Aún no hay estadísticas de esta sesión.", en: "No statistics for this session yet." },
@@ -42,6 +46,7 @@ function resumeWire(outcome: ResumeOutcome): ResumeWire {
 async function setMode(context: RouteContext): Promise<void> {
   const { mode } = requireValid(modeBodySchema, context.body);
   const project = await visitProject(context);
+  if(isParallelRoot(project.root))throw new PlaneError(409,"refused",COPY.parallel);
   project.touch();
   sendOk<ActionResultWire>(context.res, await project.session.service.setMode(mode, webClient(context)));
 }
@@ -49,6 +54,7 @@ async function setMode(context: RouteContext): Promise<void> {
 async function cycleMode(context: RouteContext): Promise<void> {
   noBody(context);
   const project = await visitProject(context);
+  if(isParallelRoot(project.root))throw new PlaneError(409,"refused",COPY.parallel);
   project.touch();
   const service = project.session.service;
   const result = service.cycleMode(webClient(context));
@@ -65,9 +71,21 @@ async function newSession(context: RouteContext): Promise<void> {
 
 async function sessions(context: RouteContext): Promise<void> {
   noQuery(context);
-  const project = await visitProject(context);
+  // A stale sidebar refresh may race an explicit park while opening three copies.
+  // Listing is passive. Never wake the original and evict a copy validating its client.
+  const project = liveProject(context);
   const listed = await project.session.service.sessions();
-  sendOk<readonly SessionSummaryWire[]>(context.res, listed.map((item) => safe(project, { id: item.id, createdAt: item.createdAt, updatedAt: item.updatedAt, firstPrompt: item.firstPrompt, requests: item.requests })));
+  const live=project.session.sessionId();
+  const current=project.session.activeWork?.();
+  // Only short, typed activity facts belong in the project tree. Keep file names,
+  // tool parameters, grant IDs and results in their own conversation.
+  const items:SessionSummaryWire[]=[];
+  for(const item of listed){
+    const board=live===item.id&&current?current:items.length<32||item.id===live?await previousWork(project.root,item.id):undefined;
+    const activity=board?{owner:board.owner,state:board.state,model:board.model,at:board.at,files:board.files}:undefined;
+    items.push(safe(project,{id:item.id,createdAt:item.createdAt,updatedAt:item.updatedAt,firstPrompt:item.firstPrompt,requests:item.requests,...(activity?{activity}:{})}));
+  }
+  sendOk<readonly SessionSummaryWire[]>(context.res,items);
 }
 
 async function resume(context: RouteContext): Promise<void> {
@@ -112,12 +130,17 @@ async function context_(context: RouteContext): Promise<void> {
 async function changes(context: RouteContext): Promise<void> {
   noQuery(context);
   const project = await visitProject(context);
-  sendOk<readonly ChangedFileWire[]>(context.res, project.session.service.changedFiles().map((file) => safe(project, file)));
+  sendOk<readonly ChangedFileWire[]>(context.res, [...project.session.service.changedFiles().map((file) => safe(project, file)),...savedEntries(project)]);
 }
 
 async function diff(context: RouteContext): Promise<void> {
-  const { index } = requireValid(diffBodySchema, context.body);
+  const { index, current } = requireValid(diffBodySchema, context.body);
   const project = await visitProject(context);
+  if(current!==undefined){
+    const text=await savedText(project,index,current);
+    if(text===undefined)throw new PlaneError(400,"invalid",COPY.noDiff,["index"]);
+    return sendOk(context.res,{current:true,text});
+  }
   const found = project.session.service.diffAt(index);
   if (found === undefined) throw new PlaneError(400, "invalid", COPY.noDiff, ["index"]);
   sendOk<FileDiffWire>(context.res, safe(project, found));

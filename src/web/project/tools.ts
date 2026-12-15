@@ -14,7 +14,7 @@ import { createSandboxCommandAutoApproval } from "../../agent/permissions/policy
 import { isMintedExecutor } from "../../agent/sandbox/executor.js";
 import { isMintedLease } from "../../agent/sandbox/probe.js";
 import type { HostExecutor, SandboxExecutor } from "../../agent/sandbox/types.js";
-import { costOfCall, webTools } from "../../agent/session-setup.js";
+import { gatewayCost, webTools } from "../../agent/session-setup.js";
 import { gatewayModelTargets } from "../../agent/session-window.js";
 import type { Billing, SpendCheckpoint, SpendMeter } from "../../agent/spend.js";
 import type { SessionStatsTracker } from "../../agent/stats.js";
@@ -87,7 +87,7 @@ export function buildExtraTools(deps: ExtraToolDeps, executor: HostExecutor | Sa
       routeCandidates: (model) => gatewayModelTargets(deps.gateway, model),
       extraTools: webTools(online, hosts),
       spend: deps.spend,
-      costOf: costOfCall,
+      costOf: gatewayCost(deps.gateway),
       spendCheckpoint: { checkpoint: deps.spendCheckpoint, ask: turnEndingAsk((question) => host.ask(question), deps.abort) },
       askPermission: (request) => host.askPermission(request),
     },

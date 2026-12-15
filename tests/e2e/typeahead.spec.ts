@@ -67,11 +67,16 @@ test("the four controls show live values from the session (owner rule §12)", as
 test("typed Enter and digits stay with the message; the first arrow waits out the typing guard", { tag: ["@P06", "@P08", "@P108"] }, async ({ page }) => {
   rig = await projectRig(page, [WRITE]);
   await sendTask(page, "crea hola.txt");
+  await expect(prompt(page)).toHaveAttribute("placeholder", /Esc para parar/u);
   await prompt(page).pressSequentially("y luego", { delay: 20 });
   rig.release();
   await expect(card(page)).toBeVisible();
   await expect(card(page)).toHaveAttribute("data-armed", "false");
   await expect(prompt(page)).toBeFocused();
+  await expect(prompt(page)).toHaveAttribute("placeholder", /cola/u);
+  await expect(prompt(page)).not.toHaveAttribute("placeholder", /Esc para parar/u);
+  await expect(page.locator("#proj-composer")).not.toContainText("Esc para parar");
+  await expect(card(page)).toContainText("Esc para rechazar");
   await page.waitForTimeout(INSIDE_LONG_GUARD_MS);
   await prompt(page).press("ArrowDown");
   await expect(card(page)).toHaveAttribute("data-armed", "false");
@@ -322,3 +327,38 @@ test("after Tab to an option, ↑↓ keep focus on the highlighted option; Enter
   await expect(card(page)).toHaveCount(0);
   expect(rig.answers.map((request) => (request.postDataJSON() as { value: string }).value)).toEqual([values[0], values[0]]);
 });
+
+for(const how of ["mouse","touch","tab"] as const){
+  test.describe("Deliberate "+how,()=>{
+    test.use({hasTouch:how==="touch"});
+    test("a fresh pointer or a focused option works while typing without accepting stale Enter", {tag:"@P108"}, async({page})=>{
+      rig=await projectRig(page,[WRITE]);
+      await sendTask(page,"crea hola.txt");
+      await prompt(page).fill("un segundo mensaje");
+      rig.release();
+      const offered=card(page);
+      await expect(offered).toHaveAttribute("data-armed","false");
+      const yes=offered.locator('[data-value="allow"]');
+      await page.waitForTimeout(how==="tab"?PAST_TYPING_GUARD_MS:INSIDE_LONG_GUARD_MS);
+      await offered.dispatchEvent("keydown",{key:"Enter",repeat:true});
+      await yes.dispatchEvent("click",{detail:1});
+      await yes.dispatchEvent("click",{detail:0});
+      expect(rig.answers).toHaveLength(0);
+      if(how==="mouse")await yes.click();
+      else if(how==="touch")await yes.tap();
+      else {
+        await yes.focus();
+        await page.keyboard.press("Enter");
+        await expect(offered).toBeVisible();
+        expect(rig.answers).toHaveLength(0);
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
+        await expect(yes).toBeFocused();
+        await page.keyboard.press("Enter");
+      }
+      await expect(offered).toBeHidden();
+      await expect(prompt(page)).toHaveValue("un segundo mensaje");
+      expect(rig.answers.map(a=>a.postDataJSON() as unknown)).toEqual([{value:"allow"}]);
+    });
+  });
+}

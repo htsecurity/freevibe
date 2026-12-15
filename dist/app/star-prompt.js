@@ -1,20 +1,18 @@
 /**
- * One line, once, after the terminal app has been used a few times. A GitHub star helps other
- * people find freevibe. The counter and the shown flag live in ~/.freevibe/star-prompt.json
- * (FREEVIBE_HOME in tests). Nothing is sent anywhere: this module does not touch the network.
- * FREEVIBE_NO_STAR_PROMPT=1 turns the line off, and so does a CI variable. -p never counts.
+ * Web and terminal share one private, version-independent opt-in invitation per local profile.
+ * No external network calls. The previous shown flag is honored, including after package updates.
  */
+import { open, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { ensureDir, readTextIfExists, writeFileAtomic } from "../lib/fsx.js";
 import { getLang } from "../lib/lang.js";
 import { freevibePaths } from "../lib/paths.js";
-/** How many interactive sessions must finish cleanly before the line may appear. */
-export const SESSIONS_BEFORE_STAR = 3;
+export const SESSIONS_BEFORE_STAR = 1;
 export const STAR_PROMPT_FILE = "star-prompt.json";
 export const STAR_PROMPT_TEXT = {
-    en: "did freevibe help? a star on github helps other people find it: https://github.com/htsecurity/freevibe ⭐ (shown only once)",
-    es: "¿te ha servido freevibe? una estrella en github ayuda a que más gente lo encuentre: https://github.com/htsecurity/freevibe ⭐ (esto solo sale una vez)",
+    en: "If Freevibe helped you, would you give us a star on GitHub? https://github.com/htsecurity/freevibe",
+    es: "Si Freevibe te resulta útil, ¿nos dejas una estrella en GitHub? https://github.com/htsecurity/freevibe",
 };
 /**
  * Names CI systems set, besides `CI` itself. `CI=false` and `CI=0` mean "not CI" unless one of
@@ -74,35 +72,48 @@ function writeLine(line, write) {
     }
     process.stdout.write(`\n${line}\n`);
 }
-/**
- * Counts one finished interactive session, then maybe prints the star line. Returns the sentence
- * when it printed, otherwise undefined. Never throws: a bad file or a full disk must not change
- * the app's exit code. Sends nothing.
- */
-export async function offerStarPrompt(options = {}) {
-    if (options.completed !== true || options.exitCode !== 0 || options.headless === true)
-        return undefined;
+/** Claim before showing. The exclusive lock also serializes unrelated terminal and web processes.
+ * Fail closed on permissions, a concurrent claim, or interruption. An invitation is never essential. */
+export async function claimStarPrompt(options = {}) {
+    const env = options.env ?? process.env;
+    if (starPromptDisabled(env) || isCi(env))
+        return false;
     try {
         const home = options.home ?? freevibePaths().home;
         const file = join(home, STAR_PROMPT_FILE);
-        const previous = parseState(await readTextIfExists(file).catch(() => undefined));
-        const completed = previous.completed + 1;
-        const env = options.env ?? process.env;
-        const show = !previous.shown
-            && completed >= SESSIONS_BEFORE_STAR
-            && options.stdoutIsTTY === true
-            && !starPromptDisabled(env)
-            && !isCi(env);
-        const next = { completed, shown: previous.shown || show };
+        const lock = file + ".lock";
         await ensureDir(home, HOME_MODE);
-        await writeFileAtomic(file, `${JSON.stringify(next)}\n`, FILE_MODE);
-        if (!show)
-            return undefined;
+        const hold = await open(lock, "wx", FILE_MODE);
+        try {
+            await hold.close();
+            const previous = parseState(await readTextIfExists(file));
+            if (previous.shown)
+                return false;
+            const next = { completed: previous.completed + 1, shown: true };
+            await writeFileAtomic(file, JSON.stringify(next) + "\n", FILE_MODE);
+            return true;
+        }
+        finally {
+            await unlink(lock).catch(() => undefined);
+        }
+    }
+    catch {
+        return false;
+    }
+}
+/** Only after the interactive screen has closed cleanly. Pipes, scripts and headless modes stay silent. */
+export async function offerStarPrompt(options = {}) {
+    if (options.completed !== true || options.exitCode !== 0 || options.headless === true ||
+        options.stdoutIsTTY !== true || options.stdinIsTTY !== true)
+        return;
+    if (!(await claimStarPrompt(options)))
+        return;
+    try {
         const line = STAR_PROMPT_TEXT[options.lang ?? getLang()];
         writeLine(line, options.write);
         return line;
     }
     catch {
-        return undefined;
+        return;
     }
 }

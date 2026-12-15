@@ -60,7 +60,7 @@ import {
 import { outBudgetChars } from "./tools/truncate.js";
 import type { UndoRecorder } from "./tools/write-file.js";
 import type {
-  AgentEvent, AgentHost, AnswerOrigin, AttemptSummary, ChatEvent, ChatRequest, EffortLevel, Executor, HistoryEntry, LoopError, Notice, PermissionMode, PermissionRequest,
+  AgentEvent, AgentHost, AnswerOrigin, AttemptSummary, ChatEvent, ChatRequest, EffortLevel, Executor, HistoryEntry, TurnInstruction, LoopError, Notice, PermissionMode, PermissionRequest,
   Tool, ToolCall, ToolContext, ToolDef, Transport, TransportError, TurnSummary, UpstreamEvent,
 } from "./types.js";
 import { orchestrationNote as orchestrationNoteFor } from "./orchestrator/orchestration-note.js";
@@ -108,6 +108,10 @@ export interface AgentSessionOptions {
   /** The session executor, fixed for the session's life (host, or the sandbox copy's). */
   readonly executor: Executor;
   readonly transport: Transport;
+  /** Native clients perform their own tool loop. Never run one to summarize or retry a task. */
+  readonly nativeProject?: boolean;
+  /** Native clients can accept an extra user instruction inside their sole call. */
+  readonly finishSteering?: () => Promise<readonly TurnInstruction[]>;
   readonly host: AgentHost;
   readonly lang: Lang;
   /** Resolved provider keys, config.token and the ephemeral token (secret-set.ts globalSecretsFrom). */
@@ -224,7 +228,7 @@ export interface AgentSession {
   setBudget(usd: number | undefined): void;
   /** Estimated USD spent (paid models only): the shared meter's total when the app gave one. */
   spentUsd(): number;
-  runTurn(text: string, signal: AbortSignal): Promise<TurnSummary>;
+  runTurn(text: string, signal: AbortSignal, account?: {model: string; transport: Transport; mode: "ask" | "plan" | "auto-edit"; nativeProject: boolean; finishSteering?:AgentSessionOptions["finishSteering"]}, extras?: TurnExtras): Promise<TurnSummary>;
   /** `/compactar`: the summary request (the loop's request plus the instruction, fork.ts); true when the history was replaced. */
   compact(signal: AbortSignal): Promise<boolean>;
   /** Stops listening to the upstream feed. */
@@ -288,6 +292,8 @@ interface TurnState {
   readonly skip: number;
   /** Empty replies this turn. */
   readonly empties: number;
+  /** One short automatic quota retry per turn. Persistent throttling needs a decision. */
+  readonly waitedForLimit?:boolean;
   /** Set once the turn switched to the stronger model; the session model returns to `from` at turn end. */
   readonly escalated?: { readonly from: string; readonly to: string };
   /** The turn's last request: the loop's request plus these notes (WRAP_UP_NOTE at the cap); see fork.ts. */
@@ -303,7 +309,39 @@ interface WrapUp {
   readonly extra: number;
 }
 
+/** Scope user-selected instructions and a single connector to one message and its follow-up tool calls. */
+export interface TurnExtras {
+  readonly blocks?:readonly string[];
+  readonly vision?:{target:string;images:NonNullable<ChatRequest["images"]>};
+  readonly instruction?: string;
+  readonly tool?: Tool;
+  readonly ready: () => Promise<boolean>;
+  readonly receipt: (included: boolean) => void;
+}
+
+function forMessage(core: Core, extras?: TurnExtras): Core {
+  if (!extras) return core;
+  const { tool } = extras;
+  const previous = core.registry;
+  const registry: ToolRegistry = !tool ? previous : {
+    tools: [...previous.tools, tool],
+    defs: compact => [...previous.defs(compact), tool.def],
+    find: (name, compact) => name === tool.name || name === "functions." + tool.name ? tool : previous.find(name, compact),
+  };
+  return { ...core, extras, registry };
+}
+
+/** Plan with the exact bytes that will be sent, without adding them to the transcript or input history. */
+function transientHistory(core: Core, history: readonly HistoryEntry[]): readonly HistoryEntry[] {
+  const skill = core.extras?.instruction;
+  if (!skill) return history;
+  const index = history.findLastIndex(entry => entry.role === "user");
+  if (index < 0) return [...history, { role: "user", text: skill }];
+  return history.map((entry, i) => entry.role !== "user" || i !== index ? entry : { role: "user", text: entry.text + "\n\n" + skill });
+}
+
 interface Core {
+  readonly extras?: TurnExtras;
   readonly options: AgentSessionOptions;
   readonly host: AgentHost;
   readonly executor: Executor;
@@ -477,7 +515,7 @@ async function checkpointStops(core: Core, models: readonly string[]): Promise<b
 }
 
 /** The only caller of the transport (A13.6). */
-async function send(core: Core, turn: Turn, request: ChatRequest): Promise<Sent> {
+async function send(core: Core, turn: Turn, request: ChatRequest, summary = false): Promise<Sent> {
   if (turn.get().requests >= turnCap(core) + (turn.get().wrapUp?.extra ?? 0)) return { kind: "stopped", reason: "step-cap" };
   const models = sendable(core, turn, request.model);
   if (models.length === 0) return { kind: "stopped", reason: "budget" };
@@ -485,14 +523,34 @@ async function send(core: Core, turn: Turn, request: ChatRequest): Promise<Sent>
   const gate = await passGate(core, turn);
   if (gate.kind === "stop") return { kind: "stopped", reason: gate.reason };
   const final = gate.landing ? await withLanding(core, request) : request;
+  const extras = core.extras;
+  if (extras) {
+    const { instruction } = extras;
+    const attached = summary || !instruction || final.messages.some(m => m.role === "user" && m.content.includes(instruction));
+    if (!attached || !await extras.ready() || signalOf(core).aborted) {
+      extras.receipt(false);
+      return { kind: "stopped", reason: "user" };
+    }
+    if (!summary) extras.receipt(true);
+  }
   turn.update({ requests: turn.get().requests + 1 });
   const { appRequests, effort } = core.state.get();
   core.state.update({ appRequests: appRequests + 1, served: undefined });
   const startedAt = core.clock.now();
   const routed: ChatRequest = { ...final, model: routedModel(core, models, final.model), sessionId: core.sessionId };
   // Every effort is sent, medium included (R5-5): the gateway decides per provider what it becomes.
-  const outbound: ChatRequest = { ...routed, effort };
-  return consume(core, turn, core.options.transport.send(outbound, signalOf(core)), startedAt);
+  const vision=extras?.vision;
+  // Never send the screenshot to a summarizer, an automatic fallback or another model.
+  if(vision&&routed.model!==vision.target)return {kind:"stopped",reason:"user"};
+  const outbound: ChatRequest = { ...routed, effort,...(vision&&!summary?{images:vision.images}:{}) };
+  const sent = await consume(core, turn, core.options.transport.send(outbound, signalOf(core)), startedAt);
+  if (core.options.nativeProject && core.options.finishSteering) {
+    // Additional messages are history, never new requests. Keep the public
+    // answer intact, including text on both sides of the intervention.
+    const extra = await core.options.finishSteering();
+    if (extra.length) await append(core, extra.map(update=>({role:"user" as const,...update})));
+  }
+  return sent;
 }
 
 /* ───────────────────────── Fallback chain and escalation ───────────────────────── */
@@ -627,7 +685,7 @@ async function consume(core: Core, turn: Turn, events: AsyncIterable<ChatEvent>,
       onServed(core, turn, origin);
     } else if (event.type === "text") {
       text += event.text;
-      emit(core, { type: "text", text: event.text });
+      emit(core, event);
     } else if (event.type === "reasoning") {
       reasoningChars += event.chars;
       emit(core, { type: "reasoning", chars: event.chars, ...(event.text ? { text: event.text } : {}) });
@@ -736,7 +794,7 @@ function summaryFailed(core: Core): SummaryResult {
 async function summaryText(core: Core, turn: Turn, parts: Parts, plan: SummaryPlan): Promise<string | End> {
   for (const [index, attempt] of FORK_ATTEMPTS.entries()) {
     const { request, estimates } = summaryRequest(core, parts, plan, attempt);
-    const sent = await send(core, turn, request);
+    const sent = await send(core, turn, request, true);
     // A summary is a paid request like any other, even when it comes back empty.
     billSent(core, sent, estimates);
     if (sent.kind === "stopped") return end(sent.reason);
@@ -796,7 +854,7 @@ async function buildRequest(core: Core, turn: Turn): Promise<Built | End> {
   const parts = wrapUp?.tools === false ? { system: offered.system } : offered;
   const state = core.state.get();
   const ratio = calibrationRatio(state.calibration, state.lastOrigin?.provider ?? "");
-  const plan = planRequest({ ...parts, history: state.history, budget, ratio, hard: turn.get().hardNext, stepDrops: paidRequest(core, turn) });
+  const plan = planRequest({ ...parts, history: transientHistory(core, state.history), budget, ratio, hard: turn.get().hardNext, stepDrops: paidRequest(core, turn) });
   turn.update({ hardNext: false });
   if (plan.kind === "too-big") {
     notice(core, { kind: "context-full", estimate: plan.estimate, limit: plan.limit });
@@ -804,7 +862,7 @@ async function buildRequest(core: Core, turn: Turn): Promise<Built | End> {
   }
   if (plan.dropped > 0) notice(core, { kind: "pruned", messages: plan.dropped });
   const summaryState = { summarizedThisTurn: turn.get().summarized, failuresInRow: state.summaryFailures };
-  if (shouldAutoSummarize(budget, plan.estimate, summaryState)) {
+  if (!core.options.nativeProject && shouldAutoSummarize(budget, plan.estimate, summaryState)) {
     const summary = await summarize(core, turn);
     if (summary.kind === "end") return summary;
     if (summary.ok) return buildRequest(core, turn);
@@ -940,14 +998,17 @@ function benchedSetup(error: Extract<TransportError, { kind: "rate_limited" }>):
   return { kind: "all_failed", attempts: attempts.map((attempt) => (attempt.reason === undefined ? attempt : { ...attempt, kind: attempt.reason })) };
 }
 
-/** §6.7: ≤ 120 s counts down and resends; longer (or unknown) opens the quota card. */
+/** A single short countdown can recover from a transient 429. Repeated limits go to the quota card. */
 async function onRateLimited(core: Core, turn: Turn, error: Extract<TransportError, { kind: "rate_limited" }>): Promise<Next> {
   const single = core.options.singleModel === true;
   // One model benched for its setup (FR-b): the turn ends naming /claves or /modelo, never a wait for a quota.
   const setup = single ? benchedSetup(error) : undefined;
   if (setup !== undefined) return end("error", setup);
   const wait = error.retryAfterMs;
-  if (wait !== undefined && wait <= COUNTDOWN_MAX_MS) return (await countdown(core, wait)) ? RETRY : end("user");
+  if (wait !== undefined && wait <= COUNTDOWN_MAX_MS && !turn.get().waitedForLimit) {
+    turn.update({waitedForLimit:true});
+    return (await countdown(core, Math.max(1000,wait))) ? RETRY : end("user");
+  }
   // One model and nobody to ask: the run ends naming the model (headless exits 1), it never waits for a quota.
   if (single && isAutonomous(core)) return end("error", error);
   const localAvailable = core.options.localAvailable?.() ?? false;
@@ -989,7 +1050,14 @@ async function onError(core: Core, turn: Turn, sent: Extract<Sent, { kind: "erro
     case "stall":
       return retryOnce(core, used, "stall", error, () => benchTarget(core, core.state.get().lastAttempt ?? origin, STALL_BENCH_MS, "timeout"));
     case "http":
-      if (!isContextOverflow(error)) return end("error", error);
+      if (!isContextOverflow(error)) {
+        // A non-retried native turn can fail after tools and visible output.
+        // Preserve the public text on reopen, with the original error status.
+        if (core.options.nativeProject && sent.text.trim()) {
+          await append(core, [{role:"assistant", text:sent.text, toolCalls:[], origin:withServed(core, sent.origin)}]);
+        }
+        return end("error", error);
+      }
       return retryOnce(core, used, "context", error, () => turn.update({ hardNext: true }));
     default:
       return end("error", error);
@@ -1457,7 +1525,25 @@ export async function createAgentSession(options: AgentSessionOptions): Promise<
     budget: () => core.billing.meter.limit(),
     setBudget: (usd) => core.billing.meter.setLimit(usd),
     spentUsd: () => core.billing.meter.spent(),
-    runTurn: (text, signal) => runTurnIn(core, text, signal),
+    async runTurn(text, signal, account, extras) {
+      if (!account) return runTurnIn(forMessage(core, extras), text, signal);
+      // A personal account is scoped to one queued turn. Keep the project's executor, transcript
+      // and undo log, but never inherit model routing, helper providers or automatic approvals.
+      if (options.chatOnly || options.host.beforeRequest || (account.nativeProject && executor.kind !== "host")) throw new Error("Project accounts require an interactive project.");
+      const scoped = await buildCore({
+        executor, host: core.host, lang: options.lang, globalSecrets: options.globalSecrets, ...account, changes: core.changes,
+        undo: options.undo, shell: options.shell, writer: options.writer, clock: core.clock,
+        history: core.state.get().history,
+        singleModel: true, stepCap: Math.min(core.stepCap, 24), stepCapHard: true,
+        window: () => 48_000,
+      }, projectRoot, redactor, instructions);
+      try { return await runTurnIn(forMessage(scoped, extras), text, signal); }
+      finally {
+        core.state.update({ history: scoped.state.get().history });
+        // Native tools can write even when a turn is cancelled or its final reply is lost.
+        if (account.nativeProject) { core.changes.forgetRisk(); core.changes.note(); await core.changes.settled(); }
+      }
+    },
     compact: async (signal) => {
       core.state.update({ signal });
       const result = await summarize(core, box(newTurn(core.clock.now())));

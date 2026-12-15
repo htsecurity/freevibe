@@ -125,6 +125,7 @@ export function createInputQueue(deps) {
         wake: pump,
         queued: () => queue.items(),
         queuedItems: () => queue.entries(),
+        queuedSender: id => senders[queue.entries().findIndex(item => item.id === id)],
         remove(id) {
             const index = queue.remove(id);
             if (index < 0)

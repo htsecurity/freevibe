@@ -23,10 +23,10 @@ async function sandboxEngine() {
     }
 }
 /** Features are detected once per process (the engine probe spawns programs); `webShell` is read live (D22). */
-function cachedFeatures() {
+function cachedFeatures(native) {
     let features;
     return async () => {
-        features ??= sandboxEngine().then((engine) => ({ nativePicker: process.platform === "darwin", sandboxEngine: engine, webShell: true }));
+        features ??= sandboxEngine().then((engine) => ({ nativePicker: native || process.platform === "darwin", sandboxEngine: engine, webShell: true }));
         const detected = await features;
         return { ...detected, webShell: await webShellSetting().catch(() => true) };
     };
@@ -38,7 +38,9 @@ export function createDaemonPlane(options) {
         gatewayToken: options.gatewayToken,
         rotateGatewayToken: options.rotateGatewayToken,
         lang: options.lang,
-        features: cachedFeatures(),
+        features: cachedFeatures(options.picker !== undefined),
+        desktopDrafts: options.desktopDrafts === true,
+        ...(options.picker ? { picker: options.picker } : {}),
         log: options.log,
         extraSecrets: () => [...Object.values(options.keys).map((key) => key.value), ...Object.values(options.liveKeys?.() ?? {}).map((key) => key.value), ...options.retiredGatewayTokens()],
         runDir: launchRunDir(),

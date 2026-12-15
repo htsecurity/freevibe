@@ -5,7 +5,7 @@
  * `--version` never load the engine.
  */
 import type { Localized } from "../catalog/schema.js";
-import { tr } from "../lib/lang.js";
+import { getLang, tr } from "../lib/lang.js";
 import { safeLabel } from "../lib/sanitize.js";
 import type { ArenaIo } from "./arena-io.js";
 import type { Command, CommandContext } from "./types.js";
@@ -23,8 +23,19 @@ const ARENA_USAGE: Localized = {
 /** Parses, then runs the race or the subcommand with `io` (the real terminal unless a test passes its own). */
 export async function runArenaCommand(context: ArenaCommandContext, io?: ArenaIo): Promise<number> {
   const { parseArenaArgs } = await import("./arena-args.js");
-  const invocation = parseArenaArgs(context.args, context.flags, context.allow ?? []);
   const system = io ?? (await import("./arena-io.js")).systemArenaIo();
+  const { challenge, reto, ...flags } = context.flags;
+  let args = context.args;
+  if (challenge !== undefined || reto !== undefined) {
+    const code = challenge ?? reto;
+    const brief = typeof code === "string" ? (await import("../arena/challenges.js")).challengeByCode(code, getLang()) : undefined;
+    if (!brief || args.length !== 0 || (challenge !== undefined && reto !== undefined)) {
+      system.stderr.write(tr({ en: "Use --challenge FV-001 to FV-120 instead of a task.\n", es: "Usa --reto con un código de FV-001 a FV-120 en lugar de la tarea.\n" }));
+      return 2;
+    }
+    args = [brief.task];
+  }
+  const invocation = parseArenaArgs(args, flags, context.allow ?? []);
   switch (invocation.kind) {
     case "error":
       system.stderr.write(`error ${safeLabel(tr(invocation.message), Number.POSITIVE_INFINITY)}\n`);

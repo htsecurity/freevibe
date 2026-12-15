@@ -153,9 +153,9 @@ describe("the global help", () => {
     expect(out).toContain("freevibe help <command>");
     expect(out).toContain("freevibe app --help");
     expect(out).not.toContain("A fetch of a local or private address");
-    expect(out.endsWith("github.com/htsecurity/freevibe · ⭐ star it if it helps")).toBe(true);
+    expect(out).not.toMatch(/⭐|star on github|star it if/iu);
     // One screen of help: the commands (arena included), the `freevibe "task"` form, the two usage lines, the
-    // accessibility options and the repo line with its star note (35 lines since v0.5.0).
+    // accessibility options and no requests for a star.
     expect(out.split("\n").length).toBeLessThan(36);
   });
 
@@ -165,6 +165,6 @@ describe("the global help", () => {
     expect(out).toContain('-p "tarea"');
     expect(out).not.toContain('"task"');
     expect(out).toContain("freevibe help <comando>");
-    expect(out.endsWith("github.com/htsecurity/freevibe · ⭐ ponle una estrella si te ayuda")).toBe(true);
+    expect(out).not.toMatch(/⭐|estrella/iu);
   });
 });

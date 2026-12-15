@@ -14,6 +14,16 @@
  * session tools read the open session through the `tools` port; new, resume and continue refresh what
  * `/state` says (resumed, the handoff block, the welcome's folder facts).
  */
+import { stripTerminal as publicText } from "../../lib/sanitize.js";
+import { isNativeMode } from "../../direct/project-permissions.js";
+import { collectNativeChanges, followNativeEdits } from "../../direct/native-changes.js";
+import { snapshot as nativeSnapshot } from "../../guardian/snapshot.js";
+import { workTracker } from "../../direct/work.js";
+import { saveWork } from "../../direct/work-store.js";
+import { turnSteering } from "./turn-steering.js";
+import { acpTransport } from "../../direct/acp-transport.js";
+import { acpName } from "../../direct/acp-types.js";
+import { projectTransport } from "../../direct/project-agent.js";
 import { createHostExecutor } from "../../agent/exec/host-executor.js";
 import { createSandboxCommandAutoApproval } from "../../agent/permissions/policy.js";
 import { isMintedExecutor } from "../../agent/sandbox/executor.js";
@@ -22,7 +32,8 @@ import { resolveShell } from "../../agent/exec/shell.js";
 import { createSecretSet } from "../../agent/fs/secret-set.js";
 import { createAgentService } from "../../agent/service/agent-service.js";
 import { collectAttachments } from "../../agent/service/attachments.js";
-import { EMPTY_HANDOFF, handoffOf, noteFiles, noteObjective } from "../../agent/service/handoff.js";
+import { EMPTY_HANDOFF, handoffOf, noteFiles, noteObjective, seedHandoff } from "../../agent/service/handoff.js";
+import { localApi } from "../../providers/local-api.js";
 import { probedLocalChoice } from "../../agent/service/local-models.js";
 import { openAgentSession, openingModeFor, sessionModelFor } from "../../agent/service/session-factory.js";
 import { MODEL_TEAM_COPY, teamOn } from "../../agent/orchestrator/model-team.js";
@@ -31,7 +42,7 @@ import { buildStatusSnapshot } from "../../agent/service/status.js";
 import { statusMeters } from "../../app/usage.js";
 import { transcriptFromHistory } from "../../agent/service/transcript.js";
 import { createSessionStore } from "../../agent/session-store.js";
-import { costOfCall, gatewayFreeCheck } from "../../agent/session-setup.js";
+import { gatewayCost, gatewayFreeCheck } from "../../agent/session-setup.js";
 import { DEFAULT_MAX_STEP_USD, gatewayModelProfile } from "../../agent/session-window.js";
 import { createSpendCheckpoint, createSpendMeter, savedCeiling } from "../../agent/spend.js";
 import { SessionStatsTracker } from "../../agent/stats.js";
@@ -44,6 +55,7 @@ import { freevibePaths } from "../../lib/paths.js";
 import { webAdvisorPort, webModelPort, webPlanPort, webSpendingPort } from "./ports.js";
 import { projectRoles } from "./roles.js";
 import { createSandboxDesk } from "./sandbox-desk.js";
+import { isParallelRoot, parallelExecutor } from "./parallel-guard.js";
 import { buildExtraTools } from "./tools.js";
 import { NO_FOLDER_FACTS, welcomeFolderFacts, welcomeWire } from "./welcome.js";
 import { createHostNotices } from "./host-notices.js";
@@ -60,7 +72,7 @@ export async function createProjectSession(deps) {
     const saveState = deps.saveState ?? updateAppState;
     const save = async (change) => { state = await saveState(change); };
     const spend = createSpendMeter(savedCeiling(state.budgetUsd));
-    const stats = new SessionStatsTracker(clock(), () => spend.spent(), costOfCall);
+    const stats = new SessionStatsTracker(clock(), () => spend.spent(), gatewayCost(gateway));
     const spendCheckpoint = createSpendCheckpoint();
     const history = chatOnly ? undefined : await openInputHistory(root);
     const discover = deps.discover ?? ((target) => discoverAllReadyModels(target.runtime(), { localInfo: target.localInfo(), marketCacheDir: freevibePaths().cache }));
@@ -94,6 +106,8 @@ export async function createProjectSession(deps) {
      * (S6-R2-04): the queue keeps that object with the item, so the id runs with its own item, and an item
      * removed from the queue or held after Esc drops its id with it (a WeakMap holds nothing they dropped).
      */
+    const accounts = new WeakMap();
+    const attachments = new WeakMap();
     const clientMessages = new WeakMap();
     const takeClientMessage = (by) => {
         const id = clientMessages.get(by);
@@ -114,7 +128,10 @@ export async function createProjectSession(deps) {
     const billing = () => ({ meter: spend, ...gatewayFreeCheck(gateway, () => liveModels) });
     const redactor = () => session?.redactor ?? secrets;
     const notices = createHostNotices({ publish: (notice) => service.publish({ type: "notice", notice }), onHost: () => true });
+    let activity;
+    let steering;
     const observe = (event) => {
+        activity?.observe(event);
         stats.observeEvent(event);
         notices.observe(event);
         if (event.type === "attempt")
@@ -133,15 +150,25 @@ export async function createProjectSession(deps) {
         if (session === undefined)
             return undefined;
         const localWindow = gateway.localWindow();
-        return buildStatusSnapshot({
-            sessionModel: session.model(), ...(latest ? { last: latest } : {}), liveModels, runtime: gateway.runtime(),
-            ...(localWindow === undefined ? {} : { localWindow }), sessionWindow: (target) => window(target.model), history: session.history(),
-            // P76: each ready provider's first meter, as the TUI footer reads them; the page shows those near their limit.
-            turnRequests: requests, meters: statusMeters(gateway, clock(), deps.timeZone), mode: session.mode(), chatOnly, effort: state.effort,
-            sessionCostUsd: spend.spent(), budgetUsd: spend.limit(),
-            running: service.activity() !== undefined, ...(notice ? { notice } : {}), ...(summary?.stoppedBy ? { stoppedBy: summary.stoppedBy } : {}),
-            ...(service.sandbox.network() !== undefined ? { sandbox: service.sandbox.network() } : {}),
-        });
+        const selected = session.model();
+        const runtime = gateway.runtime();
+        const local = probedLocalChoice(runtime, gateway.localInfo());
+        // Custom loopback endpoints have no Ollama show response. Require the exact
+        // configured model and its explicit capabilities, never infer from a name.
+        const configuredLocal = runtime.catalog.providers.some(provider => provider.kind === "local" && localApi(provider, runtime) === "openai" &&
+            !runtime.config.disabledProviders.includes(provider.id) && !runtime.otherUserLocal?.has(provider.id) &&
+            provider.models.some(model => selected === provider.id + "/" + model.id && model.tags.includes("tools") && model.tags.includes("vision")));
+        const vision = !teamOn(state) && !selected.startsWith("freevibe/") && (selected === local ? gateway.localInfo()?.capabilities.includes("vision") :
+            configuredLocal || liveModels.some(m => m.ref === selected && m.vision && m.keyState !== "local"));
+        return { ...(vision ? { vision: true } : {}), ...buildStatusSnapshot({
+                sessionModel: session.model(), ...(latest ? { last: latest } : {}), liveModels, runtime: gateway.runtime(),
+                ...(localWindow === undefined ? {} : { localWindow }), sessionWindow: (target) => window(target.model), history: session.history(),
+                // P76: each ready provider's first meter, as the TUI footer reads them; the page shows those near their limit.
+                turnRequests: requests, meters: statusMeters(gateway, clock(), deps.timeZone), mode: session.mode(), chatOnly, effort: state.effort,
+                sessionCostUsd: spend.spent(), budgetUsd: spend.limit(),
+                running: service.activity() !== undefined, ...(notice ? { notice } : {}), ...(summary?.stoppedBy ? { stoppedBy: summary.stoppedBy } : {}),
+                ...(service.sandbox.network() !== undefined ? { sandbox: service.sandbox.network() } : {}),
+            }) };
     };
     const quotaFacts = (question, now) => {
         const single = question.single === true;
@@ -172,14 +199,15 @@ export async function createProjectSession(deps) {
         const previous = session;
         const priorWriter = writer;
         const sandboxed = service.sandbox.current()?.executor;
-        const executor = sandboxed ?? await createHostExecutor({ root, shell: resolveShell({ override: state.shell }), providerEnvNames: allProviderEnvNames(gateway.runtime().catalog), secretValues: gateway.secrets() });
+        const copy = isParallelRoot(root);
+        const executor = copy ? parallelExecutor(root) : sandboxed ?? await createHostExecutor({ root, shell: resolveShell({ override: state.shell }), providerEnvNames: allProviderEnvNames(gateway.runtime().catalog), secretValues: gateway.secrets() });
         // SC-24 / F9: a local listener another user started since the gateway started is never local or private.
         await gateway.recheckLocalOwners();
         liveModels = await discover(gateway).catch(() => liveModels);
-        const mode = openingModeFor({ ...(previous ? { previous: previous.mode() } : {}), preserveGrants, sandbox: sandboxed !== undefined, saved: state.mode });
+        const mode = copy ? "ask" : openingModeFor({ ...(previous ? { previous: previous.mode() } : {}), preserveGrants, sandbox: sandboxed !== undefined, saved: state.mode });
         // The same rules as the TUI (AppController.#openSession): with the team off one concrete model, no fallback
         // chain, no escalation, no helpers and no loop advisor; a failing model asks instead (model-failed card).
-        const team = teamOn(state);
+        const team = !copy && teamOn(state);
         const projectModel = state.projectModels[root];
         const start = team ? undefined : roles.singleStart([previous?.model(), projectModel]);
         const coder = team ? roles.startCoder() : start?.ref;
@@ -199,13 +227,13 @@ export async function createProjectSession(deps) {
                 host: service.host, lang: deps.lang(), mode, model, changes: service.changes,
                 stepCap: state.stepCap, shell: resolveShell({ override: state.shell }), grants, effort: state.effort,
                 ...(sandboxed !== undefined ? { autoApproval: createSandboxCommandAutoApproval({ isMintedExecutor, isMintedLease }) } : {}),
-                extraTools: buildExtraTools({
+                extraTools: copy ? [] : buildExtraTools({
                     chatOnly, gateway, state: toolState, lang: deps.lang(), host: service.host, roles, billing: billing(), spend, spendCheckpoint,
                     changes: service.changes, stats, grants, sessionModel, allowsWebHost: (name) => service.allowsWebHost(name),
                     online: () => service.sandbox.network() !== "offline",
                     abort: () => service.abort(), window, freeModel: (target) => gatewayModelProfile(gateway, { model: target }, liveModels, maxStepUsd()).free,
                 }, executor),
-                advisorModel: team && state.autoAdvisor ? roles.helpers().advisor : undefined,
+                advisorModel: !copy && team && state.autoAdvisor ? roles.helpers().advisor : undefined,
                 // The advisor the loop asks by itself gets its stats row, like an ask_advisor consult.
                 onAdvisorRequest: (event) => stats.recordRequestDone(event, "advisor"),
                 premiumNotice: { shown: () => premiumNoticeShown, markShown: () => { premiumNoticeShown = true; } },
@@ -220,7 +248,7 @@ export async function createProjectSession(deps) {
         session = opened.session;
         stats.setBaselineModel(team ? roles.resolve("architect") ?? roles.resolve("coder") : model);
         journal = opened.journal;
-        if (entries.length === 0)
+        if (entries.length === 0 || writer !== opened.writer)
             handoff = EMPTY_HANDOFF;
         writer = opened.writer;
         if (priorWriter !== writer)
@@ -237,18 +265,20 @@ export async function createProjectSession(deps) {
         await service.openSession(session?.history() ?? [], writer, true);
     };
     /** One text turn (the TUI's turn() minus its rendering): attachments, the user message, then the loop as the one activity. */
-    const turn = async (text, by, clientMsgId) => {
+    const turn = async (text, by, clientMsgId, account, extras) => {
         const current = session;
         if (current === undefined)
             throw new Error("The project has no open session.");
-        if (noModelToRun()) {
+        if (!account && noModelToRun()) {
             // Team off and no free model ready: the turn is not sent; the line says how to pick or connect one. A typed
             // message never gets here (the input route refuses it and its tab opens the picker): a queued one or a command's turn.
             service.publish({ type: "info", tone: "warn", text: MODEL_TEAM_COPY.noFreeModel });
             return;
         }
         const attached = chatOnly ? { blocks: [], failed: [] } : await collectAttachments(text, { root, redactor: current.redactor });
-        const prompt = [text, ...attached.blocks, ...(pendingNote !== undefined ? [pendingNote] : [])].join("\n\n");
+        // A folded block is literal context. It never grants access to @paths or triggers a slash/shell command.
+        const literal = extras?.blocks?.map((b, i) => "[Pasted text " + (i + 1) + "]\n" + current.redactor.redact(b)) ?? [];
+        const prompt = [text, ...literal, ...attached.blocks, ...(pendingNote !== undefined ? [pendingNote] : [])].join("\n\n");
         pendingNote = undefined;
         handoff = noteObjective(handoff, text);
         requests = 0;
@@ -258,15 +288,129 @@ export async function createProjectSession(deps) {
         try {
             await service.runActivity("turn", async (signal) => {
                 turnHistoryStart = current.history().length;
-                service.publish({ type: "user-message", text, ...(clientMsgId !== undefined ? { clientMsgId } : {}) });
-                for (const file of attached.failed)
-                    service.publish({ type: "info", tone: "warn", text: { es: `No se pudo adjuntar ${file}.`, en: `Could not attach ${file}.` } });
-                const ended = await current.runTurn(prompt, signal);
-                outcome = { aborted: signal.aborted, stoppedBy: ended.stoppedBy };
+                try {
+                    let liveEdits;
+                    if (!chatOnly)
+                        activity = workTracker(account ? ("acp" in account ? account.acp.who : account.who) : "freevibe", v => current.redactor.redactCommandOutput(v), work => {
+                            service.publish({ type: "info", tone: "ok", text: { es: "Actividad del agente", en: "Agent activity" }, work });
+                            liveEdits?.onBoard(work);
+                        }, account ? ("acp" in account ? account.acp.model : account.model?.id) : current.model());
+                    // A receipt in this tab needs the counts only. No binary data or private paths in replayed events.
+                    const imageCount = (account ? ("acp" in account ? account.acp : account).images : extras?.vision?.images)?.length;
+                    service.publish({ type: "user-message", text, ...(clientMsgId !== undefined ? { clientMsgId } : {}),
+                        ...(imageCount ? { imageCount } : {}), ...(literal.length ? { blockCount: literal.length } : {}) });
+                    activity?.begin();
+                    for (const file of attached.failed)
+                        service.publish({ type: "info", tone: "warn", text: { es: `No se pudo adjuntar ${file}.`, en: `Could not attach ${file}.` } });
+                    const external = !!account && ("acp" in account || isNativeMode(account.permission ?? "ask"));
+                    const base = external && !chatOnly ? await nativeSnapshot(root).catch(() => undefined) : undefined;
+                    if (base)
+                        liveEdits = followNativeEdits(base, text => current.redactor.redact(text), (paths, partial) => activity?.verified(paths, partial));
+                    try {
+                        if (account && "acp" in account) {
+                            const plan = account.acp;
+                            const name = acpName(plan.who);
+                            if (chatOnly)
+                                service.publish({ type: "info", tone: "ok", text: { es: "Trabajando con " + name + " · Permisos del cliente", en: "Working with " + name + " · Client permissions" } });
+                            const live = plan.who === "grok" && plan.selection && !chatOnly && writer?.id ? turnSteering({
+                                plan, owner: by,
+                                available: id => !signal.aborted && writer?.id === id && current === session
+                                    && service.activity() === "turn" && !service.sandbox.current() && service.pending().length === 0,
+                                clean: text => current.redactor.redactCommandOutput(text),
+                                queued: id => {
+                                    const sender = service.queuedSender(id);
+                                    if (!sender || attachments.has(sender))
+                                        return;
+                                    const selected = accounts.get(sender);
+                                    const row = service.queuedItems().find(item => item.id === id);
+                                    if (selected && "acp" in selected && row)
+                                        return { by: sender, plan: selected.acp, text: row.text };
+                                },
+                                remove: id => service.removeQueued(id),
+                                offer: offer => {
+                                    activity?.steering(offer);
+                                    const items = service.queuedItems();
+                                    if (items.length)
+                                        service.publish({ type: "queue", items });
+                                },
+                                latestStep: () => activity?.snapshot().nodes.reduce((n, node) => Math.max(n, node.id), 0) ?? 0,
+                                accepted: (text, id, during, after) => {
+                                    service.publish({ type: "user-message", text, clientMsgId: id, during, after });
+                                    void history?.record(text).catch(() => undefined);
+                                },
+                                held: (text, reason) => service.publish({ type: "held-draft", text, reason: reason === "unknown" ? "steer-unknown" : "steer-refused" }),
+                            }) : undefined;
+                            steering = live;
+                            const ended = await current.runTurn(prompt, signal, {
+                                model: "account/" + plan.who, nativeProject: true, mode: "ask", finishSteering: live?.finish,
+                                transport: acpTransport({ ...plan, work: activity?.cli, steer: live?.offer }, root, current.redactor, deps.lang() === "es", service.host),
+                            }, extras);
+                            outcome = { aborted: signal.aborted, stoppedBy: ended.stoppedBy };
+                            return;
+                        }
+                        let noteCount = 0, previousNote = "";
+                        const say = (raw, placement) => {
+                            // Complete, public, top-level CLI commentary only. Never persist it in
+                            // the work cache or feed it back as a command on a later invocation.
+                            if (signal.aborted || noteCount >= 24 || raw.length > 2400 || !raw.trim())
+                                return;
+                            const safe = current.redactor.redactCommandOutput(publicText(raw)).trim();
+                            if (!safe || safe === previousNote || !current.redactor.canEndLine?.(safe) || /-----BEGIN|<\/?(?:think|thinking|analysis|reasoning|scratchpad|tool_use)(?:\s|>)/iu.test(safe))
+                                return;
+                            previousNote = safe;
+                            noteCount++;
+                            service.publish({ type: "info", tone: "ok", narration: placement ?? true, text: { es: safe, en: safe } });
+                        };
+                        const permission = account?.permission ?? "ask";
+                        const nativeProject = isNativeMode(permission);
+                        if (account && (chatOnly || permission !== "ask")) {
+                            const name = account.who === "claude" ? "Claude" : "Codex";
+                            const labels = { ask: ["Preguntar", "Ask"], plan: ["Solo lectura", "Read only"], "auto-edit": ["Aceptar ediciones", "Accept edits"],
+                                "claude-auto": ["Auto de Claude", "Claude Auto"], "dont-ask": ["Denegar si requiere permiso", "Deny if permission required"],
+                                workspace: ["Solo el proyecto", "Workspace"], review: ["Revisión automática", "Auto-review"], "full-access": ["Acceso total", "Full access"] };
+                            const [es, en] = labels[permission];
+                            const detail = account.model?.ultracode ? " · Ultracode" : "";
+                            service.publish({ type: "info", tone: permission === "full-access" ? "warn" : "ok", text: { es: `Trabajando con ${name} · ${es}${detail}`, en: `Working with ${name} · ${en}${detail}` } });
+                        }
+                        const ended = account ? await current.runTurn(prompt, signal, {
+                            model: `account/${account.who}`, nativeProject, mode: nativeProject ? "ask" : permission,
+                            transport: projectTransport({ ...account, say, work: activity?.cli, evidence: () => activity?.snapshot() }, root, value => current.redactor.redact(value), deps.lang() === "es"),
+                        }, extras) : await current.runTurn(prompt, signal, undefined, extras);
+                        outcome = { aborted: signal.aborted, stoppedBy: ended.stoppedBy };
+                    }
+                    finally {
+                        if (external && !chatOnly) {
+                            await liveEdits?.stop();
+                            const after = base ? await collectNativeChanges(base, text => current.redactor.redact(text)).catch(() => undefined) : undefined;
+                            if (after) {
+                                service.recordNativeChanges(after.records);
+                                if (after.records.length) {
+                                    handoff = noteFiles(handoff, after.records.map(f => f.path));
+                                    await writer?.recordHandoff(handoffOf(handoff, outcome.threw ? "error" : outcome.stoppedBy)).catch(() => undefined);
+                                }
+                                activity?.observed(after.records.map(f => f.path), after.partial);
+                            }
+                            if (!after)
+                                activity?.verified([], true);
+                            if (!after || after.partial)
+                                service.publish({ type: "info", tone: "warn", text: { es: "La lista de cambios puede estar incompleta. Revisa la carpeta.", en: "Some changes may be missing. Check the folder." } });
+                        }
+                    }
+                }
+                finally {
+                    // A listener can immediately read /state on activity.end. Finish the record before publishing it.
+                    steering = undefined;
+                    const board = activity?.close(outcome.aborted, outcome.threw ? "error" : outcome.stoppedBy);
+                    if (board)
+                        await saveWork(root, writer?.id, board).catch(() => undefined);
+                    turnHistoryStart = undefined;
+                    activity = undefined;
+                }
             });
         }
         finally {
             turnHistoryStart = undefined;
+            activity = undefined;
             service.endTurn(outcome);
         }
     };
@@ -274,12 +418,16 @@ export async function createProjectSession(deps) {
     const dispatch = async (text, by) => {
         // Taken before anything awaits: the id belongs to this input only (a `!` or a /command's turn drops it).
         const clientMsgId = takeClientMessage(by);
+        const extras = attachments.get(by);
+        attachments.delete(by);
+        const account = accounts.get(by);
+        accounts.delete(by);
         const current = session;
         if (current !== undefined)
             await history?.record(current.redactor.redact(text)).catch(() => undefined);
         const input = classifyInput(text);
         if (input.kind === "prompt")
-            return turn(text, by, clientMsgId);
+            return turn(text, by, clientMsgId, account, extras);
         if (input.kind === "shell") {
             return runWebShell(input.command, {
                 chatOnly, service, session: () => session, shellOverride: () => state.shell, webShell, notices,
@@ -327,6 +475,7 @@ export async function createProjectSession(deps) {
         resumedSession = resumed?.status === "resumed";
         resumedHandoff = resumed?.status === "resumed" ? resumed.session.handoff : undefined;
         resumedLength = resumed?.status === "resumed" ? resumed.session.entries.length : 0;
+        handoff = seedHandoff(resumedHandoff, "");
         pendingNote = undefined;
         openingNotices = [];
         await refreshFolderFacts();
@@ -400,6 +549,7 @@ export async function createProjectSession(deps) {
             const started = await service.start(how.continueLast === true ? { continueLast: true } : {});
             resumedHandoff = started.resumed.status === "resumed" ? started.resumed.session.handoff : undefined;
             resumedLength = started.resumed.status === "resumed" ? started.resumed.session.entries.length : 0;
+            handoff = seedHandoff(resumedHandoff, "");
             return started.resumed.status === "resumed";
         }
         // An unpark (§1.7): the parked session reopens keeping the tracker state the park stored; a new or
@@ -415,6 +565,7 @@ export async function createProjectSession(deps) {
         service.announceMode();
         resumedHandoff = resumed?.ok === true ? resumed.session.handoff : undefined;
         resumedLength = resumed?.ok === true ? resumed.session.entries.length : 0;
+        handoff = seedHandoff(resumedHandoff, "");
         return resumed?.ok === true;
     };
     const sandboxDesk = createSandboxDesk({
@@ -430,9 +581,19 @@ export async function createProjectSession(deps) {
         service, root, chatOnly,
         sandbox: sandboxDesk,
         sessionId: () => writer?.id,
+        branch: () => folderFacts.git && folderFacts.branch && folderFacts.branch.length <= 120 && redactor().redact(folderFacts.branch) === folderFacts.branch ? folderFacts.branch : undefined,
+        redactFile: (text) => redactor().redactCommandOutput(text),
+        restoredPaths: () => !chatOnly && !service.sandbox.current() && resumedSession && writer
+            ? (resumedHandoff?.files ?? []).filter(file => redactor().redactCommandOutput(file) === file) : [],
+        activeWork: () => activity?.snapshot(),
+        steering: () => steering,
         resumed: () => resumedSession,
         newSession, resume, continueLatest,
-        noteClientMessage(by, clientMsgId) {
+        noteClientMessage(by, clientMsgId, account, extras) {
+            if (extras)
+                attachments.set(by, extras);
+            if (account)
+                accounts.set(by, account);
             clientMessages.set(by, clientMsgId);
         },
         transcript: () => {

@@ -233,6 +233,7 @@ const failedMessage = (error: unknown): string => `The tool failed: ${(error ins
 async function decide(env: CallEnv, tool: Tool<unknown>, request: PermissionRequest): Promise<CallOutcome | undefined> {
   const decision = await env.askPermission(request);
   if (env.context.signal.aborted) return { kind: "interrupted", name: tool.name };
+  if (request.kind === "mcp" && decision.kind === "allow-session") return { kind: "stop", name: tool.name };
   if (decision.kind === "allow-session") env.onAllowSession(request);
   if (decision.kind !== "deny") return undefined;
   const note = decision.note?.trim() ?? "";

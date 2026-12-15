@@ -53,6 +53,14 @@ export function createSessionRecord(now) {
     };
     return {
         observe,
+        nativeChanges(values) {
+            const next = new Map(diffs);
+            for (const value of values) {
+                noteChanged(value);
+                next.set(value.path, value);
+            }
+            diffs = next;
+        },
         noteOutput: (text) => { output = text; },
         changes: () => changed,
         diffAt(index) {

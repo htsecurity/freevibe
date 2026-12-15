@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es" data-theme="dark"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{POLICY}}">
+<title>freevibe</title>
+<link rel="icon" href="{{ICON}}"><style>{{STYLE}}</style>
+</head><body>
+<a class="skip" href="#fv-main" data-en="Skip to content">Saltar al contenido</a>
+<header class="fv-head"><div class="fv-line">
+  <a id="fv-logo" href="#es/crear"><img alt="freevibe" src="{{LOGO}}" width="160" height="41"></a>
+  <nav class="fv-tabs" aria-label="Herramientas">
+    <a data-screen="crear" href="#es/crear" data-en="Create app">Crear app</a>
+    <a data-screen="guardian" href="#es/guardian" data-en="Guardian">Guardián</a>
+    <a data-screen="uso" href="#es/uso" data-en="Usage">Consumo</a>
+  </nav>
+  <div class="fv-options">
+    <button id="fv-look" type="button" aria-label="Usar tema claro">
+      <svg class="fv-sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+      <svg class="fv-moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.7 14.2a9 9 0 0 1-10.9-10.9A9 9 0 1 0 20.7 14.2Z"/></svg>
+    </button>
+    <button id="fv-lang" type="button" lang="en" aria-label="EN · English">EN</button>
+    <button id="fv-info" type="button" aria-haspopup="dialog" aria-controls="fv-dialog"><span aria-hidden="true"></span><b data-en="Offline">Local</b>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg></button>
+  </div>
+</div></header>
+<main id="fv-main" tabindex="-1">
+  <section id="fv-crear" class="page-create" hidden></section>
+  <section id="fv-guardian" hidden></section>
+  <section id="fv-uso" class="page-usage" hidden></section>
+  <noscript>Para usar las herramientas, abre el archivo en un navegador con JavaScript.</noscript>
+</main>
+<dialog id="fv-dialog" aria-labelledby="fv-title">
+  <h2 tabindex="-1" id="fv-title" data-en="Freevibe in one file">Freevibe en un archivo</h2>
+  <p data-en="Everything here works offline, without an account or API. This file stays on your device.">Todo funciona sin conexión, sin cuenta y sin API. Este archivo se queda en tu equipo.</p>
+  <ul>
+    <li data-en="Create app builds a real HTML file. Download it to keep your changes and reopen it in the editor.">Crear app genera un HTML real. Descárgalo para conservar tus cambios y volver a abrirlo en el editor.</li>
+    <li data-en="Guardian checks pasted changes locally. Two agents demonstrate how live review works. The example uses simulated replies.">Guardián comprueba en local los cambios que pegues. El ejemplo de dos agentes enseña la revisión en directo con respuestas simuladas.</li>
+    <li data-en="Usage uses sample numbers. Nothing here connects to a real account.">Consumo usa cifras de ejemplo. Aquí no se conecta ninguna cuenta real.</li>
+  </ul>
+  <h3 data-en="Working on a project?">¿Tienes un proyecto?</h3>
+  <p data-en="In the full app, open My accounts and sign in with Codex or Claude Code. Open your project folder, select Guardian and connect the agents. External requests use your plan.">En la app completa, entra en Mis cuentas e inicia sesión con Codex o Claude Code. Abre tu carpeta, entra en Guardián y conecta a los dos agentes. Las consultas externas consumen cuota de tu plan.</p>
+  <button type="button" id="fv-ok" data-en="Got it">Entendido</button>
+</dialog>
+<script>{{SCRIPT}}</script></body></html>

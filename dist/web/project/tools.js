@@ -2,7 +2,7 @@ import { resolveShell } from "../../agent/exec/shell.js";
 import { createSandboxCommandAutoApproval } from "../../agent/permissions/policy.js";
 import { isMintedExecutor } from "../../agent/sandbox/executor.js";
 import { isMintedLease } from "../../agent/sandbox/probe.js";
-import { costOfCall, webTools } from "../../agent/session-setup.js";
+import { gatewayCost, webTools } from "../../agent/session-setup.js";
 import { gatewayModelTargets } from "../../agent/session-window.js";
 import { helperTools } from "../../agent/orchestrator/helper-tools.js";
 import { turnEndingAsk } from "../../agent/subtask-child.js";
@@ -44,7 +44,7 @@ export function buildExtraTools(deps, executor) {
             routeCandidates: (model) => gatewayModelTargets(deps.gateway, model),
             extraTools: webTools(online, hosts),
             spend: deps.spend,
-            costOf: costOfCall,
+            costOf: gatewayCost(deps.gateway),
             spendCheckpoint: { checkpoint: deps.spendCheckpoint, ask: turnEndingAsk((question) => host.ask(question), deps.abort) },
             askPermission: (request) => host.askPermission(request),
         },

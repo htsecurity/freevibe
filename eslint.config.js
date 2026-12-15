@@ -44,6 +44,17 @@ const MINTED_CHECK_MINTERS = ["src/agent/sandbox/minted.ts"];
 const FAKE_HELPER = ["tests/helpers/fake-sandbox-executor.ts"];
 const TS_FILES = ["**/*.ts", "**/*.mts", "**/*.cts", "**/*.tsx"];
 
+// Desktop uses ESM build and test scripts, with CommonJS kept only for
+// Electron's isolated main/preload entry points and the local ACP fixture.
+const nodeDesktopGlobals = {
+  process: "readonly", Buffer: "readonly", URL: "readonly", AbortSignal: "readonly",
+  AbortController: "readonly", fetch: "readonly", setTimeout: "readonly", clearTimeout: "readonly",
+};
+const browserGlobals = {
+  document: "readonly", location: "readonly", innerHeight: "readonly", innerWidth: "readonly",
+  devicePixelRatio: "readonly",
+};
+
 export default tseslint.config(
   { ignores: ["dist/**", "node_modules/**", "coverage/**"] },
   js.configs.recommended,
@@ -77,6 +88,31 @@ export default tseslint.config(
     languageOptions: {
       globals: { process: "readonly", console: "readonly", URL: "readonly" },
     },
+  },
+  {
+    files: ["desktop/*.mjs"],
+    languageOptions: { globals: nodeDesktopGlobals },
+  },
+  {
+    files: ["desktop/app/*.cjs", "tests/fixtures/local-acp-client.cjs"],
+    languageOptions: {
+      sourceType: "commonjs",
+      globals: { ...nodeDesktopGlobals, module: "readonly", exports: "readonly", require: "readonly", __dirname: "readonly" },
+    },
+    rules: {
+      "@typescript-eslint/no-require-imports": ["error", { allow: ["^node:", "^electron$", "^\\./(?:client-catalog|client-install|client-package|preview)\\.cjs$"] }],
+    },
+  },
+  {
+    files: ["desktop/app/preload.cjs"],
+    languageOptions: {
+      globals: { ...browserGlobals, window: "readonly", CustomEvent: "readonly", MutationObserver: "readonly", addEventListener: "readonly" },
+    },
+  },
+  // Browser callbacks executed by Playwright, never by the main process.
+  {
+    files: ["desktop/{grokenvivo,guia-check,horario,movimiento,prueba-conexiones,prueba-cuenta,qa,retomar-win,win-project,win-qa}.mjs"],
+    languageOptions: { globals: browserGlobals },
   },
   // Web spec SC-9 and T-XSS-0: the browser client builds the DOM node by node and logs nothing.
   {

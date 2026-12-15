@@ -106,11 +106,17 @@ test("team off with no free model (R2): the welcome and the Modelo control say s
   await page.goto(`${api.plane.origin}/#k=${await mint(api.plane)}`);
   await page.locator('[data-page="home"]').waitFor({ state: "visible" });
   await page.goto(`${api.plane.origin}/#/p/${pid}`);
-  await expect(page.locator("#welcome-no-model")).toHaveText("No hay ningún modelo gratis listo. Elige uno con /modelo o conecta un proveedor con /conectar.");
-  await expect(page.locator("#ctl-model")).toContainText("Sin modelo");
+  await expect(page.locator("#welcome-no-model")).toHaveText("Escribe lo que necesitas con tus palabras. Puedes partir de uno de estos ejemplos.");
+  await expect(page.locator("#agent-trigger")).toContainText("Elegir mi IA");
+  await expect(page.locator("#ctl-model")).toBeHidden();
+  await expect(page.locator("#ctl-cost")).toBeHidden();
   const before = api.agent.requests.length;
   await page.locator("#proj-prompt").fill("hola");
   await page.locator("#proj-prompt").press("Enter");
+  await expect(page.locator("#agent-choices")).toBeVisible();
+  await expect(page.locator("#proj-prompt")).toHaveValue("hola");
+  expect(api.agent.requests).toHaveLength(before);
+  await page.locator("#proj-agent-freevibe").click();
   await expect(page.locator("#model-picker")).toBeVisible();
   await expect(page.locator("#proj-prompt")).toHaveValue("hola");
   expect(api.agent.requests.length).toBe(before);
@@ -120,7 +126,10 @@ test("team off with no free model (R2): the welcome and the Modelo control say s
   await page.locator("#mp-refresh").click();
   await page.locator('#mp-body .mp-opt[data-ref="alpha/alpha-coder"]').click();
   await expect(page.locator("#model-picker")).toBeHidden();
+  await expect(page.locator("#ctl-model")).toBeVisible();
   await expect(page.locator("#ctl-model")).not.toContainText("Sin modelo");
+  await expect(page.locator("#proj-prompt")).toHaveValue("hola");
+  expect(api.agent.requests).toHaveLength(before);
   await expect(page.locator("#welcome-no-model")).toHaveCount(0);
   await expect(page.locator(".welcome-card")).toBeVisible();
   await expect(page.locator(".welcome-card")).not.toContainText("Sin modelo");
@@ -130,6 +139,7 @@ test("team off: a role saved in Ajustes › Modelos shows as saved and says it a
   const rig = await projectRig(page, [], { hub: { discover: async () => [free("alpha/alpha-coder"), free("beta/beta-coder")] } });
   closers.push(rig.close);
   await page.goto(`${rig.origin}/#/ajustes/modelos`);
+  await page.locator("#model-advanced > summary").click();
   const select = page.locator('select[data-role="architect"]');
   await select.selectOption("beta/beta-coder");
   await expect(page.locator("#roles-note")).toHaveText("Guardado.");

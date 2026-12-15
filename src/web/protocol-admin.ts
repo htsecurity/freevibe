@@ -158,6 +158,7 @@ export interface SettingsView {
   readonly autoSubtasks: boolean;
   readonly spanishOffered: boolean;
   readonly webShell: boolean;
+  readonly conversationView?: "steps"|"simple";
   readonly webOnboarded: boolean;
   readonly dashboardTokenInPage: boolean;
   readonly maxStepUsd?: number;

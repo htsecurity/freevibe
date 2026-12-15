@@ -165,6 +165,7 @@ test("Preguntar al asesor shows the advice, and the server's reason when the adv
   // An advisor other than the session model exists only with the model team on.
   rig = await projectRig(page, [], { hub: withLive, beforeOpen: () => updateAppState((state) => ({ ...state, modelTeam: true })) });
   await page.goto(`${rig.origin}/#/ajustes/modelos`);
+  await page.locator("#model-advanced summary").click();
   const answer = page.locator("#ms-advisor-answer");
   await page.locator("#ms-advisor-ask").click();
   await expect(page.locator("#ms-advisor-text")).toHaveText("Escribe tu pregunta primero.");

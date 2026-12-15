@@ -14,6 +14,7 @@ import { followsUiOpen, uiOpenTarget } from "./ui-open.js";
 import { actionResultOf } from "./wire-tools.js";
 export function initToolsHost(deps) {
     const button = byId("proj-tools", HTMLButtonElement);
+    const changes = byId("proj-changes", HTMLButtonElement);
     /** "Nueva conversación" in the project header (P16, S6-R1-01). */
     const newButton = byId("proj-new", HTMLButtonElement);
     const menu = byId("proj-tools-menu", HTMLElement);
@@ -68,6 +69,7 @@ export function initToolsHost(deps) {
     }
     button.addEventListener("click", () => (menu.hidden ? openMenu() : closeMenu(true)));
     newButton.addEventListener("click", () => void startNew(true));
+    changes.addEventListener("click", () => { closeMenu(false); panel.open("changes"); });
     onLangChange(() => (newButton.title = t("toolNew")));
     menu.addEventListener("click", (event) => {
         const item = closestFrom(event.target, "[data-tool]");
@@ -132,6 +134,7 @@ export function initToolsHost(deps) {
             const chatOnly = deps.chatOnly();
             for (const node of menu.querySelectorAll("[data-files]"))
                 node.hidden = chatOnly;
+            changes.hidden = chatOnly || deps.pid() === undefined;
             button.hidden = deps.pid() === undefined;
             newButton.hidden = deps.pid() === undefined;
             newButton.title = t("toolNew");

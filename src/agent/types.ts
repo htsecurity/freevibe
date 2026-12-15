@@ -1,3 +1,4 @@
+import type { InputImage } from "../direct/image-format.js";
 import type { Localized } from "../catalog/schema.js";
 import type { FailureKind } from "../gateway/retry.js";
 import type { PrivacyClass } from "../usage/types.js";
@@ -46,6 +47,8 @@ export type WireMessage =
 export type EffortLevel = "low" | "medium" | "high" | "max";
 
 export interface ChatRequest {
+  /** Ephemeral raster inputs are never part of the persisted text history. */
+  readonly images?:readonly InputImage[];
   /** A route alias (freevibe/agent…) or provider/model. */
   readonly model: string;
   readonly messages: readonly WireMessage[];
@@ -181,8 +184,16 @@ export interface AnswerOrigin {
   readonly served?: string;
 }
 
+/** A follow-up to a running Grok turn. Display metadata only, never included
+ * in messages sent to providers or copied from their response payloads. */
+export interface TurnInstruction {
+  readonly text:string;
+  readonly during:"sent"|"received";
+  readonly after:number;
+}
+
 export type HistoryEntry =
-  | { readonly role: "user"; readonly text: string }
+  | { readonly role: "user"; readonly text: string; readonly during?:TurnInstruction["during"]; readonly after?:number }
   | {
       readonly role: "assistant";
       readonly text: string;
@@ -206,6 +217,8 @@ export interface Redactor {
   redactCommandOutput(text: string): string;
   /** Length of the longest known secret (the streaming hold-back is this minus one). */
   readonly longestSecret: number;
+  /** True when a line break after this step cannot complete a literal across steps. */
+  canEndLine?(text: string): boolean;
   /**
    * Re-checks the project's .env* files now, past the throttle. run_command calls it after a command ends,
    * before redacting the final output, so a .env the command itself just wrote is known (optional for fakes).
@@ -279,6 +292,7 @@ export interface FileDiff {
 }
 
 export type PermissionRequest =
+  | { readonly kind: "mcp"; readonly protocol?: "acp"; readonly server: string; readonly endpoint: string; readonly tool: string; readonly arguments: string; readonly requestedBy: AnswerOrigin }
   | { readonly kind: "file"; readonly tool: "write_file" | "edit_file"; readonly diff: FileDiff; readonly requestedBy: AnswerOrigin }
   | {
       readonly kind: "command";
@@ -329,6 +343,7 @@ export type PermissionDecision =
 /* ───────────────────────── Tools (§4; slices S3, S4, registry in S11) ───────────────────────── */
 
 export type ToolName =
+  | "mcp_call"
   | "read_file"
   | "write_file"
   | "edit_file"

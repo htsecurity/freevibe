@@ -57,6 +57,7 @@ export interface InputQueue {
   queued(): readonly string[];
   /** The queued inputs with their ids, oldest first. */
   queuedItems(): readonly QueuedItemView[];
+  queuedSender(id:string):ClientRef|undefined;
   /** Drops one queued input (and who sent it); false when none has that id. */
   remove(id: string): boolean;
   /** Who holds the activity slot, seen from the calling async context. */
@@ -189,6 +190,7 @@ export function createInputQueue(deps: InputQueueDeps): InputQueue {
     wake: pump,
     queued: () => queue.items(),
     queuedItems: () => queue.entries(),
+    queuedSender: id => senders[queue.entries().findIndex(item=>item.id===id)],
     remove(id) {
       const index = queue.remove(id);
       if (index < 0) return false;

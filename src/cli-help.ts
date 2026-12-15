@@ -125,8 +125,25 @@ export const COMMAND_HELP: Readonly<Record<string, HelpDetail>> = {
  * commands of that version). `helpDetail` reads both.
  */
 export const ADDED_COMMAND_HELP: Readonly<Record<string, HelpDetail>> = {
+  guardian: {
+    options: [
+      { flag: "--scope src", text: { en: "Flag edits outside a relative file or directory", es: "Avisa si se cambia algo fuera de la ruta relativa indicada" } },
+      { flag: "--diff", text: { en: "Check a patch from stdin once. Exit 0 for no alerts, 1 for findings, 2 for incomplete input", es: "Revisa un parche por la entrada estándar. Salida 0 sin avisos, 1 con avisos y 2 si falta información" } },
+      { flag: "--freeze-tests", text: { en: "Flag all test file changes", es: "Avisa de cualquier cambio en las pruebas" } },
+      { flag: "--json", text: { en: "Emit a JSON line on changes. Stop with Ctrl+C", es: "Emite una línea JSON al cambiar algo. Termina con Ctrl+C" } },
+    ],
+    examples: ["freevibe guardian", "freevibe guardian --scope src --freeze-tests", "git diff | freevibe guardian --diff --json"],
+  },
+  challenge: {
+    options: [
+      { flag: "--text", text: { en: "Print only the brief, without running any models", es: "Imprime solo la tarea, sin ejecutar modelos" } },
+      { flag: "--json", text: { en: "Print the code, title and brief as JSON", es: "Imprime el código, título y tarea en JSON" } },
+    ],
+    examples: ["freevibe challenge", "freevibe reto FV-001 --lang es", "freevibe challenge FV-023 --text"],
+  },
   arena: {
     options: [
+      { flag: "--challenge FV-001", text: { en: "Race a built-in challenge in place of a task. Run from an empty folder", es: "Usa --reto FV-001 en vez de escribir una tarea. Compite desde una carpeta vacía" } },
       { flag: '"task"', text: { en: "What every model must do, in quotes. Each model works in its own copy of this folder; your project is never changed", es: "Lo que debe hacer cada modelo, entre comillas. Cada modelo trabaja en su propia copia de esta carpeta; tu proyecto nunca cambia" } },
       { flag: "--models a,b,c", text: { en: "Up to 6 models (provider/model, see freevibe models); without it, up to 3 models from different providers, free ones first, and at least 2 when 2 free ones can race (two free ones from the same provider if only one is ready; it never adds a paid model to reach 2, and never picks a local model)", es: "Hasta 6 modelos (proveedor/modelo, mira freevibe models); sin él, hasta 3 modelos de proveedores distintos, primero los gratis, y al menos 2 si pueden competir 2 gratis (dos gratis del mismo proveedor si solo hay uno listo; nunca añade uno de pago para llegar a 2 ni elige un modelo local)" } },
       { flag: "--max-cost 1", text: { en: "Most the whole arena may spend, in dollars (default 1); each lane gets an equal share. Paid models ask before starting", es: "Lo máximo que puede gastar toda la arena, en dólares (1 por defecto); cada carril recibe una parte igual. Los modelos de pago preguntan antes de empezar" } },

@@ -11,6 +11,9 @@ import { MODELS_EN, MODELS_ES } from "./i18n-models.js";
 import { MODEL_SETTINGS_EN, MODEL_SETTINGS_ES } from "./i18n-models-settings.js";
 import { SANDBOX_EN, SANDBOX_ES } from "./i18n-sandbox.js";
 import { SANDBOX_PANEL_EN, SANDBOX_PANEL_ES } from "./i18n-sandbox-panel.js";
+import { GUARD_EN, GUARD_ES } from "./i18n-guardian.js";
+import { STUDIO_EN, STUDIO_ES } from "./i18n-studio.js";
+import { DUEL_EN, DUEL_ES } from "./i18n-duel.js";
 import { ARENA_EN, ARENA_ES } from "./i18n-arena.js";
 export const ES = {
     skip: "Saltar al contenido",
@@ -54,6 +57,7 @@ export const ES = {
     copyFailed: "No se pudo copiar. Selecciona el texto y cópialo a mano.",
     copiedA11y: "Copiado al portapapeles: {what}",
     copyAnswer: "Copiar respuesta",
+    quoteAnswer: "Citar",
     answerLabel: "Respuesta",
     commandLabel: "Comando",
     show: "Mostrar",
@@ -67,6 +71,7 @@ export const ES = {
     cmdSetup: "Añade claves gratis de proveedores, paso a paso.",
     codeLabel: "Código",
     model: "Modelo",
+    imagesMode: "Imágenes",
     groupAliases: "Rutas inteligentes (recomendado)",
     groupDirect: "Modelos directos",
     noneOption: "Ninguno",
@@ -122,8 +127,8 @@ export const ES = {
     noProvidersList: "El catálogo aún no tiene proveedores. Ejecuta freevibe update.",
     foot: "freevibe solo funciona en tu ordenador. Tus mensajes van directos de aquí al proveedor que los responde.",
     noticeLink: "Ver proveedores",
-    nTitleSetup: "Aún no tienes ningún proveedor gratis configurado",
-    nBodySetup: "Ejecuta freevibe setup en tu terminal. Te guía para conseguir claves gratis en unos minutos. Los modelos de Ollama en tu ordenador funcionan sin clave.",
+    nTitleSetup: "Elige cómo quieres empezar",
+    nBodySetup: "Conecta un proveedor para Chat rápido o abre un proyecto para usar tu cuenta de programación. También puedes usar un modelo local de Ollama.",
     nTitleDown: "No hay conexión con freevibe",
     nBodyDown: "¿Sigue abierta la terminal? Arráncalo otra vez con freevibe start y recarga esta página.",
     nTitleAuth: "Esta página tiene una clave antigua",
@@ -131,7 +136,7 @@ export const ES = {
     nTitleResting: "Todos los proveedores gratis están descansando",
     nBodyResting: "Han llegado a su límite gratis. El primero vuelve en {t}. Añade otra clave gratis con freevibe setup para seguir.",
     e429: "Todos los proveedores gratis de este modelo están descansando. Vuelve a probar en {t}, elige freevibe/local o añade otra clave gratis con freevibe setup.",
-    eNoProviders: "Aún no hay ningún proveedor configurado para este modelo. Ejecuta freevibe setup para añadir una clave gratis o arranca Ollama para usar modelos locales.",
+    eNoProviders: "Este modelo aún no está disponible. Conecta un proveedor o inicia Ollama para usar un modelo local.",
     eNotConfigured: "Ese proveedor aún no está configurado. Ejecuta freevibe keys add con su nombre o elige una ruta inteligente.",
     eUnknownModel: "freevibe no conoce ese modelo. Elige uno de la lista.",
     eAuth: "El gateway se reinició con una clave nueva. Recarga la página y vuelve a probar.",
@@ -198,6 +203,9 @@ export const ES = {
     ...MODEL_SETTINGS_ES,
     ...SANDBOX_ES,
     ...SANDBOX_PANEL_ES,
+    ...GUARD_ES,
+    ...STUDIO_ES,
+    ...DUEL_ES,
     ...ARENA_ES,
 };
 export const EN = {
@@ -242,6 +250,7 @@ export const EN = {
     copyFailed: "Copy failed. Select the text and copy it by hand.",
     copiedA11y: "{what} copied to the clipboard",
     copyAnswer: "Copy answer",
+    quoteAnswer: "Quote",
     answerLabel: "Answer",
     commandLabel: "Command",
     show: "Show",
@@ -255,6 +264,7 @@ export const EN = {
     cmdSetup: "Adds free provider keys, step by step.",
     codeLabel: "Code",
     model: "Model",
+    imagesMode: "Images",
     groupAliases: "Smart routes (recommended)",
     groupDirect: "Direct models",
     noneOption: "None",
@@ -310,8 +320,8 @@ export const EN = {
     noProvidersList: "No providers in the catalog yet. Run freevibe update.",
     foot: "freevibe runs only on your computer. Prompts go straight from here to the provider that answers them.",
     noticeLink: "See providers",
-    nTitleSetup: "No free provider is set up yet",
-    nBodySetup: "Run freevibe setup in your terminal. It walks you through getting free keys, which takes a few minutes. Ollama models on your computer also work without a key.",
+    nTitleSetup: "Choose how to start",
+    nBodySetup: "Connect a provider for Quick Chat or open a project to use your coding account. You can also use a local Ollama model.",
     nTitleDown: "Cannot reach freevibe",
     nBodyDown: "Is the terminal still open? Start it again with freevibe start, then reload this page.",
     nTitleAuth: "This page has an old key",
@@ -319,7 +329,7 @@ export const EN = {
     nTitleResting: "Every free provider is resting",
     nBodyResting: "They hit their free limits. The first one is back in {t}. Add another free key with freevibe setup to keep going.",
     e429: "Every free provider for this model is resting right now. Try again in {t}, pick freevibe/local, or add another free key with freevibe setup.",
-    eNoProviders: "No provider for this model is set up yet. Run freevibe setup to add a free key, or start Ollama for local models.",
+    eNoProviders: "This model is not available yet. Connect a provider or start Ollama for local models.",
     eNotConfigured: "That provider isn't set up yet. Run freevibe keys add with its name, or pick a smart route.",
     eUnknownModel: "freevibe doesn't know that model. Pick one from the list.",
     eAuth: "The gateway restarted with a new key. Reload the page and try again.",
@@ -386,6 +396,9 @@ export const EN = {
     ...MODEL_SETTINGS_EN,
     ...SANDBOX_EN,
     ...SANDBOX_PANEL_EN,
+    ...GUARD_EN,
+    ...STUDIO_EN,
+    ...DUEL_EN,
     ...ARENA_EN,
 };
 export const MESSAGES = { es: ES, en: EN };

@@ -19,6 +19,7 @@ import type {
   UndoPlanFileWire,
   UndoPlanWire,
 } from "../../src/web/protocol.js";
+import { sessionActivityOf } from "./work-model.js";
 import { isRecord, localizedOf, num, str } from "./wire-check.js";
 
 const MODES: ReadonlySet<string> = new Set(["ask", "auto-edit", "auto", "full", "accept-all", "plan"]);
@@ -59,7 +60,8 @@ function sessionOf(value: unknown): SessionSummaryWire | undefined {
   const firstPrompt = str(value.firstPrompt);
   const requests = num(value.requests);
   if (id === undefined || createdAt === undefined || updatedAt === undefined || firstPrompt === undefined || requests === undefined) return undefined;
-  return { id, createdAt, updatedAt, firstPrompt, requests };
+  const activity=sessionActivityOf(value.activity);
+  return { id, createdAt, updatedAt, firstPrompt, requests,...(activity?{activity}:{}) };
 }
 
 export const sessionsOf = (value: unknown): SessionSummaryWire[] | undefined => listOf(value, sessionOf);
@@ -77,7 +79,9 @@ function changedOf(value: unknown): ChangedFileWire | undefined {
   const path = str(value.path);
   const added = num(value.added);
   const removed = num(value.removed);
-  return index === undefined || path === undefined || added === undefined || removed === undefined ? undefined : { index, path, added, removed };
+  const current=value.current;
+  if(current!==undefined && (typeof current!=="string"||!/^[a-zA-Z0-9_-]{43}$/u.test(current)))return;
+  return index === undefined || path === undefined || added === undefined || removed === undefined ? undefined : { index, path, added, removed,...(current?{current}:{}) };
 }
 
 export const changesOf = (value: unknown): ChangedFileWire[] | undefined => listOf(value, changedOf);

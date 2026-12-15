@@ -4,6 +4,7 @@
  * caps and an optional check command. What was typed survives a re-render (a language switch). Paid
  * lanes show the worst case before the server asks for the owner's yes.
  */
+import { challengeTools } from "./challenge-ui.js";
 import { el } from "../dom.js";
 import { t } from "../i18n.js";
 import { worstCase, requestOf } from "./form-model.js";
@@ -34,7 +35,7 @@ function modelChoice(model, maxLanes, store) {
     ]);
 }
 function numberField(id, label, value, attrs, onChange) {
-    const input = el("input", { type: "number", id, className: "text-input ar-num", min: attrs.min, max: attrs.max, step: attrs.step, value: String(value), inputmode: "decimal" });
+    const input = el("input", { type: "number", id, required: true, className: "text-input ar-num", min: attrs.min, max: attrs.max, step: attrs.step, value: String(value), inputmode: "decimal" });
     input.addEventListener("input", () => {
         const parsed = Number(input.value);
         if (Number.isFinite(parsed) && parsed >= attrs.min && parsed <= attrs.max)
@@ -48,16 +49,40 @@ export function renderForm(context) {
     const count = el("span", { className: "ar-count ar-num" });
     const worst = el("p", { className: "ar-worst" });
     const start = el("button", { type: "submit", className: "btn btn-primary ar-start", text: t(context.busy ? "arStarting" : "arStart") });
+    const search = el("input", { type: "search", className: "text-input", "aria-label": t("arModelSearch"), placeholder: t("arModelSearch") });
+    const free = el("input", { type: "checkbox" });
+    const noMatch = el("p", { className: "ar-muted", role: "status", text: t("arNoMatch") });
+    const need = el("p", { className: "ar-muted", role: "status" });
     const grid = el("div", { className: "ar-choices", role: "group", "aria-labelledby": "ar-models-h" });
     const refresh = () => {
         count.textContent = t("arPicked", { n: state.picked.length });
         const spend = worstCase(state, models.models);
         worst.dataset.paid = String(spend > 0);
         worst.textContent = spend > 0 ? t("arWorstPaid", { usd: usdCap(spend) }) : t(state.picked.length === 0 ? "arWorstNone" : "arWorstFree");
-        start.disabled = context.busy || state.picked.length < models.minLanes || state.task.trim() === "";
-        for (const box of grid.querySelectorAll("input"))
-            box.disabled = context.busy || (!box.checked && state.picked.length >= models.maxLanes);
+        start.disabled = context.busy || context.note?.getAttribute("role") === "alertdialog" || state.picked.length < models.minLanes || state.task.trim() === "";
+        need.textContent = state.picked.length < models.minLanes ? t("arNeedModels", { n: models.minLanes }) : state.task.trim() === "" ? t("arTaskWait") : "";
+        need.hidden = !need.textContent;
+        const query = search.value.toLowerCase().trim();
+        let visible = 0;
+        for (const box of grid.querySelectorAll("input")) {
+            box.checked = state.picked.includes(box.value);
+            box.disabled = context.busy || context.note?.getAttribute("role") === "alertdialog" || (!box.checked && state.picked.length >= models.maxLanes);
+            const label = box.closest("label");
+            if (label) {
+                // Selected models always stay visible so paid picks can never be hidden by filters.
+                label.hidden = !box.checked && ((free.checked && label.dataset.free !== "true") || !(label.textContent + " " + box.value).toLowerCase().includes(query));
+                if (!label.hidden && !box.checked)
+                    visible++;
+            }
+        }
+        noMatch.hidden = visible > 0 || !query;
     };
+    search.addEventListener("input", refresh);
+    free.addEventListener("change", refresh);
+    const twoFree = el("button", { className: "btn", type: "button", text: t("arAllFree") });
+    twoFree.addEventListener("click", () => {
+        store.update({ picked: models.models.filter((model) => model.free).slice(0, models.minLanes).map((model) => model.ref) });
+    });
     const store = {
         get: () => state,
         update(patch) {
@@ -80,29 +105,54 @@ export function renderForm(context) {
     check.value = state.check;
     check.disabled = !models.checkAllowed;
     check.addEventListener("input", () => store.update({ check: check.value }));
+    const blind = el("input", { type: "checkbox", id: "ar-blind", checked: state.blind, "aria-describedby": "ar-blind-note" });
+    blind.addEventListener("change", () => store.update({ blind: blind.checked }));
+    const advanced = el("details", { className: "ar-advanced", open: !!state.pid || !!state.check || state.maxCostUsd !== models.caps.maxCostUsd || state.minutes !== models.caps.minutes || state.maxRequests !== models.caps.maxRequests }, [
+        el("summary", { text: t("arExtras") }),
+    ]);
     const form = el("form", { className: "ar-form", novalidate: true }, [
-        el("div", { className: "ar-field" }, [el("label", { className: "field-label", for: "ar-task", text: t("arTask") }), task]),
+        el("div", { className: "ar-field" }, [challengeTools(context.code, task), el("label", { className: "sr-only", for: "ar-task", text: t("arTask") }), task]),
         el("div", { className: "ar-field" }, [
             el("div", { className: "ar-field-head" }, [el("h2", { className: "ar-label", id: "ar-models-h", text: t("arModels") }), count]),
             el("p", { className: "ar-muted", text: t("arModelsNote", { min: models.minLanes, max: models.maxLanes }) }),
+            models.models.length > 4 && el("div", { className: "ar-filter" }, [search, el("label", null, [free, t("arFreeOnly")]), models.models.filter((m) => m.free).length >= models.minLanes && twoFree]),
             models.models.length === 0 ? el("p", { className: "banner", text: t("arNoModels") }) : grid,
         ]),
-        el("div", { className: "ar-row" }, [
-            el("div", { className: "ar-field ar-grow" }, [el("label", { className: "field-label", for: "ar-folder", text: t("arFolder") }), el("div", { className: "select-wrap" }, [folder, el("span", { className: "ic", dataset: { icon: "chevron" } })])]),
-            numberField("ar-cost", t("arMaxCost"), state.maxCostUsd, { min: 0, max: 1_000, step: 0.05 }, (value) => store.update({ maxCostUsd: value })),
-            numberField("ar-requests", t("arMaxRequests"), state.maxRequests, { min: 1, max: 1_000, step: 1 }, (value) => store.update({ maxRequests: Math.round(value) })),
-            numberField("ar-minutes", t("arMinutes"), state.minutes, { min: 1, max: 720, step: 1 }, (value) => store.update({ minutes: value })),
+        noMatch,
+        el("div", { className: "ar-toggle" }, [
+            el("label", null, [blind, t("arBlind")]),
+            el("p", { className: "ar-muted", id: "ar-blind-note", text: t("arBlindHint") }),
         ]),
-        el("div", { className: "ar-field" }, [
-            el("label", { className: "field-label", for: "ar-check", text: t("arCheck") }),
-            check,
-            el("p", { className: "ar-muted", text: t(models.checkAllowed ? "arCheckNote" : "arCheckOff") }),
-        ]),
+        advanced,
+        need,
         el("div", { className: "ar-go" }, [worst, start]),
         context.note,
     ]);
+    advanced.append(el("div", { className: "ar-row" }, [
+        el("div", { className: "ar-field ar-grow" }, [el("label", { className: "field-label", for: "ar-folder", text: t("arFolder") }), el("div", { className: "select-wrap" }, [folder, el("span", { className: "ic", dataset: { icon: "chevron" } })])]),
+        numberField("ar-cost", t("arMaxCost"), state.maxCostUsd, { min: 0, max: 1_000, step: 0.05 }, (value) => store.update({ maxCostUsd: value })),
+        numberField("ar-requests", t("arMaxRequests"), state.maxRequests, { min: 1, max: 1_000, step: 1 }, (value) => store.update({ maxRequests: Math.round(value) })),
+        numberField("ar-minutes", t("arMinutes"), state.minutes, { min: 1, max: 720, step: 1 }, (value) => store.update({ minutes: value })),
+    ]), el("div", { className: "ar-field" }, [
+        el("label", { className: "field-label", for: "ar-check", text: t("arCheck") }),
+        check,
+        el("p", { className: "ar-muted", text: t(models.checkAllowed ? "arCheckNote" : "arCheckOff") }),
+    ]));
+    for (const control of form.querySelectorAll("input,textarea,select,button")) {
+        if (context.busy || context.note?.getAttribute("role") === "alertdialog") {
+            if (!context.note?.contains(control))
+                control.setAttribute("disabled", "");
+        }
+    }
     form.addEventListener("submit", (event) => {
         event.preventDefault();
+        const invalid = form.querySelector("input[type=number]:invalid");
+        if (invalid) {
+            advanced.open = true;
+            invalid.focus();
+            invalid.reportValidity();
+            return;
+        }
         if (!start.disabled)
             context.submit(requestOf(state));
     });

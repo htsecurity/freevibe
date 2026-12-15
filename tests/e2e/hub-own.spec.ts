@@ -104,7 +104,7 @@ test("a card of this tab's that opened while the user typed is armed by ↓ from
   await name.press("Enter");
   const gate = page.locator("#hub-cards .pcard");
   await expect(gate).toHaveAttribute("data-armed", "false");
-  await expect(gate.locator(".pcard-hint")).toContainText("pulsa ↑↓");
+  await expect(gate.locator(".pcard-hint")).toHaveText("Elige un botón o usa ↑↓ y Enter. Esc para rechazar.");
   await expect(name).toBeFocused();
   await page.waitForTimeout(PAST_LONG_GUARD_MS);
   await name.press("ArrowDown");

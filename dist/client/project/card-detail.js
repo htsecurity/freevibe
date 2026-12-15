@@ -6,7 +6,7 @@
  * again. Text only, in text nodes.
  */
 import { el } from "../dom.js";
-import { t } from "../i18n.js";
+import { lang, t } from "../i18n.js";
 import { applyReviewView } from "./apply-review-view.js";
 import { revealDiffText, revealText } from "./reveal.js";
 import { isRecord, num, str } from "./wire-check.js";
@@ -128,6 +128,33 @@ function resetDetail(detail) {
         ...(deleted.length > 0 ? { trailing: el("div", { className: "pcard-detail" }, [el("ul", { className: "apply-list", dataset: { group: "deleted" } }, pathRows(deleted))]) } : {}),
     };
 }
+function shortFields(raw) {
+    try {
+        const data = JSON.parse(raw);
+        if (!isRecord(data) || raw.length > 164)
+            return;
+        const entries = Object.entries(data);
+        if (entries.length < 1 || entries.length > 3)
+            return;
+        const summary = el("dl", { className: "pcard-fields" });
+        for (const [key, value] of entries) {
+            if (!/^[\p{L}\d_ -]{1,34}$/u.test(key) || typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean")
+                return;
+            const display = revealText(String(value));
+            if (!display.trim() || display.trim() !== display || display.length > 80)
+                return;
+            const label = key === "hora" ? (lang() === "es" ? "Hora de consulta" : "Requested time") :
+                lang() === "es" && /^(?:path|file_path|filepath)$/iu.test(key) ? "Archivo" :
+                    lang() === "es" && /^content$/iu.test(key) ? "Contenido" :
+                        lang() === "es" && /^command$/iu.test(key) ? "Comando" : key;
+            summary.append(el("div", {}, [el("dt", { text: label }), el("dd", { text: display, dir: "auto" })]));
+        }
+        return summary;
+    }
+    catch {
+        return;
+    }
+}
 export function detailView(kind, detail, owner) {
     const folder = detail !== undefined && kind.startsWith("consent/") ? str(detail.folder) : undefined;
     if (folder !== undefined)
@@ -144,6 +171,20 @@ export function detailView(kind, detail, owner) {
     const request = detail !== undefined && isRecord(detail.request) ? detail.request : undefined;
     if (request === undefined)
         return { node: undefined, truncated: false };
+    if (kind === "permission/mcp" && request.kind === "mcp") {
+        const labels = [request.server, request.endpoint, request.tool, request.arguments].map(v => revealText(str(v) ?? ""));
+        const values = shortFields(str(request.arguments) ?? "");
+        const code = el("pre", { className: "pcard-cmd", tabindex: "0" }, [el("code", { text: labels[3] })]);
+        return {
+            node: el("div", { className: "pcard-mcp" }, [
+                el("strong", { className: "pcard-host", text: labels[0] + " · " + labels[2] }),
+                request.protocol !== "acp" && el("div", { text: labels[1] }),
+                values
+                    ? el("details", { className: "pcard-data" }, [el("summary", { text: lang() === "es" ? "Ver datos exactos" : "See exact data" }), code])
+                    : code,
+            ]), ...(values ? { values } : {}), truncated: false,
+        };
+    }
     if (kind === "permission/command" && request.kind === "command")
         return commandDetail(request);
     if (kind === "permission/file" && request.kind === "file")

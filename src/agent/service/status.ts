@@ -41,6 +41,7 @@ export interface StatusMeter {
 }
 
 export interface StatusSnapshot {
+  readonly vision?:true;
   readonly last?: LastAnswer;
   readonly model: string;
   /** Live facts (display name, price) of the model the line names: the last answer's, else `model`. */

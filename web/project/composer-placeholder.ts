@@ -7,11 +7,12 @@ import type { MessageKey } from "../i18n-strings.js";
 
 const PHONE_QUERY = "(max-width: 639px)";
 
-export function placeholderKey(running: boolean, chatOnly = false): MessageKey {
+export function placeholderKey(running: boolean, chatOnly = false, pending = false): MessageKey {
   const phone = window.matchMedia(PHONE_QUERY).matches;
   // Chat-only offers no @archivo and no / commands (S5-R4-04).
   if (chatOnly && !running) return "projChatOnlyPh";
-  if (running) return phone ? "projQueuedPhShort" : "projQueuedPh";
+  // A pending card owns Escape. Keep its only applicable hint on the card.
+  if (running) return phone || pending ? "projQueuedPhShort" : "projQueuedPh";
   return phone ? "projPhShort" : "projPh";
 }
 

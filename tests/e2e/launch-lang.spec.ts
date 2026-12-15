@@ -112,7 +112,7 @@ test("on a first run `web --lang en` preselects and focuses English on the langu
     const launch = await launchWithCli(adminTarget(admin), "open", undefined, "en");
     await page.goto(launch.url ?? "");
     await expect(page).toHaveURL(/#\/bienvenida$/u);
-    await expect(page.getByRole("heading", { level: 1, name: "Welcome to freevibe" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome to Freevibe" })).toBeVisible();
     const card = page.locator("#welcome-lang");
     await expect(card).toBeVisible();
     await expect(card.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");

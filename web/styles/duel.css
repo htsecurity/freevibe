@@ -1,0 +1,47 @@
+/* Arena briefs and the blind ballot. */
+.deck-links a, .deck-lookup summary, .ar-advanced > summary {
+  display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; cursor: pointer;
+  font-weight: 550; text-decoration: none; color: var(--accent-strong);
+}
+.deck-links a:hover { text-decoration: underline; }
+.arena .arena-tabs a { min-height: 44px; padding-inline: clamp(9px, 1.8vw, 18px); font-size: 14px; }
+.arena .arena-tabs { max-width: 100%; flex-wrap: wrap; }
+.arena .arena-col { max-width: 1160px; }
+.arena .arena-head { align-items: center; }
+.arena .ar-form { gap: 14px; max-width: 100%; grid-template-columns: minmax(0,1fr); }
+.arena .ar-task-input { border-radius: 14px; line-height: 1.55; padding: 14px; min-height: 110px; }
+.arena .ar-choices { max-height: min(330px,45vh); padding: 4px; overflow-y: auto; margin: 0; }
+.arena .ar-choice:has(:checked) { background: var(--tint-accent); border-color: var(--accent); }
+.arena .ar-choice-name { font-size: 14px; }
+.arena .ar-toggle label, .ar-filter label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 500; min-height: 44px; }
+.ar-toggle input, .ar-filter input[type="checkbox"] { width: 19px; height: 19px; margin: 0; accent-color: var(--accent); }
+.arena .ar-advanced { padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; }
+.ar-advanced > summary, .deck-lookup summary { display: list-item; padding: 10px 0; }
+.ar-advanced > .ar-row, .ar-advanced > .ar-field { margin: 0 0 15px; }
+.ar-filter, .deck-links, .deck-code { display: flex; flex-wrap: wrap; gap: 0 18px; align-items: center; }
+.deck-links .ar-label { font-family: var(--font-brand); font-size: 22px; margin-right: auto; }
+.deck-links .btn { padding-inline: 0; min-height: 44px; }
+.deck-lookup { position: relative; }
+.deck-code { gap: 8px; }
+.deck-code .text-input { width: 100px; }
+.ar-filter .text-input { width: min(100%, 300px); }
+.arena .btn { min-height: 44px; height: auto; white-space: normal; }
+.blind-start { justify-self: start; width: fit-content; }
+.blind h2 { font: 500 clamp(32px,4.4vw,56px)/1.06 var(--font-brand); letter-spacing: -.052em; text-wrap: balance; }
+.blind-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px; }
+.blind-card { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); align-content: start; gap: 12px; }
+.blind-card .blind-vote { border: 1px solid var(--control-line); border-radius: 12px; background: var(--surface); justify-content: center; min-height: 48px; }
+.blind-card .blind-vote:is(:hover,[aria-pressed="true"]) { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.blind-choice:not(:empty) { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 22px; overflow-wrap: anywhere; }
+.blind h3 { font: 500 25px/1.2 var(--font-brand); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.blind h3:focus { outline: none; }
+.duel-share .ar-muted { margin: 10px 0; }
+.duel-share .ar-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
+@media (max-width: 850px) {
+  .blind-grid { grid-template-columns: minmax(0,1fr); }
+  .arena .arena-col { padding: 16px 14px 44px; }
+  .arena .arena-head { gap: 12px; }
+  .arena .arena-tabs a { padding-inline: 10px; font-size: 13px; }
+  .ar-go .ar-start { width: 100%; }
+  .deck-links { gap: 0 12px; }
+}

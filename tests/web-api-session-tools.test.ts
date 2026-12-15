@@ -7,7 +7,7 @@
  * list, resume with the handoff block, continue), changes and diffs by issued index only (400 otherwise),
  * undo through its card, and `/output`, `/thoughts`, `/history` redacted.
  */
-import { readFile } from "node:fs/promises";
+import { readFile,writeFile,symlink,rm,link } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { updateAppState } from "../src/app/app-state.js";
@@ -314,3 +314,51 @@ describe("read-backs stay redacted (§11 S6 security)", () => {
   });
 });
 
+
+describe("files after resuming",()=>{
+  it("reads only a current, safe file from this conversation, without fabricating a historical diff",async()=>{
+    const made=await rig({reply:WRITE});
+    const pid=await made.openTrusted("proyectos/app",ENV);
+    const file=join(made.home,"proyectos/app/hola.txt");
+    await made.send("PUT",api(pid,"mode"),{mode:"auto-edit"});
+    const events=await live(made,pid);
+    await input(made,pid,"Crea hola.txt");
+    await events.next(turnEnd);
+    const first=(await state(made,pid)).session.id;
+    expect((await state(made,pid)).transcript.some(e=>e.kind==="user")).toBe(true);
+    const reopen=async()=>{
+      await made.send("POST",api(pid,"new"));
+      await made.send("POST",api(pid,"resume"),{sessionId:first});
+    };
+    await reopen();
+    const [row]=dataOf<Array<{index:number;current:string;path:string}>>(await made.get(api(pid,"changes")));
+    expect(row?.path).toBe("hola.txt");
+    const address=api(pid,"changes/diff");
+    const args={index:row?.index,current:row?.current};
+    expect((await made.send("POST",address,{index:args.index})).status).toBe(400);
+    expect((await made.send("POST",address,{...args,path:"hola.txt"})).status).toBe(400);
+    expect((await made.send("POST",address,{...args,current:"A".repeat(43)})).status).toBe(400);
+    await writeFile(file,"Editado hoy");
+    expect(dataOf(await made.send("POST",address,args))).toEqual({current:true,text:"Editado hoy"});
+    for(const text of ["token=private1234",SECRET,"x".repeat(162000),"a\0b"]){
+      await writeFile(file,text);
+      expect((await made.send("POST",address,args)).status).toBe(400);
+    }
+    await rm(file);
+    expect((await made.send("POST",address,args)).status).toBe(400);
+    const outside=join(made.home,"outside.txt");
+    await writeFile(outside,"outside");
+    await link(outside,file);
+    expect((await made.send("POST",address,args)).status).toBe(400);
+    await rm(file);
+    if(process.platform!=="win32"){
+      await symlink(outside,file);
+      expect((await made.send("POST",address,args)).status).toBe(400);
+      await rm(file);
+    }
+    await writeFile(file,"This file is safe again");
+    await made.send("POST",api(pid,"new"));
+    expect((await made.send("POST",address,args)).status).toBe(400);
+    expect(made.recorded.join("")).not.toContain(SECRET);
+  });
+});

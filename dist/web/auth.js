@@ -162,6 +162,9 @@ export function createAppAuth(options = {}) {
             return found === undefined ? undefined : touch(found);
         },
         issuedHere,
+        hasLiveSession(key) {
+            return live(sessions.get(key));
+        },
         logout(session) {
             sessions = withoutKey(sessions, (item) => item.key !== session.key);
         },

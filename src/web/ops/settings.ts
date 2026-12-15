@@ -40,6 +40,7 @@ export function settingsView(app: AppState, config: UserConfig, lang: WireLang):
     autoSubtasks: app.autoSubtasks,
     spanishOffered: app.spanishOffered,
     webShell: app.webShell ?? true,
+    ...(app.conversationView ? {conversationView:app.conversationView} : {}),
     webOnboarded: app.webOnboarded ?? false,
     dashboardTokenInPage: config.dashboardTokenInPage,
     ...(app.maxStepUsd !== undefined ? { maxStepUsd: app.maxStepUsd } : {}),

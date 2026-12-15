@@ -29,12 +29,23 @@ export const costOfCall = (usage) => {
     return estimateCallCostUsdCached(pricedServedRef(usage.provider, usage.model, usage.requested), usage.promptTokens, usage.completionTokens, usage.cachedTokens, usage.cacheWriteTokens ?? 0);
 };
 /**
+ * The served provider is authoritative for local connections. A model name can
+ * also be a commercial model's name, or a request can be routed to a different
+ * provider. Never infer a zero price from either name or requested alias.
+ */
+export function gatewayCost(gateway) {
+    return (usage) => {
+        const served = gateway.runtime().catalog.providers.find((provider) => provider.id === usage.provider);
+        return served?.kind === "local" ? 0 : costOfCall(usage);
+    };
+}
+/**
  * The price seams of a session served by the embedded gateway (the loop, ask_advisor, run_subtask):
  * the price table, free when proven free, paid when known to be paid.
  */
 export function gatewayFreeCheck(gateway, liveModels) {
     return {
-        costOf: costOfCall,
+        costOf: gatewayCost(gateway),
         freeModel: (model) => gatewayModelProfile(gateway, { model }, liveModels()).free,
         paidModel: (model) => gatewayModelPaid(gateway, model, liveModels()),
     };

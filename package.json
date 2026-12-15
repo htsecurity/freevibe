@@ -1,7 +1,7 @@
 {
   "name": "freevibe",
-  "version": "0.6.1",
-  "description": "Start vibecoding for free: one local endpoint for every free AI coding model, a key wizard, and ready-made configs for your IDE and coding agents.",
+  "version": "0.7.1",
+  "description": "Free AI coding gateway and local workspace. Build small apps offline, review changes with Codex or Claude Code, and track your plan limits.",
   "license": "MIT",
   "author": "htsecurity",
   "homepage": "https://github.com/htsecurity/freevibe#readme",
@@ -23,7 +23,12 @@
     "continue",
     "cline",
     "opencode",
-    "aider"
+    "aider",
+    "codex",
+    "claude-code",
+    "code-review",
+    "usage-dashboard",
+    "offline-apps"
   ],
   "type": "module",
   "bin": {
@@ -39,6 +44,10 @@
     "README.pt.md",
     "README.fr.md",
     "README.it.md",
+    "SECURITY.md",
+    "docs/guardian.md",
+    "docs/cuentas.md",
+    "docs/media/fv/*.svg",
     "LICENSE"
   ],
   "engines": {
@@ -72,6 +81,8 @@
     "@types/node": "^24.19.4",
     "@xterm/headless": "6.0.0",
     "eslint": "^10.16.0",
+    "rolldown": "1.3.4",
+    "smol-toml": "1.9.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"

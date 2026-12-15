@@ -12,6 +12,7 @@ export interface StartRequest {
 }
 
 export interface FormState {
+  readonly blind?: boolean;
   readonly task: string;
   readonly picked: readonly string[];
   readonly maxCostUsd: number;

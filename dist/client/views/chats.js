@@ -11,8 +11,13 @@ let loss = NO_SAVE_LOSS;
 export function openChat() {
     return open;
 }
+const listeners = new Set();
+export function onChatChange(listener) { listeners.add(listener); }
 export function setOpenChat(next) {
+    const prior = open.id;
     open = next;
+    for (const change of listeners)
+        change(prior, false);
 }
 export function appendMessage(message) {
     open = { ...open, messages: [...open.messages, message] };
@@ -36,6 +41,7 @@ export function saveOpenChat(model) {
         return;
     const saved = readChats();
     const stored = open.id ? saved.find((chat) => chat.id === open.id) : undefined;
+    const before = open.id;
     if (!open.id || (stored && stored.updatedAt > open.savedAt))
         open = { ...open, id: newChatId(), savedAt: 0 };
     const messages = open.messages.map(storedMessage);
@@ -45,6 +51,8 @@ export function saveOpenChat(model) {
     if (result.saved)
         open = { ...open, id: record.id, savedAt: record.updatedAt };
     showSaveNote(result, capped.length < messages.length);
+    for (const change of listeners)
+        change(before, before !== open.id);
 }
 /**
  * Tells the user when saving lost something. A turn saves twice (question, then answer), so losses add up

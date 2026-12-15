@@ -1,7 +1,7 @@
 /**
  * T-WEB-S6 (web spec §5.2, §11 S6): the composer's Modo menu and Shift+Tab (aria-live, undo toast, Esc
  * then Shift+Tab moves focus, F18), `!` on the host with its card, the slash palette and `/command`
- * panels, the Sesión menu (changes and diff, conversations), the input history and the mascot head. Real
+ * panels, the Sesión menu (changes and diff, conversations), the input history and the FV symbol. Real
  * hub, scripted model, no paid call.
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -154,12 +154,15 @@ test("Sesión › Cambios lists a changed file and shows its diff; ↑ recalls t
   await expect(prompt(page)).toHaveValue("crea hola.txt");
 });
 
-test("the mascot head is in the sidebar and on the empty project", { tag: ["@P112"] }, async ({ page }) => {
+test("the FV symbol is in the sidebar and on the empty project", { tag: ["@P112"] }, async ({ page }) => {
   rig = await projectRig(page, []);
   await expect(page.locator("#proj-empty .empty-head")).toBeVisible();
-  // The sidebar logo already carries the mascot: one capybara, never a second head beside it.
-  await expect(page.locator(".brand .mascot-head")).toHaveCount(0);
+  // Both compact and wide lockups use the same monochrome symbol, with no duplicate icon.
+  await expect(page.locator(".brand .fv-symbol")).toHaveCount(0);
+  await expect(page.locator("#proj-empty img.empty-head")).toHaveAttribute("src",/^data:image\/svg\+xml;base64,/u);
   const logo = page.locator(".brand img.logo:visible");
+  await expect(logo).toHaveAttribute("alt","freevibe");
+  await expect(logo).toHaveAttribute("src",/^data:image\/svg\+xml;base64,/u);
   await expect(logo).toHaveCount(1);
   expect(await logo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 });

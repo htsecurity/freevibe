@@ -51,6 +51,8 @@ async function sendAtOnce(page: Page, text: string): Promise<void> {
 
 test("header «Nueva conversación» then Enter at once: the message is on screen and stored in the new conversation", { tag: ["@P16", "@S6-R2-01"] }, async ({ page }) => {
   rig = await projectRig(page, [], slowly);
+  // The tablet layout keeps the dedicated header action.
+  await page.setViewportSize({width:820,height:980});
   await say(page, "conversación uno");
   await page.locator("#proj-new").click();
   await sendAtOnce(page, "conversación dos");
@@ -76,7 +78,8 @@ test("sidebar «Nueva conversación» then Enter at once: the new conversation i
 test("a resume and an input sent together: the input runs in the resumed conversation", { tag: ["@P17", "@S6-R2-01"] }, async ({ page }) => {
   rig = await projectRig(page, [], slowly);
   await say(page, "conversación uno");
-  await page.locator("#proj-new").click();
+  await page.locator("#proj-tools").click();
+  await page.locator('#proj-tools-menu [data-tool="new"]').click();
   await expect(userMsgs(page)).toHaveCount(0);
   await say(page, "conversación dos");
   const before = await stored(rig);

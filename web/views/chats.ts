@@ -20,8 +20,12 @@ export function openChat(): OpenChat {
   return open;
 }
 
+const listeners=new Set<(from:string|null,assigned:boolean)=>void>();
+export function onChatChange(listener:(from:string|null,assigned:boolean)=>void):void {listeners.add(listener);}
 export function setOpenChat(next: OpenChat): void {
+  const prior=open.id;
   open = next;
+  for(const change of listeners)change(prior,false);
 }
 
 export function appendMessage(message: ChatMessage): void {
@@ -50,6 +54,7 @@ export function saveOpenChat(model: string): void {
   if (!firstUser) return;
   const saved = readChats();
   const stored = open.id ? saved.find((chat) => chat.id === open.id) : undefined;
+  const before=open.id;
   if (!open.id || (stored && stored.updatedAt > open.savedAt)) open = { ...open, id: newChatId(), savedAt: 0 };
   const messages = open.messages.map(storedMessage);
   const capped = capChatMessages(messages);
@@ -57,6 +62,7 @@ export function saveOpenChat(model: string): void {
   const result = storeChats([record, ...saved.filter((chat) => chat.id !== record.id)], record.id);
   if (result.saved) open = { ...open, id: record.id, savedAt: record.updatedAt };
   showSaveNote(result, capped.length < messages.length);
+  for(const change of listeners)change(before,before!==open.id);
 }
 
 /**

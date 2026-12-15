@@ -38,6 +38,7 @@ function webIsDangerous(request: WebRequest): boolean {
 
 /** Red box and no session option (§7.4). */
 export function isDangerous(request: PermissionRequest): boolean {
+  if (request.kind === "mcp") return hasInvisible(request.server + request.endpoint + request.tool + request.arguments);
   if (request.kind === "command") return commandIsDangerous(request);
   if (request.kind === "web") return webIsDangerous(request);
   return hasInvisible(request.diff.path) || request.diff.lines.some(lineHides);
@@ -51,7 +52,7 @@ export const isIdnHost = (host: string): boolean => host.split(".").some((label)
 
 /** Option 2 ("no volver a preguntar") is offered only when every rule allows it (§5.2). */
 export function offersSessionGrant(request: PermissionRequest): boolean {
-  if (isDangerous(request)) return false;
+  if (request.kind === "mcp" || isDangerous(request)) return false;
   if (request.kind === "web") return !isIdnHost(request.host);
   if (request.kind === "file") return true;
   const { classification } = request;
@@ -73,6 +74,7 @@ export function sessionOptionOffered(request: PermissionRequest): boolean {
 
 /** The option values the card offers, in order (the TUI view renders exactly these). */
 export function offeredPermissionValues(request: PermissionRequest): readonly PermissionChoice[] {
+  if (request.kind === "mcp") return ["deny", "allow"];
   const session = sessionOptionOffered(request);
   if (request.kind === "command") {
     if (isAfterChanges(request)) return session ? ["deny", "allow", "allow-session"] : ["deny", "allow"];

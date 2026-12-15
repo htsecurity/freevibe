@@ -19,8 +19,8 @@ function fillSelect(select: HTMLSelectElement, options: ModelOptions, allowNone:
   const previous = select.value;
   const groups: HTMLElement[] = [];
   if (allowNone) groups.push(el("option", { value: "", text: t("noneOption") }));
-  if (options.aliases.length) groups.push(el("optgroup", { label: t("groupAliases") }, options.aliases.map((id) => el("option", { value: id, text: id }))));
-  if (options.direct.length) groups.push(el("optgroup", { label: t("groupDirect") }, options.direct.map((id) => el("option", { value: id, text: id }))));
+  if (options.aliases.length) groups.push(el("optgroup", { label: t("groupAliases") }, options.aliases.map((id) => el("option", { value: id, text: canAttach(id)?id+" · "+t("imagesMode"):id }))));
+  if (options.direct.length) groups.push(el("optgroup", { label: t("groupDirect") }, options.direct.map((id) => el("option", { value: id, text: canAttach(id)?id+" · "+t("imagesMode"):id }))));
   if (!options.aliases.length && !options.direct.length && !allowNone) groups.push(el("option", { value: "", text: t("noModels") }));
   select.replaceChildren(...groups);
   const all = [...options.aliases, ...options.direct];
@@ -28,13 +28,20 @@ function fillSelect(select: HTMLSelectElement, options: ModelOptions, allowNone:
   return all;
 }
 
+const listeners=new Set<()=>void>();
+export function onModelChange(run:()=>void):void {listeners.add(run);}
+export function canAttach(model:string):boolean{
+  const s=statusState().status;
+  return !!s?.imageModels?.includes(model)&&s.models.includes(model)&&!s.routes.some(route=>route.alias===model)&&!model.startsWith("freevibe/");
+}
 export function syncModelButton(): void {
   byId("model-btn-text", HTMLElement).textContent = mainSelect().value || t("noModels");
+  for(const changed of listeners)changed();
 }
 
 function render(force: boolean): void {
   const options = modelOptions(statusState().status);
-  const key = JSON.stringify(options);
+  const key = JSON.stringify([options,statusState().status?.imageModels]);
   if (!force && key === lastKey) return;
   lastKey = key;
   const main = mainSelect();

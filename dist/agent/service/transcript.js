@@ -5,7 +5,8 @@ function itemOf(entry, id, redactor) {
     if (loop !== undefined)
         return { id, kind: "notice", notice: redactValue({ kind: "loop-detected", ...loop }, redactor) };
     if (entry.role === "user")
-        return { id, kind: "user", text: redactText(entry.text, redactor) };
+        return { id, kind: "user", text: redactText(entry.text, redactor),
+            ...(entry.during ? { during: entry.during, after: entry.after ?? 0 } : {}) };
     if (entry.role === "assistant" && entry.text)
         return { id, kind: "assistant", text: redactText(entry.text, redactor), origin: redactValue(entry.origin, redactor) };
     return undefined;
