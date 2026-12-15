@@ -82,7 +82,7 @@ zoom.onclick=()=>{
   zoomIcon(true)
   zoom.focus()
 }
-focusDemo.onclose=()=>{$('.intro').append(demo);zoomIcon(false);zoom.focus({preventScroll:true})}
+focusDemo.onclose=()=>{$('#demoSlot').append(demo);zoomIcon(false);zoom.focus({preventScroll:true})}
 let toastTimer
 for(const button of document.querySelectorAll('[data-copy]')) button.onclick=async()=>{
   const el=document.getElementById(button.dataset.copy)
@@ -118,51 +118,84 @@ document.addEventListener('click',e=>{if(!toggle.contains(e.target))menu(false)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape' && $('#nav').classList.contains('open')){menu(false);toggle.focus()}})
 const player=$('#player')
 const film=$('#player video')
-const chapter=$('#player select')
-const save=$('#player a')
-const closeFilm=$('#player button')
+const chapter=$('#player .chapter')
+const cut=$('#cut')
+const save=$('#player .save')
+const closeFilm=$('#player .close')
 const portrait=matchMedia('(orientation:portrait) and (max-width:900px)')
-const captions=()=>{
-  for(const track of film.textTracks){
-    if(track.kind==='captions')track.mode=en&&track.language==='en'?'showing':'disabled'
-  }
+const sourceFor=(edition,isPortrait)=>$('#edition-'+edition).dataset[isPortrait?'vertical':'horizontal']
+let opener,loadingFilm=0
+function captionLanguage(){
+  return [...film.textTracks].find(x=>x.mode==='showing')?.language || ''
 }
-let opener,firstPlay=false
-film.onloadedmetadata=captions
-film.onplaying=()=>{
-  if(firstPlay){firstPlay=false;requestAnimationFrame(captions)}
+function activateTracks(language){
+  for(const track of film.textTracks)track.mode=track.language===language?'showing':'disabled'
 }
-film.ontimeupdate=()=>{
-  if(document.activeElement===chapter)return
-  const scene=[...chapter.options].filter(o=>Number(o.value)<=film.currentTime*1000+5).at(-1)
+function chapterFor(seconds){
+  const scene=[...chapter.options].filter(o=>Number(o.value)<=seconds*1000+12).at(-1)
   if(scene)chapter.value=scene.value
 }
-function jump(seconds){
+film.ontimeupdate=()=>{ if(document.activeElement!==chapter)chapterFor(film.currentTime) }
+function jump(seconds,play=true){
   film.currentTime=seconds
-  film.play().catch(()=>{if(player.open)film.focus()})
+  chapterFor(seconds)
+  if(play)film.play().catch(()=>{if(player.open&&film.paused&&!film.error)film.focus({preventScroll:true})})
 }
+function selectFilm(edition,start=0,play=true,language=en?'en':''){
+  const nonce=++loadingFilm
+  const portraitMode=portrait.matches, metadata=$('#edition-'+edition)
+  const src=sourceFor(edition,portraitMode)
+  player.classList.toggle('vertical',portraitMode)
+  cut.value=edition
+  film.pause()
+  film.onplaying=film.onloadedmetadata=null
+  const template=metadata.content.cloneNode(true)
+  film.replaceChildren(...template.querySelectorAll('track'))
+  chapter.replaceChildren(...template.querySelectorAll('option'))
+  save.setAttribute('href',src)
+  save.setAttribute('download',src.split('/').pop())
+  player.querySelector('.videoError').hidden=true
+  film.onloadedmetadata=()=>{
+    if(nonce!==loadingFilm)return
+    if(start>0&&Math.abs(film.currentTime-start)>.4)film.currentTime=start
+    activateTracks(language)
+  }
+  film.onplaying=()=>{
+    film.onplaying=null
+    requestAnimationFrame(()=>{if(nonce===loadingFilm)activateTracks(language)})
+  }
+  film.preload="auto"
+  film.src=src
+  activateTracks(language)
+  jump(start,play)
+}
+film.onerror=()=>{if(player.open&&film.hasAttribute('src'))player.querySelector('.videoError').hidden=false}
 chapter.onchange=()=>jump(Number(chapter.value)/1000)
+cut.onchange=()=>{
+  const seconds=film.currentTime
+  const mapped=seconds<14.5?seconds:cut.value==='30'?(seconds<52.5?14.5:seconds-38):seconds+38
+  selectFilm(cut.value,mapped,!film.paused,captionLanguage())
+}
 for(const button of document.querySelectorAll('[data-play]')){
   button.onclick=()=>{
     opener=button
-    firstPlay=true
-    const vertical=portrait.matches
-    player.classList.toggle('vertical',vertical)
-    const source=vertical?film.dataset.vertical:film.dataset.horizontal
-    save.setAttribute('href',source)
     player.showModal()
     closeFilm.focus({preventScroll:true})
-    if(film.getAttribute('src')!==source){
-      film.src=source
-      captions()
-    }
-    jump(Number(button.dataset.play)||0)
+    selectFilm(button.dataset.cut||'68',Number(button.dataset.play)||0)
   }
 }
+portrait.addEventListener('change',()=>{
+  if(player.open&&!document.fullscreenElement&&!film.webkitDisplayingFullscreen)
+    selectFilm(cut.value,film.currentTime,!film.paused,captionLanguage())
+})
 closeFilm.onclick=()=>player.close()
 player.onclose=()=>{
+  ++loadingFilm
+  film.onplaying=film.onloadedmetadata=null
   film.pause()
+  film.preload='none'
   film.removeAttribute('src')
+  film.replaceChildren()
   film.load()
   chapter.selectedIndex=0
   opener?.focus({preventScroll:true})

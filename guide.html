@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Freevibe — Desktop guide</title>
-<link rel="icon" href="icon.svg"><link rel="stylesheet" href="site.css">
+<title>FreeVibe — Desktop guide</title>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="site.css?v=072">
 <link rel="alternate" hreflang="es" href="guia.html">
 </head>
 <body>
-<header class="wide"><a href="en.html"><img src="freevibe.svg" alt="Freevibe" width="143" height="37"></a>
+<header class="wide"><a href="en.html"><img src="freevibe.svg" alt="FreeVibe" width="143" height="37"></a>
 <div class="languages" role="group" aria-label="Language"><a lang="es" hreflang="es" href="guia.html">ES</a><span lang="en">EN</span></div></header>
 <main class="guide">
 <a href="en.html#inicio">← Back to the site</a>
-<h1>Your first Freevibe project.</h1>
+<h1>Your first FreeVibe project.</h1>
 <p>To start without an account, open the example or use a template. For a custom idea, try working with an agent. You’ll need the desktop app and access to your chosen model.</p>
 <a href="learn.html">Practise step by step in your browser →</a>
 <h2>Install the app</h2>
@@ -31,7 +31,7 @@
 <h3>3. Request the first version</h3>
 <blockquote>Make a court booking app for this device. Use a single offline file named court.html. Offer one-hour slots from 17:00 to 20:00. The 18:00 slot is taken. Let me book 19:00 and cancel it. Check both cases and tell me what you tested.</blockquote>
 <p>Set permissions to “Ask” and review the agent’s requests. If it asks to access another folder or proposes something you don’t understand, decline and ask for an explanation.</p>
-<p>To use the Freevibe agent, click “Choose my AI → Choose model” in project chat. If a model is already selected, click its name to change it. Click the current permission mode, such as “Ask”, and choose “Auto”. It allows file edits and certain tests and builds. Outside the sandbox, those tests and builds require approval once the AI has written something. Other commands need permission. “Automatic” in the model picker chooses the model. Switch back with “Auto → Ask”. Claude Code and Codex have their own permissions.</p>
+<p>To use the FreeVibe agent, click “Choose my AI → Choose model” in project chat. If a model is already selected, click its name to change it. Click the current permission mode, such as “Ask”, and choose “Auto”. It allows file edits and certain tests and builds. Outside the sandbox, those tests and builds require approval once the AI has written something. Other commands need permission. “Automatic” in the model picker chooses the model. Switch back with “Auto → Ask”. Claude Code and Codex have their own permissions.</p>
 <h3>4. Test the result</h3>
 <p>In “Changes”, open the HTML file and select “View design” for a static preview. If you worked in a test copy, review and apply the changes you want to keep in your folder. Open the HTML file in your browser to test the interactions.</p>
 <ul>
@@ -41,7 +41,18 @@
 </ul>
 <p>If something fails, describe the action, the result and what you expected. For example, “After I cancel, 19:00 is still taken. Fix that and keep the colours and the other slots as they are.”</p>
 <h3>5. Reopen the project</h3>
-<p>To continue working, reopen the folder in Freevibe. To use the page on its own, double-click court.html. “Open my HTML” edits compatible files from the template builder.</p>
+<p>To continue working, reopen the folder in FreeVibe. To use the page on its own, double-click court.html. “Open my HTML” edits compatible files from the template builder.</p>
+<section id="arena">
+<h2>Compare models in Arena</h2>
+<p>In FreeVibe 0.7.2, open Arena and describe one task. For example, ask for a drum machine with four tracks, eight steps and a play button. Choose two to six models. You can mix sources.</p>
+<ol>
+<li><strong>My accounts.</strong> Enable local tools and sign in to Claude Code or Codex. Open this filter to see the models your session offers. If you have just signed in, choose Refresh. These requests use your plan allowance.</li>
+<li><strong>Paid API and Premium.</strong> Connect a provider. Premium filters compatible paid API models whose listed output rate exceeds USD 3 per million tokens. A paid subscription does not activate API billing. Check your API budget and rates before starting.</li>
+<li><strong>Blind vote.</strong> Enable blind voting and check the task, folder and limits. Each model works in a separate copy. If at least two pages are available, compare their previews and vote to reveal the names.</li>
+</ol>
+<p>Review the plan allowance and API charges before you confirm. An API spending limit does not cover subscription usage. A request in progress may exceed the API limit.</p>
+<p><a href="en.html#arena">See Arena in the trailer</a> · <a href="pulso-en.html">Try both designs</a></p>
+</section>
 <section id="chat">
 <h2>Follow the conversation.</h2>
 <p>In <b>Step by step</b>, your agent’s updates appear alongside file reads, edits and tests. Expand a group to see the files. To read the answer in one piece, use <b>Settings → General → Chat view → Simple</b>.</p>
@@ -53,7 +64,7 @@
 <p>Paste or drop an image and check the thumbnail before sending to a supported model. Type <b>@</b> to find project files. Leave out personal data and keys. Context and weekly usage depend on the data your account provides.</p>
 </section>
 <section id="paralelo"><h2>Compare two or three proposals in parallel</h2>
-<p>In your project chat, click “In parallel”. Pick Claude Code, Codex or Freevibe agent models with controlled editing. Ask for the same design or give each AI a separate task. For example, ask one to block booked slots and another to adapt the schedule for phones.</p>
+<p>In your project chat, click “In parallel”. Pick Claude Code, Codex or FreeVibe agent models with controlled editing. Ask for the same design or give each AI a separate task. For example, ask one to block booked slots and another to adapt the schedule for phones.</p>
 <p>Check which text files will be copied. Each proposal uses allowance or credit and works on its own copy without commands or MCP. Use “Review changes” to decide what to keep. When available, “Save as copy” keeps another version under a different name.</p>
 <p>Grok Build, Gemini via Google Antigravity, OpenCode and Muse are available only in regular chat because they can write directly to your folder. Check each client’s permissions and your plan limits.</p>
 <h3 id="borradores">Do you see two drafts?</h3>

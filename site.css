@@ -364,3 +364,82 @@ img[data-src]{visibility:hidden}
 @media (min-width:373px) and (max-width:690px){.hero .button.light[data-play]{padding:0 12px;gap:6px}.hero .light[data-play] span{display:inline}}
 @media (max-width:760px){.story .split{gap:26px}.story .poster{grid-row:1}.pulso-links{gap:8px 18px;margin-bottom:15px}.pulso-links .jam{font-size:15px}}
 @media (prefers-reduced-motion:reduce){.pulso-links .jam:hover{transform:none}}
+
+/* FreeVibe 0.7.2 */
+.intro{padding-bottom:0}
+#historia{position:relative;width:min(92%,1190px);margin:clamp(34px,3vw,60px) auto 0;padding:clamp(22px,3.8vw,54px);border-radius:28px;box-shadow:0 28px 64px -32px #21153855;background:#101014}
+#historia .wide{width:100%;margin:0}
+#historia .split{grid-template-columns:1fr 1.38fr;align-items:center;gap:clamp(21px,3.2vw,55px)}
+#historia h2{padding-top:0;font-size:clamp(37px,3.86vw,62px)}
+#historia p{font-size:clamp(16px,1.31vw,19px);margin:18px 0}
+#historia .poster{align-self:start;margin:0;border:1px solid #ffffff22;box-shadow:0 12px 32px #0005;border-radius:17px}
+#historia .poster span{background:#fff;color:#101013;bottom:6%;padding:10px 18px;font-size:15px}
+#historia .poster span svg{fill:currentColor}
+#historia .pulso-links{margin-bottom:13px;gap:7px 21px}
+#historia .sceneJump{min-height:44px;font-size:16px}
+#historia details p{font-size:16px;margin:6px 0 18px}
+#historia summary{padding:10px 0 0;color:#e3def3;font-weight:500}
+#historia .poster:focus-visible{outline-offset:6px}
+#historia .topline{display:flex;align-items:center;gap:8px;color:#c7b5f9;font-size:15px;font-weight:600;letter-spacing:-.02em;margin-bottom:16px}
+#historia .topline svg{width:20px;height:20px}
+#historia details[open] h3{line-height:1.22}
+#historia details[open] + *{margin-top:0}
+#historia:has(details[open]) .split{align-items:start}
+#historia details[open] p:last-child{margin-bottom:0}
+#arena{padding-bottom:0;border:none}
+#arena .link{min-height:44px;display:inline-flex;align-items:center;gap:9px;margin-right:22px}
+#arena figcaption{max-width:60ch;margin-inline:auto}
+.arenaCapture{overflow:hidden;position:relative;background:#101113;border-radius:18px;aspect-ratio:918/545;box-shadow:0 22px 40px -26px #0006}
+.arenaCapture img{position:absolute;max-width:none;width:131.8083%;left:-31.8083%;top:-12.844%;height:auto}
+.practice-wrap{padding:1px 0 38px;margin-top:clamp(18px,4vw,70px)}
+#demoTitle{margin:0 auto 6px;font-size:clamp(32px,3vw,53px);text-align:center;max-width:94%}
+#player .filmbar{gap:9px;padding-left:14px}
+#player .filmbar>span{font-size:16px;flex:1}
+#player .filmbar .close{flex:none}
+#cut{color:#f7f7ff;background:#26262e;color-scheme:dark;font:inherit;font-size:14px;font-weight:600;border:1px solid #505058;border-radius:10px;min-height:37px;padding:5px 9px;min-width:0}
+#player .videoError{max-width:36em;padding:12px 16px}
+#player .filmtools .chapter{flex:1}
+#player .filmtools .save{font-size:14px;min-height:44px}
+#player video::cue{color:#fff;background-color:rgba(9,9,13,.92)}
+#player select:focus-visible{outline-offset:1px}
+#player:has(.videoError:not([hidden])) video{display:none}
+#player.videoError{max-height:91dvh}
+@media(min-width:881px) and (max-width:1090px){
+ #historia{padding:30px}
+ #historia .split{grid-template-columns:1fr 1.2fr}
+ #historia .pulso-links .jam,#historia .sceneJump{font-size:15px}
+}
+@media(max-width:880px){
+ #historia{max-width:650px}
+ #historia .split{grid-template-columns:minmax(0,1fr);gap:24px}
+ #historia .poster{grid-row:1}
+ #historia .topline{font-size:14px;margin-bottom:11px}
+ #historia h2{font-size:clamp(36px,7vw,50px)}
+ #historia p{margin:12px 0 16px}
+ #historia .poster span{font-size:14px;padding:8px 13px}
+}
+@media(max-width:600px){
+ #historia{padding:14px 14px 20px;border-radius:21px}
+ #historia .poster{border-radius:12px}
+ #historia .poster span{font-size:13px;padding:7px 12px;gap:5px}
+ #historia .split>div{padding-inline:6px}
+ #historia .pulso-links{gap:4px 19px;margin:0 0 9px}
+ #historia .sceneJump{font-size:15px}
+ #historia .pulso-links .jam{font-size:15px;padding-inline:16px}
+ #historia .topline{font-size:13px}
+ #player .filmbar>span{font-size:14px}
+ #cut{font-size:13px;padding:4px 6px}
+ #player .filmtools{gap:6px;padding:3px 9px 5px}
+ #player .filmtools .save{font-size:13px}
+ #arena .link{margin-right:15px}
+}
+@media(max-width:375px){
+ #historia .poster span{font-size:12px;padding:6px 9px}
+ #player .filmbar>span{font-size:13px}
+ #player .filmbar{gap:4px;padding-left:9px}
+ #player #cut{max-width:48%}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #player{max-height:99dvh;width:min(94vw,calc((99dvh - 106px)*16/9))}
+ #player video{max-height:calc(99dvh - 106px)}
+}

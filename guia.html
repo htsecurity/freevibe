@@ -2,16 +2,16 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Freevibe — Guía de escritorio</title>
-<link rel="icon" href="icon.svg"><link rel="stylesheet" href="site.css">
+<title>FreeVibe — Guía de escritorio</title>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="site.css?v=072">
 <link rel="alternate" hreflang="en" href="guide.html">
 </head>
 <body>
-<header class="wide"><a href="index.html"><img src="freevibe.svg" alt="Freevibe" width="143" height="37"></a>
+<header class="wide"><a href="index.html"><img src="freevibe.svg" alt="FreeVibe" width="143" height="37"></a>
 <div class="languages" role="group" aria-label="Idioma"><span lang="es">ES</span><a lang="en" hreflang="en" href="guide.html">EN</a></div></header>
 <main class="guide">
 <a href="index.html#inicio">← Volver a la web</a>
-<h1>Tu primer proyecto en Freevibe.</h1>
+<h1>Tu primer proyecto en FreeVibe.</h1>
 <p>Para empezar sin cuenta, abre el ejemplo o usa una plantilla. Si quieres crear algo distinto, prueba el recorrido con un agente. Solo necesitas la app de escritorio y el acceso al modelo que elijas.</p>
 <a href="aprende.html">Ensaya paso a paso en el navegador →</a>
 <h2>Instala la app</h2>
@@ -31,7 +31,7 @@
 <h3>3. Pide la primera versión</h3>
 <blockquote>Crea una app para reservar una pista en este dispositivo. Usa un único archivo pista.html que funcione sin internet. Ofrece turnos de una hora de 17:00 a 20:00. Las 18:00 están ocupadas. Quiero reservar las 19:00 y poder cancelar. Comprueba los dos casos y dime qué has probado.</blockquote>
 <p>Con los permisos en «Preguntar», revisa qué quiere hacer el agente. Si pide acceso a una carpeta ajena al proyecto o propone algo que no entiendes, rechaza la acción y pídele que te lo explique.</p>
-<p>Para usar el agente Freevibe, pulsa «Elegir mi IA → Elegir modelo» en el chat del proyecto. Si ya hay un modelo elegido, pulsa su nombre para cambiarlo. Pulsa el modo de permisos actual, por ejemplo «Preguntar», y elige «Auto». Permite editar archivos y ejecutar ciertas pruebas y compilaciones. Fuera del entorno aislado pedirá permiso para estas últimas si la IA ya ha escrito algo. Otros comandos requieren permiso. «Automático» en el selector de modelo decide qué modelo usar. Para salir, pulsa «Auto → Preguntar». Claude Code y Codex tienen permisos propios.</p>
+<p>Para usar el agente FreeVibe, pulsa «Elegir mi IA → Elegir modelo» en el chat del proyecto. Si ya hay un modelo elegido, pulsa su nombre para cambiarlo. Pulsa el modo de permisos actual, por ejemplo «Preguntar», y elige «Auto». Permite editar archivos y ejecutar ciertas pruebas y compilaciones. Fuera del entorno aislado pedirá permiso para estas últimas si la IA ya ha escrito algo. Otros comandos requieren permiso. «Automático» en el selector de modelo decide qué modelo usar. Para salir, pulsa «Auto → Preguntar». Claude Code y Codex tienen permisos propios.</p>
 <h3>4. Comprueba la entrega</h3>
 <p>En «Cambios», abre el HTML y pulsa «Ver diseño» para ver una imagen del resultado. Si has trabajado en una copia de prueba, revisa y aplica los cambios que quieras conservar en la carpeta. Abre el HTML en el navegador para probar la interacción.</p>
 <ul>
@@ -41,7 +41,18 @@
 </ul>
 <p>Si algo falla, describe la acción, lo que viste y lo que esperabas. Por ejemplo, «Tras cancelar, las 19:00 siguen ocupadas. Corrígelo sin cambiar los colores ni las demás horas».</p>
 <h3>5. Vuelve al proyecto</h3>
-<p>Para continuar, abre de nuevo la carpeta en Freevibe. Para usar la página sin la app, abre pista.html con doble clic. «Abrir mi HTML» sirve para editar plantillas compatibles del creador.</p>
+<p>Para continuar, abre de nuevo la carpeta en FreeVibe. Para usar la página sin la app, abre pista.html con doble clic. «Abrir mi HTML» sirve para editar plantillas compatibles del creador.</p>
+<section id="arena">
+<h2>Compara modelos en Arena</h2>
+<p>En FreeVibe 0.7.2, abre Arena y pide lo mismo a todos. Por ejemplo, una caja de ritmos con cuatro pistas, ocho pasos y un botón para reproducir. Elige entre dos y seis modelos. Puedes combinar los dos orígenes.</p>
+<ol>
+<li><strong>Mis cuentas.</strong> Activa las herramientas locales e inicia sesión en Claude Code o Codex. Abre este filtro para ver los modelos que ofrece tu sesión. Si acabas de conectarte, pulsa Actualizar. Cada encargo usa cuota de tu plan.</li>
+<li><strong>API de pago y Premium.</strong> Conecta un proveedor. Premium filtra los modelos de API compatibles cuyo precio de salida conocido supera los 3 USD por millón de tokens. Tener una suscripción de pago no activa la facturación por API. Revisa el presupuesto y las tarifas antes de empezar.</li>
+<li><strong>Voto a ciegas.</strong> Marca «Votar a ciegas al terminar» y revisa la tarea, la carpeta y los límites. Cada modelo trabaja en su copia. Si hay al menos dos páginas, compara las vistas previas y vota para revelar los nombres.</li>
+</ol>
+<p>Antes de confirmar, comprueba la cuota de tus cuentas y el coste de las API. El límite en dólares solo cubre la API. Una petición en curso puede superar ese límite.</p>
+<p><a href="index.html#arena">Ver Arena en el tráiler</a> · <a href="pulso.html">Probar los dos diseños</a></p>
+</section>
 <section id="chat">
 <h2>Sigue la conversación.</h2>
 <p>En <b>Paso a paso</b> verás las explicaciones que envíe el agente entre lecturas, cambios y pruebas. Despliega un grupo para ver los archivos. Si prefieres leer el resultado seguido, ve a <b>Ajustes → General → Vista del chat → Simplificada</b>.</p>
@@ -53,7 +64,7 @@
 <p>Pega o arrastra una imagen y comprueba la miniatura antes de enviarla a un modelo compatible. Escribe <b>@</b> para buscar archivos del proyecto. Evita adjuntar datos personales o claves. Los indicadores de contexto y uso semanal dependen de la información disponible en tu cuenta.</p>
 </section>
 <section id="paralelo"><h2>Comparar dos o tres propuestas en paralelo</h2>
-<p>En el chat de tu carpeta, pulsa «En paralelo». Elige Claude Code, Codex o modelos del agente Freevibe con edición controlada. Puedes pedir el mismo diseño a todos o marcar «Dar a cada IA una tarea distinta». Por ejemplo, pide a una que bloquee las horas ocupadas y a otra que adapte el horario al móvil.</p>
+<p>En el chat de tu carpeta, pulsa «En paralelo». Elige Claude Code, Codex o modelos del agente FreeVibe con edición controlada. Puedes pedir el mismo diseño a todos o marcar «Dar a cada IA una tarea distinta». Por ejemplo, pide a una que bloquee las horas ocupadas y a otra que adapte el horario al móvil.</p>
 <p>Comprueba qué archivos de texto se copiarán. Cada propuesta usa cuota o saldo y trabaja en una copia separada, sin comandos ni MCP. En «Revisar cambios», decide qué incorporar. Si aparece «Guardar como copia», puedes guardar otra versión con un nombre distinto.</p>
 <p>Grok Build, Gemini mediante Google Antigravity, OpenCode y Muse solo están disponibles en el chat normal porque pueden escribir directamente en la carpeta. Revisa los permisos de cada cliente y los límites de tu plan.</p>
 <h3 id="borradores">¿Ves dos borradores?</h3>
