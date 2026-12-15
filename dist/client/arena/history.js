@@ -16,7 +16,7 @@ function leaderRow(row, index, withJudge) {
         el("td", { className: "ar-num", text: String(row.runs) }),
         el("td", { className: "ar-num", text: percent(row.finishRate) }),
         // Medians are over finished lanes only: none finished, nothing to show.
-        el("td", { className: "ar-num", text: row.finished > 0 ? usd(row.medianCostUsd) : "—" }),
+        el("td", { className: "ar-num", text: row.model.startsWith("account/") ? t("arPlanShort") : row.finished > 0 ? usd(row.medianCostUsd) : "—" }),
         el("td", { className: "ar-num", text: row.finished > 0 ? clock(row.medianMs) : "—" }),
     ]);
 }
@@ -45,7 +45,8 @@ export function renderHistory(history, locale) {
                 el("span", { className: "ar-run-meta ar-muted" }, [
                     el("span", { text: date.format(new Date(run.createdAt)) }),
                     el("span", { text: run.models.map(shortModel).join(" · ") }),
-                    el("span", { className: "ar-num", text: usd(run.totalCostUsd) }),
+                    el("span", { className: "ar-num", text: run.models.every(ref => ref.startsWith("account/")) ? t("arQuota")
+                            : run.models.some(ref => ref.startsWith("account/")) ? t("arTotalApi") + " " + usd(run.totalCostUsd) : usd(run.totalCostUsd) }),
                     run.winner !== undefined && el("span", { className: "ar-winner", text: t("arWinner", { model: shortModel(run.winner) }) }),
                     judgePick(run),
                     !run.done && el("span", { className: run.live === true ? "ar-live" : "ar-unfinished", text: t(run.live === true ? "arRunning" : "arUnfinished") }),

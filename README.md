@@ -11,7 +11,7 @@
 <p align="center">Work with Claude Code, Codex, Gemini through Google Antigravity or Grok Build. See which files change, check the tests and decide what to keep.</p>
 
 <p align="center">
-  <strong><a href="https://htsecurity.github.io/freevibe/en.html#descarga">Download for Mac or Windows</a></strong> · <a href="https://htsecurity.github.io/freevibe/en.html#demo">Try the booking demo</a> · <a href="https://htsecurity.github.io/freevibe/guide.html">Desktop guide</a> · <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.7.1">v0.7.1</a>
+  <strong><a href="https://htsecurity.github.io/freevibe/en.html#descarga">Download for Mac or Windows</a></strong> · <a href="https://htsecurity.github.io/freevibe/en.html#historia">Watch FreeVibe in action</a> · <a href="https://htsecurity.github.io/freevibe/en.html#demo">Try the booking demo</a> · <a href="https://htsecurity.github.io/freevibe/guide.html">Desktop guide</a> · <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.7.2">v0.7.2</a>
 </p>
 
 <p align="center"><a href="https://htsecurity.github.io/freevibe/en.html#chat"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/fv/chat-071.png" width="100%" alt="FreeVibe reads the project, shows a failed test and edits a file. The editor offers Send now and Queue."></a><br>
@@ -19,7 +19,9 @@
 
 <p align="center"><a href="#install">Install</a> | <a href="#quick-start">Quick start</a> | <a href="#watch-the-tutorial">Video</a> | <a href="#whats-new-in-v06">What's new</a> | <a href="#see-it">Screenshots</a>&nbsp;|&#8288;&nbsp;<a href="#faq">FAQ</a></p>
 
-## FreeVibe 0.7.1 · Desktop
+## FreeVibe 0.7.2 · Desktop
+
+**Arena** · Compare two to six models and vote before you see their names. Use **Premium** for high-end API models. Under **My accounts**, choose models available in your signed-in Claude Code and Codex clients with local tools enabled. You can mix both sources. Check plan usage and API charges before starting.
 
 For a first project, open <b>Templates without an account</b> and try a booking page offline. For your own project, choose a folder you trust and connect an agent. Supported subscriptions use your plan quota. APIs may charge separately.
 
@@ -38,7 +40,7 @@ The Apple Silicon DMG is ad hoc signed and not notarized. The Windows x64 instal
 Install the same release directly from GitHub. The desktop app needs none of these commands.
 
 ```bash
-npm install -g https://github.com/htsecurity/freevibe/releases/download/v0.7.1/freevibe-0.7.1.tgz
+npm install -g https://github.com/htsecurity/freevibe/releases/download/v0.7.2/freevibe-0.7.2.tgz
 ```
 
 > Other CLI installation options use the version published on npm, which may be older.

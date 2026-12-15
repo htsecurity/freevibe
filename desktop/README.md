@@ -1,6 +1,10 @@
-# FreeVibe 0.7.1 para escritorio
+# FreeVibe 0.7.2 para escritorio
 
-[Descargar e instalar](https://htsecurity.github.io/freevibe/#descarga) · [Guía de escritorio](https://htsecurity.github.io/freevibe/guia.html) · [Cambios y paquetes](https://github.com/htsecurity/freevibe/releases/tag/v0.7.1)
+[Descargar e instalar](https://htsecurity.github.io/freevibe/#descarga) · [Guía de escritorio](https://htsecurity.github.io/freevibe/guia.html) · [Cambios y paquetes](https://github.com/htsecurity/freevibe/releases/tag/v0.7.2)
+
+**Arena** · Compara de dos a seis modelos y vota antes de ver sus nombres. Filtra por **Premium** para las API de gama alta. En **Mis cuentas** puedes elegir modelos disponibles en Claude Code y Codex si tienes una sesión activa y las herramientas locales habilitadas. Puedes combinar los dos orígenes. Revisa la cuota del plan y el coste de las API antes de empezar.
+
+**Premium** identifica una API con un precio de salida conocido superior a 3 USD por millón de tokens. Para ver tus sesiones abre **Arena → Mis cuentas** y pulsa **Actualizar** si acabas de iniciar sesión. El juez y la interfaz de terminal conservan su propio catálogo.
 
 El DMG para macOS con Apple Silicon incluye una aplicación con firma local ad hoc, sin Developer ID ni notarización. El EXE para Windows x64 es un instalador sin firma para el usuario actual. Ambos incluyen el motor y la interfaz. Si el sistema impide la apertura, mantén activas las protecciones. Los comandos de esta página son para quienes construyen o verifican el proyecto.
 
@@ -58,7 +62,7 @@ export QA_LIGHT=1
 QA_SCRIPT=desktop/primer-uso.mjs node desktop/qa.mjs
 QA_SCRIPT=desktop/conexion-inicial.mjs node desktop/qa.mjs
 # La variable QA_APP de este bloque apunta al instalador histórico.
-QA_EXPECT_VERSION=0.7.1 QA_SCRIPT=desktop/cuenta-en-edicion.mjs node desktop/qa.mjs
+QA_EXPECT_VERSION=0.7.2 QA_SCRIPT=desktop/cuenta-en-edicion.mjs node desktop/qa.mjs
 QA_SCRIPT=desktop/reservas.mjs node desktop/qa.mjs
 QA_SCRIPT=desktop/particulas.mjs node desktop/qa.mjs
 QA_SCRIPT=desktop/importar.mjs node desktop/qa.mjs
@@ -69,7 +73,7 @@ QA_COPY=send-note QA_SCRIPT=desktop/paralelo.mjs node desktop/qa.mjs
 QA_COPY=network QA_SCRIPT=desktop/paralelo.mjs node desktop/qa.mjs
 ```
 
-La prueba de edición interrumpe brevemente las respuestas de estado de otras cuentas en un perfil temporal. Vuelve de Consumo con un borrador, selecciona el texto y suelta las respuestas. Comprueba el foco, el texto sustituido y el envío único de la vista previa al cliente local simulado de Codex. Dos carpetas contienen un archivo con idéntico nombre y contenidos distintos. Se comparan el identificador de proyecto, el archivo, la petición y los originales. En los paquetes históricos puedes usar `QA_EXPECT_VERSION=0.7.1` también en `win-qa.mjs` para comprobar la versión mostrada por el motor instalado.
+La prueba de edición interrumpe brevemente las respuestas de estado de otras cuentas en un perfil temporal. Vuelve de Consumo con un borrador, selecciona el texto y suelta las respuestas. Comprueba el foco, el texto sustituido y el envío único de la vista previa al cliente local simulado de Codex. Dos carpetas contienen un archivo con idéntico nombre y contenidos distintos. Se comparan el identificador de proyecto, el archivo, la petición y los originales. En los paquetes históricos puedes usar `QA_EXPECT_VERSION=0.7.2` también en `win-qa.mjs` para comprobar la versión mostrada por el motor instalado.
 
 La primera prueba de paralelo detiene B y comprueba que las escrituras de A y C se incorporan bajo dos nombres distintos sin sustituir el primer archivo. Las tres últimas mantienen a B verificando la cuenta mientras se escribe una nota. Se comprueba que se puede enviar cualquiera de los dos textos por separado y que una interrupción de red no causa un reenvío. Para probar la reapertura completa, cierra el proceso, conserva su perfil de pruebas, vuelve a abrir la misma carpeta y elige **Ver copias → Abrir chat**.
 
@@ -127,4 +131,4 @@ En la botella de ensayo, con `FV_TEST_VISIBLE=FreevibeQA-061` solo en ese proces
 
 Una instalación convencional conserva sus datos fuera de la aplicación. Los borradores de escritorio están cifrados por usuario, carpeta y conversación. Las copias en paralelo separan el encargo de una segunda nota. En una actualización no se restauran permisos de un solo uso ni se envían tareas automáticamente.
 
-`mac-tryout.m` corresponde a un acceso local opcional que abre la 0.7.1 y ofrece el perfil habitual si está libre. Si hay otra versión abierta, ofrece un perfil separado. Comprueba la firma y la huella de esa copia antes de abrirla. Se mantiene fuera de los instaladores y no es necesario para usar una instalación normal.
+`mac-tryout.m` corresponde a un acceso local opcional que abre la 0.7.2 y ofrece el perfil habitual si está libre. Si hay otra versión abierta, ofrece un perfil separado. Comprueba la firma y la huella de esa copia antes de abrirla. Se mantiene fuera de los instaladores y no es necesario para usar una instalación normal.

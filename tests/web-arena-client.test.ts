@@ -8,8 +8,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ArenaLaneResultWire, ArenaLaneWire, ArenaModelsWire } from "../src/web/protocol-arena.js";
-import { eventOf, historyOf, isRunId, laneOf, modelsOf, previewOf, runOf } from "../web/arena/checks.js";
-import { initialForm, requestOf, worstCase } from "../web/arena/form-model.js";
+import { accountModelsOf, eventOf, historyOf, isRunId, laneOf, modelsOf, previewOf, runOf } from "../web/arena/checks.js";
+import { apiPaid, initialForm, matchesModel, remainingPicks, requestOf, worstCase } from "../web/arena/form-model.js";
 import { activityText, barScale, cheapestLanes, clock, hasWinner, perMillion, podiumOrder, REASON_KEY, shares, shortModel, STATUS_KEY, tokens, tween, usd, usdCap, TWEEN_MS } from "../web/arena/model.js";
 import { cheapestLanes as terminalCheapest, rankLanes } from "../src/app/views/arena-format.js";
 import type { LaneResult } from "../src/arena/types.js";
@@ -49,6 +49,8 @@ describe("arena figures", () => {
     expect(clock(75_000)).toBe("1:15");
     expect(shortModel("beta/beta-coder")).toBe("beta-coder");
     expect(shortModel("solo")).toBe("solo");
+    expect(shortModel("account/claude/claude-sonnet-4-6")).toBe("Claude Code · Sonnet 4.6");
+    expect(shortModel("account/codex/gpt-test")).toBe("Codex · GPT-test");
   });
 
   it("orders the podium: finished, then a passed check, then cheapest, then fastest", () => {
@@ -214,6 +216,45 @@ describe("arena routes and form", () => {
     expect(worstCase(state, models.models)).toBe(0.5);
     expect(worstCase({ ...state, picked: ["beta/b", "gamma/c", "alpha/a"] }, models.models)).toBe(0.666666);
     expect(worstCase({ ...state, picked: ["alpha/a"] }, models.models)).toBe(0);
+  });
+});
+
+describe("Arena model sources", () => {
+  const premium = { ref: "beta/b", name: "Beta", provider: "beta", providerName: "BÉTA", free: false, premium: true, inPer1M: 2, outPer1M: 8 } as const;
+  const paid = { ...premium, ref: "beta/c", name: "Small", outPer1M: 2, premium: undefined };
+  const free = { ...paid, ref: "beta/d", name: "Light", free: true, inPer1M: 0, outPer1M: 0 };
+  const plan = { ...free, ref: "account/codex/gpt-test", name: "GPT Test", provider: "codex", providerName: "Codex", free: false, account: "codex" } as const;
+  const rows = [premium, paid, free, plan];
+
+  it("finds premium and paid APIs and keeps plan quota separate in both languages", () => {
+    expect(rows.filter(row => matchesModel(row, "all", "PREMIUM beta"))).toEqual([premium]);
+    expect(rows.filter(row => matchesModel(row, "paid", "de pago"))).toEqual([premium, paid]);
+    expect(rows.filter(row => matchesModel(row, "premium", ""))).toEqual([premium]);
+    expect(rows.filter(row => matchesModel(row, "free", ""))).toEqual([free]);
+    expect(rows.filter(row => matchesModel(row, "account", "suscripción Codex"))).toEqual([plan]);
+    expect(rows.filter(row => matchesModel(row, "all", "subscription gpt"))).toEqual([plan]);
+    expect(rows.filter(row => apiPaid(row.ref, rows))).toEqual([premium, paid]);
+    expect(apiPaid("unknown/ref", rows)).toBe(true);
+  });
+
+  it("only sends rates for paid API lanes and drops stale or duplicate picks", () => {
+    const picked = remainingPicks([plan.ref, plan.ref, premium.ref, "old/model", free.ref], rows, 2);
+    expect(picked).toEqual([plan.ref, premium.ref]);
+    const state = { picked, task: "x", check: "", pid: "", maxCostUsd: 1, maxRequests: 20, minutes: 3, accounts: [plan] };
+    expect(worstCase(state, rows)).toBe(0.5);
+    expect(worstCase({ ...state, picked: [plan.ref, free.ref] }, rows)).toBe(0);
+    expect(requestOf(state, rows).paidRates).toEqual([{ model: premium.ref, inputPer1M: 2, outputPer1M: 8 }]);
+    expect(requestOf(state, rows)).not.toHaveProperty("accounts");
+    expect(requestOf(state, rows)).not.toHaveProperty("confirmAccount");
+  });
+
+  it("does not mistake aliases, malformed identities or API prices for plan models", () => {
+    expect(accountModelsOf({ models: [plan] })).toEqual([plan]);
+    for (const bad of [premium, { ...plan, account: "claude" }, { ...plan, ref: "account/codex/auto" },
+      { ...plan, ref: plan.ref + "/more" }, { ...plan, free: true }, { ...plan, outPer1M: 1 }, { ...plan, premium: true }]) {
+      expect(accountModelsOf({ models: [bad] })).toBeUndefined();
+    }
+    expect(accountModelsOf({ models: [plan, plan] })).toBeUndefined();
   });
 });
 

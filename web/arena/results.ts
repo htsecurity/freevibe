@@ -39,7 +39,7 @@ function podium(lanes: readonly ArenaLaneResultWire[]): HTMLElement {
     el("li", { className: "ar-step", dataset: { place: String(index + 1), slot: slotOf(lane.lane), status: lane.status } }, [
       el("span", { className: "ar-place", text: t("arPlace", { n: index + 1 }) }),
       el("span", { className: "ar-step-model", text: shortModel(lane.model), title: lane.model }),
-      el("span", { className: "ar-money ar-step-cost", text: usd(lane.costUsd) }),
+      el("span", { className: "ar-money ar-step-cost", text: lane.model.startsWith("account/") ? t("arPlanShort") : usd(lane.costUsd) }),
       el("span", { className: "ar-step-meta ar-num", text: `${clock(lane.ms)} · ${t(STATUS_KEY[lane.status])}` }),
     ])));
 }
@@ -133,12 +133,12 @@ function card(run: ArenaRunWire, lane: ArenaLaneResultWire, place: number | unde
   return el("article", { className: "ar-result", dataset: { slot: slotOf(lane.lane), lane: String(lane.lane), status: lane.status, winner: String(voted) }, "aria-label": lane.model }, [
     el("header", { className: "ar-lane-head" }, [
       el("span", { className: "ar-swatch", "aria-hidden": "true" }),
-      el("div", { className: "ar-names" }, [el("h3", { className: "ar-model", text: shortModel(lane.model), title: lane.model }), el("span", { className: "ar-provider", text: lane.provider })]),
+      el("div", { className: "ar-names" }, [el("h3", { className: "ar-model", text: shortModel(lane.model), title: lane.model }), el("span", { className: "ar-provider", text: lane.model.startsWith("account/") ? t("arQuota") : lane.provider })]),
       place !== undefined && el("span", { className: "ar-place-chip", text: t("arPlace", { n: place }) }),
       judgeChip(run.judge, lane.lane),
     ]),
     el("div", { className: "ar-result-top" }, [
-      el("span", { className: "ar-money ar-lane-cost", text: usd(lane.costUsd) }),
+      el("span", { className: "ar-money ar-lane-cost", text: lane.model.startsWith("account/") ? t("arPlanShort") : usd(lane.costUsd) }),
       el("span", { className: "ar-status", text: `${t(STATUS_KEY[lane.status])}${reason}` }),
     ]),
     figures(lane),
@@ -158,7 +158,7 @@ function renderUnfinished(run: ArenaRunWire): HTMLElement {
     el("div", { className: "ar-results-head" }, [
       el("h2", { id: "arena-results-h", className: "ar-h2", text: t("arResults") }),
       el("span", { className: "ar-total-line" }, [
-        el("span", { className: "ar-total-label", text: t("arTotal") }),
+        el("span", { className: "ar-total-label", text: t(run.models.some(ref => ref.startsWith("account/")) ? "arTotalApi" : "arTotal") }),
         el("span", { className: "ar-money", text: usd(run.totalCostUsd) }),
         el("span", { className: "ar-cap", text: t("arCap", { usd: usdCap(run.capUsd) }) }),
       ]),
@@ -168,7 +168,7 @@ function renderUnfinished(run: ArenaRunWire): HTMLElement {
     el("ul", { className: "ar-orphan-lanes" }, run.lanes.map((lane) => el("li", { dataset: { slot: slotOf(lane.lane), status: lane.status } }, [
       el("span", { className: "ar-swatch", "aria-hidden": "true" }),
       el("span", { className: "ar-model", text: shortModel(lane.model), title: lane.model }),
-      el("span", { className: "ar-money", text: usd(lane.costUsd) }),
+      el("span", { className: "ar-money", text: lane.model.startsWith("account/") ? t("arPlanShort") : usd(lane.costUsd) }),
       el("span", { className: "ar-status", text: t(STATUS_KEY[lane.status]) }),
     ]))),
   ]);
@@ -188,7 +188,7 @@ export function renderResults(run: ArenaRunWire, context: ResultsContext): HTMLE
     el("div", { className: "ar-results-head" }, [
       el("h2", { id: "arena-results-h", className: "ar-h2", text: t("arResults") }),
       el("span", { className: "ar-total-line" }, [
-        el("span", { className: "ar-total-label", text: t("arTotal") }),
+        el("span", { className: "ar-total-label", text: t(run.models.some(ref => ref.startsWith("account/")) ? "arTotalApi" : "arTotal") }),
         el("span", { className: "ar-money", text: usd(result.totalCostUsd) }),
         el("span", { className: "ar-cap", text: t("arCap", { usd: usdCap(result.capUsd) }) }),
       ]),

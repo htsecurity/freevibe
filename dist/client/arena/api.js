@@ -1,8 +1,9 @@
 /** The arena routes from the page: each answer checked by hand before use (checks.ts). */
 import { planeGet, planePost } from "../api.js";
-import { diffsOf, historyOf, judgeOf, modelsOf, previewOf, runOf, startOf, voteOf } from "./checks.js";
+import { accountModelsOf, diffsOf, historyOf, judgeOf, modelsOf, previewOf, runOf, startOf, voteOf } from "./checks.js";
 const RUNS = "/app/api/arena/runs";
 export const arenaApi = {
+    accountModels: () => planePost("/app/api/arena/account-models", {}, accountModelsOf),
     models: () => planeGet("/app/api/arena/models", modelsOf),
     history: () => planeGet(RUNS, historyOf),
     run: (runId) => planeGet(`${RUNS}/${runId}`, runOf),

@@ -1,8 +1,8 @@
-# FreeVibe 0.7.1 en Mac
+# FreeVibe 0.7.2 en Mac
 
 ## Prueba manual sin enviar nada
 
-1. En un Mac con Apple Silicon, abre **Freevibe.app** desde Aplicaciones. En la esquina inferior y en Ajustes comprueba **0.7.1**.
+1. En un Mac con Apple Silicon, abre **Freevibe.app** desde Aplicaciones. En la esquina inferior y en Ajustes comprueba **0.7.2**.
 2. Elige una carpeta vacía de prueba desde **Crear proyecto**. Para reproducir el recorrido sin contactar con una IA, deja el mensaje sin enviar.
 3. En el editor pega una captura de ejemplo con ⌘V. También puedes pulsar el clip o arrastrar un archivo. Abre la miniatura, pulsa Escape y quita la imagen con su cruz. El texto sigue en el cuadro.
 4. Pega 12 líneas de texto. Abre el bloque, cambia una línea y elige **Guardar bloque**. También puedes pasarlo al cuadro para editarlo en línea.
@@ -19,7 +19,7 @@ Prepara el entorno de macOS y genera el paquete siguiendo [las instrucciones de 
 ```bash
 export FVBASE="$HOME/Library/Caches/FreevibeBuild"
 export QA_APP="$(node -p "require(process.env.FVBASE+'/packages/darwin-arm64-check.json').installed")"
-export QA_EXPECT_VERSION=0.7.1 QA_LIGHT=1
+export QA_EXPECT_VERSION=0.7.2 QA_LIGHT=1
 codesign --verify --deep --strict "$QA_APP"
 unset QA_HOME QA_LOCAL_PROFILE QA_ISOLATED_VERSION QA_OCCUPIED QA_LANGUAGE QA_RETINA QA_PROJECT_LOCAL
 QA_071=main QA_SCRIPT=desktop/respuesta071.mjs node desktop/qa.mjs
@@ -69,3 +69,10 @@ Para comprobar perfiles, crea en una **copia de prueba** de la 0.6.2 un perfil c
 Se estudió el [repositorio T3 Code](https://github.com/pingdotgg/t3code) en la revisión [808c5956](https://github.com/pingdotgg/t3code/tree/808c5956bc82cc9cd89dd8310eb30483fc3ff3b7/apps/web/src). La implementación de FreeVibe es propia. Se contrastaron el [editor](https://github.com/pingdotgg/t3code/blob/808c5956bc82cc9cd89dd8310eb30483fc3ff3b7/apps/web/src/components/chat/ChatComposer.tsx), sus [archivos adjuntos](https://github.com/pingdotgg/t3code/blob/808c5956bc82cc9cd89dd8310eb30483fc3ff3b7/apps/web/src/components/chat/composerAttachmentFiles.ts), el [historial](https://github.com/pingdotgg/t3code/blob/808c5956bc82cc9cd89dd8310eb30483fc3ff3b7/apps/web/src/components/chat/composerPromptHistory.ts), los [borradores](https://github.com/pingdotgg/t3code/blob/808c5956bc82cc9cd89dd8310eb30483fc3ff3b7/apps/web/src/composerDraftStore.ts) y la [lógica de envío](https://github.com/pingdotgg/t3code/blob/808c5956bc82cc9cd89dd8310eb30483fc3ff3b7/apps/web/src/composer-logic.ts). No se ejecutó el proyecto de referencia.
 
 La integración utiliza las capacidades documentadas para [imágenes en Codex CLI](https://developers.openai.com/codex/cli/reference/), [visión en Anthropic](https://platform.claude.com/docs/en/build-with-claude/vision), [contenido en ACP](https://agentclientprotocol.com/protocol/content), [visión en Ollama](https://docs.ollama.com/capabilities/vision) y [datos de contexto en Claude Code](https://code.claude.com/docs/en/statusline). La presencia de un dato concreto varía según modelo, cliente y cuenta.
+
+## Arena en la 0.7.2
+
+1. Abre Arena y busca «premium». Comprueba que se muestran solo modelos compatibles de API con precio de salida superior a 3 USD por millón de tokens.
+2. Activa las herramientas locales y abre Mis cuentas con sesiones de prueba de Claude Code y Codex. Elige un modelo, cambia de filtro y añade un segundo participante.
+3. Verifica que la confirmación distingue la cuota del plan del gasto de API. Cancela y comprueba que no hay trabajo iniciado.
+4. Con clientes simulados, inicia una comparación. Revisa las dos copias, vota y comprueba que los nombres aparecen después del voto.

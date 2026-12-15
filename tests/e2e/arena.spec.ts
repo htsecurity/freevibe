@@ -148,6 +148,20 @@ test("arena: pick models, confirm the paid run, watch it live, then results, vot
   await expect(choices).toHaveCount(3);
   await expect(target.locator('.ar-choice[data-free="true"] .ar-free')).toHaveCount(1);
   await expect(target.locator('.ar-choice[data-free="false"] .ar-price').first()).toContainText("/");
+  // Filtering never hides a ticked choice. Both paid lanes are premium, and a query may combine terms.
+  const offered = target.locator(".ar-choices:not(.ar-retained) .ar-choice:visible");
+  await target.locator(".ar-source[data-filter=paid]").click();
+  await expect(offered).toHaveCount(2);
+  await target.locator(".ar-source[data-filter=premium]").click();
+  await expect(offered.locator(".ar-premium")).toHaveCount(2);
+  await target.locator(".ar-filter input").fill("premium beta");
+  await expect(offered).toHaveCount(1);
+  await offered.locator(".ar-pick-input").check();
+  await target.locator(".ar-source[data-filter=free]").click();
+  await expect(offered).toHaveCount(1);
+  await expect(target.locator(".ar-retained input:checked")).toHaveValue(BETA);
+  await target.locator(".ar-source[data-filter=all]").click();
+  await expect(offered).toHaveCount(3);
   for (const ref of [ALPHA, BETA, GAMMA]) {
     const box = target.locator(`.ar-pick-input[value="${ref}"]`);
     if (!(await box.isChecked())) await box.check();

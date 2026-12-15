@@ -71,7 +71,7 @@ export function blindResults(run: ArenaRunWire, context: ResultsContext, preview
   if (prior >= 0) win(prior);
   return el("section", { className: "ar-results blind", "aria-labelledby": "blind-title" }, [
     title, el("p", { text: t("arBlindNote") }),
-    el("p", { className: "ar-muted", text: t("arTotal") + " " + usd(run.result?.totalCostUsd ?? run.totalCostUsd) }),
+    el("p", { className: "ar-muted", text: t(run.models.some(ref => ref.startsWith("account/")) ? "arTotalApi" : "arTotal") + " " + usd(run.result?.totalCostUsd ?? run.totalCostUsd) }),
     cards, announce, result, el("div", { className: "ar-actions" }, [reveal]),
   ]);
 }

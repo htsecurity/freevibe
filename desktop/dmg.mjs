@@ -20,14 +20,14 @@ function background(){
   const c=createCanvas(660,426),g=c.getContext("2d");
   g.fillStyle="#f1f1f2";g.fillRect(0,0,660,426);
   g.fillStyle="#101113";g.fillRect(0,0,660,108);
-  g.font="600 31px Helvetica Neue"; g.fillStyle="white";g.fillText("Instala Freevibe",36,49);
+  g.font="600 31px Helvetica Neue"; g.fillStyle="white";g.fillText("Instala FreeVibe",36,49);
   g.font="17px Helvetica Neue";g.fillStyle="#c1c1c6";g.fillText("Arrastra la app a Aplicaciones",36,80);
   g.fillStyle="#ededf0";g.font="500 15px Helvetica Neue";g.textAlign="right";
   g.fillText("macOS",625,46);g.fillStyle="#bec0c3";g.fillText(silicon?"Apple Silicon":"Intel",625,72);
   g.textAlign="center";g.lineWidth=3.8;g.lineCap="round";g.lineJoin="round";g.strokeStyle="#131315";
   g.beginPath();g.moveTo(270,206);g.lineTo(390,206);g.moveTo(372,188);g.lineTo(390,206);g.lineTo(372,224);g.stroke();
   g.lineWidth=1;g.strokeStyle="#cacacf";g.beginPath();g.moveTo(35,331.5);g.lineTo(625,331.5);g.stroke();
-  g.fillStyle="#222225";g.font="500 17px Helvetica Neue";g.fillText("Abre Freevibe desde Aplicaciones.",330,364);
+  g.fillStyle="#222225";g.font="500 17px Helvetica Neue";g.fillText("Abre FreeVibe desde Aplicaciones.",330,364);
   g.font="15px Helvetica Neue";g.fillStyle="#535358";g.fillText("Drag the app to Applications and open it from there.",330,389);
   return c.toBuffer("image/png");
 }

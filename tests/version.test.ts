@@ -6,8 +6,8 @@ import { VERSION } from "../src/version.js";
 describe("version", () => {
   it("uses the release name on desktop and preserves patch information", () => {
     expect(displayVersion("0.7.0")).toBe("0.7");
-    expect(displayVersion("0.7.1")).toBe("0.7.1");
-    expect(docTitleOf("Club","Inicio","0.7.1")).toBe("Club · FreeVibe 0.7.1");
+    expect(displayVersion("0.7.2")).toBe("0.7.2");
+    expect(docTitleOf("Club","Inicio","0.7.2")).toBe("Club · FreeVibe 0.7.2");
     expect(displayVersion("0.6.2")).toBe("0.6.2");
     expect(displayVersion("0.7.0-beta.1")).toBe("0.7.0-beta.1");
     expect(docTitleOf("Club", "Inicio", "0.7.0")).toBe("Club · FreeVibe 0.7");

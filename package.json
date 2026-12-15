@@ -1,6 +1,6 @@
 {
   "name": "freevibe",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Free AI coding gateway and local workspace. Build small apps offline, review changes with Codex or Claude Code, and track your plan limits.",
   "license": "MIT",
   "author": "htsecurity",

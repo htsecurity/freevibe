@@ -9,8 +9,8 @@ RequestExecutionLevel user
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Freevibe"
 !define APPROOT "$LOCALAPPDATA\Programs\Freevibe"
 
-Name "Freevibe"
-BrandingText "Freevibe   ·   ${VERSION}"
+Name "FreeVibe"
+BrandingText "FreeVibe   ·   ${VERSION}"
 OutFile "${OUTPUT}"
 InstallDir "${APPROOT}"
 SetCompressor /SOLID lzma
@@ -20,9 +20,9 @@ ShowUninstDetails nevershow
 Icon "${ICON}"
 UninstallIcon "${ICON}"
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey /LANG=1033 "ProductName" "Freevibe"
+VIAddVersionKey /LANG=1033 "ProductName" "FreeVibe"
 VIAddVersionKey /LANG=1033 "CompanyName" "htsecurity"
-VIAddVersionKey /LANG=1033 "FileDescription" "Freevibe Desktop Installer"
+VIAddVersionKey /LANG=1033 "FileDescription" "FreeVibe Desktop Installer"
 VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1033 "ProductVersion" "${VERSION}"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "Freevibe contributors"

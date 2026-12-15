@@ -36,7 +36,7 @@ function laneCard(lane) {
     const card = el("article", { className: "ar-lane", dataset: { slot: slotOf(lane.lane), status: lane.status }, "aria-label": lane.model }, [
         el("header", { className: "ar-lane-head" }, [
             el("span", { className: "ar-swatch", "aria-hidden": "true" }),
-            el("div", { className: "ar-names" }, [el("h3", { className: "ar-model", text: shortModel(lane.model), title: lane.model }), el("span", { className: "ar-provider", text: lane.provider })]),
+            el("div", { className: "ar-names" }, [el("h3", { className: "ar-model", text: shortModel(lane.model), title: lane.model }), el("span", { className: "ar-provider", text: lane.model.startsWith("account/") ? t("arQuota") : lane.provider })]),
             badge,
             status,
         ]),
@@ -48,7 +48,7 @@ function laneCard(lane) {
     ]);
     const segment = el("span", { className: "ar-seg", dataset: { slot: slotOf(lane.lane) }, title: lane.model });
     return {
-        card, cost: createCounter(costNode, usd, lane.costUsd), fill, status, badge, tokens: tokenStat.value, requests: requestStat.value, time: timeStat.value,
+        card, cost: createCounter(costNode, lane.model.startsWith("account/") ? () => t("arPlanShort") : usd, lane.costUsd), fill, status, badge, tokens: tokenStat.value, requests: requestStat.value, time: timeStat.value,
         activity, mismatch, segment, labels: [tokenStat.label, requestStat.label, timeStat.label],
     };
 }
@@ -62,7 +62,7 @@ export function mountRace(run, onStop) {
     const capText = el("span", { className: "ar-cap" });
     const capFill = el("span", { className: "ar-capfill" });
     const boardClock = el("span", { className: "ar-clock ar-num" });
-    const totalLabel = el("span", { className: "ar-total-label", text: t("arTotal") });
+    const totalLabel = el("span", { className: "ar-total-label", text: t(run.models.some(ref => ref.startsWith("account/")) ? "arTotalApi" : "arTotal") });
     const stop = el("button", { type: "button", className: "btn btn-danger ar-stop", text: t("arStop") });
     stop.addEventListener("click", () => {
         stop.disabled = true;
@@ -104,7 +104,7 @@ export function mountRace(run, onStop) {
         shareLabel.textContent = split.basis === "tokens" ? t("arShareTokens") : t("arShareCost");
         for (const share of split.parts)
             parts.get(share.lane)?.segment.style.setProperty("--share", String(share.fraction));
-        const cheapest = cheapestLanes(list);
+        const cheapest = list.some(lane => lane.model.startsWith("account/")) ? new Set() : cheapestLanes(list);
         for (const lane of list) {
             const part = parts.get(lane.lane);
             if (part === undefined)
@@ -161,7 +161,7 @@ export function mountRace(run, onStop) {
             linkNote.hidden = up;
         },
         relabel() {
-            totalLabel.textContent = t("arTotal");
+            totalLabel.textContent = t(run.models.some(ref => ref.startsWith("account/")) ? "arTotalApi" : "arTotal");
             stop.textContent = t(stop.disabled ? "arStopping" : "arStop");
             linkNote.textContent = t("arLink");
             for (const part of parts.values()) {

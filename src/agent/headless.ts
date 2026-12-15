@@ -18,10 +18,12 @@ import { createSpendMeter, savedCeiling, type Billing, type SpendMeter } from ".
 import type { WebHostPolicy } from "./tools/web.js";
 import { DOCS_HOSTS, isDocsHost, normalizeHost } from "./tools/web-hosts.js";
 import type { LiveModelInfo } from "../providers/live-catalog.js";
-import type { AgentEvent, AgentHost, EscalationSignal, HistoryEntry, LoopError, PermissionMode, PermissionRequest, Tool, TurnSummary } from "./types.js";
+import type { Redactor, Transport, AgentEvent, AgentHost, EscalationSignal, HistoryEntry, LoopError, PermissionMode, PermissionRequest, Tool, TurnSummary } from "./types.js";
 import type { Lang } from "../lib/lang.js";
 
 export interface HeadlessOptions {
+  /** A verified, single managed account turn. Never enable native tools or inherit gateway fallback. */
+  readonly accountTurn?: { readonly model: string; readonly open: (filter: Redactor) => Transport };
   readonly executor: Executor;
   readonly gateway: EmbeddedGateway;
   readonly prompt: string;
@@ -344,7 +346,10 @@ export async function runHeadless(options: HeadlessOptions): Promise<HeadlessRes
   live.session = session;
   const deadline = withDeadline(options.signal, options.deadlineMs);
   try {
-    const summary = await session.runTurn(options.prompt, deadline.signal);
+    const plan = options.accountTurn;
+    const summary = await session.runTurn(options.prompt, deadline.signal, plan && {
+      model: plan.model, transport: plan.open(session.redactor), mode: "ask", nativeProject: false,
+    });
     const ended = summary.stoppedBy === "error" && failure !== undefined ? { error: failure } : {};
     return { code: exitCode(summary, refused, options, deadline), summary, refusedProjectTask, refusedActions: [...refusedActions], ...ended };
   } finally {

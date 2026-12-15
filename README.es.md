@@ -11,7 +11,7 @@
 <p align="center">Trabaja con Claude Code, Codex, Gemini mediante Google Antigravity o Grok Build. Mira qué archivos cambian, comprueba las pruebas y decide qué conservar.</p>
 
 <p align="center">
-  <strong><a href="https://htsecurity.github.io/freevibe/#descarga">Descargar para Mac o Windows</a></strong> · <a href="https://htsecurity.github.io/freevibe/#demo">Probar la demo de reservas</a> · <a href="https://htsecurity.github.io/freevibe/guia.html">Guía de escritorio</a> · <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.7.1">v0.7.1</a>
+  <strong><a href="https://htsecurity.github.io/freevibe/#descarga">Descargar para Mac o Windows</a></strong> · <a href="https://htsecurity.github.io/freevibe/#historia">Conoce FreeVibe en vídeo</a> · <a href="https://htsecurity.github.io/freevibe/#demo">Probar la demo de reservas</a> · <a href="https://htsecurity.github.io/freevibe/guia.html">Guía de escritorio</a> · <a href="https://github.com/htsecurity/freevibe/releases/tag/v0.7.2">v0.7.2</a>
 </p>
 
 <p align="center"><a href="https://htsecurity.github.io/freevibe/#chat"><img src="https://raw.githubusercontent.com/htsecurity/freevibe/main/docs/media/fv/chat-071.png" width="100%" alt="FreeVibe lee el proyecto, enseña una prueba fallida y edita un archivo. En el editor se puede enviar ahora o dejar en cola."></a><br>
@@ -19,7 +19,9 @@
 
 <p align="center"><a href="#instalar">Instalar</a> | <a href="#empieza">Empieza</a> | <a href="#mira-el-tutorial">Vídeo</a> | <a href="#novedades-de-la-v06">Novedades</a> | <a href="#así-se-ve">Capturas</a> | <a href="#preguntas-frecuentes">Preguntas frecuentes</a></p>
 
-## FreeVibe 0.7.1 · Escritorio
+## FreeVibe 0.7.2 · Escritorio
+
+**Arena** · Compara de dos a seis modelos y vota antes de ver sus nombres. Filtra por **Premium** para las API de gama alta. En **Mis cuentas** puedes elegir modelos disponibles en Claude Code y Codex si tienes una sesión activa y las herramientas locales habilitadas. Puedes combinar los dos orígenes. Revisa la cuota del plan y el coste de las API antes de empezar.
 
 Prueba <b>Plantillas sin cuenta</b> para crear una página de reservas sin conexión. Para tu propio proyecto, elige una carpeta de confianza y conecta un agente. Las suscripciones compatibles usan la cuota de tu plan. Las API pueden tener coste aparte.
 
@@ -38,7 +40,7 @@ El DMG para Apple Silicon tiene firma local ad hoc y carece de notarización. El
 Instala esta versión directamente desde GitHub. Para la aplicación de escritorio puedes saltarte estos comandos.
 
 ```bash
-npm install -g https://github.com/htsecurity/freevibe/releases/download/v0.7.1/freevibe-0.7.1.tgz
+npm install -g https://github.com/htsecurity/freevibe/releases/download/v0.7.2/freevibe-0.7.2.tgz
 ```
 
 > Las demás opciones para la terminal usan la versión publicada en npm, que puede ser anterior.

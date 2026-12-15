@@ -158,6 +158,13 @@ export function activityText(activity) {
 export const isWorking = (status) => status === "starting" || status === "running";
 /** The short model name a card shows: what follows the provider. */
 export function shortModel(ref) {
+    if (ref.startsWith("account/claude/")) {
+        const id = ref.slice("account/claude/".length);
+        const label = id.replace(/^claude-(opus|sonnet|haiku)-(\d+)-(\d+)$/u, (_, family, major, minor) => family.charAt(0).toUpperCase() + family.slice(1) + " " + major + "." + minor);
+        return "Claude Code · " + label;
+    }
+    if (ref.startsWith("account/codex/"))
+        return "Codex · " + ref.slice("account/codex/".length).replace(/^gpt-/u, "GPT-");
     const slash = ref.indexOf("/");
     return slash < 0 ? ref : ref.slice(slash + 1);
 }

@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.7.2 — Arena (2026-12-15)
+
+### Español
+
+- **Arena en la app de escritorio y la interfaz web.** Elige entre dos y seis modelos. Puedes combinar una sesión de Claude Code o Codex con una API y comparar propuestas en copias separadas.
+- **Premium** muestra los modelos de API compatibles cuyo precio de salida conocido supera los 3 USD por millón de tokens. **API de pago** incluye también los de menor precio. La búsqueda y los filtros conservan tu selección.
+- **Mis cuentas** consulta los modelos disponibles al abrir ese filtro. Requiere una sesión activa en el cliente correspondiente y las herramientas locales habilitadas. El acceso depende de tu plan.
+- Antes de empezar, Arena distingue el uso de cuota del coste de API y comprueba de nuevo los modelos y precios. El juez y la terminal conservan sus catálogos anteriores.
+
+### English
+
+- **Arena in the desktop app and web interface.** Choose two to six models. Mix Claude Code or Codex sessions with an API and compare proposals in separate copies.
+- **Premium** shows compatible API models with a known output rate above USD 3 per million tokens. **Paid API** also includes lower-priced choices. Searching or switching filters keeps your picks.
+- **My accounts** checks available models when you open the filter. Sign in to the corresponding client and enable local tools. Your plan determines access.
+- Before a run, Arena distinguishes plan usage from API charges and rechecks models and prices. The judge and CLI keep their existing catalogs.
+
 ## v0.7.1 — FreeVibe para escritorio / FreeVibe desktop (2026-12-15)
 
 ### Español

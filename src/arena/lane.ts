@@ -22,10 +22,12 @@ import { activityAfter, cleanText } from "./activity.js";
 import { cloneSnapshot, type ProjectSnapshot } from "./copy.js";
 import { copyChanges, findPreview, runCheck } from "./results.js";
 import { createEventLog, writeLaneDiffs } from "./store.js";
+import { accountTransport, type ArenaAccount } from "./account.js";
 import { withLaneTransport } from "./transport.js";
 import type { ArenaSpec, CheckResult, LaneActivity, LaneError, LaneResult, LaneState, LaneStatus, StopReason } from "./types.js";
 
 export interface LaneInput {
+  readonly account?: ArenaAccount;
   readonly runId: string;
   readonly lane: number;
   readonly model: string;
@@ -215,7 +217,7 @@ export function createLane(input: LaneInput): Lane {
     const other = event.origin.provider !== provider || !sameModelId(modelId, event.origin.model) || (event.origin.served !== undefined && !sameModelId(modelId, event.origin.served));
     state = {
       ...state,
-      costUsd: totals?.totalCostUsd ?? state.costUsd,
+      costUsd: input.account ? 0 : totals?.totalCostUsd ?? state.costUsd,
       promptTokens: totals?.totalPromptTokens ?? state.promptTokens,
       completionTokens: totals?.totalCompletionTokens ?? state.completionTokens,
       requests: totals?.totalRequests ?? state.requests,
@@ -253,6 +255,7 @@ export function createLane(input: LaneInput): Lane {
     if (activity !== undefined) showActivity(activity, event.type === "tool-start");
   };
 
+  const account = input.account;
   const headless = async (executor: HostExecutor, gateway: EmbeddedGateway): Promise<HeadlessResult> => runHeadless({
     executor,
     gateway,
@@ -262,7 +265,11 @@ export function createLane(input: LaneInput): Lane {
     liveModels: input.liveModels,
     allowEdits: true,
     allowCommands: [...(input.spec.check === undefined ? [] : [input.spec.check]), ...(input.spec.allowCommands ?? [])],
-    budgetUsd: input.spec.caps.maxCostPerLaneUsd,
+    budgetUsd: input.account ? 0 : input.spec.caps.maxCostPerLaneUsd,
+    ...(account ? { accountTurn: {
+      model: input.model,
+      open: filter => accountTransport(account, input.copyPath, filter, input.lang === "es"),
+    } } : {}),
     // A paid model's context window is sized so one request costs about this much: never more than the
     // lane's own cap, so a single answer cannot pass the cap by much (caps are checked after each answer).
     maxStepUsd: stepUsdFor(input.spec.caps.maxCostPerLaneUsd),
@@ -314,9 +321,9 @@ export function createLane(input: LaneInput): Lane {
         secrets = [...new Set([...secrets, ...gateway.secrets()])];
         executor = await createHostExecutor({ root: input.copyPath, providerEnvNames: allProviderEnvNames(gateway.runtime().catalog), secretValues: secrets });
         const startedAt = input.clock();
-        tracker = new SessionStatsTracker(startedAt, undefined, costOfCall);
+        tracker = new SessionStatsTracker(startedAt, undefined, input.account ? () => 0 : costOfCall);
         update({ status: "running", startedAt, activity: { kind: "thinking" } }, true);
-        headlessResult = await headless(executor, withLaneTransport(gateway, provider, modelId));
+        headlessResult = await headless(executor, input.account ? gateway : withLaneTransport(gateway, provider, modelId));
       } catch (error) {
         update({ error: crashError(cleanText(error instanceof Error ? error.message : String(error), secrets, 200)) });
       } finally {

@@ -10,6 +10,10 @@ import { fill } from "../../agent/service/card-spec.js";
 import { wireText } from "../../agent/service/detail-reveal.js";
 import { redactValue } from "../../agent/service/event-redact.js";
 import { arenaCapable, arenaPickerOrder, DEFAULT_MAX_COST_USD, DEFAULT_MAX_REQUESTS, DEFAULT_MINUTES, MAX_LANES, defaultArenaModels, estimateWorstCase, leaderboardOf, listRuns, loadLaneDiffs, loadRun, parseArenaSpec, saveVote, } from "../../arena/index.js";
+import { sameRates, rateChange } from "../arena/service.js";
+import { capProblems } from "../../arena/models.js";
+import { accountChoices } from "../arena/accounts.js";
+import { isPremiumPrice } from "../../models/price-tier.js";
 import { ARENA_DIFFS_PATH, arenaRunPath, arenaStartBodySchema, arenaVoteBodySchema, WEB_MIN_LANES } from "../arena/schemas.js";
 import { judge, judgeChoices } from "../arena/judge-route.js";
 import { leaderWire, laneWire, recordWire, snapshotWire, summaryWire } from "../arena/wire.js";
@@ -45,15 +49,21 @@ const previewUrlOf = (context) => {
 const usdText = (value) => `$${value.toFixed(2)}`;
 function modelWire(model) {
     return {
+        ...(isPremiumPrice(model) ? { premium: true } : {}),
         ref: model.ref, name: model.displayName, provider: model.providerId, providerName: model.providerName, free: model.isFree,
         inPer1M: model.inputPer1M, outPer1M: model.outputPer1M, ...(model.capabilitySource === "measured" ? { score: model.coding } : {}),
     };
+}
+async function planModels(context) {
+    requireValid(emptyBodySchema, context.body);
+    const { models } = await accountChoices(context);
+    sendOk(context.res, redactValue({ models }, redactorOf(context)));
 }
 async function models(context) {
     const { services } = context;
     // One discovery for both lists: the race's models are the tool-capable ones among the judge's.
     const [judges, projects, features] = await Promise.all([services.arena.judgeModels(), services.hub.projects(), services.features()]);
-    const live = judges.live.filter(arenaCapable);
+    const live = judges.live.filter(m => arenaCapable(m) && !m.ref.startsWith("account/"));
     const wire = {
         models: [...live].sort(arenaPickerOrder).map(modelWire),
         defaults: defaultArenaModels(live, { minLanes: WEB_MIN_LANES, fillFromLocal: true, fillWithPaid: true }),
@@ -110,16 +120,35 @@ async function start(context) {
     if (!parsed.ok)
         throw startRefusal(parsed.error);
     // The engine checks the models again; checking here first means an unknown name is never priced as paid.
-    const { live, problem } = await services.arena.checkModels(parsed.spec.models);
+    const accountRefs = parsed.spec.models.filter(ref => ref.startsWith("account/"));
+    const gatewayRefs = parsed.spec.models.filter(ref => !ref.startsWith("account/"));
+    const { live, problem } = await services.arena.checkModels(gatewayRefs);
     if (problem !== undefined) {
         await auditStart(context, body, "refused", problem.code);
         throw startRefusal(problem);
     }
-    const estimate = estimateWorstCase(parsed.spec, live);
-    if (estimate.needsConfirmation && body.confirmPaid !== true) {
-        throw new PlaneError(409, "refused", fill(ARENA_COPY.confirmPaid, { usd: usdText(estimate.worstCaseUsd) }), undefined, undefined, { needsConfirmation: true, worstCaseUsd: estimate.worstCaseUsd });
+    const gatewaySpec = { ...parsed.spec, models: gatewayRefs };
+    const invalidCap = capProblems(gatewaySpec, live);
+    if (invalidCap)
+        throw startRefusal(invalidCap);
+    const estimate = estimateWorstCase(gatewaySpec, live);
+    if (body.paidRates && !sameRates(body.paidRates, estimate.lanes)) {
+        throw new PlaneError(409, "refused", rateChange, undefined, undefined, { reason: "rates-changed" });
     }
-    const started = await services.arena.start(input, services.lang());
+    const usesAccount = accountRefs.length > 0;
+    if (usesAccount && !(await services.features()).webShell) {
+        throw new PlaneError(403, "forbidden", { es: "Las herramientas locales están desactivadas.", en: "Local tools are disabled." });
+    }
+    if ((usesAccount && body.confirmAccount !== true) || (estimate.needsConfirmation && body.confirmPaid !== true)) {
+        const message = usesAccount
+            ? { es: "Confirma el uso de cuota de tus cuentas.", en: "Confirm use of your account quota." }
+            : fill(ARENA_COPY.confirmPaid, { usd: usdText(estimate.worstCaseUsd) });
+        throw new PlaneError(409, "refused", message, undefined, undefined, {
+            needsConfirmation: true, worstCaseUsd: estimate.worstCaseUsd, ...(usesAccount ? { usesAccount: true } : {}),
+        });
+    }
+    const plans = usesAccount ? (await accountChoices(context, accountRefs, projectRoot)).plans : undefined;
+    const started = await services.arena.start(input, services.lang(), plans, estimate.lanes.filter(lane => !lane.isFree));
     if (!started.ok) {
         if ("busy" in started)
             throw busyError(context.services.arena.runningId());
@@ -227,6 +256,7 @@ async function preview(context) {
     sendOk(context.res, { origin: `http://127.0.0.1:${server.port}` });
 }
 export const ARENA_ROUTES = [
+    { method: "POST", path: "/app/api/arena/account-models", access: "session", bodyLimit: WEB_SMALL_BODY_BYTES, handle: planModels },
     { method: "GET", path: "/app/api/arena/models", access: "session", handle: models },
     { method: "GET", path: "/app/api/arena/runs", access: "session", handle: history },
     { method: "POST", path: "/app/api/arena/runs", access: "session", handle: start },

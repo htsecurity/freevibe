@@ -6,14 +6,29 @@
  * judge per run in flight (judge-design "Web"). Everything closes at shutdown, in-flight judges included.
  */
 import { startEmbeddedGateway, type EmbeddedGateway } from "../../agent/gateway/embedded.js";
+import type { ArenaAccounts } from "../../arena/account.js";
 import { gatewayModelTargets } from "../../agent/session-window.js";
 import {
-  arenaCapable, modelProblems, startArena, startPreviewServer,
-  type ArenaHandle, type ArenaSpecInput, type ArenaStartError, type PreviewServer, type StartArenaResult,
+  arenaCapable, modelProblems, parseArenaSpec, estimateWorstCase, startArena, startPreviewServer,
+  type ArenaHandle, type LaneEstimate, type ArenaSpecInput, type ArenaStartError, type PreviewServer, type StartArenaResult,
 } from "../../arena/index.js";
 import type { Lang } from "../../lib/lang.js";
 import { freevibePaths } from "../../lib/paths.js";
 import { discoverAllReadyModels, type LiveModelInfo } from "../../providers/live-catalog.js";
+
+type PaidRate = Pick<LaneEstimate, "model" | "inputPer1M" | "outputPer1M">;
+
+export const rateChange = {
+  es: "Ha cambiado el precio o la lista de modelos de pago. Vuelve a abrir Arena y revisa la selección.",
+  en: "The rates or paid models changed. Reopen Arena and review your selection.",
+} as const;
+
+/** A browser can sort the catalog differently. Same number of paid lanes and same rate for each. */
+export function sameRates(confirmed: readonly PaidRate[], actual: readonly LaneEstimate[]): boolean {
+  const paid = actual.filter(lane => !lane.isFree);
+  return confirmed.length === paid.length && paid.every(lane => confirmed.some(rate =>
+    rate.model === lane.model && rate.inputPer1M === lane.inputPer1M && rate.outputPer1M === lane.outputPer1M));
+}
 
 /** Finished runs kept in memory (their snapshot answers until run.json is read instead). */
 const KEPT_FINISHED = 10;
@@ -60,7 +75,7 @@ export interface ArenaService {
   /** The live models plus the engine's own model check, so an unknown name is never priced as paid. */
   checkModels(models: readonly string[]): Promise<ArenaModelCheck>;
   /** Starts a run on the arena's gateway with the same model list the picker showed. */
-  start(input: ArenaSpecInput, lang: Lang): Promise<ArenaStartOutcome>;
+  start(input: ArenaSpecInput, lang: Lang, accounts?: ArenaAccounts, rates?: readonly PaidRate[]): Promise<ArenaStartOutcome>;
   /** A run started by this process (running or recently finished). */
   handle(runId: string): ArenaHandle | undefined;
   /** Whether any run is still going. */
@@ -144,12 +159,19 @@ export function createArenaService(options: ArenaServiceOptions = {}): ArenaServ
       const problem = modelProblems(models, all, (ref) => gatewayModelTargets(ready, ref));
       return { live, ...(problem !== undefined ? { problem } : {}) };
     },
-    async start(input, lang) {
+    async start(input, lang, accounts, rates) {
       if (closed || starting || running.size > 0) return { ok: false, busy: true };
       starting = true;
       try {
         const { gateway: ready, live } = await capable();
-        const started = await startArena(input, { gateway: ready, liveModels: live, lang, ...(options.throttleMs !== undefined ? { throttleMs: options.throttleMs } : {}) });
+        // Discovery may have changed between the confirmation dialog and taking the run slot.
+        const parsed = parseArenaSpec(input);
+        if (!parsed.ok) return parsed;
+        const refs = parsed.spec.models.filter(ref => !accounts?.has(ref));
+        if (rates && !sameRates(rates, estimateWorstCase({ ...parsed.spec, models: refs }, live).lanes)) {
+          return { ok: false, error: { code: "invalid-spec", fields: ["models"], message: rateChange } };
+        }
+        const started = await startArena(input, { gateway: ready, liveModels: live, accounts, lang, ...(options.throttleMs !== undefined ? { throttleMs: options.throttleMs } : {}) });
         if (started.ok) keep(started.handle);
         // Shut down while the copies were made: the run never outlives the app.
         if (started.ok && closed) started.handle.stop();

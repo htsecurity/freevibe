@@ -21,6 +21,14 @@ export const arenaStartBodySchema = z.object({
   check: plainText(MAX_COMMAND_CHARS).optional(),
   /** A trusted project of the hub to copy into every lane; absent: an empty folder. */
   pid: pidSchema.optional(),
+  /** What the page displayed. An outdated list must never extend the scope of consent. */
+  paidRates: z.array(z.object({
+    model: modelRefSchema,
+    inputPer1M: z.number().finite().min(0),
+    outputPer1M: z.number().finite().min(0),
+  }).strict()).max(MAX_LANES).optional(),
+  /** Separate consent to use the quota of the selected installed clients. */
+  confirmAccount: z.literal(true).optional(),
   /** The owner saw the worst-case cost of the paid lanes and said yes. */
   confirmPaid: z.literal(true).optional(),
 }).strict();

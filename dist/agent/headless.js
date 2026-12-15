@@ -227,7 +227,10 @@ export async function runHeadless(options) {
     live.session = session;
     const deadline = withDeadline(options.signal, options.deadlineMs);
     try {
-        const summary = await session.runTurn(options.prompt, deadline.signal);
+        const plan = options.accountTurn;
+        const summary = await session.runTurn(options.prompt, deadline.signal, plan && {
+            model: plan.model, transport: plan.open(session.redactor), mode: "ask", nativeProject: false,
+        });
         const ended = summary.stoppedBy === "error" && failure !== undefined ? { error: failure } : {};
         return { code: exitCode(summary, refused, options, deadline), summary, refusedProjectTask, refusedActions: [...refusedActions], ...ended };
     }

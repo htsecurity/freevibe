@@ -3,7 +3,7 @@ import { planeGet, planePost } from "../api.js";
 import type { PlaneResult } from "../envelope.js";
 import type { ArenaDiffsWire, ArenaHistoryWire, ArenaJudgeWire, ArenaModelsWire, ArenaRunWire } from "../../src/web/protocol-arena.js";
 import type { StartRequest } from "./form-model.js";
-import { diffsOf, historyOf, judgeOf, modelsOf, previewOf, runOf, startOf, voteOf } from "./checks.js";
+import { accountModelsOf, diffsOf, historyOf, judgeOf, modelsOf, previewOf, runOf, startOf, voteOf } from "./checks.js";
 
 export type { StartRequest } from "./form-model.js";
 
@@ -18,6 +18,7 @@ export interface JudgeRequest {
 const RUNS = "/app/api/arena/runs";
 
 export const arenaApi = {
+  accountModels: () => planePost("/app/api/arena/account-models", {}, accountModelsOf),
   models: (): Promise<PlaneResult<ArenaModelsWire>> => planeGet("/app/api/arena/models", modelsOf),
   history: (): Promise<PlaneResult<ArenaHistoryWire>> => planeGet(RUNS, historyOf),
   run: (runId: string): Promise<PlaneResult<ArenaRunWire>> => planeGet(`${RUNS}/${runId}`, runOf),

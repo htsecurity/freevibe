@@ -190,7 +190,22 @@ function modelOf(value: unknown): ArenaModelWire | undefined {
   const [ref, name, provider, providerName] = [str(value.ref), str(value.name), str(value.provider), str(value.providerName)];
   const [inPer1M, outPer1M, score] = [num(value.inPer1M), num(value.outPer1M), num(value.score)];
   if (ref === undefined || name === undefined || provider === undefined || providerName === undefined || inPer1M === undefined || outPer1M === undefined) return undefined;
-  return { ref, name, provider, providerName, free: value.free, inPer1M, outPer1M, ...(score !== undefined ? { score } : {}) };
+  const account = value.account;
+  if (value.premium !== undefined && (value.premium !== true || value.free)) return undefined;
+  if (account !== undefined && ((account !== "claude" && account !== "codex") || value.free || value.premium
+    || !ref.startsWith(`account/${account}/`) || provider !== account || !/^[a-z0-9][a-z0-9._-]{0,89}$/u.test(ref.split("/")[2] ?? "")
+    || /^(?:auto|default|latest|opus|sonnet|haiku|best|recommended)$/u.test(ref.split("/")[2] ?? "")
+    || ref.split("/").length !== 3 || inPer1M !== 0 || outPer1M !== 0)) return undefined;
+  if (!account && ref.startsWith("account/")) return undefined;
+  return { ref, name, provider, providerName, free: value.free, inPer1M, outPer1M, ...(score !== undefined ? { score } : {}),
+    ...(account ? { account } : {}), ...(value.premium === true && !value.free ? { premium: true as const } : {}) };
+}
+
+export function accountModelsOf(value: unknown): readonly ArenaModelWire[] | undefined {
+  if (!isRecord(value)) return undefined;
+  const rows = listOf(value.models, modelOf);
+  if (!rows || rows.some(row => !row.account) || new Set(rows.map(row => row.ref)).size !== rows.length) return undefined;
+  return rows;
 }
 
 function judgeModelOf(value: unknown): ArenaJudgeModelWire | undefined {
@@ -213,7 +228,7 @@ export function modelsOf(value: unknown): ArenaModelsWire | undefined {
   const [models, defaults, caps] = [listOf(value.models, modelOf), strings(value.defaults), capsOf(value.caps)];
   const projects = listOf(value.projects, (item) => (isRecord(item) && typeof item.pid === "string" && PID.test(item.pid) && typeof item.name === "string" ? { pid: item.pid, name: item.name } : undefined));
   const [minLanes, maxLanes] = [num(value.minLanes), num(value.maxLanes)];
-  if (models === undefined || defaults === undefined || caps === undefined || projects === undefined || minLanes === undefined || maxLanes === undefined) return undefined;
+  if (models === undefined || models.some(row => row.account) || defaults === undefined || caps === undefined || projects === undefined || minLanes === undefined || maxLanes === undefined) return undefined;
   return { models, defaults, caps, projects, minLanes, maxLanes, checkAllowed: value.checkAllowed, ...judgeChoicesOf(value) };
 }
 

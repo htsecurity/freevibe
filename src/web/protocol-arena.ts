@@ -180,6 +180,9 @@ export type ArenaEventWire =
 
 /** A live model the arena can pin (eligible and tool-capable). */
 export interface ArenaModelWire {
+  /** Account quota and metered API credit must never be treated as the same payment method. */
+  readonly account?: "claude" | "codex";
+  readonly premium?: true;
   readonly ref: string;
   readonly name: string;
   readonly provider: string;

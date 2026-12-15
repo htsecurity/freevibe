@@ -27,7 +27,7 @@ static BOOL verified(NSURL *url) {
 }
 static void problem(NSString *reason) {
     NSAlert *alert = [[NSAlert alloc] init];
-    alert.messageText = @"No se pudo abrir FreeVibe 0.7.1";
+    alert.messageText = @"No se pudo abrir FreeVibe 0.7.2";
     alert.informativeText = reason;
     [alert addButtonWithTitle:@"Cerrar"];
     [alert runModal];
@@ -63,7 +63,7 @@ static NSURL *chooseProfile(NSURL *support,BOOL olderOpen,BOOL silent) {
     NSURL *standard=directory(support,@"Freevibe");
     NSURL *previous=directory(standard,@"Escritorio 0.6.2");
     NSURL *older=directory(standard,@"Escritorio 0.7");
-    NSURL *separate=directory(standard,@"Escritorio 0.7.1");
+    NSURL *separate=directory(standard,@"Escritorio 0.7.2");
     if (!exists(directory(previous,@"Workspace")) && exists(directory(standard,@"Workspace"))) previous=standard;
     if (!safe(previous) || !safe(older) || !safe(separate)) {
         if (!silent) problem(@"Comprueba la ubicación de los datos de FreeVibe.");
@@ -81,17 +81,17 @@ static NSURL *chooseProfile(NSURL *support,BOOL olderOpen,BOOL silent) {
     NSAlert *prompt=[[NSAlert alloc] init];
     if (next==AskSeparate) {
         prompt.messageText=@"Ya tienes otra versión de FreeVibe abierta";
-        prompt.informativeText=@"Puedes probar la 0.7.1 con un historial y ajustes separados. Para usar tus chats y ajustes habituales, guarda tu trabajo, cierra la otra versión y vuelve a abrir este acceso. No se moverá ningún proyecto.";
+        prompt.informativeText=@"Puedes probar la 0.7.2 con un historial y ajustes separados. Para usar tus chats y ajustes habituales, guarda tu trabajo, cierra la otra versión y vuelve a abrir este acceso. No se moverá ningún proyecto.";
         [prompt addButtonWithTitle:@"Abrir por separado"];
         [prompt addButtonWithTitle:@"Cancelar"];
         return [prompt runModal]==NSAlertFirstButtonReturn ? separate : nil;
     }
-    prompt.messageText=@"¿Dónde quieres continuar en FreeVibe 0.7.1?";
+    prompt.messageText=@"¿Dónde quieres continuar en FreeVibe 0.7.2?";
     prompt.informativeText=@"Cada perfil conserva sus chats y ajustes. Si usabas la 0.7 con tus chats habituales, elige el perfil habitual. Si la abriste por separado, elige su perfil de 0.7.";
     NSMutableArray<NSURL *> *profiles=[NSMutableArray array];
     if (hasPrevious) { [prompt addButtonWithTitle:@"Perfil habitual"]; [profiles addObject:previous]; }
     if (hasOlder) { [prompt addButtonWithTitle:@"Perfil separado de 0.7"]; [profiles addObject:older]; }
-    if (hasSeparate) { [prompt addButtonWithTitle:@"Perfil separado de 0.7.1"]; [profiles addObject:separate]; }
+    if (hasSeparate) { [prompt addButtonWithTitle:@"Perfil separado de 0.7.2"]; [profiles addObject:separate]; }
     [prompt addButtonWithTitle:@"Cancelar"];
     NSInteger choice=[prompt runModal]-NSAlertFirstButtonReturn;
     return choice>=0 && choice<(NSInteger)profiles.count ? profiles[choice] : nil;
@@ -99,8 +99,8 @@ static NSURL *chooseProfile(NSURL *support,BOOL olderOpen,BOOL silent) {
 int main(int argc, const char **argv) {
     @autoreleasepool {
         NSURL *base = NSBundle.mainBundle.bundleURL.URLByDeletingLastPathComponent;
-        NSURL *target = [base URLByAppendingPathComponent:@"FreeVibe-0.7.1/FreeVibe.app" isDirectory:YES];
-        BOOL ok = verified(target) && [[[NSBundle bundleWithURL:target] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] isEqual:@"0.7.1"];
+        NSURL *target = [base URLByAppendingPathComponent:@"FreeVibe-0.7.2/FreeVibe.app" isDirectory:YES];
+        BOOL ok = verified(target) && [[[NSBundle bundleWithURL:target] objectForInfoDictionaryKey:@"CFBundleShortVersionString"] isEqual:@"0.7.2"];
         if (argc == 2 && !strcmp(argv[1], "--check-policy")) {
             return route(NO,NO,NO)==UseSeparate && route(YES,NO,NO)==UsePrevious &&
                 route(YES,YES,NO)==AskSeparate && route(NO,YES,YES)==AskSeparate &&
@@ -110,7 +110,7 @@ int main(int argc, const char **argv) {
         NSApplication *app = [NSApplication sharedApplication];
         [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
         if (!ok) {
-            problem(@"No se encuentra la copia verificada. Mantén este acceso junto a la carpeta FreeVibe-0.7.1.");
+            problem(@"No se encuentra la copia verificada. Mantén este acceso junto a la carpeta FreeVibe-0.7.2.");
             return 7;
         }
         NSURL *support = [[NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask] firstObject];
@@ -138,7 +138,7 @@ int main(int argc, const char **argv) {
         [NSWorkspace.sharedWorkspace openApplicationAtURL:target configuration:options
             completionHandler:^(NSRunningApplication *running, NSError *error) {
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    if (error || !running) problem(@"Comprueba que la carpeta FreeVibe-0.7.1 sigue disponible y vuelve a intentarlo.");
+                    if (error || !running) problem(@"Comprueba que la carpeta FreeVibe-0.7.2 sigue disponible y vuelve a intentarlo.");
                     [NSApp terminate:nil];
                 });
             }];

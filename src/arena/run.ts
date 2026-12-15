@@ -14,6 +14,7 @@ import { getLang, type Lang } from "../lib/lang.js";
 import { freevibeHome, freevibePaths, freevibeWorkRoot } from "../lib/paths.js";
 import { discoverAllReadyModels, type LiveModelInfo } from "../providers/live-catalog.js";
 import { snapshotProject, type ProjectSnapshot } from "./copy.js";
+import { verifiedAccount, type ArenaAccounts } from "./account.js";
 import { createLane, type Lane } from "./lane.js";
 import { capProblems, modelProblems, parseArenaSpec } from "./models.js";
 import { arenaCopiesRoot, laneFolderName, newRunId, runMetaDir } from "./paths.js";
@@ -27,6 +28,8 @@ import type {
 export const DEFAULT_THROTTLE_MS = 100;
 
 export interface ArenaDeps {
+  /** This map is built after web-session consent. It is not part of the untrusted spec. */
+  readonly accounts?: ArenaAccounts;
   /** A running embedded gateway (the web hub's, a test's). Absent: one is started and closed at the end. */
   readonly gateway?: EmbeddedGateway;
   /**
@@ -86,7 +89,11 @@ interface Prepared {
 
 async function prepare(spec: ArenaSpec, deps: ArenaDeps, gateway: EmbeddedGateway, ownsGateway: boolean, clock: () => number): Promise<{ readonly ok: true; readonly prepared: Prepared } | { readonly ok: false; readonly error: ArenaStartError }> {
   const liveModels = deps.liveModels ?? await discoverAllReadyModels(gateway.runtime(), { ...(gateway.localInfo() ? { localInfo: gateway.localInfo() } : {}), marketCacheDir: freevibePaths().cache }).catch(() => []);
-  const problem = modelProblems(spec.models, liveModels, (ref) => gatewayModelTargets(gateway, ref)) ?? capProblems(spec, liveModels);
+  const gatewayRefs = spec.models.filter(ref => !verifiedAccount(ref, deps.accounts));
+  // The account namespace must never silently become a potentially billable API provider.
+  const available = liveModels.filter(m => !m.ref.startsWith("account/"));
+  const problem = modelProblems(gatewayRefs, available, (ref) => gatewayModelTargets(gateway, ref))
+    ?? capProblems({ ...spec, models: gatewayRefs }, available);
   if (problem !== undefined) return { ok: false, error: problem };
   const project = await resolveProject(spec.projectRoot);
   if (!project.ok) return project;
@@ -173,6 +180,7 @@ function launch(prepared: Prepared, deps: ArenaDeps, clock: () => number): Arena
   };
 
   lanes = spec.models.map((model, index) => createLane({
+    account: verifiedAccount(model, deps.accounts),
     runId, lane: index + 1, model, spec, gateway: prepared.gateway, openGateway: () => (deps.laneGateway ?? sameRuntimeGateway)(prepared.gateway), liveModels: prepared.liveModels, lang: deps.lang ?? getLang(),
     copyPath: path.join(prepared.copiesDir, laneFolderName(index + 1, model)), basePath: prepared.basePath, snapshot: prepared.snapshot,
     checkSignal: checkAbort.signal, clock, throttleMs: deps.throttleMs ?? DEFAULT_THROTTLE_MS,

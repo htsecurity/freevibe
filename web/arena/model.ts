@@ -182,6 +182,13 @@ export const isWorking = (status: ArenaLaneStatusWire): boolean => status === "s
 
 /** The short model name a card shows: what follows the provider. */
 export function shortModel(ref: string): string {
+  if (ref.startsWith("account/claude/")) {
+    const id = ref.slice("account/claude/".length);
+    const label = id.replace(/^claude-(opus|sonnet|haiku)-(\d+)-(\d+)$/u, (_, family: string, major: string, minor: string) =>
+      family.charAt(0).toUpperCase() + family.slice(1) + " " + major + "." + minor);
+    return "Claude Code · " + label;
+  }
+  if (ref.startsWith("account/codex/")) return "Codex · " + ref.slice("account/codex/".length).replace(/^gpt-/u, "GPT-");
   const slash = ref.indexOf("/");
   return slash < 0 ? ref : ref.slice(slash + 1);
 }

@@ -7,7 +7,9 @@
  */
 import { readFile } from "node:fs/promises";
 import { join, sep } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as client from "../src/direct/client.js";
+import * as clientModels from "../src/direct/project-models.js";
 import { PLANE_ROUTES } from "../src/web/plane.js";
 import { ARENA_ROUTES } from "../src/web/routes/arena.js";
 import { arenaStartBodySchema, arenaVoteBodySchema } from "../src/web/arena/schemas.js";
@@ -25,6 +27,7 @@ import { apiRig, type ApiRig } from "./helpers/web-api.js";
 
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const close of cleanup.splice(0).reverse()) await close();
 });
 
@@ -70,7 +73,7 @@ async function finished(r: Rig, runId: string): Promise<ArenaRunWire> {
 
 describe("arena route table and bodies", () => {
   it("every arena route is a session route of the plane, under /app/api/arena", () => {
-    expect(ARENA_ROUTES.length).toBe(10);
+    expect(ARENA_ROUTES.length).toBe(11);
     for (const route of ARENA_ROUTES) {
       expect(PLANE_ROUTES).toContain(route);
       expect(route.access).toBe("session");
@@ -78,6 +81,7 @@ describe("arena route table and bodies", () => {
     }
     const table = ARENA_ROUTES.map((route) => `${route.method} ${String(route.path)}`);
     expect(table).toContain("GET /app/api/arena/models");
+    expect(table).toContain("POST /app/api/arena/account-models");
     expect(table).toContain("POST /app/api/arena/runs");
     expect(table).toContain("POST /app/api/arena/preview");
   });
@@ -108,6 +112,8 @@ describe("arena route table and bodies", () => {
       { ...ok, caps: { maxCostPerLaneUsd: 1 } },
       { ...ok, caps: { maxCostUsd: -1 } },
       { ...ok, confirmPaid: false },
+      { ...ok, confirmAccount: false },
+      { ...ok, paidRates: [{ model: BETA, inputPer1M: -1, outputPer1M: 10 }] },
       { ...ok, task: "   " },
       { ...ok, task: "hi‮there" },
       { ...ok, pid: "../x" },
@@ -368,5 +374,136 @@ describe("the preview server and the shell's frame-src", () => {
     expect(page.status).toBe(200);
     expect(await page.text()).toBe("<h1>beta</h1>\n");
     expect(page.headers.get("content-security-policy")).toMatch(/^sandbox allow-scripts; connect-src http:\/\/127\.0\.0\.1:\d+ http:\/\/localhost:\d+; form-action 'none'/u);
+  });
+});
+
+describe("Arena managed account lanes", () => {
+  const accountRefs = ["account/claude/claude-studio", "account/codex/gpt-studio"];
+  const endpoint = "/app/api/arena/account-models";
+  const runs = "/app/api/arena/runs";
+  const body = { task: "Build a page.", models: accountRefs, caps: { maxCostUsd: 0 } };
+
+  function installed() {
+    const access = vi.spyOn(client, "account").mockResolvedValue("ready");
+    const catalog = vi.spyOn(clientModels, "accountModels").mockImplementation(async (_project, who) =>
+      [who === "claude" ? "claude-studio" : "gpt-studio", "default", "auto"].map(id =>
+        ({ id, label: id, levels: [], speeds: [], recommended: false, auto: false })));
+    const written = new Set<string>();
+    const turn = vi.spyOn(client, "directTurn").mockImplementation(async (who, root, packet, _signal, enabled, _progress, native, model) => {
+      if (!root || native !== undefined || !model || !await enabled() || !packet.includes("write_file")) return { access: "disabled" };
+      const text = written.has(root) ? { answer: "Done." }
+        : { tool: "write_file", args: { path: "index.html", content: `<h1>${who} ${model.id}</h1>\n` } };
+      written.add(root);
+      return { access: "ready", answer: { text: JSON.stringify(text), stats: { input: 20, output: 13, usd: 9 } } };
+    });
+    return { access, catalog, turn, written };
+  }
+
+  it("only lists the explicitly requested, signed-in clients and exact model IDs", async () => {
+    const mock = installed();
+    const r = await rig();
+    const api = data<ArenaModelsWire>(await r.api.get("/app/api/arena/models"));
+    expect(api.models.find(m => m.ref === BETA)?.premium).toBe(true);
+    expect(mock.access).not.toHaveBeenCalled();
+    const offered = data<Pick<ArenaModelsWire, "models">>(await r.api.send("POST", endpoint, {}));
+    expect(offered.models.map(m => m.ref)).toEqual(accountRefs);
+    expect(offered.models.map(m => m.account)).toEqual(["claude", "codex"]);
+    expect(offered.models.every(m => !m.free)).toBe(true);
+    mock.access.mockImplementation(async who => who === "claude" ? "api" : "missing");
+    expect(data<Pick<ArenaModelsWire, "models">>(await r.api.send("POST", endpoint, {})).models).toEqual([]);
+    expect(mock.turn).not.toHaveBeenCalled();
+  });
+
+  it("needs quota consent, pins both account models at a zero API budget, edits different copies and accepts a blind vote", async () => {
+    const mock = installed();
+    const r = await rig();
+    const denied = await r.api.send("POST", runs, { ...body, confirmPaid: true });
+    expect(denied.status).toBe(409);
+    expect(errorOf(denied).detail).toMatchObject({ needsConfirmation: true, usesAccount: true, worstCaseUsd: 0 });
+    expect(mock.turn).not.toHaveBeenCalled();
+    const runId = await startRun(r, { ...body, confirmAccount: true });
+    const run = await finished(r, runId);
+    expect(run.result?.lanes.map(lane => lane.status)).toEqual(["finished", "finished"]);
+    expect(mock.written.size).toBe(2);
+    expect(new Set(mock.turn.mock.calls.map(args => args[7]?.id))).toEqual(new Set(["claude-studio", "gpt-studio"]));
+    expect(run.result?.totalCostUsd).toBe(0);
+    for (const [i, lane] of (run.result?.lanes ?? []).entries()) {
+      expect(lane).toMatchObject({ preview: "index.html", costUsd: 0, requests: 2, mismatch: false, servedBy: [accountRefs[i]] });
+    }
+    expect(r.arena.alpha.requests.length + r.arena.beta.requests.length).toBe(0);
+    expect((await r.api.send("POST", runs + "/" + runId + "/vote", { lane: 2 })).status).toBe(200);
+  });
+
+  it("mixed runs require two separate confirmations and charge only the API lane", async () => {
+    const mock = installed();
+    const r = await rig();
+    r.arena.beta.setHandler(scripted([PAGE, { text: "Done." }]));
+    const req = { ...body, models: [accountRefs[0], BETA], caps: { maxCostUsd: 0.6 } };
+    for (const flags of [{}, { confirmPaid: true }, { confirmAccount: true }]) {
+      const no = await r.api.send("POST", runs, { ...req, ...flags });
+      expect(errorOf(no).detail).toMatchObject({ needsConfirmation: true, usesAccount: true, worstCaseUsd: 0.3 });
+    }
+    expect(mock.turn).not.toHaveBeenCalled();
+    expect(r.arena.beta.requests).toHaveLength(0);
+    const id = await startRun(r, { ...req, confirmAccount: true, confirmPaid: true });
+    const result = (await finished(r, id)).result;
+    expect(result?.lanes.map(v => v.status)).toEqual(["finished", "finished"]);
+    expect(result?.totalCostUsd).toBeCloseTo(0.02, 6);
+    expect(result?.lanes[0]?.costUsd).toBe(0);
+  });
+
+  it("stops a stale selection before any lane sends, even if the client now uses API billing", async () => {
+    const mock = installed();
+    const r = await rig();
+    await r.api.send("POST", endpoint, {});
+    for (const status of ["signed-out", "missing", "api", "unknown"] as const) {
+      mock.access.mockResolvedValue(status);
+      const rejected = await r.api.send("POST", runs, { ...body, confirmAccount: true, confirmPaid: true });
+      expect(errorOf(rejected).detail?.reason).toBe("account-unavailable");
+    }
+    mock.access.mockResolvedValue("ready");
+    mock.catalog.mockResolvedValue([]);
+    const gone = await r.api.send("POST", runs, { ...body, confirmAccount: true });
+    expect(errorOf(gone).detail?.reason).toBe("account-unavailable");
+    expect(mock.turn).not.toHaveBeenCalled();
+    expect(r.arena.alpha.requests.length + r.arena.beta.requests.length).toBe(0);
+  });
+
+  it("stops a paid model on a zero cap before even consulting the account", async () => {
+    const mock = installed();
+    const r = await rig();
+    const denied = await r.api.send("POST", runs, { ...body, models: [accountRefs[0], BETA], confirmPaid: true, confirmAccount: true });
+    expect(denied.status).toBe(400);
+    expect(mock.access).not.toHaveBeenCalled();
+    expect(r.arena.beta.requests).toHaveLength(0);
+  });
+
+  it("does not reuse consent after rates change, even if the total cap stays unchanged", async () => {
+    const r = await rig();
+    const req = { task: "Build a page.", models: [ALPHA, BETA], confirmPaid: true };
+    const rate = { model: BETA, inputPer1M: 1_000, outputPer1M: 1_000 };
+    for (const paidRates of [[], [{ ...rate, model: ALPHA }], [{ ...rate, outputPer1M: 999 }], [rate, rate]]) {
+      const denied = await r.api.send("POST", runs, { ...req, paidRates });
+      expect(denied.status).toBe(409);
+      expect(errorOf(denied).detail?.reason).toBe("rates-changed");
+    }
+    expect(r.arena.alpha.requests.length + r.arena.beta.requests.length).toBe(0);
+  });
+
+  it("rechecks the rates after discovery and before the first send", async () => {
+    let calls = 0;
+    const r = await rig({ live: () => ++calls === 1 ? LIVE : LIVE.map(m => m.ref === BETA ? { ...m, outputPer1M: m.outputPer1M + 1 } : m) });
+    const denied = await r.api.send("POST", runs, { task: "Task.", models: [ALPHA, BETA], confirmPaid: true });
+    expect(denied.status).toBe(400);
+    expect(r.arena.alpha.requests.length + r.arena.beta.requests.length).toBe(0);
+  });
+
+  it("never invokes a client when local tools are off", async () => {
+    const mock = installed();
+    const r = await rig({ webShell: false });
+    expect((await r.api.send("POST", endpoint, {})).status).toBe(403);
+    expect((await r.api.send("POST", runs, { ...body, confirmAccount: true })).status).toBe(403);
+    expect(mock.access).not.toHaveBeenCalled();
+    expect(mock.turn).not.toHaveBeenCalled();
   });
 });

@@ -19,6 +19,7 @@ import { sessionGet, sessionRemove, sessionSet, storageGet, storageSet } from ".
 import { openStream } from "../project/stream.js";
 import { arenaApi } from "./api.js";
 import { eventOf } from "./checks.js";
+import { remainingPicks } from "./form-model.js";
 import { initialForm, renderForm } from "./form.js";
 import { renderHistory } from "./history.js";
 import { initialJudge, JUDGE_CHOICE_KEY } from "./judge-format.js";
@@ -111,14 +112,26 @@ function busyNode(text, runId) {
 function confirmNode(worstUsd, request, models) {
     const yes = el("button", { type: "button", className: "btn btn-primary", text: t("arConfirmYes") });
     const no = el("button", { type: "button", className: "btn", text: t("arCancel") });
-    yes.addEventListener("click", () => void submit({ ...request, confirmPaid: true }, models));
+    const plans = request.models.filter(ref => ref.startsWith("account/")).map(ref => {
+        const row = formState?.accounts?.find(model => model.ref === ref);
+        return row ? row.providerName + " · " + row.name : shortModel(ref);
+    });
+    const api = models.models.filter(m => !m.free && request.models.includes(m.ref));
+    const consent = { ...request, ...(plans.length ? { confirmAccount: true } : {}), ...(worstUsd > 0 ? { confirmPaid: true } : {}) };
+    yes.addEventListener("click", () => void submit(consent, models));
+    const title = plans.length ? (worstUsd > 0 ? "arBothConsent" : "arAccountsConsent") : "arConfirmTitle";
     no.addEventListener("click", () => setView({ kind: "form", models, busy: false }));
     const box = el("div", { className: "ar-confirm", role: "alertdialog", "aria-labelledby": "ar-confirm-h", "aria-describedby": "ar-confirm-d" }, [
-        el("h3", { id: "ar-confirm-h", className: "ar-label", text: t("arConfirmTitle") }),
-        el("p", { id: "ar-confirm-d", text: t("arWorstPaid", { usd: usdCap(worstUsd) }) }),
+        el("h3", { id: "ar-confirm-h", className: "ar-label", text: t(title) }),
+        el("div", { id: "ar-confirm-d", className: "ar-payment" }, [
+            plans.length > 0 && el("strong", { text: t("arQuotaPicks", { models: plans.join(", ") }) }),
+            plans.length > 0 && el("p", { text: t("arPlanNote") }),
+            worstUsd > 0 && el("strong", { text: t("arApiPicks", { models: api.map(row => row.providerName + " · " + row.name).join(", ") }) }),
+            worstUsd > 0 && el("p", { text: t("arWorstPaid", { usd: usdCap(worstUsd) }) }),
+        ]),
         el("div", { className: "ar-actions" }, [yes, no]),
     ]);
-    window.setTimeout(() => yes.focus(), 0);
+    window.setTimeout(() => no.focus(), 0);
     return box;
 }
 async function submit(request, models) {
@@ -434,7 +447,19 @@ async function openForm(mine) {
         const initial = initialForm(result.data);
         formState = { ...initial, task: brief?.task ?? "", blind: !!brief, picked: initial.picked.filter((ref) => result.data.models.some((m) => m.ref === ref && m.free)) };
     }
-    setView({ kind: "form", models: result.data, busy: false });
+    // A stale paid or account selection must not be sent while invisible.
+    const before = formState;
+    let accounts;
+    if (before.picked.some(ref => ref.startsWith("account/")) && result.data.checkAllowed) {
+        const refreshed = await arenaApi.accountModels();
+        if (mine !== generation)
+            return;
+        accounts = refreshed.ok ? refreshed.data : [];
+    }
+    const picked = remainingPicks(before.picked, [...result.data.models, ...(accounts ?? [])], result.data.maxLanes);
+    formState = { ...before, picked, accounts };
+    const lost = picked.length !== before.picked.length;
+    setView({ kind: "form", models: result.data, busy: false, ...(lost ? { note: () => noteNode(t("arLost"), "error") } : {}) });
 }
 async function openHistory(mine) {
     const result = await arenaApi.history();

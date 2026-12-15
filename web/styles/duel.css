@@ -45,3 +45,26 @@
   .ar-go .ar-start { width: 100%; }
   .deck-links { gap: 0 12px; }
 }
+
+/* Arena sources and permission to use client plans. Keep the current selection in reach. */
+.ar-sources,.ar-info { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+.ar-sources .ar-source { min-height:36px; border-radius:999px; padding:6px 13px; font-size:13px; background:var(--surface); border:1px solid var(--line); }
+.ar-sources .ar-source[aria-pressed="true"] { background:var(--tint-accent); border-color:var(--accent); color:var(--text); font-weight:650; }
+.ar-sources .ar-source:hover { border-color:var(--accent); }
+.arena .ar-filter { gap:8px; }
+.arena .ar-filter .text-input { flex:1 1 244px; min-width:0; font-family:inherit; }
+.ar-filter .btn,.ar-info .btn { font-size:13px; min-height:36px; }
+.ar-premium,.ar-quota { font-size:12px; font-weight:650; letter-spacing:-.01em; color:var(--text); }
+.ar-premium { padding:2px 7px; background:var(--tint-accent); border-radius:12px; }
+.ar-info { gap:6px 14px; }
+.ar-info a { color:inherit; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.arena .ar-retained { max-height:172px; }
+.ar-payment { display:grid; gap:6px; overflow-wrap:anywhere; }
+.ar-payment p { margin:0 0 4px; }
+@media (max-width:480px) {
+ .arena .ar-filter .text-input { flex-basis:100%; width:100%; }
+}
+@media (pointer:coarse) {
+ .ar-sources .ar-source,.ar-info .btn,.ar-filter .btn,.ar-info a { min-height:44px; }
+ .ar-info a { display:inline-flex; align-items:center; }
+}

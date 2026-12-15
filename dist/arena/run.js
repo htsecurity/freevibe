@@ -14,6 +14,7 @@ import { getLang } from "../lib/lang.js";
 import { freevibeHome, freevibePaths, freevibeWorkRoot } from "../lib/paths.js";
 import { discoverAllReadyModels } from "../providers/live-catalog.js";
 import { snapshotProject } from "./copy.js";
+import { verifiedAccount } from "./account.js";
 import { createLane } from "./lane.js";
 import { capProblems, modelProblems, parseArenaSpec } from "./models.js";
 import { arenaCopiesRoot, laneFolderName, newRunId, runMetaDir } from "./paths.js";
@@ -51,7 +52,11 @@ async function resolveProject(root) {
 }
 async function prepare(spec, deps, gateway, ownsGateway, clock) {
     const liveModels = deps.liveModels ?? await discoverAllReadyModels(gateway.runtime(), { ...(gateway.localInfo() ? { localInfo: gateway.localInfo() } : {}), marketCacheDir: freevibePaths().cache }).catch(() => []);
-    const problem = modelProblems(spec.models, liveModels, (ref) => gatewayModelTargets(gateway, ref)) ?? capProblems(spec, liveModels);
+    const gatewayRefs = spec.models.filter(ref => !verifiedAccount(ref, deps.accounts));
+    // The account namespace must never silently become a potentially billable API provider.
+    const available = liveModels.filter(m => !m.ref.startsWith("account/"));
+    const problem = modelProblems(gatewayRefs, available, (ref) => gatewayModelTargets(gateway, ref))
+        ?? capProblems({ ...spec, models: gatewayRefs }, available);
     if (problem !== undefined)
         return { ok: false, error: problem };
     const project = await resolveProject(spec.projectRoot);
@@ -149,6 +154,7 @@ function launch(prepared, deps, clock) {
             stopAll("cap");
     };
     lanes = spec.models.map((model, index) => createLane({
+        account: verifiedAccount(model, deps.accounts),
         runId, lane: index + 1, model, spec, gateway: prepared.gateway, openGateway: () => (deps.laneGateway ?? sameRuntimeGateway)(prepared.gateway), liveModels: prepared.liveModels, lang: deps.lang ?? getLang(),
         copyPath: path.join(prepared.copiesDir, laneFolderName(index + 1, model)), basePath: prepared.basePath, snapshot: prepared.snapshot,
         checkSignal: checkAbort.signal, clock, throttleMs: deps.throttleMs ?? DEFAULT_THROTTLE_MS,
